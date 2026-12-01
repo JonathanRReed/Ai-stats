@@ -19,7 +19,7 @@ import {
   getEpochBenchmarkAttribution,
 } from "../lib/benchmark-catalog";
 import {getModelCatalogData} from "../lib/model-catalog-data";
-import {selectBrowserModels} from "../lib/model-browser";
+import {modelBrowserTableColumns,selectBrowserModels} from "../lib/model-browser";
 import CatalogCoverage from "./CatalogCoverage.astro";
 import { getDataFreshness } from "../lib/data-freshness";
 import TaskWorkbench from "./TaskWorkbench.astro";
@@ -133,6 +133,7 @@ const validModels = selectBrowserModels(models);
 const totalModels = validModels.length;
 const INITIAL_VISIBLE_MODELS = Math.min(8, totalModels);
 const initialModels = validModels.slice(0, INITIAL_VISIBLE_MODELS);
+const tableColumns = modelBrowserTableColumns(validModels);
 
 // Hard facts for the definition block below the h1. Counted from the same
 // payloads the bento and the model table render, and each clause is dropped
@@ -203,9 +204,9 @@ for (const [cohortKey, attributionKey] of Object.entries(leaderboard.cohortAttri
       <div class="stats-disclosure-content"><PoliBenchLab snapshot={publicPoliBenchSnapshot} /></div>
     </details>
     <details class="stats-disclosure" id="stats-models">
-      <summary><span>Browse all models</span><small>Price, speed, context and scores for every model</small></summary>
+      <summary><span>Browse all models</span><small>Price, speed and scores for every model</small></summary>
       <div class="stats-disclosure-content">
-        <ModelBrowserSection initialModels={initialModels} totalModels={totalModels} initialVisibleModels={INITIAL_VISIBLE_MODELS} />
+        <ModelBrowserSection initialModels={initialModels} tableColumns={tableColumns} totalModels={totalModels} initialVisibleModels={INITIAL_VISIBLE_MODELS} />
       </div>
     </details>
     <details class="stats-disclosure" id="stats-sources">

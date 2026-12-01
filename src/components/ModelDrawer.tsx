@@ -1,6 +1,7 @@
 import type { CSSProperties, TransitionEvent } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { parseFiniteMetricValue } from '../lib/metric-values';
+import { getModelContextLength } from '../lib/dashboard-format';
 import { formatIndex } from '../lib/format-utils';
 
 type DrawerPhase = 'closed' | 'entering' | 'open' | 'leaving';
@@ -40,6 +41,7 @@ interface ModelData {
   openrouter_id?: string | null;
   openrouter_name?: string | null;
   openrouter_context_length?: number | null;
+  litellm_max_input_tokens?: number | null;
   openrouter_prompt_price_1m?: number | null;
   openrouter_completion_price_1m?: number | null;
   openrouter_supported_parameters?: string[];
@@ -483,7 +485,8 @@ export default function ModelDrawer() {
     pricesAreClose(model.price_1m_input_tokens, model.openrouter_prompt_price_1m) &&
     pricesAreClose(model.price_1m_output_tokens, model.openrouter_completion_price_1m);
   const showOpenRouterPricing = hasOpenRouterPrice && !openRouterPriceMatchesAa;
-  const effectiveContextLength = model.openrouter_context_length || model.context_window;
+  const contextLength = formatContextLength(getModelContextLength(model));
+  const maxOutput = formatContextLength(model.max_output_tokens);
   const raceModel = model.openrouter_id || model.name;
   const raceParams = new URLSearchParams({ model: raceModel });
   if (model.openrouter_id) raceParams.set('provider', 'openrouter');
@@ -656,22 +659,22 @@ export default function ModelDrawer() {
             </div>
           </section>
 
-          {(hasOpenRouterData || effectiveContextLength || model.max_output_tokens) && (
+          {(hasOpenRouterData || contextLength !== '-' || maxOutput !== '-') && (
             <section className="rounded-lg border border-border-color bg-surface p-4">
               <h3 className="mb-3 font-mono text-xs font-bold text-muted">Catalog and context</h3>
               <dl className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <dt className="font-mono text-xs text-subtle">Context length</dt>
-                  <dd className="font-mono text-lg font-semibold text-text">
-                    {formatContextLength(effectiveContextLength)}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="font-mono text-xs text-subtle">Max output</dt>
-                  <dd className="font-mono text-lg font-semibold text-text">
-                    {formatContextLength(model.max_output_tokens)}
-                  </dd>
-                </div>
+                {contextLength !== '-' && (
+                  <div>
+                    <dt className="font-mono text-xs text-subtle">Context length</dt>
+                    <dd className="font-mono text-lg font-semibold text-text">{contextLength}</dd>
+                  </div>
+                )}
+                {maxOutput !== '-' && (
+                  <div>
+                    <dt className="font-mono text-xs text-subtle">Max output</dt>
+                    <dd className="font-mono text-lg font-semibold text-text">{maxOutput}</dd>
+                  </div>
+                )}
                 {hasOpenRouterData && (
                   <>
                     <div>

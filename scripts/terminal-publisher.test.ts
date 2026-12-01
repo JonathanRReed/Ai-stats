@@ -1,59 +1,79 @@
-import {test,expect} from 'bun:test';import {collectDirectBenchmarks} from './collect-direct-benchmarks.mjs';import {normalizeTerminalBench} from './direct-benchmarks.mjs';
-const payload={id:'board',name:'4-0-0',visibility:'public',rows:[{id:'row',leaderboard_id:'board',status:'display',metadata:{agent_display:{label:'Codex'},model_display:{label:'GPT-6 Astra'},model_org:{label:'OpenAI'},reasoning_effort:'max',date:'2026-09-03'},metrics:{accuracy:58.18,n_trials:330,accuracy_ci95_half_width:2.79,total_tokens:1529778322,total_cost_usd:3267.18},updated_at:'2026-09-10T21:58:00Z'}]};
-test('Terminal-Bench preserves full published precision and trial provenance',()=>{const row=normalizeTerminalBench(payload,'2026-10-03T16:00:00Z').records[0];expect(row.score).toBe(58.18);expect(row.conditions.trials).toBe(330);expect(row.confidence95HalfWidth).toBe(2.79);expect(row.evaluatedAt).toBeNull();});
-const html=(newer=false)=>{const flight='51:I'+JSON.stringify([123,['/_next/static/immutable/chunks/read.js'],'DatasetLeaderboardPanel'])+'\n4f:'+JSON.stringify(['$','$L51',null,{leaderboards:[{id:'board',name:'4-0-0',visibility:'public'},...(newer?[{id:'next',name:'5-0-0',visibility:'public'}]:[])]}]);return '<script>self.__next_f.push('+JSON.stringify([1,flight])+')</script>';};
-test('Terminal collector discovers only the named public read action without credentials',async()=>{
- const calls:Array<{url:string,init?:RequestInit}>=[];
- const results=await collectDirectBenchmarks({sources:['terminal-bench'],fetchImpl:async(url,init)=>{
- calls.push({url:String(url),init});
- if(init?.method==='POST'){expect(init.headers.Authorization).toBeUndefined();expect(init.body).toBe('["board"]');return new Response('0:{}\n1:'+JSON.stringify(payload)+'\n');}
- if(String(url).endsWith('read.js'))return new Response('let fn=(0,tc.createServerReference)("'+'a'.repeat(40)+'",tc.callServer,void 0,tc.findSourceMapURL,"fetchLeaderboardWithRows")');
- return new Response(html());
- }});
- expect(results[0].status).toBe('ready');expect(calls).toHaveLength(3);
-});
-test('a newer Terminal benchmark release requires review before collection',async()=>{
- let calls=0;const results=await collectDirectBenchmarks({sources:['terminal-bench'],fetchImpl:async()=>{calls++;return new Response(html(true));}});
- expect(results[0].status).toBe('unavailable');expect(calls).toBe(1);
-});
+import {expect,test} from 'bun:test';
+import {collectDirectBenchmarks} from './collect-direct-benchmarks.mjs';
+import {normalizeTerminalBench} from './direct-benchmarks.mjs';
 
-test('hidden Terminal rows cannot advance the published observation date',()=>{
- const result=normalizeTerminalBench({...payload,rows:[...payload.rows,{...payload.rows[0],id:'hidden',status:'hide',updated_at:'2026-10-03T16:00:00Z'}]},'2026-10-03T17:00:00Z');expect(result.records).toHaveLength(1);expect(result.observedAt).toBe('2026-09-10T21:58:00.000Z');
-});
+const fixture = await Bun.file(new URL('./fixtures/terminal-leaderboard-view.html', import.meta.url)).text();
+const flight: string = JSON.parse(fixture.split('self.__next_f.push(')[1].split(')</script>')[0])[1];
+const [,viewRecord] = flight.split('\n');
+const view = JSON.parse(viewRecord.slice(viewRecord.indexOf(':')+1))[3];
+const fetchedAt = '2026-11-30T16:00:00Z';
+const pageWithChunks = (...chunks: string[]) => chunks.map(chunk =>
+ '<script>self.__next_f.push('+JSON.stringify([1,chunk])+')</script>').join('');
 
-const referenceFixture=await Bun.file(new URL('./fixtures/terminal-flight-references.html',import.meta.url)).text();
-async function collectReferenceFixture(page:string){
- const requests:Array<{url:string,method:string,body:unknown}>=[];
- const results=await collectDirectBenchmarks({sources:['terminal-bench'],fetchImpl:async(url,init)=>{
-  requests.push({url:String(url),method:init?.method??'GET',body:init?.body});
-  if(init?.method==='POST')return new Response('0:{}\n1:'+JSON.stringify(payload)+'\n');
-  if(String(url).endsWith('.js'))return new Response('let fn=(0,tc.createServerReference)("'+'a'.repeat(40)+'",tc.callServer,void 0,tc.findSourceMapURL,"fetchLeaderboardWithRows")');
+async function collect(page: string) {
+ const requests: Array<{url: string; method: string}> = [];
+ const results = await collectDirectBenchmarks({sources: ['terminal-bench'], now: () => fetchedAt, fetchImpl: async (url, init) => {
+  requests.push({url: String(url), method: init?.method ?? 'GET'});
   return new Response(page);
  }});
- return {result:results[0],requests};
+ return {result: results[0], requests};
 }
-test('Terminal collector resolves publisher Flight string references without changing scores',async()=>{
- const {result,requests}=await collectReferenceFixture(referenceFixture);
+
+test('Terminal collector reads the pinned 4.0 board from the current Harbor page', async () => {
+ const {result, requests} = await collect(fixture);
  expect(result.status).toBe('ready');
- expect(result.snapshot?.records[0].score).toBe(58.18);
- expect(result.snapshot?.records[0].conditions.trials).toBe(330);
- expect(requests).toHaveLength(3);
- expect(requests[1].url).toMatch(/^https:\/\/hub\.harborframework\.com\/_next\/static\/immutable\/chunks\/[a-zA-Z0-9_-]+\.js$/);
- expect(requests[2].body).toBe('["board"]');
-});
-test('Flight transport chunks can split a module name or reference record',async()=>{
- const match=referenceFixture.match(/push\((\[.*\])\)/)!;
- const flight=JSON.parse(match[1])[1] as string;
- const split=flight.indexOf('DatasetLeaderboardPanel')+9;
- const page=[flight.slice(0,split),flight.slice(split)].map(chunk=>'<script>self.__next_f.push('+JSON.stringify([1,chunk])+')</script>').join('');
- expect((await collectReferenceFixture(page)).result.status).toBe('ready');
-});
-for(const [name,replacement] of [['missing','"$ff"'],['cycle','"$14"'],['external','"https://evil.example/read.js"'],['traversal','"/_next/static/immutable/chunks/../../read.js"']] as const){
- test('Terminal references fail closed for '+name+' asset paths',async()=>{
-  const match=referenceFixture.match(/push\((\[.*\])\)/)!;
-  const flight=(JSON.parse(match[1])[1] as string).replace(/^14:.*$/m,'14:'+replacement);
-  const page='<script>self.__next_f.push('+JSON.stringify([1,flight])+')</script>';
-  const {result,requests}=await collectReferenceFixture(page);
-  expect(result.status).toBe('unavailable');expect(requests).toHaveLength(1);
+ expect(requests).toEqual([
+  {url: 'https://hub.harborframework.com/orgs/terminal-bench/datasets/terminal-bench/4?leaderboard=4-0-0&tab=leaderboard', method: 'GET'},
+ ]);
+ expect(result.snapshot?.benchmarkVersion).toBe('4.0.0');
+ expect(result.snapshot?.records).toHaveLength(3);
+ expect(result.snapshot?.records[0]).toMatchObject({
+  label: 'Opus 5.5', score: 64.85, conditions: {agent: 'Claude Code', trials: 330},
+  confidence95HalfWidth: 3.11, evaluatedAt: null,
  });
-}
+ expect(result.snapshot?.observedAt).toBe('2026-11-10T22:03:17.813Z');
+});
+
+test('a newer Terminal benchmark release requires review before collection', async () => {
+ const newer = flight.replaceAll('4-0-0', '4-1-0');
+ for (const page of [
+  pageWithChunks(newer),
+  pageWithChunks(flight.replace('"title":"Terminal-Bench 4.0"}]', '"title":"Terminal-Bench 4.0"},{"name":"4-1-0"}]')),
+ ]) {
+  const {result, requests} = await collect(page);
+  expect(result).toMatchObject({status: 'unavailable', error: 'Terminal-Bench version changed; review before updating'});
+  expect(requests).toHaveLength(1);
+ }
+});
+
+test('Terminal Flight records can span chunks and must belong to the leaderboard view', async () => {
+ const split = flight.indexOf('LeaderboardView')+9;
+ expect((await collect(pageWithChunks(flight.slice(0,split),flight.slice(split)))).result.status).toBe('ready');
+ expect((await collect(pageWithChunks(flight.replace('LeaderboardView','OtherView')))).result.status).toBe('unavailable');
+ expect((await collect(pageWithChunks(flight+viewRecord+'\n'))).result.status).toBe('unavailable');
+});
+
+test('Terminal rows reject a foreign board ID, duplicates, invalid scores and bad trial counts', () => {
+ const first = view.rows[0];
+ for (const row of [
+  {...first, leaderboard_id: 'foreign'},
+  {...first, metrics: {...first.metrics, accuracy: 101}},
+  {...first, metrics: {...first.metrics, accuracy: '64.85'}},
+  {...first, metrics: {...first.metrics, n_trials: 0}},
+  {...first, metrics: {...first.metrics, n_trials: 1.5}},
+  {...first, status: 'unknown'},
+  null,
+ ]) {
+  expect(() => normalizeTerminalBench({...view, rows: [row]}, fetchedAt)).toThrow();
+ }
+ expect(() => normalizeTerminalBench({...view, rows: [first, first]}, fetchedAt)).toThrow();
+ expect(() => normalizeTerminalBench({...view, canSeeHidden: true}, fetchedAt)).toThrow();
+});
+
+test('hidden Terminal rows cannot advance the published observation date', () => {
+ const first = view.rows[0];
+ const hidden = {...first, id: 'hidden', status: 'hide', updated_at: '$D2026-11-30T16:00:00Z'};
+ const result = normalizeTerminalBench({...view, rows: [first, hidden]}, fetchedAt);
+ expect(result.records).toHaveLength(1);
+ expect(result.observedAt).toBe('2026-10-06T17:56:36.322Z');
+});

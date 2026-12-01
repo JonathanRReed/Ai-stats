@@ -5,6 +5,8 @@
  */
 import { getModelCatalogData } from './model-catalog-data';
 import { getModelPageRecords } from './model-pages-data';
+import { publisherSourceFreshness } from './data-freshness';
+import type { PublisherSnapshot } from './publisher-evidence';
 import {
   AA_BENCHMARK_ATTRIBUTION,
   EPOCH_BENCHMARK_LABELS,
@@ -45,12 +47,17 @@ const EPOCH_FACTS: Array<[string, string]> = [
   ['collection_method', 'Collection method'],
 ];
 
-export function epochBenchmarkFacts(benchmark: EpochBenchmark): BenchmarkFact[] {
+export function epochBenchmarkFacts(benchmark: EpochBenchmark, snapshot?: PublisherSnapshot): BenchmarkFact[] {
   const metadata = benchmark.metadata ?? {};
-  return EPOCH_FACTS.flatMap(([key, label]) => {
+  const facts = EPOCH_FACTS.flatMap(([key, label]) => {
     const value = text(metadata[key]);
     return value ? [{ label, value }] : [];
   });
+  if (snapshot) {
+    const freshness = publisherSourceFreshness(snapshot, snapshot.sourceKey);
+    if (freshness.status !== 'healthy') facts.push({ label: 'Source status', value: freshness.message });
+  }
+  return facts;
 }
 
 /** Epoch and publisher runs for one benchmark, projected onto its display scale. */
@@ -172,14 +179,17 @@ async function load(): Promise<BenchmarkPage[]> {
   for (const benchmark of getEpochBenchmarksWithRuns(epochBenchmarks, epochRuns).filter((row) => COMPARE_SLUG.test(row.slug))) {
     const raw = runsBySlug.get(benchmark.slug) ?? [];
     const direction = new Map(raw.map((run) => [run.id, run.higher_is_better ?? benchmark.slug !== 'btf3_external']));
-    const source: BenchmarkSource = benchmark.metadata?.source_key ? 'publisher' : 'epoch-ai';
+    const sourceKey = benchmark.metadata?.source_key;
+    const source: BenchmarkSource = sourceKey ? 'publisher' : 'epoch-ai';
+    const snapshot = sourceKey ? data.publishers.snapshots.find((item) =>
+      item.sourceKey === sourceKey && item.benchmarkVersion === benchmark.metadata?.version) : undefined;
     pages.push(assembleBenchmarkPage({
       slug: benchmark.slug,
       name: epochBenchmarkName(benchmark),
       source,
       attribution: getEpochBenchmarkAttribution(benchmark, raw),
       description: text(benchmark.description),
-      facts: epochBenchmarkFacts(benchmark),
+      facts: epochBenchmarkFacts(benchmark, snapshot),
       runs: epochPageRuns(benchmark, raw, names, labs),
       higherIsBetter: (run) => direction.get(run.id) ?? true,
       fetchedAt: source === 'publisher' ? latest(raw.map((run) => run.source_fetched_at)) : data.epoch.fetchedAt,

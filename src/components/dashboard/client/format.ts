@@ -74,6 +74,7 @@ export const toDrawerModel = (model) => ({
   aa_coding_index: model.aa_coding_index,
   aa_math_index: model.aa_math_index,
   context_window: model.context_window,
+  litellm_max_input_tokens: model.litellm_max_input_tokens,
   max_output_tokens: model.max_output_tokens,
   first_seen: model.first_seen,
   last_seen: model.last_seen,
