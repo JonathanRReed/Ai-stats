@@ -138,7 +138,8 @@ export function normalizeBlueprintBench(html,fetchedAt){
  const boards=parsed.filter(rows=>JSON.stringify(rows[0])===JSON.stringify(['','Model','Score']));
  if(boards.length!==1)throw new Error('Blueprint-Bench scoreboard changed');
  const records=boards[0].slice(1).filter(row=>row[1]!=='Human*').map(row=>{
-  if(row.length!==3||!/^\d+$/.test(row[0])||!text(row[1])||!/^\d+\.\d+(\*\*)?$/.test(row[2]))throw new Error('Invalid Blueprint-Bench row');
+  // The publisher prints a shared rank as T2. The rank is only checked, never stored.
+  if(row.length!==3||!/^T?\d+$/.test(row[0])||!text(row[1])||!/^\d+\.\d+(\*\*)?$/.test(row[2]))throw new Error('Invalid Blueprint-Bench row');
   const score=Number(row[2].replace('**',''));if(!finite(score)||score<0||score>1)throw new Error('Invalid Blueprint-Bench score');
   return {systemId:'blueprint-bench:2:'+row[1],modelId:row[1],label:row[1],benchmarkSlug:'blueprint-bench',benchmarkVersion:'2',metric:'Normalized connectivity score',unit:'points',score,higherIsBetter:true,
    conditions:{apartments:50,notepad:'persistent',...(row[2].endsWith('**')?{scoreDisclosure:'at or below random baseline'}:{})},evaluatedAt:null,sourceUrl:'https://andonlabs.com/evals/blueprint-bench-2'};
