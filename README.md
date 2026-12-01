@@ -14,6 +14,7 @@ Popularity, route availability, benchmark results, and political profiles measur
 | --- | --- |
 | [Artificial Analysis](https://artificialanalysis.ai) | Pricing, its benchmark scores, speed, and latency |
 | [Epoch AI Benchmarking Hub](https://epoch.ai/benchmarks) | Published benchmark runs |
+| LiveBench, WeirdML, PostTrainBench, Terminal-Bench, OSWorld, ProofBench, Blueprint-Bench, APEX-Agents, GDP.pdf | Benchmark results collected from the publishers |
 | [PoliBench](https://github.com/JonathanRReed/Poli-bench) | Model-output measurements and directional political profiles, not quality scores |
 | [OpenRouter](https://openrouter.ai/) | Models, providers, routes, modalities, context limits, usage rankings, and route prices |
 | [Hugging Face Hub](https://huggingface.co/docs/hub/api) | Repository popularity and model tags |
@@ -46,9 +47,9 @@ bun run build
 bun run preview
 ```
 
-Production is a static Astro build. `/api/intelligence.json` is a build snapshot with a generation timestamp, not a runtime endpoint. Visitor page loads use built data and checked-in snapshots, not direct Supabase table queries. To update deployed data, sync the sources and rebuild.
+Production serves a static Astro build. `/api/intelligence.json` contains the build snapshot and its generation timestamp. The homepage reads the public Supabase `source_snapshot_cache` table for source status. Compare polls `/api/releases/current.json` on the site's own domain and can load a newer manifest through a Cloudflare Pages Function backed by Supabase. Sync the sources and rebuild to update the static snapshots.
 
-The [production migration guide](docs/operations/ai-stats-production-migration.md) covers the normalized intelligence schema and verification. Applying a migration is a separate production operation, not part of a build. A runtime freshness route would require a reviewed Astro server adapter.
+The [production migration guide](docs/operations/ai-stats-production-migration.md) covers the normalized intelligence schema and verification. Apply migrations separately from the build.
 
 `bun run check:epoch` checks the hosted data path and needs real `PUBLIC_SUPABASE_URL` and `PUBLIC_SUPABASE_ANON_KEY` values. A release build also needs configured Supabase data: the populated-data guard intentionally rejects empty comparisons rather than publishing an incomplete site. Without credentials, run the tests, lint, typecheck, and dependency audit above; the audit also needs registry access.
 
@@ -80,7 +81,7 @@ The output is `public/data/epoch-benchmark-snapshot.json`. Dashboard and compari
 
 ## PoliBench snapshot
 
-`public/data/polibench-snapshot.json` derives from [`src/data/liveBenchmark.generated.json`](https://github.com/JonathanRReed/Poli-bench/blob/7faa5014a9942501831e50ac6588e9f519924823/src/data/liveBenchmark.generated.json) at commit `7faa5014a9942501831e50ac6588e9f519924823`. That artifact was generated at `2026-10-02T22:36:56.284Z` for the `full` suite. It contains 113 models, 113 model rows, and 118 run receipts.
+[The public PoliBench snapshot](https://aistats.jonathanrreed.com/data/polibench-snapshot.json) derives from [`src/data/liveBenchmark.generated.json`](https://github.com/JonathanRReed/Poli-bench/blob/7faa5014a9942501831e50ac6588e9f519924823/src/data/liveBenchmark.generated.json) at commit `7faa5014a9942501831e50ac6588e9f519924823`. That artifact was generated at `2026-10-02T22:36:56.284Z` for the `full` suite. It contains 113 models, 113 model rows, and 118 run receipts.
 
 Refresh from a sibling `../Poli-bench` checkout:
 

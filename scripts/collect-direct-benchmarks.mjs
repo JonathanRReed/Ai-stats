@@ -2,7 +2,7 @@ import {mkdir,readFile,writeFile,rename} from 'node:fs/promises';
 import path from 'node:path';
 import {validatePublisherSnapshot} from '../src/lib/publisher-evidence.ts';
 import {pathToFileURL} from 'node:url';
-import {normalizeLiveBench,normalizeWeirdML,normalizePostTrainBench,normalizeOSWorld,normalizeProofBench,normalizeBlueprintBench,normalizeApexAgents,normalizeGdpPdf,normalizeTerminalBench,publisherContentHash} from './direct-benchmarks.mjs';
+import {normalizeLiveBench,normalizeWeirdML,normalizePostTrainBench,normalizeOSWorld,normalizeProofBench,normalizeBlueprintBench,normalizeApexAgents,normalizeGdpPdf,normalizeTerminalBench,TERMINAL_BENCH_URL,publisherContentHash} from './direct-benchmarks.mjs';
 
 const LIVEBENCH_AVERAGING_SHA='8048d175739ea66e8069711ff6e572c684cfc75b';
 const SOURCE_KEYS=['livebench','weirdml','posttrainbench','osworld','proofbench','blueprint-bench','apex-agents','gdp-pdf','terminal-bench'];
@@ -38,40 +38,31 @@ export async function collectDirectBenchmarks({fetchImpl=(input,init)=>globalThi
    return normalizeLiveBench({version,categories,csv,commit:repo.sha,fetchedAt});
   },
   'terminal-bench':async()=>{
-   const origin='https://hub.harborframework.com',url=origin+'/datasets/terminal-bench/terminal-bench/latest?leaderboard=4-0-0&tab=leaderboard';
-   const html=await read(url,false),flights=[];
+   const html=await read(TERMINAL_BENCH_URL,false),flights=[];
    for(const match of html.matchAll(/<script>self\.__next_f\.push\((\[[\s\S]*?\])\)<\/script>/g)){
-    try{const block=JSON.parse(match[1]);if(block[0]===1&&typeof block[1]==='string')flights.push(block[1]);}catch{/* Other bootstrap records are not leaderboard data. */}
+    try{
+     const block=JSON.parse(match[1]);
+     if(block[0]===1&&typeof block[1]==='string')flights.push(block[1]);
+    }catch{/* Other bootstrap records are not leaderboard data. */}
    }
-   // Flight transport chunks may split records. Resolve only plain string
-   // references used by the module name and asset paths; never evaluate Flight.
-   const lines=flights.join('').split('\n'),strings=new Map();let leaderboards,paths;
+
+   // Flight transport chunks may split records. Read the view's JSON without
+   // evaluating Flight or requesting the publisher's client assets.
+   const lines=flights.join('').split('\n');
+   const modules=new Set();
    for(const line of lines){
-    const record=line.match(/^([a-f0-9]+):(".*")$/);
-    if(record){try{const value=JSON.parse(record[2]);if(typeof value==='string')strings.set(record[1],value);}catch{/* Unrelated or incomplete record. */}}
+    const match=line.match(/^([a-f0-9]+):I(\[.*\])$/);
+    if(match&&JSON.parse(match[2])[2]==='LeaderboardView')modules.add('$L'+match[1]);
    }
-   const resolveString=value=>typeof value==='string'&&/^\$[a-f0-9]+$/.test(value)?strings.get(value.slice(1)):value;
+   const views=[];
    for(const line of lines){
-    const module=line.match(/^[a-f0-9]+:I(\[.*\])$/);if(module){const value=JSON.parse(module[1]);if(resolveString(value[2])==='DatasetLeaderboardPanel')paths=Array.isArray(value[1])?value[1].map(resolveString):value[1];}
-    const element=line.match(/^[a-f0-9]+:(\[.*\])$/);if(element){try{const value=JSON.parse(element[1]);if(Array.isArray(value?.[3]?.leaderboards))leaderboards=value[3].leaderboards;}catch{/* Unrelated flight record. */}}
+    const match=line.match(/^[a-f0-9]+:(\["\$","\$L[a-f0-9]+",.*\])$/);
+    if(!match)continue;
+    const [,module,,props]=JSON.parse(match[1]);
+    if(modules.has(module))views.push(props);
    }
-   if(!Array.isArray(leaderboards)||!Array.isArray(paths)||paths.length>30)throw new Error('Terminal-Bench public page schema changed');
-   const current=leaderboards.find(item=>item.name==='4-0-0'&&item.visibility==='public');
-   if(!current||typeof current.id!=='string'||leaderboards.some(item=>/^\d+-\d+-\d+$/.test(item.name)&&item.name.localeCompare('4-0-0',undefined,{numeric:true})>0))throw new Error('Terminal-Bench version changed; review before updating');
-   let action;
-   for(const path of [...paths].reverse()){
-    if(!/^\/_next\/static\/immutable\/chunks\/[a-zA-Z0-9_-]+\.js$/.test(path))throw new Error('Unexpected Terminal-Bench client asset path');
-    const script=await read(origin+path,false);
-    const match=script.match(/\.createServerReference\)\("([a-f0-9]{40,64})",[^)]{0,500},"fetchLeaderboardWithRows"\)/);
-    if(match){action=match[1];break;}
-   }
-   if(!action)throw new Error('Public leaderboard read action changed');
-   // This is the same unauthenticated read action used by the publisher's public page.
-   const response=await read(url,false,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8',Accept:'text/x-component','Next-Action':action},body:JSON.stringify([current.id])});
-   const result=response.split('\n').find(line=>line.startsWith('1:{'));
-   if(!result)throw new Error('Terminal-Bench public result unavailable');
-   const payload=JSON.parse(result.slice(2));if(payload.id!==current.id)throw new Error('Terminal-Bench leaderboard identity changed');
-   return normalizeTerminalBench(payload,fetchedAt);
+   if(views.length!==1)throw new Error('Terminal-Bench public page schema changed');
+   return normalizeTerminalBench(views[0],fetchedAt);
   },
   'gdp-pdf':async()=>normalizeGdpPdf(await read('https://surgehq.ai/benchmarks/gdp-pdf',false),fetchedAt),
   'apex-agents':async()=>normalizeApexAgents(await read('https://www.mercor.com/apex/apex-agents-leaderboard/?pass=pass-1',false),fetchedAt),

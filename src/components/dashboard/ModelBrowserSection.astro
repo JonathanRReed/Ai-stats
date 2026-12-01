@@ -2,17 +2,20 @@
 import ModelCard from "../ModelCard.astro";
 import {formatIndex,formatScore,formatPrice} from "../../lib/format-utils";
 import {parseFiniteMetricValue} from "../../lib/metric-values";
-import {formatContextLength,getScoreClass} from "../../lib/dashboard-format";
+import {formatContextLength,getModelContextLength,getScoreClass} from "../../lib/dashboard-format";
+import {createTableHeaderMarkup} from "./client/model-markup";
+import type {modelBrowserTableColumns} from "../../lib/model-browser";
 import type {AaModel} from "../../lib/supabase";
 
 // "Browse all models": the first page of cards and table rows is rendered
 // here; the client script loads the full list when the disclosure opens.
 interface Props {
   initialModels: AaModel[];
+  tableColumns: ReturnType<typeof modelBrowserTableColumns>;
   totalModels: number;
   initialVisibleModels: number;
 }
-const {initialModels, totalModels, initialVisibleModels: INITIAL_VISIBLE_MODELS} = Astro.props;
+const {initialModels, tableColumns, totalModels, initialVisibleModels: INITIAL_VISIBLE_MODELS} = Astro.props;
 ---
 
 <section id="model-browser" aria-label="All models" class="space-y-4 fade-in-section">
@@ -194,17 +197,7 @@ const {initialModels, totalModels, initialVisibleModels: INITIAL_VISIBLE_MODELS}
       <thead
         class="border-b border-highlight-med bg-overlay/50 text-xs text-subtle"
       >
-        <tr>
-          <th scope="col" class="px-4 py-3 font-semibold">Model</th>
-          <th scope="col" class="px-4 py-3 font-semibold">Provider</th>
-          <th scope="col" class="px-4 py-3 font-semibold text-right">AA Index</th>
-          <th scope="col" class="px-4 py-3 font-semibold text-right">Context</th>
-          <th scope="col" class="px-4 py-3 font-semibold text-right">Input</th>
-          <th scope="col" class="px-4 py-3 font-semibold text-right">Output</th>
-          <th scope="col" class="px-4 py-3 font-semibold text-right">MMLU Pro</th>
-          <th scope="col" class="px-4 py-3 font-semibold text-right">GPQA</th>
-          <th scope="col" class="px-4 py-3 font-semibold text-right">TPS</th>
-        </tr>
+        <tr id="models-table-head" set:html={createTableHeaderMarkup(tableColumns)} />
       </thead>
       <tbody
         class="divide-y divide-highlight-low/50"
@@ -236,25 +229,27 @@ const {initialModels, totalModels, initialVisibleModels: INITIAL_VISIBLE_MODELS}
                 {model.company_name ?? "-"}
               </td>
               <td class="px-4 py-3 text-right font-mono text-text">{formatIndex(model.aa_intelligence_index)}</td>
-              <td class="px-4 py-3 text-right font-mono text-text">
-                {formatContextLength(model.openrouter_context_length)}
-              </td>
+              {tableColumns.context && (
+                <td class="px-4 py-3 text-right font-mono text-text">
+                  {formatContextLength(getModelContextLength(model))}
+                </td>
+              )}
               <td class="px-4 py-3 text-right font-mono text-text">
                 {formatPrice(model.price_1m_input_tokens, 3)}
               </td>
               <td class="px-4 py-3 text-right font-mono text-text">
                 {formatPrice(model.price_1m_output_tokens, 3)}
               </td>
-              <td
-                class={`px-4 py-3 text-right font-semibold ${getScoreClass(model.mmlu_pro)}`}
-              >
-                {formatScore(model.mmlu_pro)}
-              </td>
-              <td
-                class={`px-4 py-3 text-right font-semibold ${getScoreClass(model.gpqa)}`}
-              >
-                {formatScore(model.gpqa)}
-              </td>
+              {tableColumns.mmlu && (
+                <td class={`px-4 py-3 text-right font-semibold ${getScoreClass(model.mmlu_pro)}`}>
+                  {formatScore(model.mmlu_pro)}
+                </td>
+              )}
+              {tableColumns.gpqa && (
+                <td class={`px-4 py-3 text-right font-semibold ${getScoreClass(model.gpqa)}`}>
+                  {formatScore(model.gpqa)}
+                </td>
+              )}
               <td class="px-4 py-3 text-right text-text">
                 {model.median_output_tokens_per_second
                   ? model.median_output_tokens_per_second.toFixed(1)

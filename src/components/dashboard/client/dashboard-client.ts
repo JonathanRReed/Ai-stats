@@ -5,9 +5,9 @@
 // data attributes rendered by LeaderboardSection, ModelBrowserSection and
 // PublicCatalogPanel, and reads the window.__* payload set by Dashboard.astro.
 import {escapeHtml,toDisplayName,cleanSourceUrl,cleanSourceName,formatIndex,formatScore,formatPrice,toDrawerModel} from "./format";
-import {createCardMarkup,createTableRowMarkup} from "./model-markup";
+import {createCardMarkup,createTableHeaderMarkup,createTableRowMarkup} from "./model-markup";
 import {createOpenRouterBoard} from "./openrouter-board";
-import {validateBrowserPayload,selectBrowserModels,browserPage} from "../../../lib/model-browser";
+import {validateBrowserPayload,selectBrowserModels,browserPage,modelBrowserTableColumns} from "../../../lib/model-browser";
 import {bindDashboardLifecycle} from "../../../lib/dashboard-lifecycle";
 import {nextLeaderboardLimit,visibleLeaderboardRows} from "../../../lib/leaderboard-pagination";
 import {resolveEpochLeaderboardRunNames} from "../../../lib/epoch-model-display-name";
@@ -65,6 +65,7 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
       return String(a.name || a.slug).localeCompare(String(b.name || b.slug));
     });
   const grid = document.getElementById("models-grid");
+  const tableHead = document.getElementById("models-table-head");
   const tableBody = document.getElementById("models-table-body");
   const tableContainer = document.getElementById("models-table-container");
   const searchInput = document.getElementById("model-search");
@@ -141,6 +142,7 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
   );
 
   let browserModels=null;
+  let tableColumns;
   let currentVisible = PAGE_SIZE;
   let matchedTotal = 0;
   let currentView = "cards";
@@ -876,7 +878,7 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
       matchedTotal=page.total;
       if(totalCountEl)totalCountEl.textContent=String(page.total);
       grid.innerHTML=page.rows.map(createCardMarkup).join('');
-      tableBody.innerHTML=page.rows.map(createTableRowMarkup).join('');
+      tableBody.innerHTML=page.rows.map(model => createTableRowMarkup(model, tableColumns)).join('');
       getCards().forEach(card=>{card.dataset.match='true';});
       bindCardFocus();bindTableRows();updateVisibility();
       return;
@@ -1025,6 +1027,8 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
   const renderModels = (models) => {
     if (!grid || !tableBody) return;
     browserModels=models;
+    tableColumns=modelBrowserTableColumns(models);
+    if(tableHead)tableHead.innerHTML=createTableHeaderMarkup(tableColumns);
     registerDrawerModels(models);
     sortCards();
     setView(currentView);

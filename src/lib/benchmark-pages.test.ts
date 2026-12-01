@@ -15,6 +15,7 @@ import {
   type BenchmarkRun,
 } from "./benchmark-pages";
 import { aaPageRuns, epochBenchmarkFacts, epochBenchmarkName, epochPageRuns } from "./benchmark-pages-data";
+import type { PublisherSnapshot } from "./publisher-evidence";
 import type { EpochBenchmark, EpochBenchmarkRun } from "./supabase";
 import type { ExplorerModel } from "./compare-series";
 
@@ -157,4 +158,17 @@ test("date ticks fall on calendar boundaries and stay within the requested count
   expect(ticks.map((tick) => tick.label)).toEqual(["2024", "2025", "2026"]);
   expect(timeTicks(Date.UTC(2025, 0, 10), Date.UTC(2025, 11, 1), 12)[0].label).toBe("Feb");
   expect(linearTicks(0, 100)).toEqual([0, 20, 40, 60, 80, 100]);
+});
+
+test("publisher page facts disclose an unhealthy refresh beside its snapshot data", () => {
+  const terminal = { ...benchmark, metadata: { source_key: "terminal-bench", version: "4.0.0" } };
+  const snapshot: PublisherSnapshot = {
+    schemaVersion: 1, sourceKey: "terminal-bench", benchmarkVersion: "4.0.0",
+    sourceUrl: "https://hub.harborframework.com/", fetchedAt: new Date().toISOString(),
+    observedAt: null, records: [],
+  };
+  expect(epochBenchmarkFacts(terminal, { ...snapshot, refreshStatus: "failed" })).toContainEqual({
+    label: "Source status", value: "Refresh failed; showing the last checked snapshot.",
+  });
+  expect(epochBenchmarkFacts(terminal, snapshot)).toEqual([{ label: "Version", value: "4.0.0" }]);
 });

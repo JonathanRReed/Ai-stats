@@ -1,9 +1,14 @@
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment -- untyped browser code moved verbatim from the Dashboard.astro inline script
 // @ts-nocheck
-// Client-rendered model browser card and table row markup (moved unchanged from Dashboard.astro).
+// Client-rendered model browser cards and shared table markup.
 // The server-rendered first page lives in ModelCard.astro and ModelBrowserSection.astro.
 import {hasFiniteMetricValue,parseFiniteMetricValue} from "../../../lib/metric-values";
-import {escapeHtml,toDisplayName,formatIndex,formatScore,formatPrice,formatCompactNumber,formatTps,formatTtft,formatContextLength,getScoreClass} from "./format";
+import {escapeHtml,toDisplayName,formatIndex,formatScore,formatPrice,formatCompactNumber,formatTps,formatTtft,getScoreClass} from "./format";
+
+import {formatContextLength,getModelContextLength} from "../../../lib/dashboard-format";
+import type {modelBrowserTableColumns} from "../../../lib/model-browser";
+
+type TableColumns = ReturnType<typeof modelBrowserTableColumns>;
 
 export const createCardMarkup = (model) => {
   const name = escapeHtml(toDisplayName(model.name));
@@ -35,10 +40,8 @@ export const createCardMarkup = (model) => {
     pricesAreClose(model.price_1m_input_tokens, model.openrouter_prompt_price_1m) &&
     pricesAreClose(model.price_1m_output_tokens, model.openrouter_completion_price_1m);
   const showOpenRouterPricing = hasOpenRouterPrice && !openRouterPriceMatchesAa;
-  const effectiveContextLength =
-    model.openrouter_context_length ||
-    model.litellm_max_input_tokens ||
-    model.context_window;
+  const contextLength = formatContextLength(getModelContextLength(model));
+  const maxOutput = formatContextLength(model.max_output_tokens);
   const publicSourceCount = [
     hasOpenRouterData,
     Number(model.openrouter_usage_tokens) > 0,
@@ -84,7 +87,7 @@ export const createCardMarkup = (model) => {
           }
           <div class="col-span-2 flex items-center justify-between gap-3"><dt class="text-subtle">HF signal</dt><dd class="min-w-0 truncate font-bold">${model.hf_model_id ? `${formatCompactNumber(model.hf_downloads)} downloads, ${formatCompactNumber(model.hf_likes)} likes` : "-"}</dd></div>
           <div class="col-span-2 flex items-center justify-between gap-3"><dt class="text-subtle">OR routes</dt><dd class="min-w-0 truncate font-bold">${Number(model.openrouter_endpoint_provider_count) > 0 ? `${Number(model.openrouter_endpoint_provider_count)} providers` : "-"}</dd></div>
-          <div class="col-span-2 flex items-center justify-between gap-3"><dt class="text-subtle">Context</dt><dd class="min-w-0 truncate font-bold">${formatContextLength(effectiveContextLength)}</dd></div>
+          ${contextLength !== "-" ? `<div class="col-span-2 flex items-center justify-between gap-3"><dt class="text-subtle">Context</dt><dd class="min-w-0 truncate font-bold">${contextLength}</dd></div>` : ""}
           <div class="col-span-2 flex items-center justify-between gap-3"><dt class="text-subtle">Capabilities</dt><dd class="min-w-0 truncate font-bold">${escapeHtml(openRouterCaps)}</dd></div>
         </dl>
       </section>
@@ -151,14 +154,14 @@ export const createCardMarkup = (model) => {
             <div class="flex items-center justify-between"><dt>First answer token</dt><dd class="font-semibold">${formatTtft(model.median_time_to_first_answer_token)}</dd></div>
           </dl>
         </section>
-        <section class="card-metric-panel px-3 py-2">
+        ${contextLength !== "-" || maxOutput !== "-" ? `<section class="card-metric-panel px-3 py-2">
           <div class="text-[length:var(--text-xs)] text-muted">Specs</div>
           <dl class="mt-1.5 space-y-0.5 text-text text-[length:var(--text-xs)]">
-            <div class="flex items-center justify-between"><dt>Context</dt><dd class="font-semibold">${formatContextLength(effectiveContextLength)}</dd></div>
-            <div class="flex items-center justify-between"><dt>Max output</dt><dd class="font-semibold">${formatContextLength(model.max_output_tokens)}</dd></div>
+            ${contextLength !== "-" ? `<div class="flex items-center justify-between"><dt>Context</dt><dd class="font-semibold">${contextLength}</dd></div>` : ""}
+            ${maxOutput !== "-" ? `<div class="flex items-center justify-between"><dt>Max output</dt><dd class="font-semibold">${maxOutput}</dd></div>` : ""}
             <div class="flex items-center justify-between"><dt>Source</dt><dd class="font-semibold">${dataSourceBadge}</dd></div>
           </dl>
-        </section>
+        </section>` : ""}
       </div>
 ${allBenchmarks.length ? `
       <section class="card-metric-panel mt-2 px-3 py-2">
@@ -179,7 +182,19 @@ ${allBenchmarks.length ? `
   `;
 };
 
-export const createTableRowMarkup = (model) => `
+export const createTableHeaderMarkup = (columns: TableColumns) => {
+  const numericHeaders = [
+    "AA Index", columns.context && "Context", "Input", "Output",
+    columns.mmlu && "MMLU Pro", columns.gpqa && "GPQA", "TPS",
+  ].filter(Boolean);
+  return `
+    <th scope="col" class="px-4 py-3 font-semibold">Model</th>
+    <th scope="col" class="px-4 py-3 font-semibold">Provider</th>
+    ${numericHeaders.map(label => `<th scope="col" class="px-4 py-3 font-semibold text-right">${label}</th>`).join("")}
+  `;
+};
+
+export const createTableRowMarkup = (model, columns: TableColumns) => `
   <tr
     class="cursor-pointer transition-colors hover:bg-highlight-low/50"
     data-table-row
@@ -202,11 +217,11 @@ export const createTableRowMarkup = (model) => `
     <td class="px-4 py-3 font-medium text-text">${escapeHtml(toDisplayName(model.name))}</td>
     <td class="px-4 py-3 text-subtle">${escapeHtml(toDisplayName(model.company_name, "-"))}</td>
     <td class="px-4 py-3 text-right font-mono text-text">${formatIndex(model.aa_intelligence_index)}</td>
-    <td class="px-4 py-3 text-right font-mono text-text">${formatContextLength(model.openrouter_context_length)}</td>
+    ${columns.context ? `<td class="px-4 py-3 text-right font-mono text-text">${formatContextLength(getModelContextLength(model))}</td>` : ""}
     <td class="px-4 py-3 text-right font-mono text-text">${formatPrice(model.price_1m_input_tokens, 3)}</td>
     <td class="px-4 py-3 text-right font-mono text-text">${formatPrice(model.price_1m_output_tokens, 3)}</td>
-    <td class="px-4 py-3 text-right font-semibold ${getScoreClass(model.mmlu_pro)}">${formatScore(model.mmlu_pro)}</td>
-    <td class="px-4 py-3 text-right font-semibold ${getScoreClass(model.gpqa)}">${formatScore(model.gpqa)}</td>
+    ${columns.mmlu ? `<td class="px-4 py-3 text-right font-semibold ${getScoreClass(model.mmlu_pro)}">${formatScore(model.mmlu_pro)}</td>` : ""}
+    ${columns.gpqa ? `<td class="px-4 py-3 text-right font-semibold ${getScoreClass(model.gpqa)}">${formatScore(model.gpqa)}</td>` : ""}
     <td class="px-4 py-3 text-right text-text">${formatTps(model.median_output_tokens_per_second)}</td>
   </tr>
 `;

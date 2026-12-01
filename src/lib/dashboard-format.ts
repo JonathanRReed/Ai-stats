@@ -1,5 +1,17 @@
 /** Server-side display helpers for the homepage model browser and catalog panel (moved from Dashboard.astro). */
 
+import {parseFiniteMetricValue} from "./metric-values";
+
+export function getModelContextLength(model: {
+  openrouter_context_length?: unknown;
+  litellm_max_input_tokens?: unknown;
+  context_window?: unknown;
+}): number | undefined {
+  return [model.openrouter_context_length, model.litellm_max_input_tokens, model.context_window]
+    .map(parseFiniteMetricValue)
+    .find((value): value is number => value !== null && value > 0);
+}
+
 export const formatContextLength = (value: number | null | undefined): string => {
   const num = Number(value);
   if (!Number.isFinite(num) || num <= 0) return "-";

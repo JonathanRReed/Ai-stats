@@ -9,6 +9,8 @@ import {
 
 import {hasFiniteMetricValue,parseFiniteMetricValue} from "../lib/metric-values";
 
+import {formatContextLength,getModelContextLength} from "../lib/dashboard-format";
+
 interface Props {
   model: any;
 }
@@ -115,16 +117,6 @@ const aaIndexes = [
   ["Math", model.aa_math_index],
 ].filter(([, value]) => hasFiniteMetricValue(value));
 
-const formatContextLength = (value: number | null | undefined): string => {
-  const num = Number(value);
-  if (!Number.isFinite(num) || num <= 0) return "-";
-  if (num >= 1_000_000) {
-    return `${(num / 1_000_000).toFixed(num % 1_000_000 === 0 ? 0 : 1)}M`;
-  }
-  if (num >= 1_000) return `${Math.round(num / 1_000)}K`;
-  return String(num);
-};
-
 const openRouterParameters = Array.isArray(model.openrouter_supported_parameters)
   ? model.openrouter_supported_parameters
   : [];
@@ -169,10 +161,8 @@ const openRouterPriceMatchesAa =
   pricesAreClose(model.price_1m_input_tokens, model.openrouter_prompt_price_1m) &&
   pricesAreClose(model.price_1m_output_tokens, model.openrouter_completion_price_1m);
 const showOpenRouterPricing = hasOpenRouterPrice && !openRouterPriceMatchesAa;
-const effectiveContextLength =
-  model.openrouter_context_length ||
-  model.litellm_max_input_tokens ||
-  model.context_window;
+const contextLength = formatContextLength(getModelContextLength(model));
+const maxOutput = formatContextLength(model.max_output_tokens);
 const publicSourceCount = [
   hasOpenRouterData,
   Number(model.openrouter_usage_tokens) > 0,
@@ -305,31 +295,33 @@ const formatCompactNumber = (value: number | null | undefined): string => {
       </dl>
     </section>
 
-    <section class="mcp">
-      <div class="mcap">
-        Specs
-      </div>
-      <dl class="mdl">
-        <div class="mj">
-          <dt>Context</dt>
-          <dd class="fb">
-            {formatContextLength(effectiveContextLength)}
-          </dd>
+    {(contextLength !== "-" || maxOutput !== "-") && (
+      <section class="mcp">
+        <div class="mcap">
+          Specs
         </div>
-        <div class="mj">
-          <dt>Max output</dt>
-          <dd class="fb">
-            {formatContextLength(model.max_output_tokens)}
-          </dd>
-        </div>
-        <div class="mj">
-          <dt>Source</dt>
-          <dd class="fb">
-            {dataSourceBadge}
-          </dd>
-        </div>
-      </dl>
-    </section>
+        <dl class="mdl">
+          {contextLength !== "-" && (
+            <div class="mj">
+              <dt>Context</dt>
+              <dd class="fb">{contextLength}</dd>
+            </div>
+          )}
+          {maxOutput !== "-" && (
+            <div class="mj">
+              <dt>Max output</dt>
+              <dd class="fb">{maxOutput}</dd>
+            </div>
+          )}
+          <div class="mj">
+            <dt>Source</dt>
+            <dd class="fb">
+              {dataSourceBadge}
+            </dd>
+          </div>
+        </dl>
+      </section>
+    )}
   </div>
 
   {
@@ -385,12 +377,12 @@ const formatCompactNumber = (value: number | null | undefined): string => {
               }
             </dd>
           </div>
-          <div class="mj3">
-            <dt class="tsub">Context</dt>
-            <dd class="mtr">
-              {formatContextLength(effectiveContextLength)}
-            </dd>
-          </div>
+          {contextLength !== "-" && (
+            <div class="mj3">
+              <dt class="tsub">Context</dt>
+              <dd class="mtr">{contextLength}</dd>
+            </div>
+          )}
           <div class="mj3">
             <dt class="tsub">Capabilities</dt>
             <dd class="mtr">
