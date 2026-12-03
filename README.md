@@ -14,7 +14,7 @@ Popularity, route availability, benchmark results, and political profiles measur
 | --- | --- |
 | [Artificial Analysis](https://artificialanalysis.ai) | Pricing, its benchmark scores, speed, and latency |
 | [Epoch AI Benchmarking Hub](https://epoch.ai/benchmarks) | Published benchmark runs |
-| LiveBench, WeirdML, PostTrainBench, Terminal-Bench, OSWorld, ProofBench, Blueprint-Bench, APEX-Agents, GDP.pdf | Benchmark results collected from the publishers |
+| LiveBench v1, LiveBench 2.0, WeirdML, PostTrainBench, Terminal-Bench, OSWorld, ProofBench, Blueprint-Bench, APEX-Agents, GDP.pdf | Benchmark results collected from the publishers |
 | [PoliBench](https://github.com/JonathanRReed/Poli-bench) | Model-output measurements and directional political profiles, not quality scores |
 | [OpenRouter](https://openrouter.ai/) | Models, providers, routes, modalities, context limits, usage rankings, and route prices |
 | [Hugging Face Hub](https://huggingface.co/docs/hub/api) | Repository popularity and model tags |

@@ -2,10 +2,9 @@ import {mkdir,readFile,writeFile,rename} from 'node:fs/promises';
 import path from 'node:path';
 import {validatePublisherSnapshot} from '../src/lib/publisher-evidence.ts';
 import {pathToFileURL} from 'node:url';
-import {normalizeLiveBench,normalizeWeirdML,normalizePostTrainBench,normalizeOSWorld,normalizeProofBench,normalizeBlueprintBench,normalizeApexAgents,normalizeGdpPdf,normalizeTerminalBench,TERMINAL_BENCH_URL,publisherContentHash} from './direct-benchmarks.mjs';
+import {normalizeLiveBench,normalizeLiveBenchV2,latestLiveBenchV2Release,LIVEBENCH_SITE,LIVEBENCH_V1_FINAL_RELEASE,liveBenchV1TableUrl,liveBenchV1CategoriesUrl,liveBenchV2TableUrl,liveBenchV2CategoriesUrl,normalizeWeirdML,normalizePostTrainBench,normalizeOSWorld,normalizeProofBench,normalizeBlueprintBench,normalizeApexAgents,normalizeGdpPdf,normalizeTerminalBench,TERMINAL_BENCH_URL,publisherContentHash} from './direct-benchmarks.mjs';
 
-const LIVEBENCH_AVERAGING_SHA='8048d175739ea66e8069711ff6e572c684cfc75b';
-const SOURCE_KEYS=['livebench','weirdml','posttrainbench','osworld','proofbench','blueprint-bench','apex-agents','gdp-pdf','terminal-bench'];
+const SOURCE_KEYS=['livebench','livebench-v2','weirdml','posttrainbench','osworld','proofbench','blueprint-bench','apex-agents','gdp-pdf','terminal-bench'];
 /** Public, unauthenticated reads only; each failed source retains its prior artifact. */
 export async function collectDirectBenchmarks({fetchImpl=(input,init)=>globalThis.fetch(input,init),now=()=>new Date().toISOString(),sources=SOURCE_KEYS}={}){
  if(!Array.isArray(sources)||!sources.length||sources.some(source=>!SOURCE_KEYS.includes(source)))throw new Error('Unknown direct benchmark source');
@@ -25,17 +24,20 @@ export async function collectDirectBenchmarks({fetchImpl=(input,init)=>globalThi
    contents:file=>'https://api.github.com/repos/'+repo+'/contents/'+file+'?ref='+sha};
  };
  const collectors={
+  // v1 is frozen upstream. Its files moved from the publisher's GitHub repository to its site.
   livebench:async()=>{
-   const repo=await github('LiveBench/new-livebench');
-   const [files,method]=await Promise.all([read(repo.contents('public')),read(repo.contents('src/Table/Averaging.js'))]);
-   if(method?.sha!==LIVEBENCH_AVERAGING_SHA)throw new Error('LiveBench scoring implementation changed; review before updating');
-   if(!Array.isArray(files))throw new Error('Invalid LiveBench release listing');
-   const names=new Set(files.map(file=>file.name));
-   const releases=[...names].filter(name=>/^table_\d{4}_\d{2}_\d{2}\.csv$/.test(name)&&names.has(name.replace('table_','categories_').replace('.csv','.json'))).sort();
-   const latest=releases.at(-1);if(!latest)throw new Error('No complete LiveBench release');
-   const version=latest.slice(6,-4).replaceAll('_','-');
-   const [csv,categories]=await Promise.all([read(repo.raw('public/'+latest),false),read(repo.raw('public/'+latest.replace('table_','categories_').replace('.csv','.json')))]);
-   return normalizeLiveBench({version,categories,csv,commit:repo.sha,fetchedAt});
+   const version=LIVEBENCH_V1_FINAL_RELEASE;
+   const [csv,categories]=await Promise.all([read(liveBenchV1TableUrl(version),false),read(liveBenchV1CategoriesUrl(version))]);
+   return normalizeLiveBench({version,categories,csv,fetchedAt});
+  },
+  // The site has no release index, so the newest 2.0 release is read from the list in its own script.
+  'livebench-v2':async()=>{
+   const page=await read(LIVEBENCH_SITE,false);
+   const script=page.match(/<script[^>]+src="\.?\/?(static\/js\/main\.[a-f0-9]+\.js)"/)?.[1];
+   if(!script)throw new Error('LiveBench site script not found');
+   const release=latestLiveBenchV2Release(await read(LIVEBENCH_SITE+script,false));
+   const [csv,categories]=await Promise.all([read(liveBenchV2TableUrl(release),false),read(liveBenchV2CategoriesUrl(release))]);
+   return normalizeLiveBenchV2({release,categories,csv,fetchedAt});
   },
   'terminal-bench':async()=>{
    const html=await read(TERMINAL_BENCH_URL,false),flights=[];

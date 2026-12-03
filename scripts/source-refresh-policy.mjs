@@ -2,6 +2,7 @@ const POLICIES = Object.freeze({
   'artificial-analysis': { intervalHours: 4, staleAfterHours: 8 },
   'epoch-ai': { intervalHours: 6, staleAfterHours: 12 },
   livebench: { intervalHours: 6, staleAfterHours: 12 },
+  'livebench-v2': { intervalHours: 6, staleAfterHours: 12 },
   weirdml: { intervalHours: 6, staleAfterHours: 12 },
   'gdp-pdf': { intervalHours: 6, staleAfterHours: 12 },
   proofbench: { intervalHours: 6, staleAfterHours: 12 },

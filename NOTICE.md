@@ -18,6 +18,13 @@ ArtificialAnalysis, Epoch AI, Nebula, and other third-party names remain the
 property of their respective owners. This repository is an independent project
 and is not endorsed by those parties.
 
+LiveBench notice: the LiveBench v1 and LiveBench 2.0 results under
+`public/data/publisher-benchmarks/` are published by LiveBench at
+https://livebench.ai/ and licensed by it under CC BY 4.0. They are shown with
+credit and a link to the publisher. Overall scores for LiveBench 2.0 are
+computed here from the published suite scores with the publisher's stated
+weights.
+
 PoliBench snapshot notice: `public/data/polibench-snapshot.json` is derived
 from `src/data/liveBenchmark.generated.json` in the PoliBench repository at
 commit `f49763cdbca9387d823ba19578992434b5ac04b0`. It records live operational
