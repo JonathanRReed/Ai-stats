@@ -31,10 +31,24 @@ export function parseBenchmarkCsv(body){
  return values.map(values=>{if(values.length!==header.length)throw new Error('CSV column count changed');return Object.fromEntries(header.map((key,i)=>[key,values[i]]));});
 }
 
+export const LIVEBENCH_SITE='https://livebench.ai/';
+/** The site's release picker addresses each release, v1 or 2.0, by its date. */
+export const liveBenchReleaseUrl=version=>LIVEBENCH_SITE+'#/release/'+version;
+/**
+ * LiveBench v1, the one-shot question benchmark. The publisher froze it at this
+ * release when LiveBench 2.0 launched: no fixes and no new models.
+ */
+export const LIVEBENCH_V1_FINAL_RELEASE='2026-06-25';
+export const liveBenchV1TableUrl=version=>LIVEBENCH_SITE+'v1/table_'+version.replaceAll('-','_')+'.csv';
+export const liveBenchV1CategoriesUrl=version=>LIVEBENCH_SITE+'v1/categories_'+version.replaceAll('-','_')+'.json';
+const liveBenchRelease=version=>{
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(version??'')||new Date(version+'T00:00:00Z').toISOString().slice(0,10)!==version)throw new Error('Invalid LiveBench release');
+ return version;
+};
+
 /** Published Global Average is the mean of category means, NOT question-weighted. */
-export function normalizeLiveBench({version,categories,csv,commit:revision,fetchedAt}){
- if(!/^\d{4}-\d{2}-\d{2}$/.test(version)||new Date(version+'T00:00:00Z').toISOString().slice(0,10)!==version)throw new Error('Invalid LiveBench release');
- commit(revision);const fetched=timestamp(fetchedAt);
+export function normalizeLiveBench({version,categories,csv,fetchedAt}){
+ liveBenchRelease(version);const fetched=timestamp(fetchedAt);
  const groups=Object.entries(categories??{});
  if(!groups.length||groups.some(([,columns])=>!Array.isArray(columns)||!columns.length||columns.some(column=>!text(column))))throw new Error('Invalid LiveBench category schema');
  const rows=parseBenchmarkCsv(csv),records=[];
@@ -47,16 +61,90 @@ export function normalizeLiveBench({version,categories,csv,commit:revision,fetch
   });
   if(means.some(value=>value===null))continue;
   const scores=Object.fromEntries(means),values=Object.values(scores);
-  // These two source-published overrides are present in upstream Averaging.js.
+  // The publisher's v1 averaging code set these two totals by hand.
   const publishedOverride=modelId==='grok-3-thinking'?72:modelId==='grok-3'?58:null;
   const score=publishedOverride??Number((values.reduce((a,b)=>a+b,0)/values.length).toFixed(2));
   records.push({systemId:'livebench:'+version+':'+modelId,modelId,label:modelId,benchmarkSlug:'livebench',benchmarkVersion:version,
    metric:'Global Average',unit:'points',score,higherIsBetter:true,conditions:{aggregation:'equal category means'},
-   categoryScores:scores,evaluatedAt:null,sourceUrl:'https://livebench.ai/',sourceCommit:revision});
+   categoryScores:scores,evaluatedAt:null,sourceUrl:liveBenchReleaseUrl(version)});
  }
  return {schemaVersion:1,sourceKey:'livebench',fetchedAt:fetched,observedAt:null,benchmarkVersion:version,
-  sourceUrl:'https://github.com/LiveBench/new-livebench/blob/'+revision+'/public/table_'+version.replaceAll('-','_')+'.csv',
-  records:nonempty(records)};
+  sourceUrl:liveBenchV1TableUrl(version),records:nonempty(records)};
+}
+
+const LIVEBENCH_V2_WEIGHTS='_overall_weights';
+/**
+ * The site lists its 2.0 releases as compact dates in its script, oldest first.
+ * That list is the only one of its kind there. A second list of dates would make
+ * the choice a guess, so it stops the refresh for review.
+ */
+export function latestLiveBenchV2Release(script){
+ const lists=new Map();
+ for(const list of String(script??'').matchAll(/\[((?:"20\d{6}",?)+)\]/g)){
+  const ids=list[1].match(/20\d{6}/g).filter(id=>{
+   const date=id.slice(0,4)+'-'+id.slice(4,6)+'-'+id.slice(6);
+   const time=Date.parse(date+'T00:00:00Z');
+   return Number.isFinite(time)&&new Date(time).toISOString().slice(0,10)===date;
+  });
+  if(ids.length)lists.set([...new Set(ids)].sort().join(','),ids);
+ }
+ if(!lists.size)throw new Error('No LiveBench 2.0 release listed');
+ if(lists.size>1)throw new Error('LiveBench 2.0 release list is ambiguous; review before updating');
+ return [...lists.values()][0].sort().at(-1);
+}
+export const liveBenchV2TableUrl=release=>LIVEBENCH_SITE+'data/'+release+'/table.csv';
+export const liveBenchV2CategoriesUrl=release=>LIVEBENCH_SITE+'data/'+release+'/categories.json';
+
+/**
+ * LiveBench 2.0 measures models as agents and shares no score scale with v1.
+ * Overall follows the publisher's stated rule: sum of weight x suite score over
+ * sum of weights, where a release names its weights and any other suite counts once.
+ * A model missing a suite (blank while it runs, or n/a) is left out here until
+ * every suite has a score, so a partial Overall is never ranked beside a full one.
+ */
+export function normalizeLiveBenchV2({release,categories,csv,fetchedAt}){
+ if(!/^20\d{6}$/.test(release??''))throw new Error('Invalid LiveBench 2.0 release');
+ const version=liveBenchRelease(release.slice(0,4)+'-'+release.slice(4,6)+'-'+release.slice(6));
+ const fetched=timestamp(fetchedAt);
+ const {[LIVEBENCH_V2_WEIGHTS]:declared,...suiteColumns}=categories??{};
+ const suites=Object.entries(suiteColumns);
+ if(!suites.length||suites.some(([,columns])=>!Array.isArray(columns)||!columns.length||columns.some(column=>!text(column))))throw new Error('Invalid LiveBench 2.0 suite schema');
+ if(declared!==undefined&&(declared===null||typeof declared!=='object'||Array.isArray(declared)))throw new Error('Invalid LiveBench 2.0 weights');
+ const weights=Object.entries(declared??{});
+ // The site ignores a weight it cannot read. Here that stops the refresh, so a changed rule is reviewed.
+ if(weights.some(([suite,weight])=>!Object.hasOwn(suiteColumns,suite)||!finite(weight)||weight<=0))throw new Error('LiveBench 2.0 weights changed; review before updating');
+ const weightOf=suite=>declared?.[suite]??1;
+ const weighted=weights.filter(([,weight])=>weight!==1);
+ const aggregation=weighted.length?'weighted suite mean':'equal suite mean';
+ const rows=parseBenchmarkCsv(csv),records=[];
+ const known=new Set(['model',...suites.flatMap(([,columns])=>columns)]);
+ if(!rows.length||Object.keys(rows[0]).some(column=>!known.has(column))||[...known].some(column=>!Object.hasOwn(rows[0],column)))throw new Error('LiveBench 2.0 columns changed; review before updating');
+ for(const row of rows){
+  const modelId=text(row.model);if(!modelId)continue;
+  let complete=true;const scores={};
+  for(const [suite,columns] of suites){
+   const values=[];
+   for(const column of columns){
+    const cell=row[column].trim();
+    if(cell===''||cell.toLowerCase().startsWith('n/a'))continue;
+    const value=Number(cell);
+    if(!finite(value)||value<0||value>100)throw new Error('Invalid LiveBench 2.0 score');
+    values.push(value);
+   }
+   // Like the site, a suite counts once any of its columns has a score.
+   if(!values.length){complete=false;break;}
+   scores[suite]=values.reduce((a,b)=>a+b,0)/values.length;
+  }
+  if(!complete)continue;
+  const total=suites.reduce((sum,[suite])=>sum+weightOf(suite),0);
+  const score=Number((suites.reduce((sum,[suite])=>sum+scores[suite]*weightOf(suite),0)/total).toFixed(2));
+  records.push({systemId:'livebench-v2:'+version+':'+modelId,modelId,label:modelId,benchmarkSlug:'livebench-v2',benchmarkVersion:version,
+   metric:'Overall',unit:'points',score,higherIsBetter:true,
+   conditions:{aggregation,...(weighted.length?{weights:weighted.map(([suite,weight])=>suite+' x'+weight).join(', ')}:{}),suites:suites.length},
+   categoryScores:scores,evaluatedAt:null,sourceUrl:liveBenchReleaseUrl(version)});
+ }
+ return {schemaVersion:1,sourceKey:'livebench-v2',fetchedAt:fetched,observedAt:null,benchmarkVersion:version,
+  sourceUrl:liveBenchV2TableUrl(release),records:nonempty(records)};
 }
 
 /** Preserve provider/harness-specific systems and published composite scores. */
