@@ -4,6 +4,7 @@ import {parseCatalogCache,catalogReadReceipt} from './catalog-cache';
 import { readAaCohort } from './aa-membership';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { AA_MODEL_SELECT_COLUMNS } from './aa-model-columns';
+import { fetchAllPages } from './supabase-pages';
 import {
   dedupeAaModelsBySlug,
   hydrateEpochModelsFromRuns,
@@ -28,29 +29,6 @@ export const supabase: SupabaseClient | null =
     : null;
 
 export { AA_MODEL_SELECT_COLUMNS };
-
-const SUPABASE_PAGE_SIZE = 1000;
-
-type SupabasePageResult<T> = {
-  data: T[] | null;
-  error: { message?: string } | null;
-};
-
-const fetchAllPages = async <T>(
-  makeQuery: (from: number, to: number) => PromiseLike<SupabasePageResult<T>>,
-): Promise<T[]> => {
-  const rows: T[] = [];
-  for (let from = 0; ; from += SUPABASE_PAGE_SIZE) {
-    const to = from + SUPABASE_PAGE_SIZE - 1;
-    const { data, error } = await makeQuery(from, to);
-    if (error) throw error;
-
-    const page = data ?? [];
-    rows.push(...page);
-    if (page.length < SUPABASE_PAGE_SIZE) break;
-  }
-  return rows;
-};
 
 // Epoch.ai types
 export type EpochModel = {
