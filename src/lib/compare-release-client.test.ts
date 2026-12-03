@@ -1,5 +1,5 @@
 import {expect,test} from 'bun:test';
-import {fetchNewCompareRelease,isCompatibleLiveRelease,shouldApplyRelease} from './compare-release-client';
+import {fetchNewCompareRelease,isCompatibleLiveRelease,shouldApplyRelease,shownSources} from './compare-release-client';
 import {readCompareRelease} from './compare-release';
 import {BROWSE_RANK_POLICY} from './compare-browse-rank';
 import {releaseDatasetRevision} from '../../scripts/app-release.mjs';
@@ -68,6 +68,18 @@ test('a compatible newer release with valid ranks still refreshes live',async()=
 test('a release generated before the rendered page is not applied',async()=>{
  const older=fixture();older.generatedAt='2026-10-01T00:00:00.000Z';older.datasetRevision=releaseDatasetRevision(older,[]);
  expect(await fetchNewCompareRelease('old',serve(older),undefined,false,'2026-10-02T12:00:00.000Z')).toBeNull();
+});
+test('a release made before a source was added cannot take that source off the page',async()=>{
+ // Reproduces the deploy window: the page ships with LiveBench 2.0, while the live release was built
+ // by the previous refresh, has a newer generatedAt from another feed, and has never heard of it.
+ const source=(sourceKey:string,available=true)=>({...fixture().sources[0],sourceKey,available});
+ const page=fixture();page.sources=[...page.sources,source('livebench-v2'),source('openrouter',false)];
+ const shown=shownSources(readCompareRelease(page));expect(shown).toEqual(['artificial-analysis','livebench-v2']);
+ const before=fixture();before.generatedAt='2026-10-05T00:00:00.000Z';before.datasetRevision=releaseDatasetRevision(before,[]);
+ expect(await fetchNewCompareRelease('old',serve(before),undefined,false,page.generatedAt,shown)).toBeNull();
+ // The next refresh lists the source, even on a day its fetch failed, and is applied.
+ const after=fixture();after.generatedAt='2026-10-05T06:00:00.000Z';after.sources=[...after.sources,{...source('livebench-v2'),status:'partial'}];after.datasetRevision=releaseDatasetRevision(after,[]);
+ expect((await fetchNewCompareRelease('old',serve(after),undefined,false,page.generatedAt,shown))?.manifest.datasetRevision).toBe(after.datasetRevision);
 });
 test('malformed rank metadata is rejected before it can reach the family browser',async()=>{
  const bad=fixture();bad.delivery.catalog.browseRanks={policy:BROWSE_RANK_POLICY,ranks:{'task-cost':['4.3','0.0']}};bad.datasetRevision=releaseDatasetRevision(bad,[]);

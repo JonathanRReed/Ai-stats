@@ -32,6 +32,8 @@ test('LiveBench 2.0 Overall is the weighted suite mean the publisher states',()=
  expect(result.records[0]).toMatchObject({systemId:'livebench-v2:2026-11-06:claude-fable-5.2',benchmarkSlug:'livebench-v2',benchmarkVersion:'2026-11-06',
   metric:'Overall',score:84.88,conditions:{aggregation:'weighted suite mean',weights:'Long Agentic x2, Coding x1.5, Design x1.5',suites:7}});
  expect(result).toMatchObject({sourceKey:'livebench-v2',benchmarkVersion:'2026-11-06',sourceUrl:'https://livebench.ai/data/20261106/table.csv'});
+ // A run links to its own release, so an older 2.0 run never opens the newest board.
+ expect(result.records[0].sourceUrl).toBe('https://livebench.ai/#/release/2026-11-06');
  // A zero is a score: a text-only model that cannot do the browser suite scores 0 there.
  expect(result.records[1].categoryScores.Browser).toBe(0);
 });
@@ -46,6 +48,13 @@ test('LiveBench 2.0 leaves out a model until every suite has a score',()=>{
  expect(v2({csv}).records.map((row:{modelId:string})=>row.modelId)).toEqual(['claude-fable-5.2','gemma-4-31b']);
  expect(()=>v2({csv:'model,long_agentic,reasoning,coding,browser,data_analysis,research,design\nonly,1,2,3,,5,6,7\n'})).toThrow('No complete publisher results');
 });
+test('a LiveBench 2.0 suite with two columns averages the ones that have a score, as the site does',()=>{
+ const categories={...V2_CATEGORIES,Coding:['coding','coding_b']};
+ const csv='model,long_agentic,reasoning,coding,coding_b,browser,data_analysis,research,design\none-blank,50,60,70,,80,80,90,95\nboth,50,60,70,90,80,80,90,95\nneither,50,60,,,80,80,90,95\n';
+ const rows=v2({categories,csv}).records;
+ expect(rows.map((row:{modelId:string})=>row.modelId)).toEqual(['one-blank','both']);
+ expect(rows.map((row:{categoryScores:{Coding:number}})=>row.categoryScores.Coding)).toEqual([70,80]);
+});
 test('LiveBench 2.0 stops on a changed rule or table instead of guessing',()=>{
  expect(()=>v2({categories:{...V2_CATEGORIES,_overall_weights:{Coding:0}}})).toThrow('weights changed');
  expect(()=>v2({categories:{...V2_CATEGORIES,_overall_weights:{'New Suite':2}}})).toThrow('weights changed');
@@ -58,10 +67,14 @@ test('the newest LiveBench 2.0 release is read from the list in the site script'
  const script='x={a:1},Yt=["20261014","20261025","20261106"],Jt=Yt;const v1=["2024-06-24","2026-06-25"];';
  expect(latestLiveBenchV2Release(script)).toBe('20261106');
  expect(latestLiveBenchV2Release('a=["20261106","20261014"],b=["20269999"]')).toBe('20261106');
+ expect(latestLiveBenchV2Release('a=["20261014","20261106"],b=[...a],c=["20261014","20261106"]')).toBe('20261106');
+ // A second list of real dates could be anything, so the refresh stops and keeps the last good file.
+ expect(()=>latestLiveBenchV2Release(script+'cutoffs=["20261201"];')).toThrow('ambiguous');
  expect(()=>latestLiveBenchV2Release('const v1=["2024-06-24"];n=[20261106]')).toThrow('No LiveBench 2.0 release listed');
 });
 test('LiveBench v1 keeps its record identity and points at the publisher site',()=>{
  const result=normalizeLiveBench({version:'2026-06-25',categories:{A:['x']},csv:'model,x\nm,50\n',fetchedAt:'2026-12-03T00:00:00Z'});
  expect(result.records[0].systemId).toBe('livebench:2026-06-25:m');
  expect(result.sourceUrl).toBe('https://livebench.ai/v1/table_2026_06_25.csv');
+ expect(result.records[0].sourceUrl).toBe('https://livebench.ai/#/release/2026-06-25');
 });

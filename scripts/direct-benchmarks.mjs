@@ -32,6 +32,8 @@ export function parseBenchmarkCsv(body){
 }
 
 export const LIVEBENCH_SITE='https://livebench.ai/';
+/** The site's release picker addresses each release, v1 or 2.0, by its date. */
+export const liveBenchReleaseUrl=version=>LIVEBENCH_SITE+'#/release/'+version;
 /**
  * LiveBench v1, the one-shot question benchmark. The publisher froze it at this
  * release when LiveBench 2.0 launched: no fixes and no new models.
@@ -64,24 +66,31 @@ export function normalizeLiveBench({version,categories,csv,fetchedAt}){
   const score=publishedOverride??Number((values.reduce((a,b)=>a+b,0)/values.length).toFixed(2));
   records.push({systemId:'livebench:'+version+':'+modelId,modelId,label:modelId,benchmarkSlug:'livebench',benchmarkVersion:version,
    metric:'Global Average',unit:'points',score,higherIsBetter:true,conditions:{aggregation:'equal category means'},
-   categoryScores:scores,evaluatedAt:null,sourceUrl:LIVEBENCH_SITE});
+   categoryScores:scores,evaluatedAt:null,sourceUrl:liveBenchReleaseUrl(version)});
  }
  return {schemaVersion:1,sourceKey:'livebench',fetchedAt:fetched,observedAt:null,benchmarkVersion:version,
   sourceUrl:liveBenchV1TableUrl(version),records:nonempty(records)};
 }
 
 const LIVEBENCH_V2_WEIGHTS='_overall_weights';
-/** The site lists its 2.0 releases as compact dates in its script, oldest first. */
+/**
+ * The site lists its 2.0 releases as compact dates in its script, oldest first.
+ * That list is the only one of its kind there. A second list of dates would make
+ * the choice a guess, so it stops the refresh for review.
+ */
 export function latestLiveBenchV2Release(script){
- const releases=new Set();
- for(const list of String(script??'').matchAll(/\[((?:"20\d{6}",?)+)\]/g))for(const id of list[1].match(/20\d{6}/g)){
-  const date=id.slice(0,4)+'-'+id.slice(4,6)+'-'+id.slice(6);
-  const time=Date.parse(date+'T00:00:00Z');
-  if(Number.isFinite(time)&&new Date(time).toISOString().slice(0,10)===date)releases.add(id);
+ const lists=new Map();
+ for(const list of String(script??'').matchAll(/\[((?:"20\d{6}",?)+)\]/g)){
+  const ids=list[1].match(/20\d{6}/g).filter(id=>{
+   const date=id.slice(0,4)+'-'+id.slice(4,6)+'-'+id.slice(6);
+   const time=Date.parse(date+'T00:00:00Z');
+   return Number.isFinite(time)&&new Date(time).toISOString().slice(0,10)===date;
+  });
+  if(ids.length)lists.set([...new Set(ids)].sort().join(','),ids);
  }
- const latest=[...releases].sort().at(-1);
- if(!latest)throw new Error('No LiveBench 2.0 release listed');
- return latest;
+ if(!lists.size)throw new Error('No LiveBench 2.0 release listed');
+ if(lists.size>1)throw new Error('LiveBench 2.0 release list is ambiguous; review before updating');
+ return [...lists.values()][0].sort().at(-1);
 }
 export const liveBenchV2TableUrl=release=>LIVEBENCH_SITE+'data/'+release+'/table.csv';
 export const liveBenchV2CategoriesUrl=release=>LIVEBENCH_SITE+'data/'+release+'/categories.json';
@@ -122,7 +131,8 @@ export function normalizeLiveBenchV2({release,categories,csv,fetchedAt}){
     if(!finite(value)||value<0||value>100)throw new Error('Invalid LiveBench 2.0 score');
     values.push(value);
    }
-   if(values.length!==columns.length){complete=false;break;}
+   // Like the site, a suite counts once any of its columns has a score.
+   if(!values.length){complete=false;break;}
    scores[suite]=values.reduce((a,b)=>a+b,0)/values.length;
   }
   if(!complete)continue;
@@ -131,7 +141,7 @@ export function normalizeLiveBenchV2({release,categories,csv,fetchedAt}){
   records.push({systemId:'livebench-v2:'+version+':'+modelId,modelId,label:modelId,benchmarkSlug:'livebench-v2',benchmarkVersion:version,
    metric:'Overall',unit:'points',score,higherIsBetter:true,
    conditions:{aggregation,...(weighted.length?{weights:weighted.map(([suite,weight])=>suite+' x'+weight).join(', ')}:{}),suites:suites.length},
-   categoryScores:scores,evaluatedAt:null,sourceUrl:LIVEBENCH_SITE});
+   categoryScores:scores,evaluatedAt:null,sourceUrl:liveBenchReleaseUrl(version)});
  }
  return {schemaVersion:1,sourceKey:'livebench-v2',fetchedAt:fetched,observedAt:null,benchmarkVersion:version,
   sourceUrl:liveBenchV2TableUrl(release),records:nonempty(records)};
