@@ -30,6 +30,9 @@ const PATH_FREE = "language/models/free";
  */
 const PROMPT_TYPE = "medium";
 
+/** Speed and latency come from `performance_v3`, which has no prompt_type dimension. */
+const PERFORMANCE_COHORT = "v3";
+
 /** Per-request durable quota guard leaves a reserve in the upstream fixed 24-hour window. */
 const MAX_PAGES = 6;
 
@@ -174,8 +177,10 @@ async function fetchLLMs(apiKey: string, request: ReturnType<typeof createAaRequ
 function mapModel(m: any, result: any, observedAt: string) {
   const evals = m.evaluations ?? {};
   const pricing = m.pricing ?? {};
-  // Speed and latency moved from the top level into a nested `performance` object.
-  const performance = m.performance ?? {};
+  // AA nulls the legacy `performance` object on 2026-12-10. `performance_v3` reports means for
+  // every model (null when a model has no measurements in AA's latest window) and ignores
+  // `prompt_type`. The median_* columns keep their names; performance_prompt "v3" marks the cohort.
+  const performance = m.performance_v3 ?? {};
 
   return {
     id: m.id,
@@ -194,15 +199,14 @@ function mapModel(m: any, result: any, observedAt: string) {
     price_1m_blended_3_to_1: pricing.price_1m_blended_3_to_1 ?? null,
     price_1m_input_tokens: pricing.price_1m_input_tokens ?? null,
     price_1m_output_tokens: pricing.price_1m_output_tokens ?? null,
-    median_output_tokens_per_second: performance.median_output_tokens_per_second ?? null,
-    median_time_to_first_token_seconds: performance.median_time_to_first_token_seconds ?? null,
-    // Renamed: median_time_to_first_answer_token -> performance.median_time_to_first_answer_token_seconds
-    median_time_to_first_answer_token: performance.median_time_to_first_answer_token_seconds ?? null,
+    median_output_tokens_per_second: performance.mean_output_tokens_per_second ?? null,
+    median_time_to_first_token_seconds: performance.mean_time_to_first_token_seconds ?? null,
+    median_time_to_first_answer_token: performance.mean_time_to_first_answer_token_seconds ?? null,
     last_seen: observedAt,
     source_metadata: {
       endpoint: result.path,
       intelligence_index_version: result.intelligenceIndexVersion,
-      performance_prompt: result.path === PATH_FREE ? "long" : PROMPT_TYPE,
+      performance_prompt: PERFORMANCE_COHORT,
       tier: result.tier,
       observed_at: observedAt,
       release_date: m.release_date ?? null,
@@ -287,7 +291,7 @@ Deno.serve(async (_req: Request) => {
             prompt_length: null,
             parallel_queries: null,
             source: "api_default",
-            note: "/language/models/free accepts no prompt_type; performance reflects the API default (long, 10k input tokens) and is NOT comparable to the historical medium-prompt series.",
+            note: "/language/models/free accepts no prompt_type; speed and latency come from performance_v3 means and are NOT comparable to the historical prompt-type series.",
             tier: result.tier,
             intelligence_index_version: result.intelligenceIndexVersion,
             pages_fetched: result.pageCount,

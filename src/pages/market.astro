@@ -70,8 +70,8 @@ const jsonLd = JSON.stringify({
       isBasedOn: ["https://openrouter.ai/rankings", "https://artificialanalysis.ai/"], dateModified: isoDay(usageScore.window?.asOf), variables: ["OpenRouter tokens", "AA Intelligence Index"] },
     { id: "routes", name: "OpenRouter list price against cheapest route", description: "List price and the cheapest recorded OpenRouter route price per 1M tokens for the same OpenRouter model.",
       isBasedOn: ["https://openrouter.ai/"], dateModified: isoDay(routeFetchDate), variables: ["List input price", "Cheapest route input price", "List output price", "Cheapest route output price"] },
-    { id: "latency", name: "Time to first token against output speed", description: "Artificial Analysis medians for time to first token and output speed.",
-      isBasedOn: ["https://artificialanalysis.ai/"], dateModified: isoDay(latencyObserved), variables: ["Median time to first token", "Median output speed"] },
+    { id: "latency", name: "Time to first token against output speed", description: "Artificial Analysis measurements of time to first token and output speed.",
+      isBasedOn: ["https://artificialanalysis.ai/"], dateModified: isoDay(latencyObserved), variables: ["Time to first token", "Output speed"] },
   ] }, SITE_ORIGIN, AUTHOR_REF),
 });
 ---
@@ -172,16 +172,16 @@ const jsonLd = JSON.stringify({
     <section class="market-section" id="latency" aria-labelledby="latency-heading">
       <header class="market-section-head">
         <h2 id="latency-heading">Time to first token and output speed</h2>
-        <p>Each point is one model record: horizontal position is the median time to its first token in seconds (log scale, lower is sooner), vertical position its median output speed in tokens per second (log scale, higher is faster). Both are Artificial Analysis medians from the same record. A model is plotted only when both medians are recorded.</p>
+        <p>Each point is one model record: horizontal position is its time to first token in seconds (log scale, lower is sooner), vertical position its output speed in tokens per second (log scale, higher is faster). Both are Artificial Analysis measurements from the same record. A model is plotted only when both are recorded.</p>
       </header>
       {latency.points.length ? (
-        <MarketScatter client:visible points={latencyPoints} xLabel="Median time to first token (seconds)" yLabel="Median output speed (tokens/s)" logX logY label="Median time to first token against median output speed" />
+        <MarketScatter client:visible points={latencyPoints} xLabel="Time to first token (seconds)" yLabel="Output speed (tokens/s)" logX logY label="Time to first token against output speed" />
       ) : (
-        <div class="market-empty" role="status"><p><strong>Nothing is plotted.</strong> No model record has both medians.</p></div>
+        <div class="market-empty" role="status"><p><strong>Nothing is plotted.</strong> No model record has both measurements.</p></div>
       )}
       <dl class="market-counts">
         <div><dt>Plotted</dt><dd>{latency.points.length}</dd></div>
-        <div><dt>Left out, a median missing</dt><dd>{latency.missing}</dd></div>
+        <div><dt>Left out, a measurement missing</dt><dd>{latency.missing}</dd></div>
         {ttftRange ? <div><dt>First-token range</dt><dd>{seconds(ttftRange[0])} to {seconds(ttftRange[1])}</dd></div> : null}
       </dl>
       <p class="market-sources">

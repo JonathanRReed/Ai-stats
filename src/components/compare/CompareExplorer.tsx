@@ -35,7 +35,7 @@ const SCATTER_CHARTS:CompareChart[]=['task-cost','cost-intelligence','speed-inte
 const VIEW_NOTES:Partial<Record<CompareChart,string>>={
   'task-cost':'Intelligence Index against the measured cost of one index task. A line joins the reasoning levels of one model.',
   'cost-intelligence':'Intelligence Index against blended token price, three input tokens to one output token.',
-  'speed-intelligence':'Intelligence Index against median output speed. Further right is faster.',
+  'speed-intelligence':'Intelligence Index against output speed. Further right is faster.',
   'total-cost':'Intelligence Index against the cost of running the complete evaluation.',
   price:'Input and output prices per million tokens, as each source lists them.',
   benchmark:'One benchmark at a time, on its publisher’s own scale.',
@@ -302,7 +302,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
     budgetBest?`Under ${budgetText(options.budget!)} (${series.xLabel}), the highest ${series.yLabel} shown is ${budgetBest.label} at ${formatChartNumber(budgetBest.y)}.`:
       costAxis&&options.budget!==null?`Nothing shown costs ${budgetText(options.budget)} or less. Drag the budget line right.`:null,
     costAxis&&options.valueLines&&view==='chart'?'Value lines join places with the same score per dollar. Further up and left is more score for the money.':null,
-    options.sizeBySpeed&&series.kind==='scatter'&&view==='chart'?'Point size shows median output speed. Records with no speed measurement keep the standard size.':null,
+    options.sizeBySpeed&&series.kind==='scatter'&&view==='chart'?'Point size shows output speed. Records with no speed measurement keep the standard size.':null,
     customY?`Vertical axis: ${customY.label}. These are your numbers, not an AI Stats score.`:null,
     options.workload&&state.chart==='cost-intelligence'?`Horizontal axis: 30 days at ${formatChartNumber(options.workload.inputTokensPerDay/1e6)}M input and ${formatChartNumber(options.workload.outputTokensPerDay/1e6)}M output tokens a day, at each record’s list price.`:null,
     staleCount&&series.kind==='scatter'&&view==='chart'?`${staleCount} faded ${staleCount===1?'point was':'points were'} last observed more than two weeks before the newest record shown.`:null,

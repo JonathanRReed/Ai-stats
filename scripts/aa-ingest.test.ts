@@ -33,8 +33,24 @@ test('AA model mapping retains unknown evaluation fields and response provenance
   expect(row.aa_intelligence_index).toBe(0.7);
   expect(row.evaluations.new_future_metric).toBe(12);
   expect(row.source_metadata.intelligence_index_version).toBe(4.2);
-  expect(row.source_metadata.performance_prompt).toBe('long');
+  expect(row.source_metadata.performance_prompt).toBe('v3');
   expect(row.last_seen).toBe('2026-09-05T12:00:00Z');
+});
+
+test('AA speed and latency come from performance_v3, not the retired performance object', () => {
+  const { context } = setup();
+  const result = "{path:'language/models/free',intelligenceIndexVersion:4.2,tier:'free'}";
+  const measured = runInNewContext(`mapModel({id:'one',
+    performance:{median_output_tokens_per_second:150,median_time_to_first_token_seconds:12,median_time_to_first_answer_token_seconds:12},
+    performance_v3:{mean_output_tokens_per_second:140,mean_time_to_first_token_seconds:13.97,mean_time_to_first_answer_token_seconds:13.97}},
+    ${result}, '2026-12-04T13:00:00Z')`, context);
+  expect(measured.median_output_tokens_per_second).toBe(140);
+  expect(measured.median_time_to_first_token_seconds).toBe(13.97);
+  expect(measured.median_time_to_first_answer_token).toBe(13.97);
+  const unmeasured = runInNewContext(`mapModel({id:'two',performance:{median_output_tokens_per_second:null},performance_v3:null}, ${result}, '2026-12-10T13:00:00Z')`, context);
+  expect(unmeasured.median_output_tokens_per_second).toBeNull();
+  expect(unmeasured.median_time_to_first_token_seconds).toBeNull();
+  expect(unmeasured.median_time_to_first_answer_token).toBeNull();
 });
 
 test('AA pagination rejects a failed continuation instead of importing page one', async () => {

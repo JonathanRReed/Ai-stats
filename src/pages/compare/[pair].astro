@@ -124,8 +124,8 @@ const strongestRows = topA && topB ? [
   { label: "Output price", unit: "per 1M tokens", a: money(topA.priceOutput), b: money(topB.priceOutput), diff: ratioDifference(topA.priceOutput, topB.priceOutput, names, "price"), source: "Artificial Analysis" },
   { label: "Blended price", unit: "per 1M tokens, 3:1 input to output", a: money(topA.priceBlended), b: money(topB.priceBlended), diff: ratioDifference(topA.priceBlended, topB.priceBlended, names, "price"), source: "Artificial Analysis" },
   { label: "Cost per AA Index task", unit: "USD", a: money(topA.aaTaskCost), b: money(topB.aaTaskCost), diff: ratioDifference(topA.aaTaskCost, topB.aaTaskCost, names, "cost"), source: "Artificial Analysis" },
-  { label: "Output speed", unit: "median", a: speed(topA.outputSpeed), b: speed(topB.outputSpeed), diff: ratioDifference(topA.outputSpeed, topB.outputSpeed, names, "speed"), source: "Artificial Analysis" },
-  { label: "Time to first token", unit: "median", a: seconds(ttftA), b: seconds(ttftB), diff: ratioDifference(ttftA, ttftB, names, "latency"), source: "Artificial Analysis" },
+  { label: "Output speed", unit: "as measured", a: speed(topA.outputSpeed), b: speed(topB.outputSpeed), diff: ratioDifference(topA.outputSpeed, topB.outputSpeed, names, "speed"), source: "Artificial Analysis" },
+  { label: "Time to first token", unit: "as measured", a: seconds(ttftA), b: seconds(ttftB), diff: ratioDifference(ttftA, ttftB, names, "latency"), source: "Artificial Analysis" },
   {
     label: "Context window", unit: "as listed",
     a: ctxA ? tokens(ctxA.value) : NA, b: ctxB ? tokens(ctxB.value) : NA,
@@ -408,7 +408,7 @@ const sideRows = (row: { level: string; a: ExplorerModel; b: ExplorerModel }) =>
           </li>
         ) : null}
       </ul>
-      <p class="h2h-foot">Cost per task is what Artificial Analysis spent per AA Intelligence Index task at list prices. Blended price weights input and output 3:1. Speed and latency are medians from Artificial Analysis; your own route will differ. <a href="/about">How the data is gathered</a>.</p>
+      <p class="h2h-foot">Cost per task is what Artificial Analysis spent per AA Intelligence Index task at list prices. Blended price weights input and output 3:1. Speed and latency are measured by Artificial Analysis; your own route will differ. <a href="/about">How the data is gathered</a>.</p>
     </section>
 
     <nav class="h2h-section h2h-links" aria-labelledby="h2h-links-heading">
