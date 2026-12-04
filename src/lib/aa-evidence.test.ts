@@ -17,4 +17,5 @@ test('current Free responses do not revive retired benchmark columns', () => {
 test('unknown historical provenance is not assigned the latest version', () => {
   expect(aaEvidenceNote(null)).toContain('version not recorded');
   expect(aaEvidenceNote({ intelligence_index_version: 4.2, performance_prompt: 'long' })).toContain('10,000 input tokens');
+  expect(aaEvidenceNote({ intelligence_index_version: 4.3, performance_prompt: 'v3' })).toContain('performance v3 means');
 });
