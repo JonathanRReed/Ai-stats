@@ -6,7 +6,7 @@
  *   reviewed OpenRouter binding the record already carries (catalog.openRouterId), then
  *   to the daily usage dataset through that OpenRouter model's own permaslug.
  * - Route prices compare two OpenRouter observations of the same OpenRouter model id.
- * - Latency versus speed uses two Artificial Analysis medians from the same record.
+ * - Latency versus speed uses two Artificial Analysis measurements from the same record.
  */
 import type {ModelPageRecord} from './model-pages';
 import type {UsageSnapshot} from './openrouter-usage';

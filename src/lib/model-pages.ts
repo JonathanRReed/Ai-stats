@@ -323,9 +323,9 @@ export const buildModelPageRecord = (
       metric('openrouter_endpoint_min_completion_price_1m', 'Cheapest OpenRouter route, completion', nonnegative(model.openrouter_endpoint_min_completion_price_1m), 'USD', 'OpenRouter'),
     ],
     speed: [
-      metric('median_output_tokens_per_second', 'Median output speed', positive(model.median_output_tokens_per_second), 'tokens per second', 'Artificial Analysis'),
-      metric('median_time_to_first_token_seconds', 'Median time to first token', positive(model.median_time_to_first_token_seconds), 'seconds', 'Artificial Analysis'),
-      metric('median_time_to_first_answer_token', 'Median time to first answer token', positive(model.median_time_to_first_answer_token), 'seconds', 'Artificial Analysis'),
+      metric('median_output_tokens_per_second', 'Output speed', positive(model.median_output_tokens_per_second), 'tokens per second', 'Artificial Analysis'),
+      metric('median_time_to_first_token_seconds', 'Time to first token', positive(model.median_time_to_first_token_seconds), 'seconds', 'Artificial Analysis'),
+      metric('median_time_to_first_answer_token', 'Time to first answer token', positive(model.median_time_to_first_answer_token), 'seconds', 'Artificial Analysis'),
     ],
     context: [
       metric('openrouter_context_length', 'Context length on OpenRouter', positive(model.openrouter_context_length), 'tokens', 'OpenRouter'),
@@ -528,7 +528,7 @@ export const modelRecordToText = (record: ModelPageRecord): string => {
     `- Page: ${record.url}`,
     `- JSON: ${SITE_ORIGIN}/api/model-pages/${record.slug}.json`,
     `- Price per 1M tokens (Artificial Analysis): input ${money(get(record.pricing, 'price_1m_input_tokens'))}, output ${money(get(record.pricing, 'price_1m_output_tokens'))}, blended 3:1 ${money(get(record.pricing, 'price_1m_blended_3_to_1'))}`,
-    `- Speed (Artificial Analysis medians): ${get(record.speed, 'median_output_tokens_per_second')?.toFixed(1) ?? 'n/a'} tokens/s, time to first token ${get(record.speed, 'median_time_to_first_token_seconds')?.toFixed(2) ?? 'n/a'} s`,
+    `- Speed (Artificial Analysis): ${get(record.speed, 'median_output_tokens_per_second')?.toFixed(1) ?? 'n/a'} tokens/s, time to first token ${get(record.speed, 'median_time_to_first_token_seconds')?.toFixed(2) ?? 'n/a'} s`,
     `- AA indexes: intelligence ${score(get(record.indexes, 'aa_intelligence_index'))}, coding ${score(get(record.indexes, 'aa_coding_index'))}, math ${score(get(record.indexes, 'aa_math_index'))}`,
     `- Benchmarks: ${record.benchmarks.map((m) => `${m.label} ${score(m.value)}`).join(', ')}`,
   ];
