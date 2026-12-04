@@ -1,12 +1,12 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import postgres from "npm:postgres@3.4.5";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { isServiceCaller } from "./auth.ts";
+import { isServiceCaller } from "../_shared/service-caller.ts";
 import { doneMarkerPath, isRunId, missingFromRun, parseKeepRuns, planRetention, schemaDumpPath } from "./retention.ts";
 
 // Exports every public and private table to the private ai-dex-backup bucket as gzipped NDJSON
 // (one to_jsonb row per line) and verifies each object against private.backup_manifest.
-// Only a caller presenting the exact service-role key is accepted (see auth.ts); verify_jwt stays on too.
+// Only a caller presenting the exact service-role key is accepted (see ../_shared/service-caller.ts); verify_jwt stays on too.
 // A verify pass with "prune": true that finds the run complete and fully verified then deletes all but
 // the newest "keep" runs (see retention.ts).
 declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void };

@@ -1,12 +1,14 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import postgres from "npm:postgres@3.4.5";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { isServiceCaller } from "../_shared/service-caller.ts";
 
 // Moves old aa_fetches payloads (data and raw) into the private aa-fetch-archive bucket.
 // Each row keeps the object path, the SHA-256 and the byte size of the archived payload, so
 // nothing is lost: the payload is uploaded, downloaded again and checked before the columns are cleared.
 // The newest successful language fetch and anything from the last day stay inline.
-// verify_jwt MUST remain enabled: the gateway verifies the signature before this handler.
+// Only a caller presenting the exact service-role key is accepted (see ../_shared/service-caller.ts);
+// verify_jwt stays on too (pinned in supabase/config.toml).
 const BUCKET = "aa-fetch-archive";
 const KEEP_INLINE = "24 hours";
 const MAX_ROWS_PER_CALL = 6;
@@ -15,17 +17,6 @@ const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { prepare: false, max: 1,
 const storage = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
   auth: { persistSession: false },
 }).storage;
-
-function isServiceCaller(authorization: string): boolean {
-  if (authorization === `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`) return true;
-  if (!authorization.startsWith("Bearer ")) return false;
-  try {
-    const encoded = authorization.slice(7).split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
-    return JSON.parse(atob(encoded)).role === "service_role";
-  } catch {
-    return false;
-  }
-}
 
 const hex = (buf: ArrayBuffer) => Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
 const sha256 = async (bytes: Uint8Array<ArrayBuffer>) => hex(await crypto.subtle.digest("SHA-256", bytes));
@@ -98,7 +89,7 @@ async function archiveBatch(limit: number) {
 
 Deno.serve(async (req) => {
   const authorization = req.headers.get("Authorization") ?? "";
-  if (!isServiceCaller(authorization)) return new Response("Unauthorized", { status: 401 });
+  if (!isServiceCaller(authorization, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"))) return new Response("Unauthorized", { status: 401 });
   try {
     const body = await req.json().catch(() => ({}));
     const limit = Math.min(Math.max(Number(body?.limit) || MAX_ROWS_PER_CALL, 1), MAX_ROWS_PER_CALL);

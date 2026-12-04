@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
-import { isServiceCaller, timingSafeEqual } from '../supabase/functions/ai-dex-backup/auth';
+import { isServiceCaller, timingSafeEqual } from '../supabase/functions/_shared/service-caller';
 import * as retention from '../supabase/functions/ai-dex-backup/retention';
 
 const KEY = 'service-role-key-from-env';
