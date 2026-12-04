@@ -24,7 +24,7 @@ vacuum full public.benchmark_observations;
 
 ## Artificial Analysis fetch payloads
 
-`archive-aa-fetches` moves `data` and `raw` from `aa_fetches` rows older than a day into the private `aa-fetch-archive` bucket. It uploads the payload, downloads it again and compares the SHA-256 before it clears the columns. The newest successful language fetch always stays inline because `scripts/build-intelligence-input.mjs` reads it. The cron job `archive-aa-fetch-payloads` runs it four times a day, six rows a run. For a backlog, call it repeatedly with `{"limit": 6}` until `remaining` is 0, then run `vacuum full public.aa_fetches;`.
+`archive-aa-fetches` moves `data` and `raw` from `aa_fetches` rows older than a day into the private `aa-fetch-archive` bucket. It uploads the payload, downloads it again and compares the SHA-256 before it clears the columns. The newest successful language fetch always stays inline because `scripts/build-intelligence-input.mjs` reads it. The cron job `archive-aa-fetch-payloads` runs it four times a day, six rows a run. It accepts only the exact service-role key, the same check as `ai-dex-backup` (see [Who can call it](#who-can-call-it)). For a backlog, call it repeatedly with `{"limit": 6}` until `remaining` is 0, then run `vacuum full public.aa_fetches;`.
 
 Each archived row keeps `payload_object_path`, `payload_sha256` and `payload_bytes`. The object is gzipped JSON:
 
@@ -47,9 +47,9 @@ Add `"chain": true` to let each call start the next one itself. Run ids must sta
 
 ### Who can call it
 
-The function accepts only `Authorization: Bearer <key>` where the key is exactly the `SUPABASE_SERVICE_ROLE_KEY` it runs with, compared in constant time (`supabase/functions/ai-dex-backup/auth.ts`). It never decodes token claims, so a forged token that says `role: service_role` is refused, and a missing key refuses everyone. `supabase/config.toml` pins `verify_jwt = true` for the function so the gateway's signature check stays on as a second layer.
+The function accepts only `Authorization: Bearer <key>` where the key is exactly the `SUPABASE_SERVICE_ROLE_KEY` it runs with, compared in constant time (`supabase/functions/_shared/service-caller.ts`, shared with `archive-aa-fetches` and `ingest-artificialanalysis`). It never decodes token claims, so a forged token that says `role: service_role` is refused, and a missing key refuses everyone. `supabase/config.toml` pins `verify_jwt = true` for all three functions so the gateway's signature check stays on as a second layer. Each function imports `../_shared/service-caller.ts`: `supabase functions deploy <name>` bundles it, and any other deploy path must upload that file with the function.
 
-The cron jobs below send the vault secret `ai-stats-ingest-service-role`. Before scheduling, confirm it is that exact key. This probe changes nothing; `400` with `unknown mode` means the key matches, `401` means the scheduled calls would be refused:
+The cron jobs below, `archive-aa-fetch-payloads` and the Artificial Analysis ingestion job all send the vault secret `ai-stats-ingest-service-role`. Before scheduling, and before deploying this check to the other two functions, confirm it is that exact key; every function in the project gets the same `SUPABASE_SERVICE_ROLE_KEY`, so this one probe covers all three. This probe changes nothing; `400` with `unknown mode` means the key matches, `401` means the scheduled calls would be refused:
 
 ```sql
 select net.http_post(
