@@ -1,0 +1,85 @@
+-- NOT APPLIED. Review before applying; see "Full backups" in docs/operations/database-storage.md.
+-- Requires the ai-dex-backup function from the same revision (done markers, exact-key auth, pruning)
+-- to be deployed first, and the auth probe in that doc to return 400, not 401, with the vault token.
+--
+-- Weekly full backup of every public and private table into the private ai-dex-backup bucket:
+--   Sunday 04:41 UTC  ai-dex-backup-export  schema dump plus one export chain per table, run id = UTC date
+--   Sunday 07:41 UTC  ai-dex-backup-verify  verifies every chunk of that run, then, only if the run is
+--                                           complete and every chunk verified, keeps the newest 4 runs
+-- Both use the vault-held service-role token that the Artificial Analysis and archive cron jobs use.
+-- Tables need a single-column primary key, as the export mode already requires. Chunks are 500 rows,
+-- except aa_fetches at 12, which keeps each call small.
+do $$
+begin
+  if not exists (select 1 from pg_extension where extname = 'pg_cron')
+    or not exists (select 1 from pg_extension where extname = 'pg_net')
+  then
+    return;
+  end if;
+  if not exists (select 1 from cron.job where jobname = 'ai-dex-backup-export') then
+    perform cron.schedule(
+      'ai-dex-backup-export',
+      '41 4 * * 0',
+      $job$
+with run as (
+  select to_char(now() at time zone 'utc', 'YYYY-MM-DD') as id
+), calls as (
+  select jsonb_build_object('mode', 'schema', 'run', run.id) as body from run
+  union all
+  select jsonb_build_object(
+    'mode', 'export', 'run', run.id, 'schema', n.nspname, 'table', c.relname, 'chain', true,
+    'limit', case when n.nspname = 'public' and c.relname = 'aa_fetches' then 12 else 500 end
+  )
+  from run, pg_index i
+  join pg_class c on c.oid = i.indrelid
+  join pg_namespace n on n.oid = c.relnamespace
+  where i.indisprimary and c.relkind = 'r' and n.nspname in ('public', 'private')
+    and array_length(i.indkey, 1) = 1
+)
+select net.http_post(
+  url := 'https://bgbqdzmgxkwstjihgeef.supabase.co/functions/v1/ai-dex-backup',
+  headers := jsonb_build_object(
+    'Content-Type', 'application/json',
+    'Authorization', 'Bearer ' || (
+      select decrypted_secret
+      from vault.decrypted_secrets
+      where name = 'ai-stats-ingest-service-role'
+      order by created_at desc
+      limit 1
+    )
+  ),
+  body := calls.body,
+  timeout_milliseconds := 120000
+)
+from calls;
+$job$
+    );
+  end if;
+  if not exists (select 1 from cron.job where jobname = 'ai-dex-backup-verify') then
+    perform cron.schedule(
+      'ai-dex-backup-verify',
+      '41 7 * * 0',
+      $job$
+select net.http_post(
+  url := 'https://bgbqdzmgxkwstjihgeef.supabase.co/functions/v1/ai-dex-backup',
+  headers := jsonb_build_object(
+    'Content-Type', 'application/json',
+    'Authorization', 'Bearer ' || (
+      select decrypted_secret
+      from vault.decrypted_secrets
+      where name = 'ai-stats-ingest-service-role'
+      order by created_at desc
+      limit 1
+    )
+  ),
+  body := jsonb_build_object(
+    'mode', 'verify', 'run', to_char(now() at time zone 'utc', 'YYYY-MM-DD'),
+    'offset', 0, 'chain', true, 'prune', true, 'keep', 4
+  ),
+  timeout_milliseconds := 120000
+);
+$job$
+    );
+  end if;
+end;
+$$;
