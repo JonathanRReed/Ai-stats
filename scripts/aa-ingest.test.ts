@@ -1,13 +1,14 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
+import { isServiceCaller } from '../supabase/functions/_shared/service-caller';
 
 const source = readFileSync(new URL('../supabase/functions/ingest-artificialanalysis/index.ts', import.meta.url), 'utf8')
   .replace(/^import .*;$/gm, '');
 const code = new Bun.Transpiler({ loader: 'ts' }).transformSync(source);
 const setup = (fetcher = async () => Response.json({})) => {
   let handler: (request: Request) => Promise<Response> = async () => new Response();
-  const context = { URL, Request, Response, atob, fetch: fetcher, console,
+  const context = { URL, Request, Response, atob, fetch: fetcher, console, isServiceCaller,
     Deno: { env: { get: () => 'test-service' }, serve: (fn: typeof handler) => { handler = fn; } } };
   runInNewContext(code, context);
   return { context, handler };
@@ -55,4 +56,50 @@ test('AA speed and latency come from performance_v3, not the retired performance
 test('AA pagination rejects a failed continuation instead of importing page one', async () => {
   const { context } = setup(async () => new Response('unavailable', { status: 503 }));
   await expect(runInNewContext("fetchAllPages('language/models/free', 'key', {body:{intelligence_index_version:4.2,data:[{id:'one'}],pagination:{page:1,has_more:true}}}, fetch)", context)).rejects.toThrow('page 2: 503');
+});
+
+const KEY = 'service-role-key-from-env';
+const b64url = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
+const forged = `${b64url({ alg: 'none', typ: 'JWT' })}.${b64url({ role: 'service_role', iss: 'supabase' })}.`;
+
+// Runs the real handler with the env key, Supabase client and AA fetch replaced by fakes.
+function authSetup(envKey: string | undefined) {
+  const work: string[] = [];
+  let handler: (request: Request) => Promise<Response> = async () => new Response();
+  const createClient = () => ({ rpc: async (name: string) => { work.push(name); return { data: { claimed: false, reason: 'test' }, error: null }; } });
+  runInNewContext(code, {
+    URL, Request, Response, atob, console, isServiceCaller, createClient,
+    fetch: async () => { work.push('fetch'); return Response.json({}); },
+    Deno: { env: { get: (name: string) => (name === 'SUPABASE_SERVICE_ROLE_KEY' ? envKey : 'test-value') }, serve: (fn: typeof handler) => { handler = fn; } },
+  });
+  const call = (authorization: string) => handler(new Request('https://example.test', { method: 'POST', headers: { Authorization: authorization } }));
+  return { call, work };
+}
+
+test('AA ingestion refuses a forged unsigned service_role token before claiming quota', async () => {
+  const ingest = authSetup(KEY);
+  expect((await ingest.call(`Bearer ${forged}`)).status).toBe(401);
+  expect(ingest.work).toEqual([]);
+});
+
+test('AA ingestion accepts the exact service-role key', async () => {
+  const ingest = authSetup(KEY);
+  const response = await ingest.call(`Bearer ${KEY}`);
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({ ok: true, skipped: true, reason: 'test' });
+  expect(ingest.work).toEqual(['claim_aa_refresh']);
+});
+
+test('AA ingestion refuses every caller when the service-role key is missing', async () => {
+  for (const key of [undefined, '']) {
+    const ingest = authSetup(key);
+    for (const authorization of ['Bearer ', 'Bearer undefined', `Bearer ${forged}`]) expect((await ingest.call(authorization)).status).toBe(401);
+    expect(ingest.work).toEqual([]);
+  }
+});
+
+test('AA ingestion uses the shared exact-key check and no longer decodes token claims', () => {
+  expect(source).not.toMatch(/atob|service_role'/);
+  expect(source).toContain('isServiceCaller(_req.headers.get("Authorization") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"))');
+  expect(readFileSync(new URL('../supabase/config.toml', import.meta.url), 'utf8')).toMatch(/\[functions\.ingest-artificialanalysis\]\s*\nverify_jwt = true/);
 });

@@ -1,5 +1,6 @@
 // deno-lint-ignore-file no-explicit-any
 import {createAaRequestGate} from "./quota.ts";
+import { isServiceCaller } from "../_shared/service-caller.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 
@@ -235,18 +236,9 @@ function dedupeById(rows: any[]) {
 }
 
 Deno.serve(async (_req: Request) => {
-  // A valid anonymous JWT must not be able to spend the shared AA quota.
-  // verify_jwt MUST remain enabled: the gateway verifies this signature before this handler.
-  const authorization = _req.headers.get("Authorization") ?? '';
-  let serviceCaller = authorization === `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`;
-  if (!serviceCaller && authorization.startsWith('Bearer ')) {
-    try {
-      const encoded = authorization.slice(7).split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-      const claims = JSON.parse(atob(encoded));
-      serviceCaller = claims.role === 'service_role';
-    } catch { /* Invalid tokens stay unauthorized. */ }
-  }
-  if (!serviceCaller) {
+  // A valid anonymous JWT must not be able to spend the shared AA quota. Only a caller presenting the
+  // exact service-role key is accepted (see ../_shared/service-caller.ts); verify_jwt stays on too.
+  if (!isServiceCaller(_req.headers.get("Authorization") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"))) {
     return new Response("Unauthorized", { status: 401 });
   }
   let finishQuota: ((success:boolean)=>Promise<void>)|undefined;

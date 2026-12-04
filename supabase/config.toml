@@ -1,0 +1,13 @@
+# Only the settings this repository pins. project_id names the local CLI stack; it is not the remote project ref.
+project_id = "ai-stats"
+
+# These functions also check the exact service-role key themselves (see _shared/service-caller.ts),
+# but the gateway's signature check stays on as a second layer.
+[functions.ai-dex-backup]
+verify_jwt = true
+
+[functions.archive-aa-fetches]
+verify_jwt = true
+
+[functions.ingest-artificialanalysis]
+verify_jwt = true

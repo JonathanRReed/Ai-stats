@@ -1,10 +1,14 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import postgres from "npm:postgres@3.4.5";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { isServiceCaller } from "../_shared/service-caller.ts";
+import { doneMarkerPath, isRunId, missingFromRun, parseKeepRuns, planRetention, schemaDumpPath } from "./retention.ts";
 
 // Exports every public and private table to the private ai-dex-backup bucket as gzipped NDJSON
 // (one to_jsonb row per line) and verifies each object against private.backup_manifest.
-// verify_jwt stays on; only service_role callers are accepted.
+// Only a caller presenting the exact service-role key is accepted (see ../_shared/service-caller.ts); verify_jwt stays on too.
+// A verify pass with "prune": true that finds the run complete and fully verified then deletes all but
+// the newest "keep" runs (see retention.ts).
 declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void };
 
 const BUCKET = "ai-dex-backup";
@@ -14,17 +18,6 @@ const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { prepare: false, max: 1,
 const storage = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
   auth: { persistSession: false },
 }).storage;
-
-function isServiceCaller(authorization: string): boolean {
-  if (authorization === `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`) return true;
-  if (!authorization.startsWith("Bearer ")) return false;
-  try {
-    const encoded = authorization.slice(7).split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
-    return JSON.parse(atob(encoded)).role === "service_role";
-  } catch {
-    return false;
-  }
-}
 
 const hex = (buf: ArrayBuffer) => Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
 const sha256 = async (bytes: Uint8Array<ArrayBuffer>) => hex(await crypto.subtle.digest("SHA-256", bytes));
@@ -58,8 +51,18 @@ async function tableInfo(schema: string, table: string) {
   return rows[0] as { pk: string; pk_type: string };
 }
 
+async function markTableDone(run: string, schema: string, table: string, chunks: number) {
+  const body = new TextEncoder().encode(JSON.stringify({ run, schema, table, chunks, finished_at: new Date().toISOString() }));
+  const { error } = await storage.from(BUCKET).upload(doneMarkerPath(run, schema, table), body, {
+    contentType: "application/json",
+    upsert: true,
+  });
+  if (error) throw new Error(`upload failed: ${error.message}`);
+}
+
 async function exportChunk(b: any) {
   const { run, schema, table, limit } = b;
+  if (!isRunId(run)) throw new Error("run must start with a YYYY-MM-DD date");
   const chunk: number = b.chunk ?? 0;
   const after: string | null = b.after ?? null;
   const { pk, pk_type } = await tableInfo(schema, table);
@@ -78,7 +81,10 @@ async function exportChunk(b: any) {
     where ${where}
     order by t.${sql(pk)}
     limit ${limit}`;
-  if (rows.length === 0) return { done: true, rows: 0 };
+  if (rows.length === 0) {
+    await markTableDone(run, schema, table, chunk);
+    return { done: true, rows: 0 };
+  }
   const raw = new TextEncoder().encode(rows.map((r) => r.j).join("\n") + "\n");
   const sha = await sha256(raw);
   const gz = await pipe(raw, new CompressionStream("gzip"));
@@ -94,6 +100,7 @@ async function exportChunk(b: any) {
       after_key = excluded.after_key, last_key = excluded.last_key, row_count = excluded.row_count,
       raw_bytes = excluded.raw_bytes, gz_bytes = excluded.gz_bytes, sha256_raw = excluded.sha256_raw,
       object_path = excluded.object_path, created_at = now(), verified_at = null, verify_ok = null, verify_note = null`;
+  if (rows.length < limit) await markTableDone(run, schema, table, chunk + 1);
   return { done: rows.length < limit, rows: rows.length, next: { ...b, chunk: chunk + 1, after: lastKey } };
 }
 
@@ -123,7 +130,40 @@ async function verifyOne(b: any) {
   return { done: false, ok, note, next: { ...b, offset: offset + 1 } };
 }
 
+// Runs only after a verify pass reaches the end of the manifest. Nothing is deleted unless this run has
+// at least one chunk, every chunk verified, its schema dump, and a done marker for every table.
+async function finishRun(run: string, keep: number) {
+  const [m] = await sql`
+    select count(*)::int as chunks, count(*) filter (where verify_ok is true)::int as verified
+    from private.backup_manifest where run_id = ${run}`;
+  if (m.chunks === 0 || m.verified !== m.chunks) {
+    return { pruned: false, reason: `${m.verified}/${m.chunks} chunks verified` };
+  }
+  const tables = await sql`
+    select n.nspname || '.' || c.relname as name
+    from pg_index i
+    join pg_class c on c.oid = i.indrelid
+    join pg_namespace n on n.oid = c.relnamespace
+    where i.indisprimary and c.relkind = 'r' and n.nspname in ('public', 'private')
+      and array_length(i.indkey, 1) = 1
+    order by 1`;
+  const objects = await sql`select name from storage.objects where bucket_id = ${BUCKET}`;
+  const names = objects.map((o) => o.name as string);
+  const missing = missingFromRun(run, names, tables.map((t) => t.name as string));
+  if (missing.length > 0) return { pruned: false, reason: `run incomplete, missing ${missing.join(", ")}` };
+  const plan = planRetention(names, run, keep);
+  for (let i = 0; i < plan.paths.length; i += 100) {
+    const { error } = await storage.from(BUCKET).remove(plan.paths.slice(i, i + 100));
+    if (error) throw new Error(`remove failed: ${error.message}`);
+  }
+  if (plan.prunedRuns.length > 0) {
+    await sql`delete from private.backup_manifest where run_id in ${sql(plan.prunedRuns)}`;
+  }
+  return { pruned: true, keep, kept_runs: plan.keptRuns, pruned_runs: plan.prunedRuns, objects_removed: plan.paths.length };
+}
+
 async function dumpSchema(run: string) {
+  if (!isRunId(run)) throw new Error("run must start with a YYYY-MM-DD date");
   const [info] = await sql`
     select jsonb_build_object(
       'captured_at', now(),
@@ -159,7 +199,7 @@ async function dumpSchema(run: string) {
     ) as doc`;
   const raw = new TextEncoder().encode(JSON.stringify(info.doc, null, 1));
   const gz = await pipe(raw, new CompressionStream("gzip"));
-  const path = `${run}/schema.json.gz`;
+  const path = schemaDumpPath(run);
   const { error } = await storage.from(BUCKET).upload(path, gz, { contentType: "application/gzip", upsert: true });
   if (error) throw new Error(`upload failed: ${error.message}`);
   return { path, raw_bytes: raw.byteLength, gz_bytes: gz.byteLength, sha256_raw: await sha256(raw) };
@@ -167,7 +207,7 @@ async function dumpSchema(run: string) {
 
 Deno.serve(async (req) => {
   const authorization = req.headers.get("Authorization") ?? "";
-  if (!isServiceCaller(authorization)) return new Response("Unauthorized", { status: 401 });
+  if (!isServiceCaller(authorization, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"))) return new Response("Unauthorized", { status: 401 });
   try {
     const b = await req.json();
     if (b.mode === "init") {
@@ -185,8 +225,13 @@ Deno.serve(async (req) => {
       return json(r);
     }
     if (b.mode === "verify") {
-      const r = await verifyOne(b);
+      const keep = b.prune === true ? parseKeepRuns(b.keep) : 0;
+      const r: Record<string, unknown> = await verifyOne(b);
       if (!r.done && b.chain) chainNext(authorization, r.next);
+      if (r.done && b.prune === true) {
+        r.retention = await finishRun(b.run, keep);
+        console.log(JSON.stringify({ run: b.run, retention: r.retention }));
+      }
       return json(r);
     }
     return json({ error: "unknown mode" }, 400);
