@@ -565,7 +565,6 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
       : null;
   const prefersReducedMotion = () => Boolean(reducedMotionQuery?.matches);
 
-  // Animate the visible leaderboard panel's bars 0 -> --w.
   const playBarFill = (panel) => {
     if (!panel) return;
     const bars = panel.querySelectorAll(".lbb");
@@ -699,7 +698,6 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
       })
       .join("");
 
-    // Keep metric select and panel set in lockstep.
     const panelKeys = new Set(
       Array.from(document.querySelectorAll("[data-metric]"))
         .map((el) => el.getAttribute("data-metric"))
@@ -717,7 +715,6 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
 
     setLeaderboardPanel(Array.from(leaderboardPanels.querySelectorAll("[data-metric]")),metricSelect.value);
     bindLeaderboardRows();
-    // Replay the fill on the freshly rendered active panel.
     playBarFill(getActiveLeaderboardPanel());
   };
 
@@ -738,7 +735,6 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
     );
   };
 
-  // The drawer's retry control asks for the same model again.
   const handleDrawerRetry = (event) => {
     const id = event?.detail?.id;
     if (!id) return;
@@ -903,7 +899,6 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
     const direction = sortDirectionSelect?.value || "desc";
     const attr = sortAttrMap[metric] ?? "intelligence";
 
-    // Reflect the active sort direction in the rotating glyph.
     sortDirectionIndicator?.classList.toggle("is-asc", direction === "asc");
     if(browserModels){applySearch(true);return;}
 
@@ -1152,7 +1147,6 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
     observer.observe(leaderboardSection);
   };
 
-  // Toggle .is-stuck when the sentinel scrolls out; idempotent via dataset flag.
   const setupStickyToolbar = () => {
     const toolbarSentinel = document.getElementById("model-toolbar-sentinel");
     const stickyToolbar = document.getElementById("model-toolbar");

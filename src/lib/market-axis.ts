@@ -11,7 +11,6 @@ export function axisScale(values: number[], log: boolean): AxisScale {
     let low = usable.length ? Math.floor(Math.log10(Math.min(...usable))) : 0;
     let high = usable.length ? Math.ceil(Math.log10(Math.max(...usable))) : 1;
     if (low === high) { low -= 1; high += 1; }
-    // Tighten the decade bounds to the nearest 1-2-5 value around the data.
     if (usable.length) {
       const candidates: number[] = [];
       for (let exponent = low; exponent <= high; exponent++) for (const step of [1, 2, 5]) candidates.push(exponent + Math.log10(step));

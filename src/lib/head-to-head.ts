@@ -163,9 +163,6 @@ export function matchupsFor(slug:string,matchups:readonly Matchup[],families:rea
   .sort((x,y)=>(rank.get(x.opponent.slug)??Infinity)-(rank.get(y.opponent.slug)??Infinity)||x.opponent.name.localeCompare(y.opponent.name));
 }
 
-/* ------------------------------------------------------------------------------------------ */
-/* Level matching                                                                               */
-
 export type LevelRow={level:string;a:ExplorerModel;b:ExplorerModel};
 export type UnmatchedRecord={record:ExplorerModel;why:'level-not-recorded'|'level-only-here'|'extra-variant'};
 export type LevelMatch={shared:LevelRow[];onlyA:UnmatchedRecord[];onlyB:UnmatchedRecord[]};
@@ -225,9 +222,6 @@ export function strongestRecord(records:readonly ExplorerModel[]):ExplorerModel|
   reasoningRank(x.reasoning)-reasoningRank(y.reasoning)||x.id.localeCompare(y.id))[0];
 }
 
-/* ------------------------------------------------------------------------------------------ */
-/* Differences in plain terms                                                                   */
-
 export type Difference={
  /** Which side the sentence is about; null when the values are equal. */
  subject:'a'|'b'|null;
@@ -281,9 +275,6 @@ export function ratioDifference(a:number|null|undefined,b:number|null|undefined,
  return {subject,value:a/b,text:`${names[subject]}: ${percentOf(ratio)} of ${RATIO_NOUNS[kind]}`};
 }
 
-/* ------------------------------------------------------------------------------------------ */
-/* Chart                                                                                         */
-
 export type H2HAxis='task-cost'|'blended-price';
 export type H2HChartPoint={id:string;side:'a'|'b';family:string;level:string;name:string;x:number;y:number};
 export type H2HChart={
@@ -316,9 +307,6 @@ export function buildH2HChart(a:Pick<H2HFamily,'name'|'records'>,b:Pick<H2HFamil
   xLabel:axis==='task-cost'?'Cost per AA Index task (USD, log scale)':'Blended price per 1M tokens, 3:1 input to output (USD, log scale)',
   yLabel:'AA Intelligence Index (points)'};
 }
-
-/* ------------------------------------------------------------------------------------------ */
-/* Benchmarks and links                                                                          */
 
 export type BenchmarkRow={key:string;label:string;scale:'points'|'percent';a:number;b:number;difference:Difference};
 const INDEX_KEYS=new Set(['aa_intelligence_index','aa_coding_index','aa_agentic_index','aa_math_index']);

@@ -57,10 +57,6 @@ export const changeWindow = (now: Date, days: number): ChangeWindow => ({
 const shortDate = (value: string) => new Intl.DateTimeFormat('en-US', {year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC'})
   .format(new Date(stamp(value)));
 
-// ---------------------------------------------------------------------------
-// Models
-// ---------------------------------------------------------------------------
-
 export type ModelChangeInput = {id: string; name: string; provider: string; path: string | null; releaseDate: string | null; firstSeen: string | null; sourceUrl: string | null};
 
 /**
@@ -86,10 +82,6 @@ export function modelEntries(models: ModelChangeInput[], window: ChangeWindow, o
   }
   return entries;
 }
-
-// ---------------------------------------------------------------------------
-// Benchmark results
-// ---------------------------------------------------------------------------
 
 /** Score text in the unit the source stored, with just enough digits to tell two values apart. */
 export function formatScorePair(before: number, after: number, unit: string | null): [string, string] {
@@ -152,10 +144,6 @@ export function evaluationEntries(runs: EvaluatedRun[], window: ChangeWindow): C
   });
 }
 
-// ---------------------------------------------------------------------------
-// Source retrievals
-// ---------------------------------------------------------------------------
-
 export type Retrieval = {source: string; fetchedAt: string};
 
 /** One entry per day listing how many times each source snapshot was retrieved. */
@@ -176,10 +164,6 @@ export function refreshEntries(retrievals: Retrieval[], window: ChangeWindow, so
       summary: names.map((item) => item.count > 1 ? `${item.name} ×${item.count}` : item.name).join(', ') + '.'};
   });
 }
-
-// ---------------------------------------------------------------------------
-// Grouping and feed
-// ---------------------------------------------------------------------------
 
 export type ChangeDay = {date: string; entries: ChangeEntry[]};
 

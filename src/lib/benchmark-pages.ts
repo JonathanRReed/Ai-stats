@@ -292,7 +292,6 @@ export function formatStderr(value: number, unit: BenchmarkRun['unit']): string 
 export const unitLabel = (unit: BenchmarkRun['unit'], metric: string | null): string =>
   unit === 'percent' ? 'percent' : unit === 'points' ? 'index points' : metric ? `${metric}, source scale` : 'source scale';
 
-/** Round tick values covering [min, max]. */
 export function linearTicks(min: number, max: number, target = 5): number[] {
   if (!Number.isFinite(min) || !Number.isFinite(max) || max <= min) return [min];
   const rough = (max - min) / target;

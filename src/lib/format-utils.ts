@@ -1,8 +1,4 @@
 /**
- * Shared utility functions for formatting and validation
- */
-
-/**
  * Format a benchmark score as a percentage string
  * @param score - Score value (can be decimal 0-1 or already a percentage)
  * @returns Formatted score string with % symbol, or 'N/A' if invalid
@@ -78,9 +74,6 @@ export function truncateTo(num: number, decimals = 3): number {
   return Math.trunc(n * factor) / factor;
 }
 
-/**
- * Conditional logging that only logs in development mode
- */
 export const log = import.meta.env.DEV ? console.log.bind(console) : (() => {}) as typeof console.log;
 export const warn = import.meta.env.DEV ? console.warn.bind(console) : (() => {}) as typeof console.warn;
 export const error = console.error.bind(console); // Always log errors

@@ -30,7 +30,6 @@ export const supabase: SupabaseClient | null =
 
 export { AA_MODEL_SELECT_COLUMNS };
 
-// Epoch.ai types
 export type EpochModel = {
   id: string;
   model_version: string;
@@ -1017,9 +1016,6 @@ export function enrichModelsWithPublicCatalogData(models:AaModel[],catalogs:Publ
  return enrichVerifiedCatalog(models,catalogs,bindings);
 }
 
-/**
- * Fetches all epoch.ai benchmark definitions
- */
 export async function getEpochBenchmarks(): Promise<EpochBenchmark[]> {
   if (!supabase) {
     console.warn('[supabase] Client unavailable, returning empty epoch benchmark list.');
@@ -1041,9 +1037,6 @@ export async function getEpochBenchmarks(): Promise<EpochBenchmark[]> {
   }
 }
 
-/**
- * Fetches epoch.ai benchmark runs with benchmark names
- */
 export async function getEpochBenchmarkRuns(): Promise<EpochBenchmarkRun[]> {
   if (!supabase) {
     console.warn('[supabase] Client unavailable, returning empty epoch benchmark runs.');
@@ -1116,9 +1109,6 @@ export async function getEpochBenchmarkRuns(): Promise<EpochBenchmarkRun[]> {
   }
 }
 
-/**
- * Gets top models for a specific epoch benchmark
- */
 export async function getTopModelsByEpochBenchmark(
   benchmarkSlug: string,
   limit = 10,

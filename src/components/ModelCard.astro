@@ -17,7 +17,6 @@ interface Props {
 
 const { model } = Astro.props;
 
-// Provider logo mapping
 const providerLogos: Record<string, string> = {
   openai: "/icons/providers/openai.svg",
   anthropic: "/icons/providers/anthropic.svg",
@@ -99,7 +98,6 @@ function getScoreBg(score: number | null | undefined): string {
   return "score-bg-poor";
 }
 
-// All benchmarks
 const allBenchmarks = [
   ["MMLU Pro", model.mmlu_pro],
   ["GPQA", model.gpqa],
@@ -110,7 +108,6 @@ const allBenchmarks = [
   ["Math 500", model.math_500],
 ].filter(([, value]) => hasFiniteMetricValue(value));
 
-// AA Indexes
 const aaIndexes = [
   ["AA Index", model.aa_intelligence_index],
   ["Coding", model.aa_coding_index],

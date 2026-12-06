@@ -103,7 +103,6 @@ export const createCardMarkup = (model) => {
     ["Math 500", model.math_500],
   ].filter(([, value]) => hasFiniteMetricValue(value));
 
-  // AA Indexes
   const aaIndexes = [
     ["AA Index", model.aa_intelligence_index],
     ["Coding", model.aa_coding_index],
