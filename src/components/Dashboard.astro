@@ -153,6 +153,7 @@ const definitionFacts = [
     : null,
 ].filter((fact): fact is string => fact !== null);
 
+// Benchmarks leaderboard rows, totals and families (src/lib/dashboard-leaderboard.ts).
 const leaderboard = buildDashboardLeaderboard(
   currentMeasuredModels,
   epochBenchmarksWithRuns,
