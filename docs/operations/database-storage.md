@@ -39,11 +39,17 @@ To restore a row, download the object, check its SHA-256 against `payload_sha256
 `ai-dex-backup` writes every `public` and `private` table to the private `ai-dex-backup` bucket as gzipped NDJSON, one `to_jsonb` row per line, plus `schema.json.gz` with columns, constraints, indexes, views, functions, triggers, policies, sequences and cron jobs. `private.backup_manifest` records the row count and SHA-256 of each chunk, and the `verify` mode downloads each chunk and checks both. Call it with the service-role token from SQL through `net.http_post`, one chunk per call, passing the `next` object of each export result as the following call's body:
 
 ```json
-{"mode": "export", "run": "2026-11-21", "schema": "public", "table": "aa_fetches", "limit": 12}
-{"mode": "verify", "run": "2026-11-21", "offset": 0}
+{"mode": "export", "run": "2026-12-06", "schema": "public", "table": "aa_fetches", "limit": 12, "snapshot_xmin": "73994", "changes_at_start": 60}
+{"mode": "verify", "run": "2026-12-06", "offset": 0}
 ```
 
-Add `"chain": true` to let each call start the next one itself. Run ids must start with a `YYYY-MM-DD` date. When a table's last chunk is stored, the export mode also writes `<run>/_done/<schema>.<table>.json`.
+Add `"chain": true` to let each call start the next one itself. Run ids must start with a `YYYY-MM-DD` date. Every table except `private.backup_manifest` is exported, whatever its primary key: the export pages through all key columns in order, so composite keys such as `benchmark_observation_runs (series_id, first_observed_at)` work. Key columns may be `bigint`, `integer`, `smallint`, `uuid`, `text`, `boolean` or `timestamptz`; a table with another key type, or no primary key, fails its export and keeps the run from counting as complete. When a table's last chunk is stored, the export mode also writes `<run>/_done/<schema>.<table>.json`.
+
+### One consistent snapshot
+
+Chunks are read over several minutes, so the run proves instead that no table changed while it ran. The kickoff records, in one statement, the oldest transaction still running (`snapshot_xmin`) and each table's insert, update and delete count from `pg_stat_user_tables` (`changes_at_start`), and every export call of the run carries both. When a table's last chunk is stored, its done marker records whether the table is unchanged: no row version newer than `snapshot_xmin`, the same row count as was exported, and the same write count. Postgres publishes write counts a few seconds late, so the verify pass reads them again and requires each table's count to still equal its start. If all of that holds, every chunk shows its table as it was when the run started, and the tables together are one consistent snapshot. A table that changed is named in the verify result and nothing is pruned; the backup is still there, but restore it knowing that table may not match the others.
+
+To run a backup by hand, run the export job's SQL from `supabase/migrations/20261204120000_schedule_ai_dex_backup.sql` as it stands, so every call starts from the same snapshot. Export calls without `snapshot_xmin` and `changes_at_start` are refused.
 
 ### Who can call it
 
@@ -65,7 +71,7 @@ select status_code, content from net._http_response order by created desc limit 
 
 ### Retention
 
-A verify call with `"prune": true` prunes when it reaches the end of the manifest, and only if the run is a complete, verified backup: at least one chunk, every chunk `verify_ok`, `schema.json.gz` present, and a done marker for every `public` and `private` table with a single-column primary key. It then keeps the newest `keep` runs (default 4, at most 52), removes every object of the older runs from the bucket and deletes their manifest rows. The run being verified is always kept, so at least one complete backup survives any prune. Objects outside a dated run prefix are never touched. The decision is the pure function `planRetention` in `supabase/functions/ai-dex-backup/retention.ts`; `scripts/ai-dex-backup.test.ts` covers it and the wiring.
+A verify call with `"prune": true` prunes when it reaches the end of the manifest, and only if the run is a complete, verified backup: at least one chunk, every chunk `verify_ok`, `schema.json.gz` present, a done marker for every `public` and `private` table except `private.backup_manifest`, and every table unchanged since the run's one starting snapshot (see above). It then keeps the newest `keep` runs (default 4, at most 52), removes every object of the older runs from the bucket and deletes their manifest rows. The run being verified is always kept, so at least one complete backup survives any prune. Objects outside a dated run prefix are never touched. The decision is the pure function `planRetention` in `supabase/functions/ai-dex-backup/retention.ts`; `scripts/ai-dex-backup.test.ts` covers it and the wiring.
 
 The run of 2026-11-21 has no done markers, so it never counts as complete itself, but it is pruned once newer runs fill the `keep` slots.
 
@@ -73,7 +79,7 @@ The run of 2026-11-21 has no done markers, so it never counts as complete itself
 
 `supabase/migrations/20261204120000_schedule_ai_dex_backup.sql` adds two cron jobs, and has not been applied:
 
-- `ai-dex-backup-export`, Sundays 04:41 UTC: the schema dump plus one export chain per table, 500 rows a chunk (12 for `aa_fetches`), run id = the UTC date.
+- `ai-dex-backup-export`, Sundays 05:31 UTC: the schema dump plus one export chain per table, 500 rows a chunk (12 for `aa_fetches`), run id = the UTC date. 05:31 comes after the 04:17 share purge and the 05:00 ingest and well before the 09:00 ingest and the 09:23 archive, so no scheduled job writes during the run. A run took about 10 minutes on 2026-11-21.
 - `ai-dex-backup-verify`, Sundays 07:41 UTC: verifies that run with `"prune": true, "keep": 4`.
 
 If the exports have not finished by 07:41, the run counts as incomplete and nothing is pruned; rerun the verify call by hand once they have. Deploy the function from the same revision and run the probe above before applying it. Check the outcome in the function logs, which print `{"run": ..., "retention": ...}` at the end of each verify pass, or with:
@@ -97,7 +103,10 @@ Tools: Supabase CLI, `psql`, `jq`, `gunzip`, `sha256sum`. `PROD_DB_URL` is the p
    supabase link --project-ref bgbqdzmgxkwstjihgeef
    supabase storage cp -r "ss:///ai-dex-backup/$RUN" "./$RUN" --experimental
    ls "$RUN"   # expect schema.json.gz, _done and one <schema>.<table> folder per table
+   jq -r '"\(.snapshot_xmin) \(.consistent)"' "$RUN"/_done/*.json | sort -u   # expect exactly one line, ending in true
    ```
+
+   More than one line means the tables started from different snapshots or one changed during the run; `jq . "$RUN"/_done/*.json` names which.
 
 2. Check every chunk against the manifest. Any output line is a failure:
 
@@ -140,14 +149,14 @@ Tools: Supabase CLI, `psql`, `jq`, `gunzip`, `sha256sum`. `PROD_DB_URL` is the p
 
    A table with a generated column fails here; leave that column out of the insert list for that table.
 
-5. Compare the data. Each table is read back in primary key order as `to_jsonb` text, which is exactly what the export wrote, so the hashes must match. Any output line is a failure:
+5. Compare the data. Each table is read back in primary key order, every key column in turn, as `to_jsonb` text, which is exactly what the export wrote, so the hashes must match. Any output line is a failure:
 
    ```sh
    for dir in "$RUN"/*.*/; do
      t=$(basename "$dir")
-     pk=$(psql "$TARGET" -Atc "select a.attname from pg_index i join pg_attribute a on a.attrelid = i.indrelid and a.attnum = i.indkey[0] where i.indisprimary and i.indrelid = '$t'::regclass")
+     pk=$(psql "$TARGET" -Atc "select string_agg(format('t.%I', a.attname), ', ' order by k.ord) from pg_index i cross join lateral unnest(i.indkey::int2[]) with ordinality k(attnum, ord) join pg_attribute a on a.attrelid = i.indrelid and a.attnum = k.attnum where i.indisprimary and i.indrelid = '$t'::regclass")
      want=$(gunzip -c "$dir"*.ndjson.gz | sha256sum | cut -d' ' -f1)
-     got=$(psql "$TARGET" -Atc "select to_jsonb(t)::text from $t t order by t.$pk" | sha256sum | cut -d' ' -f1)
+     got=$(psql "$TARGET" -Atc "select to_jsonb(t)::text from $t t order by $pk" | sha256sum | cut -d' ' -f1)
      [ "$want" = "$got" ] || echo "DATA MISMATCH $t"
    done
    ```
@@ -162,6 +171,6 @@ Tools: Supabase CLI, `psql`, `jq`, `gunzip`, `sha256sum`. `PROD_DB_URL` is the p
    diff backup-columns.txt restored-columns.txt
    ```
 
-   Also check that every table in `schema.json.gz` under `row_counts_at_capture` either has a folder in the run or is one the export skips (no single-column primary key, such as `private.backup_manifest`).
+   Also check that every table in `schema.json.gz` under `row_counts_at_capture` has a folder in the run, except `private.backup_manifest`, which the export skips.
 
 7. Record the date, run id, how long each step took and every mismatch in the change record, then `supabase stop --no-backup` in the stack folder and delete `~/ai-dex-restore`.

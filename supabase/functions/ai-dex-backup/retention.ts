@@ -8,6 +8,21 @@ const RUN_ID = /^\d{4}-\d{2}-\d{2}(?:[T_.-][0-9A-Za-z_.:-]+)?$/;
 
 export const isRunId = (value: unknown): value is string => typeof value === "string" && RUN_ID.test(value);
 
+/** Never exported: the manifest is written while a run is in progress, so it has no fixed state to back up. */
+export const EXCLUDED_TABLES = ["private.backup_manifest"];
+
+/**
+ * What a done marker says about one table. `snapshot_xmin` is the transaction horizon the whole run
+ * started from; `consistent` is true when the table showed no insert, update or delete after it;
+ * `changes_at_start` is the table's write counter when the run started.
+ */
+export type DoneMarker = {
+  snapshot_xmin?: unknown;
+  consistent?: unknown;
+  note?: unknown;
+  changes_at_start?: unknown;
+};
+
 /** Written by the export mode once a table's last chunk is stored. */
 export const doneMarkerPath = (run: string, schema: string, table: string) => `${run}/_done/${schema}.${table}.json`;
 export const schemaDumpPath = (run: string) => `${run}/schema.json.gz`;
@@ -33,6 +48,37 @@ export function missingFromRun(run: string, objectNames: string[], expectedTable
     if (!present.has(doneMarkerPath(run, name.slice(0, dot), name.slice(dot + 1)))) missing.push(name);
   }
   return missing;
+}
+
+/**
+ * Names every reason the run is not one consistent snapshot: a table whose marker is missing or
+ * unreadable, one that changed while the run exported it, one whose write counter (from
+ * `changesNow`, read at verify time) has moved since the start, and markers that started from
+ * different snapshots. Postgres publishes write counters a few seconds late, so the verify-time
+ * reading catches a delete that landed just before a table's export finished. An empty list means
+ * every table matches the state it had when the run started.
+ */
+export function snapshotProblems(markers: Record<string, DoneMarker | null>, changesNow: Record<string, string | undefined> = {}): string[] {
+  const problems: string[] = [];
+  const starts = new Set<string>();
+  for (const [name, marker] of Object.entries(markers)) {
+    if (!marker) {
+      problems.push(`${name}: no readable done marker`);
+      continue;
+    }
+    if (typeof marker.snapshot_xmin !== "string" || !/^\d+$/.test(marker.snapshot_xmin)) {
+      problems.push(`${name}: no snapshot recorded`);
+      continue;
+    }
+    starts.add(marker.snapshot_xmin);
+    if (marker.consistent !== true) {
+      problems.push(`${name}: changed during the run${typeof marker.note === "string" ? ` (${marker.note})` : ""}`);
+    } else if (String(marker.changes_at_start) !== changesNow[name]) {
+      problems.push(`${name}: write counter ${String(marker.changes_at_start)} at the start, ${changesNow[name] ?? "missing"} now`);
+    }
+  }
+  if (starts.size > 1) problems.push(`tables started from different snapshots: ${[...starts].sort().join(", ")}`);
+  return problems;
 }
 
 /**
