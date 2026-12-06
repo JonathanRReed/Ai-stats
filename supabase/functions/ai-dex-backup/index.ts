@@ -2,7 +2,17 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import postgres from "npm:postgres@3.4.5";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { isServiceCaller } from "../_shared/service-caller.ts";
-import { doneMarkerPath, isRunId, missingFromRun, parseKeepRuns, planRetention, schemaDumpPath } from "./retention.ts";
+import {
+  doneMarkerPath,
+  EXCLUDED_TABLES,
+  isRunId,
+  missingFromRun,
+  parseKeepRuns,
+  planRetention,
+  schemaDumpPath,
+  snapshotProblems,
+  type DoneMarker,
+} from "./retention.ts";
 
 // Exports every public and private table to the private ai-dex-backup bucket as gzipped NDJSON
 // (one to_jsonb row per line) and verifies each object against private.backup_manifest.
@@ -37,53 +47,126 @@ function chainNext(authorization: string, body: unknown) {
   );
 }
 
-async function tableInfo(schema: string, table: string) {
+type KeyColumn = { col: string; type: string };
+
+// Every primary key column, in key order. Tables without a primary key cannot be paged and fail here,
+// which leaves them without a done marker so the run never counts as complete.
+async function tableInfo(schema: string, table: string): Promise<KeyColumn[]> {
   if (!SCHEMAS.includes(schema)) throw new Error("schema not allowed");
+  if (EXCLUDED_TABLES.includes(`${schema}.${table}`)) throw new Error(`${schema}.${table} is not exported`);
   const rows = await sql`
-    select a.attname as pk, format_type(a.atttypid, a.atttypmod) as pk_type
+    select a.attname as col, format_type(a.atttypid, a.atttypmod) as type
     from pg_index i
     join pg_class c on c.oid = i.indrelid
     join pg_namespace n on n.oid = c.relnamespace
-    join pg_attribute a on a.attrelid = i.indrelid and a.attnum = i.indkey[0]
+    cross join lateral unnest(i.indkey::int2[]) with ordinality as k(attnum, ord)
+    join pg_attribute a on a.attrelid = i.indrelid and a.attnum = k.attnum
     where i.indisprimary and n.nspname = ${schema} and c.relname = ${table} and c.relkind = 'r'
-      and array_length(i.indkey, 1) = 1`;
-  if (rows.length !== 1) throw new Error(`no single-column primary key for ${schema}.${table}`);
-  return rows[0] as { pk: string; pk_type: string };
+    order by k.ord`;
+  if (rows.length === 0) throw new Error(`no primary key for ${schema}.${table}`);
+  return rows as unknown as KeyColumn[];
 }
 
-async function markTableDone(run: string, schema: string, table: string, chunks: number) {
-  const body = new TextEncoder().encode(JSON.stringify({ run, schema, table, chunks, finished_at: new Date().toISOString() }));
+const KEY_TYPES = ["bigint", "integer", "smallint", "uuid", "text", "boolean", "timestamp with time zone"];
+
+// The value is bound as text first. Bound straight to a timestamptz parameter, postgres.js would turn
+// it into a JavaScript Date and drop the microseconds, and the page would repeat its boundary row.
+function castKey(type: string, value: string) {
+  const v = sql`cast(${value} as text)`;
+  switch (type) {
+    case "bigint": return sql`cast(${v} as bigint)`;
+    case "integer": return sql`cast(${v} as integer)`;
+    case "smallint": return sql`cast(${v} as smallint)`;
+    case "uuid": return sql`cast(${v} as uuid)`;
+    case "text": return sql`cast(${v} as text)`;
+    case "boolean": return sql`cast(${v} as boolean)`;
+    case "timestamp with time zone": return sql`cast(${v} as timestamptz)`;
+  }
+  throw new Error(`unsupported key type ${type}`);
+}
+
+const list = (parts: unknown[]) => parts.reduce((acc, part) => sql`${acc}, ${part}`);
+
+// A single-column key travels as a string, as before; a composite key as an array of strings.
+function parseAfter(value: unknown, columns: number): string[] | null {
+  if (value === undefined || value === null) return null;
+  const key = Array.isArray(value) ? value : [value];
+  if (key.length !== columns || !key.every((v) => typeof v === "string")) {
+    throw new Error(`after must hold ${columns} key value${columns === 1 ? "" : "s"}`);
+  }
+  return key as string[];
+}
+const encodeKey = (key: string[] | null) => (key === null ? null : key.length === 1 ? key[0] : JSON.stringify(key));
+
+function parseStart(b: any) {
+  if (typeof b.snapshot_xmin !== "string" || !/^\d+$/.test(b.snapshot_xmin)) {
+    throw new Error("snapshot_xmin must be the run's pg_snapshot_xmin as text");
+  }
+  const changes = b.changes_at_start;
+  if (!(typeof changes === "number" && Number.isSafeInteger(changes) && changes >= 0) && !(typeof changes === "string" && /^\d+$/.test(changes))) {
+    throw new Error("changes_at_start must be the table's insert, update and delete count when the run started");
+  }
+  return { snapshotXmin: b.snapshot_xmin as string, changesAtStart: String(changes) };
+}
+
+// The run starts from one moment: the kickoff records the oldest transaction still running then
+// (snapshot_xmin) and each table's write counters. A table is unchanged since that moment when no
+// row version is newer than snapshot_xmin, its write counters have not moved, and it still holds
+// exactly the rows exported. Then every chunk, whenever it was read, shows the table as it was at the
+// start, so all tables of the run together form one consistent snapshot.
+async function checkUnchanged(schema: string, table: string, start: ReturnType<typeof parseStart>, exportedRows: string) {
+  const startXid = (BigInt(start.snapshotXmin) % 4294967296n).toString();
+  const [rows] = await sql`
+    select count(*)::text as total,
+      count(*) filter (where age(t.xmin) <= age(cast(${startXid} as xid)))::text as newer
+    from ${sql(schema)}.${sql(table)} t`;
+  const [stats] = await sql`
+    select (n_tup_ins + n_tup_upd + n_tup_del)::text as changes
+    from pg_stat_user_tables where schemaname = ${schema} and relname = ${table}`;
+  const problems: string[] = [];
+  if (rows.newer !== "0") problems.push(`${rows.newer} rows written after the start`);
+  if (rows.total !== exportedRows) problems.push(`${rows.total} rows now, ${exportedRows} exported`);
+  if (!stats) problems.push("no write counters");
+  else if (stats.changes !== start.changesAtStart) problems.push(`write counter ${start.changesAtStart} to ${stats.changes}`);
+  return { consistent: problems.length === 0, note: problems.join(", ") || undefined };
+}
+
+async function markTableDone(run: string, schema: string, table: string, chunks: number, start: ReturnType<typeof parseStart>) {
+  const [sum] = await sql`
+    select coalesce(sum(row_count), 0)::text as rows from private.backup_manifest
+    where run_id = ${run} and schema_name = ${schema} and table_name = ${table} and chunk < ${chunks}`;
+  const check = await checkUnchanged(schema, table, start, sum.rows);
+  const marker = {
+    run, schema, table, chunks, rows: Number(sum.rows), snapshot_xmin: start.snapshotXmin,
+    changes_at_start: start.changesAtStart, consistent: check.consistent, note: check.note, finished_at: new Date().toISOString(),
+  };
+  const body = new TextEncoder().encode(JSON.stringify(marker));
   const { error } = await storage.from(BUCKET).upload(doneMarkerPath(run, schema, table), body, {
     contentType: "application/json",
     upsert: true,
   });
   if (error) throw new Error(`upload failed: ${error.message}`);
+  return check;
 }
 
 async function exportChunk(b: any) {
   const { run, schema, table, limit } = b;
   if (!isRunId(run)) throw new Error("run must start with a YYYY-MM-DD date");
+  const start = parseStart(b);
   const chunk: number = b.chunk ?? 0;
-  const after: string | null = b.after ?? null;
-  const { pk, pk_type } = await tableInfo(schema, table);
-  const casts: Record<string, any> = {
-    bigint: sql`cast(${after} as bigint)`,
-    smallint: sql`cast(${after} as smallint)`,
-    uuid: sql`cast(${after} as uuid)`,
-    text: sql`cast(${after} as text)`,
-    boolean: sql`cast(${after} as boolean)`,
-  };
-  if (!casts[pk_type]) throw new Error(`unsupported key type ${pk_type}`);
-  const where = after === null ? sql`true` : sql`t.${sql(pk)} > ${casts[pk_type]}`;
+  const key = await tableInfo(schema, table);
+  for (const k of key) if (!KEY_TYPES.includes(k.type)) throw new Error(`unsupported key type ${k.type}`);
+  const after = parseAfter(b.after, key.length);
+  const cols = key.map((k) => sql`t.${sql(k.col)}`);
+  const where = after === null ? sql`true` : sql`(${list(cols)}) > (${list(key.map((k, i) => castKey(k.type, after[i])))})`;
   const rows = await sql`
-    select t.${sql(pk)}::text as k, to_jsonb(t)::text as j
+    select array[${list(key.map((k) => sql`t.${sql(k.col)}::text`))}] as k, to_jsonb(t)::text as j
     from ${sql(schema)}.${sql(table)} t
     where ${where}
-    order by t.${sql(pk)}
+    order by ${list(cols)}
     limit ${limit}`;
   if (rows.length === 0) {
-    await markTableDone(run, schema, table, chunk);
-    return { done: true, rows: 0 };
+    return { done: true, rows: 0, ...(await markTableDone(run, schema, table, chunk, start)) };
   }
   const raw = new TextEncoder().encode(rows.map((r) => r.j).join("\n") + "\n");
   const sha = await sha256(raw);
@@ -91,17 +174,20 @@ async function exportChunk(b: any) {
   const path = `${run}/${schema}.${table}/${String(chunk).padStart(5, "0")}.ndjson.gz`;
   const { error } = await storage.from(BUCKET).upload(path, gz, { contentType: "application/gzip", upsert: true });
   if (error) throw new Error(`upload failed: ${error.message}`);
-  const lastKey = rows[rows.length - 1].k as string;
+  const lastKey = rows[rows.length - 1].k as string[];
   await sql`
     insert into private.backup_manifest
       (run_id, schema_name, table_name, chunk, after_key, last_key, row_count, raw_bytes, gz_bytes, sha256_raw, object_path)
-    values (${run}, ${schema}, ${table}, ${chunk}, ${after}, ${lastKey}, ${rows.length}, ${raw.byteLength}, ${gz.byteLength}, ${sha}, ${path})
+    values (${run}, ${schema}, ${table}, ${chunk}, ${encodeKey(after)}, ${encodeKey(lastKey)}, ${rows.length}, ${raw.byteLength}, ${gz.byteLength}, ${sha}, ${path})
     on conflict (run_id, schema_name, table_name, chunk) do update set
       after_key = excluded.after_key, last_key = excluded.last_key, row_count = excluded.row_count,
       raw_bytes = excluded.raw_bytes, gz_bytes = excluded.gz_bytes, sha256_raw = excluded.sha256_raw,
       object_path = excluded.object_path, created_at = now(), verified_at = null, verify_ok = null, verify_note = null`;
-  if (rows.length < limit) await markTableDone(run, schema, table, chunk + 1);
-  return { done: rows.length < limit, rows: rows.length, next: { ...b, chunk: chunk + 1, after: lastKey } };
+  const next = { ...b, chunk: chunk + 1, after: key.length === 1 ? lastKey[0] : lastKey };
+  if (rows.length < limit) {
+    return { done: true, rows: rows.length, ...(await markTableDone(run, schema, table, chunk + 1, start)) };
+  }
+  return { done: false, rows: rows.length, next };
 }
 
 async function verifyOne(b: any) {
@@ -131,7 +217,8 @@ async function verifyOne(b: any) {
 }
 
 // Runs only after a verify pass reaches the end of the manifest. Nothing is deleted unless this run has
-// at least one chunk, every chunk verified, its schema dump, and a done marker for every table.
+// at least one chunk, every chunk verified, its schema dump, and a done marker for every table that
+// shows the table unchanged since the run's one starting snapshot.
 async function finishRun(run: string, keep: number) {
   const [m] = await sql`
     select count(*)::int as chunks, count(*) filter (where verify_ok is true)::int as verified
@@ -141,16 +228,31 @@ async function finishRun(run: string, keep: number) {
   }
   const tables = await sql`
     select n.nspname || '.' || c.relname as name
-    from pg_index i
-    join pg_class c on c.oid = i.indrelid
+    from pg_class c
     join pg_namespace n on n.oid = c.relnamespace
-    where i.indisprimary and c.relkind = 'r' and n.nspname in ('public', 'private')
-      and array_length(i.indkey, 1) = 1
+    where c.relkind = 'r' and n.nspname in ('public', 'private')
     order by 1`;
+  const expected = tables.map((t) => t.name as string).filter((name) => !EXCLUDED_TABLES.includes(name));
   const objects = await sql`select name from storage.objects where bucket_id = ${BUCKET}`;
   const names = objects.map((o) => o.name as string);
-  const missing = missingFromRun(run, names, tables.map((t) => t.name as string));
+  const missing = missingFromRun(run, names, expected);
   if (missing.length > 0) return { pruned: false, reason: `run incomplete, missing ${missing.join(", ")}` };
+  const markers: Record<string, DoneMarker | null> = {};
+  for (const name of expected) {
+    const dot = name.indexOf(".");
+    const { data } = await storage.from(BUCKET).download(doneMarkerPath(run, name.slice(0, dot), name.slice(dot + 1)));
+    try {
+      markers[name] = data ? JSON.parse(await data.text()) : null;
+    } catch {
+      markers[name] = null;
+    }
+  }
+  const counters = await sql`
+    select schemaname || '.' || relname as name, (n_tup_ins + n_tup_upd + n_tup_del)::text as changes
+    from pg_stat_user_tables where schemaname in ('public', 'private')`;
+  const changesNow = Object.fromEntries(counters.map((c) => [c.name as string, c.changes as string]));
+  const problems = snapshotProblems(markers, changesNow);
+  if (problems.length > 0) return { pruned: false, reason: `run is not one consistent snapshot: ${problems.join("; ")}` };
   const plan = planRetention(names, run, keep);
   for (let i = 0; i < plan.paths.length; i += 100) {
     const { error } = await storage.from(BUCKET).remove(plan.paths.slice(i, i + 100));
