@@ -321,7 +321,6 @@ Deno.serve(async (_req: Request) => {
       throw new Error(`Insert aa_fetches failed: ${fetchInsertError.message}`);
     }
 
-    // Upsert parsed models
     const models = Array.isArray(result.models) ? result.models : [];
     const observedAt = new Date().toISOString();
     const rows = dedupeById(models.map((model) => mapModel(model, result, observedAt)));

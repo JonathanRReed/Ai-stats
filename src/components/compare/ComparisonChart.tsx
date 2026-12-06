@@ -111,7 +111,6 @@ export default function ComparisonChart({series,referenceFrontier,scale,labels,e
   // A family present only as Pareto reference is named too, but quieter, so it does not read as part of the selection.
   const selectedFamilies=new Set(inspectablePoints.filter(point=>selectedIds.has(point.id)).map(familyKey));
 
-  // Overlays ---------------------------------------------------------
   const costAxis=!series.higherXIsBetter;
   const radiusFor=sizeBySpeed?sizeScale(inspectablePoints.map(point=>point.outputSpeed??NaN)):null;
   const speeds=sizeBySpeed?inspectablePoints.map(point=>point.outputSpeed).filter((value):value is number=>typeof value==='number'):[];

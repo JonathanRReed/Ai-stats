@@ -354,7 +354,6 @@ export default function ModelDrawer() {
     };
   }, [beginClose, cancelRaf, setPhaseTracked]);
 
-  // Focus the close button once the panel has entered.
   useEffect(() => {
     if (phase === 'open') {
       closeButtonRef.current?.focus();

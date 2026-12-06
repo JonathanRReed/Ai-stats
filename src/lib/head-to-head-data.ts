@@ -23,6 +23,5 @@ export const getMatchups=async():Promise<Matchup[]>=>(await getHeadToHeadData())
 /** Whether a matchup page exists for two family slugs, in either order. O(1) after the first load. */
 export const hasMatchup=async(slugA:string,slugB:string):Promise<boolean>=>(await getHeadToHeadData()).lookup.has(slugA,slugB);
 
-/** The matchup family (and its slug) for a model family name and lab, for linking from other pages. */
 export const findMatchupFamily=async(name:string,provider?:string):Promise<H2HFamily|undefined>=>
  (await getHeadToHeadData()).families.find(family=>family.name===name&&(provider===undefined||family.provider===provider));
