@@ -1,10 +1,12 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
-import { isServiceCaller, timingSafeEqual } from '../supabase/functions/_shared/service-caller';
+import { CRON_TOKEN_HEADER, isAuthorizedCaller, isServiceCaller, timingSafeEqual } from '../supabase/functions/_shared/service-caller';
 import * as retention from '../supabase/functions/ai-dex-backup/retention';
 
 const KEY = 'service-role-key-from-env';
+const CRON_TOKEN = 'scheduler-token-from-vault';
+const CRON_SHA = new Bun.CryptoHasher('sha256').update(CRON_TOKEN).digest('hex');
 const b64url = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
 const forged = `${b64url({ alg: 'none', typ: 'JWT' })}.${b64url({ role: 'service_role', iss: 'supabase' })}.`;
 const wrongSignature = `${b64url({ alg: 'HS256', typ: 'JWT' })}.${b64url({ role: 'service_role' })}.c2lnbmF0dXJl`;
@@ -27,6 +29,20 @@ test('backup auth refuses every caller when the environment key is missing', () 
     expect(isServiceCaller('Bearer ', key)).toBe(false);
     expect(isServiceCaller('Bearer undefined', key)).toBe(false);
     expect(isServiceCaller(`Bearer ${forged}`, key)).toBe(false);
+  }
+});
+
+test('the scheduler token is accepted only by its exact SHA-256 digest', async () => {
+  const h = (init: Record<string, string>) => new Headers(init);
+  expect(await isAuthorizedCaller(h({ Authorization: `Bearer ${KEY}` }), KEY, CRON_SHA)).toBe(true);
+  expect(await isAuthorizedCaller(h({ Authorization: 'Bearer gateway-jwt', 'x-cron-token': CRON_TOKEN }), KEY, CRON_SHA)).toBe(true);
+  expect(await isAuthorizedCaller(h({ 'x-cron-token': CRON_TOKEN }), undefined, CRON_SHA)).toBe(true);
+  for (const token of [`${CRON_TOKEN}x`, CRON_TOKEN.slice(1), CRON_SHA, '', forged]) {
+    expect(await isAuthorizedCaller(h({ Authorization: 'Bearer gateway-jwt', 'x-cron-token': token }), KEY, CRON_SHA)).toBe(false);
+  }
+  expect(await isAuthorizedCaller(h({ Authorization: `Bearer ${CRON_TOKEN}` }), KEY, CRON_SHA)).toBe(false);
+  for (const digest of [undefined, '', CRON_SHA.toUpperCase(), CRON_SHA.slice(1), 'test-value']) {
+    expect(await isAuthorizedCaller(h({ 'x-cron-token': CRON_TOKEN }), KEY, digest)).toBe(false);
   }
 });
 
@@ -119,6 +135,7 @@ function setup({
   const removed: string[][] = [];
   const uploads: Record<string, Uint8Array> = {};
   const queries: string[] = [];
+  const chained: Record<string, string>[] = [];
   let handler: (request: Request) => Promise<Response> = async () => new Response();
   const sql = (strings: TemplateStringsArray | unknown) => {
     if (!Array.isArray(strings)) return { helper: strings };
@@ -154,16 +171,17 @@ function setup({
     }),
   };
   runInNewContext(code, {
-    ...retention, isServiceCaller, TextEncoder, Response, JSON, console: { log() {} },
+    ...retention, CRON_TOKEN_HEADER, isAuthorizedCaller, TextEncoder, Response, JSON, console: { log() {} },
     crypto, CompressionStream, Blob,
     EdgeRuntime: { waitUntil() {} },
+    fetch: async (_url: string, init: { headers: Record<string, string> }) => { chained.push(init.headers); return new Response(''); },
     postgres: () => sql,
     createClient: () => ({ storage }),
-    Deno: { env: { get: (name: string) => (name === 'SUPABASE_SERVICE_ROLE_KEY' ? envKey ?? undefined : 'https://example.test') }, serve: (fn: typeof handler) => { handler = fn; } },
+    Deno: { env: { get: (name: string) => (name === 'SUPABASE_SERVICE_ROLE_KEY' ? envKey ?? undefined : name === 'AI_STATS_CRON_TOKEN_SHA256' ? CRON_SHA : 'https://example.test') }, serve: (fn: typeof handler) => { handler = fn; } },
   });
-  const call = (body: unknown, authorization = `Bearer ${KEY}`) =>
-    handler(new Request('https://example.test', { method: 'POST', headers: { Authorization: authorization }, body: JSON.stringify(body) }));
-  return { call, removed, queries, uploads };
+  const call = (body: unknown, authorization = `Bearer ${KEY}`, cronToken?: string) =>
+    handler(new Request('https://example.test', { method: 'POST', headers: { Authorization: authorization, ...(cronToken === undefined ? {} : { 'x-cron-token': cronToken }) }, body: JSON.stringify(body) }));
+  return { call, removed, queries, uploads, chained };
 }
 
 test('backup handler refuses a forged service_role token and a missing env key before touching the database', async () => {
@@ -175,11 +193,14 @@ test('backup handler refuses a forged service_role token and a missing env key b
   expect((await noKey.call({ mode: 'probe' })).status).toBe(401);
   expect((await noKey.call({ mode: 'probe' }, 'Bearer undefined')).status).toBe(401);
   expect((await setup().call({ mode: 'probe' })).status).toBe(400);
+  expect((await setup().call({ mode: 'probe' }, 'Bearer gateway-jwt', CRON_TOKEN)).status).toBe(400);
+  expect((await setup().call({ mode: 'probe' }, 'Bearer gateway-jwt', `${CRON_TOKEN}x`)).status).toBe(401);
+  expect((await setup().call({ mode: 'probe' }, `Bearer ${CRON_TOKEN}`)).status).toBe(401);
 });
 
 test('backup handler no longer decodes token claims', () => {
   expect(source).not.toMatch(/atob|service_role"/);
-  expect(source).toContain('isServiceCaller(authorization, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"))');
+  expect(source).toContain('await isAuthorizedCaller(req.headers, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"), Deno.env.get("AI_STATS_CRON_TOKEN_SHA256"))');
 });
 
 const history = [...run('2026-11-21'), ...run('2026-11-28'), ...run('2026-12-05')];
@@ -250,6 +271,15 @@ test('export pages a composite key and carries the whole key to the next call', 
   expect(Object.keys(backup.uploads)).toEqual(['2026-12-05/public.benchmark_observation_runs/00000.ndjson.gz']);
   const second = await (await setup({ key: compositeKey, rows: page }).call(response.next)).json();
   expect(second.next.after).toEqual(['1', '2026-11-21 04:41:00.123457+00']);
+});
+
+test('a chained export forwards the scheduler token to the next call', async () => {
+  const backup = setup({ key: compositeKey, rows: page });
+  await backup.call({ ...start, chain: true }, 'Bearer gateway-jwt', CRON_TOKEN);
+  expect(backup.chained).toEqual([{ Authorization: 'Bearer gateway-jwt', 'Content-Type': 'application/json', 'x-cron-token': CRON_TOKEN }]);
+  const keyed = setup({ key: compositeKey, rows: page });
+  await keyed.call({ ...start, chain: true });
+  expect(keyed.chained).toEqual([{ Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json' }]);
 });
 
 test('the last chunk writes a done marker that records the start and whether the table changed', async () => {

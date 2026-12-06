@@ -1,9 +1,11 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
-import { isServiceCaller } from '../supabase/functions/_shared/service-caller';
+import { isAuthorizedCaller } from '../supabase/functions/_shared/service-caller';
 
 const KEY = 'service-role-key-from-env';
+const CRON_TOKEN = 'scheduler-token-from-vault';
+const CRON_SHA = new Bun.CryptoHasher('sha256').update(CRON_TOKEN).digest('hex');
 const b64url = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
 const forged = `${b64url({ alg: 'none', typ: 'JWT' })}.${b64url({ role: 'service_role', iss: 'supabase' })}.`;
 
@@ -22,13 +24,13 @@ function setup(envKey: string | undefined) {
   sql.begin = async (fn: (tx: unknown) => Promise<unknown>) => { work.push('begin'); return fn(() => Promise.resolve([])); };
   const storage = { getBucket: async () => { work.push('getBucket'); return { data: {} }; }, from: () => { throw new Error('no rows to archive'); } };
   runInNewContext(code, {
-    isServiceCaller, atob, TextEncoder, Response, Blob, crypto, Math, Number,
+    isAuthorizedCaller, atob, TextEncoder, Response, Blob, crypto, Math, Number,
     postgres: () => sql,
     createClient: () => ({ storage }),
-    Deno: { env: { get: (name: string) => (name === 'SUPABASE_SERVICE_ROLE_KEY' ? envKey : 'https://example.test') }, serve: (fn: typeof handler) => { handler = fn; } },
+    Deno: { env: { get: (name: string) => (name === 'SUPABASE_SERVICE_ROLE_KEY' ? envKey : name === 'AI_STATS_CRON_TOKEN_SHA256' ? CRON_SHA : 'https://example.test') }, serve: (fn: typeof handler) => { handler = fn; } },
   });
-  const call = (authorization: string) =>
-    handler(new Request('https://example.test', { method: 'POST', headers: { Authorization: authorization }, body: '{"limit":6}' }));
+  const call = (authorization: string, cronToken?: string) =>
+    handler(new Request('https://example.test', { method: 'POST', headers: { Authorization: authorization, ...(cronToken === undefined ? {} : { 'x-cron-token': cronToken }) }, body: '{"limit":6}' }));
   return { call, work };
 }
 
@@ -47,6 +49,12 @@ test('archive accepts the exact service-role key', async () => {
   for (const wrong of [KEY, `Bearer ${KEY}x`, `bearer ${KEY}`]) expect((await setup(KEY).call(wrong)).status).toBe(401);
 });
 
+test('archive accepts the scheduler token and refuses a near miss', async () => {
+  expect((await setup(KEY).call('Bearer gateway-jwt', CRON_TOKEN)).status).toBe(200);
+  for (const wrong of [`${CRON_TOKEN}x`, CRON_SHA, '']) expect((await setup(KEY).call('Bearer gateway-jwt', wrong)).status).toBe(401);
+  expect((await setup(KEY).call(`Bearer ${CRON_TOKEN}`)).status).toBe(401);
+});
+
 test('archive refuses every caller when the service-role key is missing', async () => {
   for (const key of [undefined, '']) {
     const archive = setup(key);
@@ -57,6 +65,6 @@ test('archive refuses every caller when the service-role key is missing', async 
 
 test('archive uses the shared exact-key check, no longer decodes token claims and keeps verify_jwt pinned', () => {
   expect(source).not.toMatch(/atob|service_role"/);
-  expect(source).toContain('isServiceCaller(authorization, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"))');
+  expect(source).toContain('await isAuthorizedCaller(req.headers, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"), Deno.env.get("AI_STATS_CRON_TOKEN_SHA256"))');
   expect(readFileSync(new URL('../supabase/config.toml', import.meta.url), 'utf8')).toMatch(/\[functions\.archive-aa-fetches\]\s*\nverify_jwt = true/);
 });

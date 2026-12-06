@@ -31,7 +31,8 @@ const unreceiptedMigrations=[
  '20261014140000_app_release_schema_v3.sql',
  '20261014150000_app_release_schema_v4_frontier.sql',
  '20261118210551_source_publication_timeout.sql',
- '20261204120000_schedule_ai_dex_backup.sql'
+ '20261204120000_schedule_ai_dex_backup.sql',
+ '20261206171341_scheduler_cron_token.sql'
 ];
 test('explicitly accounts for migrations without verified production SQL receipts',()=>{
  const receipted=new Set(receipts.map(receipt=>receipt.version+'_'+receipt.name+'.sql'));

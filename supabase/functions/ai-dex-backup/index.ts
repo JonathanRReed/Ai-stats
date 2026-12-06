@@ -1,7 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import postgres from "npm:postgres@3.4.5";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { isServiceCaller } from "../_shared/service-caller.ts";
+import { CRON_TOKEN_HEADER, isAuthorizedCaller } from "../_shared/service-caller.ts";
 import {
   doneMarkerPath,
   EXCLUDED_TABLES,
@@ -16,7 +16,7 @@ import {
 
 // Exports every public and private table to the private ai-dex-backup bucket as gzipped NDJSON
 // (one to_jsonb row per line) and verifies each object against private.backup_manifest.
-// Only a caller presenting the exact service-role key is accepted (see ../_shared/service-caller.ts); verify_jwt stays on too.
+// Only the exact service-role key or the scheduler's token is accepted (see ../_shared/service-caller.ts); verify_jwt stays on too.
 // A verify pass with "prune": true that finds the run complete and fully verified then deletes all but
 // the newest "keep" runs (see retention.ts).
 declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void };
@@ -37,11 +37,15 @@ async function pipe(bytes: Uint8Array<ArrayBuffer>, stream: CompressionStream | 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
-function chainNext(authorization: string, body: unknown) {
+// Forwards the caller's own credentials, so a chain started by the scheduler token keeps it.
+function chainNext(incoming: Headers, body: unknown) {
+  const headers: Record<string, string> = { Authorization: incoming.get("Authorization") ?? "", "Content-Type": "application/json" };
+  const cronToken = incoming.get(CRON_TOKEN_HEADER);
+  if (cronToken) headers[CRON_TOKEN_HEADER] = cronToken;
   EdgeRuntime.waitUntil(
     fetch(SELF, {
       method: "POST",
-      headers: { Authorization: authorization, "Content-Type": "application/json" },
+      headers,
       body: JSON.stringify(body),
     }).then((r) => r.text()).catch(() => undefined),
   );
@@ -308,8 +312,9 @@ async function dumpSchema(run: string) {
 }
 
 Deno.serve(async (req) => {
-  const authorization = req.headers.get("Authorization") ?? "";
-  if (!isServiceCaller(authorization, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"))) return new Response("Unauthorized", { status: 401 });
+  if (!(await isAuthorizedCaller(req.headers, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"), Deno.env.get("AI_STATS_CRON_TOKEN_SHA256")))) {
+    return new Response("Unauthorized", { status: 401 });
+  }
   try {
     const b = await req.json();
     if (b.mode === "init") {
@@ -323,13 +328,13 @@ Deno.serve(async (req) => {
     if (b.mode === "schema") return json(await dumpSchema(b.run));
     if (b.mode === "export") {
       const r = await exportChunk(b);
-      if (!r.done && b.chain) chainNext(authorization, r.next);
+      if (!r.done && b.chain) chainNext(req.headers, r.next);
       return json(r);
     }
     if (b.mode === "verify") {
       const keep = b.prune === true ? parseKeepRuns(b.keep) : 0;
       const r: Record<string, unknown> = await verifyOne(b);
-      if (!r.done && b.chain) chainNext(authorization, r.next);
+      if (!r.done && b.chain) chainNext(req.headers, r.next);
       if (r.done && b.prune === true) {
         r.retention = await finishRun(b.run, keep);
         console.log(JSON.stringify({ run: b.run, retention: r.retention }));

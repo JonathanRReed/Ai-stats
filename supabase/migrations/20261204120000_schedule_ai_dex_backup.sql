@@ -7,7 +7,8 @@
 --   Sunday 07:41 UTC  ai-dex-backup-verify  verifies every chunk of that run, then, only if the run is
 --                                           complete, every chunk verified and every table unchanged
 --                                           since the start, keeps the newest 4 runs
--- Both use the vault-held service-role token that the Artificial Analysis and archive cron jobs use.
+-- Both send the same credentials as the Artificial Analysis and archive cron jobs: the vault-held
+-- service-role JWT for the gateway and the scheduler token ai-stats-cron-token in x-cron-token.
 -- Every table except private.backup_manifest is exported, whatever its primary key; a table without one
 -- fails its export and keeps the run from counting as complete. The kickoff records the run's starting
 -- snapshot (pg_snapshot_xmin) and each table's write counters, and each table's done marker says whether
@@ -49,6 +50,13 @@ select net.http_post(
   url := 'https://bgbqdzmgxkwstjihgeef.supabase.co/functions/v1/ai-dex-backup',
   headers := jsonb_build_object(
     'Content-Type', 'application/json',
+    'x-cron-token', (
+      select decrypted_secret
+      from vault.decrypted_secrets
+      where name = 'ai-stats-cron-token'
+      order by created_at desc
+      limit 1
+    ),
     'Authorization', 'Bearer ' || (
       select decrypted_secret
       from vault.decrypted_secrets
@@ -73,6 +81,13 @@ select net.http_post(
   url := 'https://bgbqdzmgxkwstjihgeef.supabase.co/functions/v1/ai-dex-backup',
   headers := jsonb_build_object(
     'Content-Type', 'application/json',
+    'x-cron-token', (
+      select decrypted_secret
+      from vault.decrypted_secrets
+      where name = 'ai-stats-cron-token'
+      order by created_at desc
+      limit 1
+    ),
     'Authorization', 'Bearer ' || (
       select decrypted_secret
       from vault.decrypted_secrets

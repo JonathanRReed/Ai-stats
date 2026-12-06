@@ -1,14 +1,14 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
-import { isServiceCaller } from '../supabase/functions/_shared/service-caller';
+import { isAuthorizedCaller } from '../supabase/functions/_shared/service-caller';
 
 const source = readFileSync(new URL('../supabase/functions/ingest-artificialanalysis/index.ts', import.meta.url), 'utf8')
   .replace(/^import .*;$/gm, '');
 const code = new Bun.Transpiler({ loader: 'ts' }).transformSync(source);
 const setup = (fetcher = async () => Response.json({})) => {
   let handler: (request: Request) => Promise<Response> = async () => new Response();
-  const context = { URL, Request, Response, atob, fetch: fetcher, console, isServiceCaller,
+  const context = { URL, Request, Response, atob, fetch: fetcher, console, isAuthorizedCaller,
     Deno: { env: { get: () => 'test-service' }, serve: (fn: typeof handler) => { handler = fn; } } };
   runInNewContext(code, context);
   return { context, handler };
@@ -59,6 +59,8 @@ test('AA pagination rejects a failed continuation instead of importing page one'
 });
 
 const KEY = 'service-role-key-from-env';
+const CRON_TOKEN = 'scheduler-token-from-vault';
+const CRON_SHA = new Bun.CryptoHasher('sha256').update(CRON_TOKEN).digest('hex');
 const b64url = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
 const forged = `${b64url({ alg: 'none', typ: 'JWT' })}.${b64url({ role: 'service_role', iss: 'supabase' })}.`;
 
@@ -68,11 +70,11 @@ function authSetup(envKey: string | undefined) {
   let handler: (request: Request) => Promise<Response> = async () => new Response();
   const createClient = () => ({ rpc: async (name: string) => { work.push(name); return { data: { claimed: false, reason: 'test' }, error: null }; } });
   runInNewContext(code, {
-    URL, Request, Response, atob, console, isServiceCaller, createClient,
+    URL, Request, Response, atob, console, isAuthorizedCaller, createClient,
     fetch: async () => { work.push('fetch'); return Response.json({}); },
-    Deno: { env: { get: (name: string) => (name === 'SUPABASE_SERVICE_ROLE_KEY' ? envKey : 'test-value') }, serve: (fn: typeof handler) => { handler = fn; } },
+    Deno: { env: { get: (name: string) => (name === 'SUPABASE_SERVICE_ROLE_KEY' ? envKey : name === 'AI_STATS_CRON_TOKEN_SHA256' ? CRON_SHA : 'test-value') }, serve: (fn: typeof handler) => { handler = fn; } },
   });
-  const call = (authorization: string) => handler(new Request('https://example.test', { method: 'POST', headers: { Authorization: authorization } }));
+  const call = (authorization: string, cronToken?: string) => handler(new Request('https://example.test', { method: 'POST', headers: { Authorization: authorization, ...(cronToken === undefined ? {} : { 'x-cron-token': cronToken }) } }));
   return { call, work };
 }
 
@@ -90,6 +92,14 @@ test('AA ingestion accepts the exact service-role key', async () => {
   expect(ingest.work).toEqual(['claim_aa_refresh']);
 });
 
+test('AA ingestion accepts the scheduler token and refuses a near miss', async () => {
+  const ingest = authSetup(KEY);
+  expect((await ingest.call('Bearer gateway-jwt', CRON_TOKEN)).status).toBe(200);
+  expect(ingest.work).toEqual(['claim_aa_refresh']);
+  for (const wrong of [`${CRON_TOKEN}x`, CRON_SHA, '']) expect((await authSetup(KEY).call('Bearer gateway-jwt', wrong)).status).toBe(401);
+  expect((await authSetup(KEY).call(`Bearer ${CRON_TOKEN}`)).status).toBe(401);
+});
+
 test('AA ingestion refuses every caller when the service-role key is missing', async () => {
   for (const key of [undefined, '']) {
     const ingest = authSetup(key);
@@ -100,6 +110,6 @@ test('AA ingestion refuses every caller when the service-role key is missing', a
 
 test('AA ingestion uses the shared exact-key check and no longer decodes token claims', () => {
   expect(source).not.toMatch(/atob|service_role'/);
-  expect(source).toContain('isServiceCaller(_req.headers.get("Authorization") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"))');
+  expect(source).toContain('await isAuthorizedCaller(_req.headers, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"), Deno.env.get("AI_STATS_CRON_TOKEN_SHA256"))');
   expect(readFileSync(new URL('../supabase/config.toml', import.meta.url), 'utf8')).toMatch(/\[functions\.ingest-artificialanalysis\]\s*\nverify_jwt = true/);
 });

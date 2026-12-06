@@ -1,6 +1,6 @@
 // deno-lint-ignore-file no-explicit-any
 import {createAaRequestGate} from "./quota.ts";
-import { isServiceCaller } from "../_shared/service-caller.ts";
+import { isAuthorizedCaller } from "../_shared/service-caller.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 
@@ -236,9 +236,9 @@ function dedupeById(rows: any[]) {
 }
 
 Deno.serve(async (_req: Request) => {
-  // A valid anonymous JWT must not be able to spend the shared AA quota. Only a caller presenting the
-  // exact service-role key is accepted (see ../_shared/service-caller.ts); verify_jwt stays on too.
-  if (!isServiceCaller(_req.headers.get("Authorization") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"))) {
+  // A valid anonymous JWT must not be able to spend the shared AA quota. Only the exact service-role
+  // key or the scheduler's token is accepted (see ../_shared/service-caller.ts); verify_jwt stays on too.
+  if (!(await isAuthorizedCaller(_req.headers, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"), Deno.env.get("AI_STATS_CRON_TOKEN_SHA256")))) {
     return new Response("Unauthorized", { status: 401 });
   }
   let finishQuota: ((success:boolean)=>Promise<void>)|undefined;
