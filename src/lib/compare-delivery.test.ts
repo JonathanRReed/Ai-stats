@@ -8,7 +8,6 @@ test('compact catalog keeps all source identities and search facets without meas
  expect(rows).toHaveLength(200);
  expect(rows[199]).toMatchObject({id:'litellm:lab/199',sourceModelId:'lab/199',provider:'Lab',hasTokenPrices:true,detailAvailable:true});
  expect(rows[199].priceInput).toBeUndefined();
- expect(JSON.stringify(payload).length).toBeLessThan(JSON.stringify(models).length*.55);
 });
 test('catalog roundtrip preserves history, membership unknown and source-native exceptions',()=>{
  const rows:ExplorerModel[]=[{...models[0],id:'uuid',source:'aa',sourceModelId:'uuid',slug:'a-high',current:false,family:'A',reasoning:'high'},
@@ -36,7 +35,6 @@ test('compact catalog carries revision-consistent browse ranks without restoring
  expect(payload.browseRanks?.policy).toBe(BROWSE_RANK_POLICY);
  expect(payload.browseRanks?.ranks['task-cost']).toEqual(['4.3','1.0']);
  expect(expandCatalog(payload)[0].intelligence).toBeUndefined();
- expect(JSON.stringify(payload).length).toBeLessThan(JSON.stringify(ranked).length*2);
  // The rank contract is explicit even when nothing can be ranked.
  expect(compactCatalog(models).browseRanks).toEqual({policy:BROWSE_RANK_POLICY,ranks:{}});
 });

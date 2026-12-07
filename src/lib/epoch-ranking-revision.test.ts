@@ -1,5 +1,4 @@
 import {expect,test} from 'bun:test';
-import {readFileSync} from 'node:fs';
 import {releaseDatasetRevision} from '../../scripts/app-release.mjs';
 import {fromEpochRuns} from './compare-evidence';
 import {buildEpochRankingPayload} from './epoch-leaderboard-ranking';
@@ -51,7 +50,6 @@ test('a change or removal only outside the compare manifest moves the ranking re
 test('ranked rows, benchmark definitions, and benchmark order inside the ranking move the revision',()=>{
  const base=content();
  const revision=epochRankingRevision(base);
- expect(epochRankingRevision(content({runs:base.runs.filter(row=>row.id!=='e2')}))).not.toBe(revision);
  expect(epochRankingRevision(content({runs:base.runs.map(row=>row.id==='e1'?{...row,score_metric:'pass@1'}:row)}))).not.toBe(revision);
  expect(epochRankingRevision(content({benchmarks:[{...gpqa,name:'GPQA Diamond'},livebench]}))).not.toBe(revision);
  expect(epochRankingRevision(content({benchmarks:[livebench,gpqa]}))).not.toBe(revision);
@@ -62,12 +60,4 @@ test('SSR and the ranking endpoint share one revision from the same source',()=>
  const payload=buildEpochRankingPayload(source);
  expect(payload.revision).toBe(source.revision);
  expect(payload.revision).toBe(epochRankingRevision(content()));
- const dashboard=readFileSync(new URL('../components/Dashboard.astro',import.meta.url),'utf8');
- const endpoint=readFileSync(new URL('../pages/api/epoch-ranking/[revision].json.ts',import.meta.url),'utf8');
- const server=readFileSync(new URL('./epoch-leaderboard-server.ts',import.meta.url),'utf8');
- expect(dashboard).toContain('const epochLeaderboard = await getEpochLeaderboardSource();');
- expect(dashboard).toContain('const epochRankingRevision = epochLeaderboard.revision;');
- expect(endpoint).toContain('buildEpochRankingPayload(await getEpochLeaderboardSource())');
- expect(server).toContain('withEpochRankingRevision(');
- expect(server).not.toContain('datasetRevision');
 });

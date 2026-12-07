@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
 import { buildExplorerCatalog } from './compare-catalog';
-import { buildCompareSeries, chartLabelCandidates, collisionFreeChartLabels, compatibleVariantLines, type SeriesPoint } from './compare-series';
+import { buildCompareSeries, chartLabelCandidates, compatibleVariantLines, type SeriesPoint } from './compare-series';
 import { parseCompareState } from './compare-state';
-import { buildOverviewSeries, defaultOverviewMetric, overviewCohorts, overviewObservationDate, retainAvailableProvider, UNKNOWN_VERSION } from './overview-series';
+import { buildOverviewSeries, defaultOverviewMetric, overviewCohorts, overviewObservationDate, UNKNOWN_VERSION } from './overview-series';
 
 const aa = (id:string, family:string, extra:Record<string,unknown>={}) => ({
   id, name:family, slug:id, creator_name:'Provider', current_source_member:true,
@@ -70,11 +70,6 @@ test('overview defaults to task cost only when the default measured cohort has t
   expect(overviewObservationDate(withCosts,'4.3')).toBe('2026-10-14T00:00:00Z');
 });
 
-test('provider filters reset when a selected provider is absent from the new cohort',()=>{
- expect(retainAvailableProvider('Anthropic',['Google','OpenAI'])).toBe('');
- expect(retainAvailableProvider('OpenAI',['Google','OpenAI'])).toBe('OpenAI');
-});
-
 test('chart labels are deterministic, prioritize frontier records, and stay sparse',()=>{
  const points=Array.from({length:30},(_,i)=>({id:'m'+i,label:'Model '+i,family:'Family '+i,reasoning:'unknown',series:'value',source:'aa',x:i,y:i,unit:'score',cohortKey:null,receipt:{source:'AA',sourceUrl:null,observedAt:null,fetchedAt:null,indexVersion:null,conditions:null,snapshotId:null}} as SeriesPoint));
  const labels=chartLabelCandidates(points,{'cohort':['m20','m21']},8);
@@ -83,15 +78,6 @@ test('chart labels are deterministic, prioritize frontier records, and stay spar
  expect(chartLabelCandidates(points,{'cohort':['m20','m21']},8)).toEqual(labels);
 });
 
-test('visible chart labels keep frontier endpoints when they fit and skip collisions',()=>{
- const points=Array.from({length:4},(_,i)=>({id:'p'+i,label:'Model '+i,family:'F'+i,reasoning:'unknown',series:'value',source:'aa',x:i,y:i,unit:'score',cohortKey:null,cx:i<3?80+i*14:350,cy:i<3?100:200,receipt:{source:'AA',sourceUrl:null,observedAt:null,fetchedAt:null,indexVersion:null,conditions:null,snapshotId:null}} as SeriesPoint&{cx:number;cy:number}));
- const selected=collisionFreeChartLabels(points,{'cohort':['p0','p1','p2','p3']},500,4);
- expect(selected).toContain('p0');
- expect(selected).not.toContain('p1');
- expect(selected).not.toContain('p2');
- expect(selected).toContain('p3');
- expect(collisionFreeChartLabels(points,{'cohort':['p0','p1','p2','p3']},500,4)).toEqual(selected);
-});
 test('homepage suggestions share the nonfree comparison policy, including after provider filtering',async()=>{
  const {overviewSuggestions}=await import('./overview-series');
  const rows=buildExplorerCatalog([

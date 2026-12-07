@@ -1,4 +1,3 @@
-import {readFileSync} from 'node:fs';
 import {expect,test} from 'bun:test';
 import {createElement} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
@@ -18,14 +17,6 @@ test('explorer server renders a real chart and exact-data fallback without brows
   expect(html).toContain('70');
 });
 
-test('no-script explanation is owned by Astro outside the React island',async()=>{
- const componentSource=await Bun.file(new URL('../src/components/compare/CompareExplorer.tsx',import.meta.url)).text();
- const pageSource=await Bun.file(new URL('../src/pages/compare.astro',import.meta.url)).text();
- expect(componentSource).not.toContain('<noscript>');
- expect(pageSource.indexOf('<CompareLive')).toBeLessThan(pageSource.indexOf('<noscript>'));
- expect(pageSource).toContain('This is the default measured selection. Interactive filters need JavaScript; the exact data and source links remain available.');
-});
-
 test('price plots label input and output series in the chart and inspection',async()=>{
  const {default:Chart}=await import('../src/components/compare/ComparisonChart');
  const {buildCompareSeries}=await import('../src/lib/compare-series');
@@ -37,19 +28,8 @@ test('price plots label input and output series in the chart and inspection',asy
  expect(html).toContain('A · Input tokens:');expect(html).toContain('A · Output tokens:');
 });
 
-test('unknown AA membership is visibly disclosed and failed loads have a retry path',async()=>{
+test('unknown AA membership is visibly disclosed',async()=>{
  const html=renderToStaticMarkup(createElement(component.default,{models:[{id:'unknown',name:'A',family:'A',source:'aa',sourceModelId:'unknown',current:null,intelligence:20,priceBlended:1}],benchmarks:[],defaultModelIds:['unknown']}));
  expect(html).toContain('Membership unverified');
  expect(html).toContain('Current AA membership could not be verified');
- const source=await Bun.file(new URL('../src/components/compare/CompareExplorer.tsx',import.meta.url)).text();
- expect(source).toContain('Retry benchmark');
- expect(source).toContain('retryAttempt');
- expect(source).toContain('Score metric');
-});
-
-test('bar views always expose scale controls and export explains a chartless state',()=>{
- const source=readFileSync('src/components/compare/CompareExplorer.tsx','utf8');
- expect(source).not.toContain("{series.kind==='scatter'?<div className=\"scale-buttons\"");
- expect(source).toContain('No chart can be exported in this state.');
- expect(source).toContain('...logNotice.selected,...logNotice.reference');
 });

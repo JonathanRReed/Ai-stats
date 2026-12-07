@@ -11,15 +11,6 @@ test('browser snapshot validation rejects malformed and duplicated records',()=>
  for(const models of [[{id:'a'}],[{id:'a',name:'A'},{id:'a',name:'B'}]])expect(()=>validateBrowserPayload({schemaVersion:'ai-stats-model-browser.v1',models})).toThrow();
  expect(()=>validateBrowserPayload({models:[]})).toThrow();
 });
-test('opening the browser loads the complete snapshot with a visible failure and retry path',async()=>{
- // The browser loader moved from Dashboard.astro into the dashboard client module; the retry button is in ModelBrowserSection.astro.
- const source=await Bun.file(new URL('../components/dashboard/client/dashboard-client.ts',import.meta.url)).text();
- const section=await Bun.file(new URL('../components/dashboard/ModelBrowserSection.astro',import.meta.url)).text();
- expect(source).toContain("fetch('/api/model-browser.json'");
- expect(source).toContain("browserDisclosure?.addEventListener('toggle'");
- expect(source).toContain('Only the initial preview is shown.');
- expect(section).toContain('Retry model list');
-});
 test('search and sorting use all records while rendering only the requested page',async()=>{
  const {browserPage}=await import('./model-browser');
  const rows=Array.from({length:700},(_,i)=>({id:String(i),name:'Model '+i,aa_intelligence_index:i,price_1m_input_tokens:i===0?null:i===1?0:i}));

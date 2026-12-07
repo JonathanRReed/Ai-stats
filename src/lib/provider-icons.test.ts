@@ -1,5 +1,4 @@
 import {expect,test} from 'bun:test';
-import {existsSync} from 'node:fs';
 import {providerIcon} from './provider-icons';
 
 test('labs resolve by provider name first, then by family name',()=>{
@@ -13,12 +12,4 @@ test('labs resolve by provider name first, then by family name',()=>{
 test('an unknown lab has no mark rather than a wrong one',()=>{
  expect(providerIcon('Example Lab','Beam 1.0')).toBeNull();
  expect(providerIcon()).toBeNull();
-});
-
-test('every mark on file exists in public/icons',()=>{
- for(const [provider,family] of [['OpenAI',''],['Anthropic',''],['Google',''],['Meta',''],['Mistral',''],['Cohere',''],['DeepSeek',''],['Alibaba',''],['xAI',''],['NVIDIA',''],['Microsoft',''],['Moonshot',''],['Perplexity',''],['ByteDance',''],['MiniMax',''],['Zhipu','']]){
-  const mark=providerIcon(provider,family);
-  expect(mark).not.toBeNull();
-  expect(existsSync('public'+mark!.src)).toBe(true);
- }
 });

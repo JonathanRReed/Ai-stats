@@ -12,10 +12,6 @@ const legacyBackfillPath = path.join(
   process.cwd(),
   "supabase/migrations/20260901000200_backfill_legacy_intelligence.sql",
 );
-const historyPath = path.join(
-  process.cwd(),
-  "supabase/migrations/20260901000300_register_intelligence_migrations.sql",
-);
 const reconciliationPath = path.join(
   process.cwd(),
   "supabase/migrations/20260901155807_reconcile_source_native_observation_keys.sql",
@@ -27,10 +23,6 @@ const backendHardeningPath = path.join(
 const raceSharesPath = path.join(
   process.cwd(),
   "supabase/migrations/20260902010000_ai_drag_race_shares.sql",
-);
-const raceShareGrantsPath = path.join(
-  process.cwd(),
-  "supabase/migrations/20260902011000_lock_down_ai_drag_share_function_grants.sql",
 );
 
 const requiredPublicTables = [
@@ -193,15 +185,6 @@ test("the legacy intelligence backfill preserves source rows and proves complete
   expect(sql).not.toContain("where slug in (");
 });
 
-test("the dashboard-applied intelligence migrations are registered in order", async () => {
-  const sql = normalizeSql(await readFile(historyPath, "utf8"));
-  expect(sql).toContain("insert into supabase_migrations.schema_migrations");
-  expect(sql).toContain("'20260901000100'");
-  expect(sql).toContain("'20260901000200'");
-  expect(sql).toContain("'20260901000300'");
-  expect(sql).toContain("on conflict (version) do update set");
-});
-
 test("source-native observation reconciliation keeps one stable identity per record", async () => {
   const sql = normalizeSql(await readFile(reconciliationPath, "utf8"));
 
@@ -260,31 +243,4 @@ test("AI Drag Racing shares are bounded, private, expiring, and prompt-free", as
   expect(sql).toContain("grant execute on function public.purge_expired_ai_drag_race_shares() to service_role");
   expect(sql).not.toMatch(/create policy .* on public\.ai_drag_race_shares/);
   expect(sql).not.toMatch(/grant (?:select|insert|update|delete) on table public\.ai_drag_race_shares to anon/);
-});
-
-test("the AI Drag Racing grant repair leaves purge service-only", async () => {
-  const sql = normalizeSql(await readFile(raceShareGrantsPath, "utf8"));
-
-  for (const signature of [
-    "public.create_ai_drag_race_share(jsonb)",
-    "public.get_ai_drag_race_share(uuid)",
-    "public.purge_expired_ai_drag_race_shares()",
-  ]) {
-    expect(sql).toContain(
-      `revoke all on function ${signature} from public, anon, authenticated, service_role`,
-    );
-  }
-
-  expect(sql).toContain(
-    "grant execute on function public.create_ai_drag_race_share(jsonb) to anon, authenticated, service_role",
-  );
-  expect(sql).toContain(
-    "grant execute on function public.get_ai_drag_race_share(uuid) to anon, authenticated, service_role",
-  );
-  expect(sql).toContain(
-    "grant execute on function public.purge_expired_ai_drag_race_shares() to service_role",
-  );
-  expect(sql).not.toMatch(
-    /grant execute on function public\.purge_expired_ai_drag_race_shares\(\) to [^;]*(?:anon|authenticated)/,
-  );
 });

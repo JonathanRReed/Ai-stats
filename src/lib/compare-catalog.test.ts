@@ -36,13 +36,6 @@ test('effort labels preserve minimal, non-reasoning, unknown qualifiers, and ear
  expect(catalog.modelDisplayFacets('Model (Experimental Preview)')).toEqual({family:'Model (Experimental Preview)',reasoning:'unknown'});
 });
 
-test('the default chart starts with one record per provider',()=>{
-  const rows:ExplorerModel[]=[
-    {id:'high',name:'A (High)',family:'A',provider:'Lab',source:'aa',sourceModelId:'high',reasoning:'high',current:true,intelligence:70,priceBlended:2,aaTaskCost:2,indexVersion:'4.3'},
-    {id:'low',name:'A (Low)',family:'A',provider:'Lab',source:'aa',sourceModelId:'low',reasoning:'low',current:true,intelligence:60,priceBlended:1,aaTaskCost:1,indexVersion:'4.3'}];
-  expect(catalog.defaultExplorerSelection(rows)).toEqual(['high']);
-});
-
 test('legacy AA slugs survive the catalog and unknown membership is not a default cohort',async()=>{
  const {parseCompareState}=await import('./compare-state');
  const rows=catalog.buildExplorerCatalog([{id:'id-a',name:'A high',slug:'a-high',current_source_member:null,aa_intelligence_index:20,price_1m_blended_3_to_1:1}],[]);

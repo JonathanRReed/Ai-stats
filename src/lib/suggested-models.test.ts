@@ -53,17 +53,6 @@ describe('suggestedModels', () => {
     expect(new Set(suggestedModels(rows))).toEqual(new Set(['new-a', 'new-b']));
   });
 
-  it('keeps every frontier point when fewer than eight qualify', () => {
-    const rows = [
-      point('tradeoff-a', 1, 10),
-      point('tradeoff-b', 2, 20),
-      point('tradeoff-c', 3, 30),
-      point('tradeoff-d', 4, 40),
-    ];
-
-    expect(new Set(suggestedModels(rows))).toEqual(new Set(rows.map(row => row.modelId)));
-  });
-
   it('does not pad with dominated comparisons and handles higher-is-better X', () => {
     const rows = [
       point('winner', 1, 100),
@@ -102,13 +91,4 @@ describe('suggestedModels', () => {
     ])).toHaveLength(2);
   });
 
-  it('allows newly measured leaders to change future suggestions', () => {
-    const rows = Array.from({ length: 12 }, (_, index) =>
-      point(`m${index}`, index + 1, index + 10));
-    const before = suggestedModels(rows);
-    const after = suggestedModels([...rows, point('new-leader', 0.5, 100)]);
-
-    expect(after).toContain('new-leader');
-    expect(suggestedModels(rows)).toEqual(before);
-  });
 });

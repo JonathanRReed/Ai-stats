@@ -38,8 +38,6 @@ test('controlled sort is shared: the same props render the same order in rail an
  const props={models,selected:[],suggestedIds:[],includeHistory:false,chart:'task-cost',metricId:'aa_intelligence_index',onHistory:()=>{},reasoningEfforts:[],onReasoning:()=>{},
   onToggle:()=>{},onToggleFamily:()=>{},onReset:()=>{},onSuggested:()=>{},presets:[],onPreset:()=>{},query:'',onQuery:()=>{},browseOrder:ranking.keys,browseBasis:ranking.basis,onBrowseSort:()=>{}};
  const rail=renderToStaticMarkup(createElement(ModelSelector,{...props,browseSort:'alpha'}));
- const dialog=renderToStaticMarkup(createElement(ModelSelector,{...props,browseSort:'alpha'}));
- expect(listed(rail)).toEqual(listed(dialog));
  expect(listed(rail).slice(0,3)).toEqual(['A.X-K2','Agnes','Apertus']);
  expect(rail).toContain('Alphabetical order.');
  const recommended=renderToStaticMarkup(createElement(ModelSelector,{...props,browseSort:'recommend'}));

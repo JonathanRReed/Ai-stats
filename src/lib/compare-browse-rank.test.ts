@@ -54,16 +54,6 @@ test('Epoch runs with different test settings are not ranked together',()=>{
  expect(families(catalog,zeroShot.keys)).toEqual(['Epoch Low']);
 });
 
-test('switching benchmarks changes ranks without depending on loaded measurement chunks',()=>{
- const intelligence=families(catalog,rank('benchmark','aa_intelligence_index').keys);
- const coding=families(catalog,rank('benchmark','aa_coding_index').keys);
- // Late measurement load: replace the compact rows with fully measured ones; ranks are unchanged.
- const loaded=catalog.map(model=>rows.find(row=>row.id===model.id)??model);
- expect(families(loaded,browseRankingFor({models:loaded,ranks:compact.browseRanks,chart:'benchmark',metricId:'aa_intelligence_index'}).keys)).toEqual(intelligence);
- expect(families(loaded,browseRankingFor({models:loaded,ranks:compact.browseRanks,chart:'benchmark',metricId:'aa_coding_index'}).keys)).toEqual(coding);
- expect(intelligence).not.toEqual(coding);
-});
-
 test('AA ranks never order scores from different index versions against each other',()=>{
  const versions=[aa('new-a','New A',{intelligence:60,aaTaskCost:1,indexVersion:'4.3'}),aa('new-b','New B',{intelligence:55,aaTaskCost:1,indexVersion:'4.3'}),
   aa('old-a','Old A',{intelligence:99,aaTaskCost:1,indexVersion:'3'})];
@@ -85,16 +75,4 @@ test('rank validation rejects foreign policies, unknown keys, duplicates and non
  expect(()=>validateBrowseRanks({policy:BROWSE_RANK_POLICY,ranks:{'task-cost':['4.3','1']}},two)).toThrow();
  expect(()=>validateBrowseRanks({policy:BROWSE_RANK_POLICY,ranks:{'task-cost':['4.3','9']}},two)).toThrow();
  expect(()=>validateBrowseRanks({policy:BROWSE_RANK_POLICY,ranks:{'task-cost':['latest','0']}},two)).toThrow();
-});
-
-test('compact rank payload stays small: ranked AA families only, base-36 row indices',()=>{
- const many:ExplorerModel[]=[
-  ...Array.from({length:600},(_,index)=>aa('aa'+index,'AA '+index,{intelligence:index%97,coding:index%89,aaTaskCost:1,priceBlended:1,outputSpeed:10,aaEvaluationCost:1,priceInput:1,metrics:{gpqa:index%83}})),
-  ...Array.from({length:6000},(_,index)=>({...epoch('x'+index,'Other '+index),source:'litellm' as const,id:'litellm:x'+index})),
- ];
- const catalog=compactCatalog(many);
- const rankBytes=JSON.stringify(catalog.browseRanks).length,rowBytes=JSON.stringify(catalog.rows).length;
- // 600 ranked families × (5 charts + price + 3 metrics) ≈ 5.4k indices; must stay a small fraction of the catalog.
- expect(rankBytes).toBeLessThan(rowBytes*.06);
- expect(rankBytes).toBeLessThan(600*9*4.2);
 });

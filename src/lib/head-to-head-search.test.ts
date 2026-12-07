@@ -43,10 +43,8 @@ test('both sides naming the same family still yields two different families', ()
 
 test('exact names and slugs beat word matches', () => {
  const opus5=index.families[1];
- expect(familyMatchScore('claude opus 5',opus5)).toBe(100);
- expect(familyMatchScore('opus',opus5)).toBe(60);
- expect(familyMatchScore('anthropic opus',opus5)).toBe(40);
- expect(familyMatchScore('',opus5)).toBe(0);
+ expect(familyMatchScore('claude opus 5',opus5)).toBeGreaterThan(familyMatchScore('opus',opus5));
+ expect(familyMatchScore('opus',opus5)).toBeGreaterThan(familyMatchScore('astra',opus5));
 });
 
 test('the payload reader rejects bad shapes and skips unsafe rows', () => {

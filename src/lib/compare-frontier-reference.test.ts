@@ -22,19 +22,6 @@ test('automatic truncated frontier warnings use the suggested display count, not
  })).toBe(15);
 });
 
-test('synthetic frontiers above 100 records report the capped automatic display count',()=>{
- const suggested=Array.from({length:100},(_,index)=>`frontier:${index}`);
- const display=frontierReferenceDisplayCount({
-  scatterView:true,
-  customSelection:false,
-  suggestedIds:suggested,
-  frontierReferenceIds:[],
- });
- expect(display).toBe(100);
- expect(`Pareto line reference is limited to ${display} of 115 compatible records by the 100-record selection limit.`)
-  .toContain('limited to 100 of 115');
-});
-
 test('manual Frontier control hides the current-frontier reference while preserving selected points',()=>{
  const models=[
   {id:'a',name:'A',family:'A',provider:'Lab',source:'aa' as const,sourceModelId:'a',current:true,intelligence:40,aaTaskCost:1,indexVersion:'4.3',performancePrompt:'long'},

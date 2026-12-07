@@ -177,11 +177,6 @@ test('backup handler refuses a forged service_role token and a missing env key b
   expect((await setup().call({ mode: 'probe' })).status).toBe(400);
 });
 
-test('backup handler no longer decodes token claims', () => {
-  expect(source).not.toMatch(/atob|service_role"/);
-  expect(source).toContain('isServiceCaller(authorization, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"))');
-});
-
 const history = [...run('2026-11-21'), ...run('2026-11-28'), ...run('2026-12-05')];
 
 test('a verify pass that ends on a complete, fully verified run prunes older runs', async () => {

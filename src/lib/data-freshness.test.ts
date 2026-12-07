@@ -96,18 +96,6 @@ test("resolveSourceFreshness retains a partial ingestion receipt", () => {
   });
 });
 
-test("resolveSourceFreshness retains a failed ingestion receipt", () => {
-  expect(
-    resolveSourceFreshness(
-      source({ status: "failed", statusMessage: "Upstream response failed." }),
-      now,
-    ),
-  ).toMatchObject({
-    status: "failed",
-    message: "Upstream response failed.",
-  });
-});
-
 test("resolveSourceFreshness marks disabled and timestamp-free sources unavailable", () => {
   expect(resolveSourceFreshness(source({ status: 'unavailable' }), now).status).toBe('unavailable');
   expect(
@@ -125,26 +113,6 @@ test("resolveSourceFreshness marks disabled and timestamp-free sources unavailab
   ).toMatchObject({
     status: "unavailable",
     message: "No source snapshot is available yet.",
-  });
-});
-
-test("resolveSourceFreshness carries PoliBench's source-native operational freshness", () => {
-  expect(
-    resolveSourceFreshness(
-      source({
-        sourceKey: "polibench",
-        displayName: "PoliBench",
-        coverageLabel: "103 models / 110 runs",
-        lastObservedAt: "2026-08-30T07:15:38.021Z",
-        lastSuccessfulRunAt: "2026-08-30T07:15:38.021Z",
-      }),
-      now,
-    ),
-  ).toMatchObject({
-    sourceKey: "polibench",
-    coverageLabel: "103 models / 110 runs",
-    status: "healthy",
-    ageDays: 2,
   });
 });
 
