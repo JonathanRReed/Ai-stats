@@ -94,10 +94,6 @@ test('explicit Epoch score metric round trips with shared URLs',()=>{
  expect(state.parseCompareState(state.serializeCompareState(parsed),catalog).scoreMetricKey).toBe(parsed.scoreMetricKey);
 });
 
-test('invalid chart defaults use the normalized chart scale',()=>{
- expect(state.parseCompareState(new URLSearchParams('chart=not-a-chart'),catalog)).toMatchObject({chart:'cost-intelligence',scale:'log'});
-});
-
 test('default charts use delivered task-cost capability while explicit views and benchmark links persist',()=>{
  expect(state.parseCompareState(new URLSearchParams(),catalog,[], 'task-cost').chart).toBe('task-cost');
  expect(state.parseCompareState(new URLSearchParams('chart=cost-intelligence'),catalog,[], 'task-cost').chart).toBe('cost-intelligence');

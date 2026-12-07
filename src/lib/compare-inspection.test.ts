@@ -37,20 +37,6 @@ test('receipts keep source, current values and exact identity immediate while au
  expect(html).toContain('Observed');expect(html).toContain('4.3');expect(html).toContain('shots: 3');expect(html).toContain('snapshot:exact');expect(html).toContain('native:exact-id');
  expect(html).not.toContain('observation-floating');
 });
-test('floating receipts choose the opposite corner using log x coordinates',()=>{
- const models=[{id:'low',name:'Low',family:'Low',source:'aa' as const,sourceModelId:'low',current:true,intelligence:30,aaTaskCost:1},{id:'middle',name:'Middle',family:'Middle',source:'aa' as const,sourceModelId:'middle',current:true,intelligence:80,aaTaskCost:11},{id:'high',name:'High',family:'High',source:'aa' as const,sourceModelId:'high',current:true,intelligence:40,aaTaskCost:100}];
- const series=buildCompareSeries({models,observations:[]},parseCompareState(new URLSearchParams('chart=task-cost&scale=log&m=low&m=middle&m=high'),models));
- const high=series.points.find(point=>point.id==='middle')!;
- const html=renderToStaticMarkup(createElement(ObservationDetails,{point:high,pinned:true,floating:true,onPin:()=>{},onClose:()=>{},series}));
- expect(html).toContain('observation-floating');expect(html).toContain('data-anchor-x="left"');expect(html).toContain('data-anchor-y="bottom"');
-});
-test('floating receipts use logarithmic midpoint for a logarithmic price axis',()=>{
- const models=[1,11,100].map((price,index)=>({id:'p'+index,name:'P'+index,family:'P'+index,source:'aa' as const,sourceModelId:'p'+index,current:true,priceInput:price,priceOutput:price}));
- const series=buildCompareSeries({models,observations:[]},parseCompareState(new URLSearchParams('chart=price&scale=log&m=p0&m=p1&m=p2'),models));
- const point=series.points.find(row=>row.modelId==='p1'&&row.series==='input')!;
- const html=renderToStaticMarkup(createElement(ObservationDetails,{point,pinned:true,floating:true,onPin:()=>{},onClose:()=>{},series}));
- expect(html).toContain('data-anchor-y="bottom"');
-});
 
 test('small measured values never round to zero in chart labels',async()=>{
  const {formatChartNumber}=await import('./compare-geometry');

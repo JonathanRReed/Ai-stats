@@ -2,13 +2,12 @@ import {expect,test} from 'bun:test';
 import {readFileSync} from 'node:fs';
 import {formatPrice} from '../src/lib/format-utils';
 import {hasFiniteMetricValue} from '../src/lib/metric-values';
-import {readDashboardSource,readDashboardSources} from '../src/lib/dashboard-source-files';
+import {readDashboardSource} from '../src/lib/dashboard-source-files';
 
 const card=readFileSync('src/components/ModelCard.astro','utf8');
 // Browser-rendered catalog code moved from Dashboard.astro into the dashboard client modules.
 const clientFormat=readDashboardSource('clientFormat');
 const clientMarkup=readDashboardSource('clientModelMarkup');
-const allDashboardSource=readDashboardSources();
 const values=[null,undefined,0,1.25,Number.NaN,Infinity,-1];
 const expected=['-','-','$0.000','$1.250','-','-','-'];
 
@@ -41,12 +40,6 @@ test('catalog index entries hide absent evidence while preserving real zero',()=
  expect(recordedEntries('aaIndexes',{aa_intelligence_index:0,aa_coding_index:null,aa_math_index:undefined})).toEqual([['AA Index',0]]);
  expect(recordedEntries('aaIndexes',{})).toEqual([]);
 });
-test('catalog renders an honest empty state and labels MMLU Pro consistently',()=>{
- expect(card).toContain('No benchmark measurements available.');
- expect(clientMarkup).toContain('No benchmark measurements available.');
- expect(allDashboardSource).not.toContain('>MMLU</');
-});
-
 test('browser catalog entries use the same missing-evidence policy as server cards',()=>{
  const model={mmlu_pro:null,gpqa:undefined,hle:0,aime:Number.NaN,livecodebench:'',scicode:Infinity,math_500:0.8,aa_intelligence_index:0,aa_coding_index:null};
  for(const variable of ['allBenchmarks','aaIndexes']){

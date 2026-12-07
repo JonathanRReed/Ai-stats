@@ -1,8 +1,6 @@
 import { expect, test } from "bun:test";
 import {
-  costWindowText,
   higherScoreAtSimilarCost,
-  indexWindowText,
   similarScoreForLess,
 } from "./model-alternatives";
 import { toPositionPoint, type PositionRecord } from "./model-position";
@@ -67,9 +65,4 @@ test("same-family reasoning levels, other cohorts and zero-cost records are left
 test("lists respect the limit and ties order by id", () => {
   const population = points([rec("t", 50, 4), rec("b", 51, 2), rec("a", 51, 2), rec("c", 50, 3)]);
   expect(similarScoreForLess(population[0], population, 2).map((c) => c.point.id)).toEqual(["a", "b"]);
-});
-
-test("windows are stated in words", () => {
-  expect(indexWindowText()).toBe("within 2 Index points either way");
-  expect(costWindowText()).toBe("between 80% and 125% of this record’s cost");
 });

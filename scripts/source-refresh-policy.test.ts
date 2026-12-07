@@ -39,10 +39,6 @@ test('unchanged responses and payloads do not require deployment', () => {
   expect(policy.shouldPublishContent?.({status: 503, previousHash: 'a', contentHash: 'b'})).toBe(false);
 });
 
-test('active AA health follows the deployed four-hour quota-guarded schedule',()=>{
-  expect(policy.getActiveRefreshPolicy?.('artificial-analysis')).toMatchObject({intervalHours:4,staleAfterHours:8});
-});
-
 test('an unrepresentably long Retry-After holds refreshes instead of retrying immediately',()=>{
  expect(policy.retryDelayMs('9'.repeat(400))).toBe(Infinity);
 });

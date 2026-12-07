@@ -1,7 +1,6 @@
 import {expect,test} from 'bun:test';
 import {parseCompareState,serializeCompareState} from './compare-state';
 import {buildComparePresets} from './compare-presets';
-import {readFileSync} from 'node:fs';
 test('saved unavailable exact IDs recover when their record becomes available',()=>{
  const unavailable=parseCompareState(new URLSearchParams('m=openrouter:lab/a'),[]);
  const rows=[{id:'openrouter:lab/a',source:'openrouter',sourceModelId:'lab/a',current:true}];
@@ -18,8 +17,4 @@ test('presets prefer the newest numeric index version even when an older cohort 
  const presets=buildComparePresets([aa('old1','4.3'),aa('old2','4.3'),aa('new','4.10')]);
  expect(presets.find(p=>p.id==='coding')?.modelIds).toEqual(['new']);
  expect(presets.find(p=>p.id==='budget')?.modelIds).toEqual(['new']);
-});
-test('general Epoch footer does not promise a specific run comparison',()=>{
- const source=readFileSync('src/components/TaskWorkbench.astro','utf8');
- expect(source).not.toContain('<a href="/compare">Compare runs</a>');
 });

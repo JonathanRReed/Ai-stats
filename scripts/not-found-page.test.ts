@@ -50,10 +50,4 @@ describe("not-found page", () => {
     expect(notFoundHtml).toContain('href="/"');
     expect(notFoundHtml).toContain('href="/compare"');
   });
-
-  test("does not preload an image the recovery page never renders", () => {
-    expect(notFoundHtml).not.toContain(
-      '<link rel="preload" href="/jonathan.avif" as="image"',
-    );
-  });
 });

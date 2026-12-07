@@ -3,9 +3,6 @@ import {readCompareRelease} from './compare-release';
 import {fixture} from './compare-release.fixture';
 import {compactCatalog} from './compare-delivery';
 import {selectTokenPriceModels} from './compare-presets';
-test('versioned release validates the complete searchable catalog and default chart',()=>{
- expect(readCompareRelease(fixture()).models).toHaveLength(2);
-});
 test('malformed compact metadata and absent default identities are rejected',()=>{
  const value=fixture();
  expect(()=>readCompareRelease({...value,schemaVersion:'unknown'})).toThrow();

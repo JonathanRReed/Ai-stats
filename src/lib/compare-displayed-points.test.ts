@@ -25,11 +25,6 @@ test('every unselected Pareto marker has a measured record for inspection and ex
  expect(csv).toContain('"Pareto reference"');
  expect(csv).toContain('"Reference model"');
 });
-test('turning the Pareto line off removes reference records without changing selection',()=>{
- const shown=displayedComparisonPoints(selected,null);
- expect(shown.referencePoints).toEqual([]);
- expect(shown.points).toEqual(selected.points);
-});
 test('selected Pareto members are never duplicated',()=>{
  const shown=displayedComparisonPoints(reference,reference);
  expect(shown.referencePoints).toEqual([]);

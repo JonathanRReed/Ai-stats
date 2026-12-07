@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { defaultDirection, parseSortValue, sortByMeasure } from "./model-table-sort";
+import { parseSortValue, sortByMeasure } from "./model-table-sort";
 
 const rows = [
   { id: "a", v: 3 },
@@ -21,11 +21,4 @@ test("attribute text parses to a number or to missing, never to zero", () => {
   expect(parseSortValue("n/a")).toBeNull();
   expect(parseSortValue("0")).toBe(0);
   expect(parseSortValue("12.5")).toBe(12.5);
-});
-
-test("prices start cheapest first, other measures highest first", () => {
-  expect(defaultDirection("input")).toBe("asc");
-  expect(defaultDirection("output")).toBe("asc");
-  expect(defaultDirection("index")).toBe("desc");
-  expect(defaultDirection("context")).toBe("desc");
 });

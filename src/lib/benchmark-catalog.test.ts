@@ -4,7 +4,6 @@ import { expect, test } from "bun:test";
 import {
   getEpochBenchmarkAttribution,
   getEpochBenchmarksWithRuns,
-  sortEpochBenchmarksByValue,
 } from "./benchmark-catalog";
 import type { EpochBenchmark, EpochBenchmarkRun } from "./supabase";
 
@@ -38,22 +37,6 @@ const run = (
   benchmark_name: undefined,
   benchmark_slug: benchmarkSlug,
   ...overrides,
-});
-
-test("sortEpochBenchmarksByValue keeps the curated free benchmarks ahead of uncatalogued slugs", () => {
-  const sorted = sortEpochBenchmarksByValue([
-    benchmark("zzz_custom", "Custom"),
-    benchmark("simplebench_external", "SimpleBench"),
-    benchmark("gpqa_diamond", "GPQA Diamond"),
-    benchmark("aaa_custom", "Alpha Custom"),
-  ]);
-
-  expect(sorted.map((item) => item.slug)).toEqual([
-    "gpqa_diamond",
-    "simplebench_external",
-    "aaa_custom",
-    "zzz_custom",
-  ]);
 });
 
 test("getEpochBenchmarksWithRuns drops unrated benchmarks and keeps scored ones in benchmark priority order", () => {

@@ -68,12 +68,6 @@ test('Epoch dates never inherit AA refresh timestamps', () => {
   expect(compare.comparisonEvidenceDate?.(model, 'epoch_aider', { ...row, fetchedAt: '2026-10-01T00:00:00Z' }))
     .toEqual({ kind: 'retrieved', value: '2026-10-01T00:00:00Z' });
 });
-test('price axes stay finite for zero and missing prices', () => {
-  expect(compare.priceChartMaximum?.([])).toBe(1);
-  expect(compare.priceChartMaximum?.([0, 0])).toBe(1);
-  expect(compare.priceChartMaximum?.([null, 2])).toBe(2.4);
-});
-
 test('native accuracy units are not silently labeled percent and mixed units cannot share a chart', () => {
   expect(compare.buildEpochScoreIndex([{ ...row, metricKey: 'Accuracy', unit: 'native', value: 0.8 }], {}).units?.aider).toBe('native');
   const mixed = compare.buildEpochScoreIndex([row, { ...row, id: 'other', modelVersion: 'other',

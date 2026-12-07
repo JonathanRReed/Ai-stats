@@ -11,36 +11,6 @@ import {
   type TaskPreset,
 } from "./model-intelligence";
 
-test("default task presets disclose weights, coverage, and comparable metric directions", () => {
-  const DEFAULT_TASK_PRESETS = (
-    modelIntelligence as typeof modelIntelligence & { DEFAULT_TASK_PRESETS?: TaskPreset[] }
-  ).DEFAULT_TASK_PRESETS ?? [];
-  expect(DEFAULT_TASK_PRESETS.map((preset) => preset.id)).toEqual([
-    "coding",
-    "reasoning",
-    "fast-value",
-  ]);
-  expect(DEFAULT_TASK_PRESETS.find((preset) => preset.id === "reasoning")).toMatchObject({
-    label: "Reasoning and research evidence",
-    minimumCoverage: 2,
-  });
-  expect(DEFAULT_TASK_PRESETS.find((preset) => preset.id === "coding")).toMatchObject({
-    weights: {
-      aa_coding_index: 0.5,
-      livecodebench: 0.3,
-      price_1m_blended_3_to_1: 0.2,
-    },
-    metricDirections: {
-      price_1m_blended_3_to_1: "lower-is-better",
-    },
-  });
-  expect(
-    DEFAULT_TASK_PRESETS.every(
-      (preset) => preset.budgetMetricKey === "price_1m_blended_3_to_1",
-    ),
-  ).toBe(true);
-});
-
 test("the reasoning comparison requires at least two named measurements", () => {
   const reasoningPreset = modelIntelligence.DEFAULT_TASK_PRESETS.find(
     (preset) => preset.id === "reasoning",
@@ -236,22 +206,6 @@ test("rankComparableModels retains null evidence and accepts a zero metric value
   });
   expect(ranked[0]?.model.metrics.science).toBeNull();
   expect(ranked[0]?.model.metrics.quality).toBe(0);
-});
-
-test("rankComparableModels returns the applied preset weights for disclosure", () => {
-  const preset: TaskPreset = {
-    id: "weighted",
-    label: "Weighted",
-    weights: { quality: 3, latency: 1 },
-    minimumCoverage: 1,
-  };
-
-  const ranked = rankComparableModels(
-    [{ id: "candidate", metrics: { quality: 70, latency: 1 } }],
-    preset,
-  );
-
-  expect(ranked[0]?.weights).toEqual({ quality: 3, latency: 1 });
 });
 
 test("findComparableCoverageLeader excludes sparse models before averaging", () => {

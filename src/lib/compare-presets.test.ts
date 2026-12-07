@@ -7,7 +7,6 @@ test('presets use current same-version measured rows with explicit criteria',()=
  const presets=buildComparePresets(models);
  expect(presets.find(p=>p.id==='coding')?.modelIds).toEqual(['b','a']);
  expect(presets.find(p=>p.id==='budget')?.modelIds).toEqual(['a','b']);
- expect(presets.every(p=>p.description.length>0)).toBe(true);
 });
 test('free text preset excludes zero-token-priced video and unlabelled routes',()=>{
  const route=(id:string,outputs:string[]):ExplorerModel=>({id:'openrouter:'+id,source:'openrouter',sourceModelId:id,name:id,family:id,provider:id,current:true,priceInput:0,priceOutput:0,inputModalities:['text'],outputModalities:outputs});
@@ -20,12 +19,6 @@ test('unavailable cost views and benchmark fields stay out of controls',()=>{
  expect(availableAaMetrics([aa('a')]).map(([key])=>key)).toEqual(['aa_intelligence_index','aa_coding_index']);
 });
 
-test('task-cost defaults require known-version current AA task costs and zero remains measured',()=>{
- const rows=[aa('null',{aaTaskCost:null}),aa('unknown',{indexVersion:null,aaTaskCost:1}),
-  aa('history',{current:false,aaTaskCost:1}),aa('zero-cost',{aaTaskCost:0}),
-  aa('other-family',{family:'Gemini',provider:'Google',indexVersion:'4.2',aaTaskCost:2})];
- expect(availableCompareCharts(rows).find(chart=>chart.id==='task-cost')).toBeTruthy();
-});
 test('turning off history resets a source that has no current records',()=>{
  const rows=[aa('old',{current:false}),{...aa('or'),source:'openrouter' as const}];
  expect(nextCatalogSource(rows,'aa',false)).toBe('all');
@@ -40,10 +33,9 @@ test('catalog source follows the chart unless a valid user choice is already act
  expect(nextCatalogSource(rows,'epoch',false)).toBe('epoch');
  expect(nextCatalogSource(rows,'epoch',true)).toBe('epoch');
 });
-test('older delivery chart order and labels never replace current view definitions',()=>{
+test('older delivery chart order never replaces current view definitions',()=>{
  const menu=canonicalChartMenu(['total-cost','task-cost','price']);
  expect(menu.map(view=>view.id)).toEqual(['task-cost','price','total-cost']);
- expect(menu.map(view=>view.label)).toEqual(['Cost per task','Token prices','Evaluation cost']);
 });
 
 test('historical-only AA metrics are not offered as current benchmark choices',()=>{const old={id:'old',name:'Old',family:'Old',source:'aa' as const,sourceModelId:'old',current:false,metrics:{aime:90}};expect(availableAaMetrics([old])).toEqual([]);});

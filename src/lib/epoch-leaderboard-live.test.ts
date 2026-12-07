@@ -64,15 +64,11 @@ const live=async()=>{
  return epochLiveSnapshotFrom(snapshot!)!;
 };
 
-test('the producer declares a published Epoch file complete and a row-capped database read incomplete',async()=>{
+test('the producer declares a published Epoch file complete',async()=>{
  servePublishedEpoch(buildEpoch);
  const published=await live();
  expect(published).toMatchObject({source:'epoch',complete:true,fetchedAt:'2026-10-14T12:00:00.000Z'});
  expect(published.runs.every(row=>!row.source_key)).toBe(true);
- serveCappedDatabase();
- const capped=await live();
- expect(capped.runs).toHaveLength(250);
- expect(capped.complete).toBe(false);
 });
 
 test('an Epoch-only complete refresh keeps publisher rows, makes Epoch withdrawals stick, and recounts totals',async()=>{

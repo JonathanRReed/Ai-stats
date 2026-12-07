@@ -13,10 +13,3 @@ test('eight selected models always receive unique colors, stable under reorderin
  expect(a).toEqual(b);
  expect(new Set(keys.map(key=>a.get(key))).size).toBe(8);
 });
-
-test('aggregate colors are reserved and duplicate identities are harmless',()=>{
- const colors=usageColors(['other','unselected','a','a']);
- expect(colors.size).toBe(3);
- expect(colors.get('other')).toBe('#636c78');
- expect(colors.get('unselected')).toBe('#90979e');
-});

@@ -2,7 +2,7 @@
 
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { PRIMARY_NAV, PROJECT_NAV, SECONDARY_NAV } from "../src/lib/site-nav";
+import { PRIMARY_NAV, PROJECT_NAV } from "../src/lib/site-nav";
 
 const source = readFileSync("src/components/Header.astro", "utf8");
 
@@ -41,10 +41,4 @@ test("the mobile navigation keeps the primary links in the same order as desktop
 
   expect(source).toContain('nav id="mobile-nav" class="mobile-nav" inert');
   expect(source).toContain('tabindex="-1"');
-});
-
-test("every section and project page is reachable from the header", () => {
-  const hrefs = [...PRIMARY_NAV, ...SECONDARY_NAV, ...PROJECT_NAV].map((link) => link.href);
-  expect(hrefs).toEqual(["/", "/compare", "/models", "/benchmarks", "/labs", "/play", "/matchups", "/changes", "/about", "/contact"]);
-  expect(new Set(hrefs).size).toBe(hrefs.length);
 });

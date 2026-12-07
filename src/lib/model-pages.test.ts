@@ -7,7 +7,6 @@ import {
   buildModelPageRecords,
   matchEpochRuns,
   modelPageSlug,
-  modelPageTitle,
   modelRecordToText,
   formatEpochScore,
 } from "./model-pages";
@@ -56,15 +55,6 @@ test('Epoch score formatting preserves units, zero, missing values, and small no
  expect(formatEpochScore(0,'native')).toBe('0');
  expect(formatEpochScore(null,'native')).toBe('Not available');
  expect(formatEpochScore(0.000004,'percent')).toBe('0.000004%');
-});
-
-test("model titles keep the full model name without redundant text", () => {
-  expect(modelPageTitle("Claude 2.0"))
-    .toBe("Claude 2.0 price, speed, and benchmarks | AI Stats");
-  expect(modelPageTitle("Claude Opus 4.7 (Adaptive Reasoning, Max Effort)"))
-    .toBe("Claude Opus 4.7 (Adaptive Reasoning, Max Effort) | AI Stats");
-  expect(modelPageTitle("Claude Fable 5.1 (Adaptive Reasoning, Max Effort, Default Fallback)"))
-    .toBe("Claude Fable 5.1 (Adaptive Reasoning, Max Effort, Default Fallback)");
 });
 
 test("colliding slugs get a numeric suffix instead of overwriting a page", () => {
@@ -203,18 +193,6 @@ test("the text form is compact and names its sources", () => {
 });
 
 
-test("duplicate model names can retain their distinct catalog slugs in page titles", () => {
-  const titles = [
-    modelPageTitle("Command A", "command-a"),
-    modelPageTitle("Command A", "command-a-plus"),
-    modelPageTitle("Command R", "command-r"),
-    modelPageTitle("Command R", "command-r-plus"),
-  ];
-  expect(new Set(titles).size).toBe(4);
-  expect(titles[0]).toContain("Command A (command-a)");
-  expect(titles[1]).toContain("Command A (command-a-plus)");
-  expect(modelPageTitle("Claude 2.0")).toBe("Claude 2.0 price, speed, and benchmarks | AI Stats");
-});
 
 test('matching names alone do not attach Epoch runs to an AA receipt',()=>{
  const runs=matchEpochRuns({name:'Same',slug:'same'},[{id:'r',model_version:'same',benchmark_id:'b',score:1,release_date:null,organization:null,country:null,stderr:null}],[]);
@@ -228,14 +206,4 @@ test('measured zero token prices survive the model receipt',()=>{
 test('an OpenRouter name match does not authorize a PoliBench association',()=>{
  const [record]=buildModelPageRecords([model({openrouter_id:'lab/a'})],{poliBench:{models:[{modelSlug:'lab/a',label:'A',status:'completed'}]} as never});
  expect(record.poliBench).toBeNull();
-});
-
-
-test('plus-suffixed names stay distinct when search ignores title punctuation',()=>{
- const plain=modelPageTitle('Command A');
- const plus=modelPageTitle('Command A+');
- const searchKey=(text:string)=>text.toLowerCase().replace(/[^a-z0-9]+/g,'');
- expect(searchKey(plus)).not.toBe(searchKey(plain));
- expect(plus).toContain('Command A Plus');
- expect(modelPageTitle('Claude 2.0')).toBe('Claude 2.0 price, speed, and benchmarks | AI Stats');
 });

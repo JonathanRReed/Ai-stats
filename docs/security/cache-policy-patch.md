@@ -40,7 +40,7 @@ to those four packages and Sharp's matching platform libraries.
 extra exponent signs such as `1e++2`; the signed
 [1.9.1 release](https://github.com/squirrelchat/smol-toml/releases/tag/v1.9.1)
 repairs that regression. `scripts/dependency-security-compatibility.test.ts`
-checks the version floors, malformed source-map offsets, normal selector/TOML
-behavior, invalid exponent rejection, the loaded librsvg version, and a small
-trusted SVG-to-PNG render. The dependency audit still permits only the existing,
-integrity-verified cache-policy exception and rejects other findings.
+checks the version floors (the `smol-toml` 1.9.1 floor excludes the release that
+accepts `1e++2`), malformed source-map offsets, and the loaded librsvg version.
+The dependency audit still permits only the existing, integrity-verified
+cache-policy exception and rejects other findings.

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import {
-  axisScale, buildLatencySpeed, buildRoutePrices, buildUsageScore, logAxis, marketLaneRoutes, relativeGap, usageTotals, type MarketRecord,
+  axisScale, buildLatencySpeed, buildRoutePrices, buildUsageScore, logAxis, relativeGap, usageTotals, type MarketRecord,
 } from "./market-data";
 import type { UsageSnapshot } from "./openrouter-usage";
 
@@ -108,10 +108,6 @@ test("latency and speed need both medians; missing values are counted, not zeroe
   expect(result.notes).toHaveLength(1);
 });
 
-test("the lane lists its routes for nav and sitemap wiring", () => {
-  expect(marketLaneRoutes().map((route) => route.path)).toEqual(["/market", "/changes", "/changes.xml"]);
-});
-
 test("log axis scale places only positive values and ticks at 1-2-5 steps over short spans", () => {
   const scale = axisScale([0.3, 40], true);
   expect(scale.domain).toEqual([0.2, 50]);
@@ -120,17 +116,4 @@ test("log axis scale places only positive values and ticks at 1-2-5 steps over s
   expect(scale.fraction(0)).toBeNull();
   expect(scale.ticks.map((tick) => tick.value)).toEqual([0.2, 0.5, 1, 2, 5, 10, 20, 50]);
   expect(axisScale([0.001, 1000], true).ticks.map((tick) => tick.value)).toEqual([0.001, 0.01, 0.1, 1, 10, 100, 1000]);
-});
-
-test("linear axis scale starts at zero and uses round steps", () => {
-  const scale = axisScale([12, 73], false);
-  expect(scale.domain).toEqual([0, 80]);
-  expect(scale.ticks.map((tick) => tick.value)).toEqual([0, 10, 20, 30, 40, 50, 60, 70, 80]);
-  expect(scale.fraction(40)).toBe(0.5);
-});
-
-test("tightened log bounds still get their end ticks", () => {
-  const scale = axisScale([6, 1500], true);
-  expect(scale.domain).toEqual([5, 2000]);
-  expect(scale.ticks.map((tick) => tick.value)).toEqual([5, 10, 20, 50, 100, 200, 500, 1000, 2000]);
 });

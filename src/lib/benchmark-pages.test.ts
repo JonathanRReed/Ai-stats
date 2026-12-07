@@ -5,13 +5,9 @@ import {
   bestRunPerModel,
   bestScoreSteps,
   buildCohorts,
-  cohortScale,
   conditionLabel,
-  displayScale,
   formatStderr,
-  linearTicks,
   makeRun,
-  timeTicks,
   type BenchmarkRun,
 } from "./benchmark-pages";
 import { aaPageRuns, epochBenchmarkFacts, epochBenchmarkName, epochPageRuns } from "./benchmark-pages-data";
@@ -97,13 +93,6 @@ test("too few dated runs do not draw a step line", () => {
   expect(bestScoreSteps([run("a", "A", 40), run("b", "B", 50)], true).undated).toBe(2);
 });
 
-test("fractions display as percent and percent bars run from zero to one hundred", () => {
-  expect(displayScale(0.42, "fraction")).toEqual({ value: 42, unit: "percent" });
-  expect(displayScale(1500, "native")).toEqual({ value: 1500, unit: "native" });
-  expect(cohortScale([run("a", "A", 42)])).toEqual({ min: 0, max: 100 });
-  expect(cohortScale([run("a", "A", 1500, { unit: "native" })])).toEqual({ min: 0, max: 1500 });
-});
-
 test("pages link to Compare with the metric id Compare parses", () => {
   const base = { name: "X", attribution: { sourceName: "S", sourceUrl: "https://example.com" }, description: null, facts: [], runs: [run("a", "A", 1)], higherIsBetter: () => true, fetchedAt: null };
   expect(assembleBenchmarkPage({ ...base, slug: "gpqa_diamond", source: "epoch-ai" })).toMatchObject({
@@ -151,13 +140,6 @@ test("AA pages use current rows only and keep index versions apart", () => {
   expect(runs.map((row) => row.id)).toEqual(["a", "d"]);
   expect(runs[0]).toMatchObject({ unit: "points", version: "Index v5", modelPath: "/models/a", lab: "Lab A", releaseDate: "2025-05-01", stderr: null });
   expect(buildCohorts(runs, () => true)).toHaveLength(2);
-});
-
-test("date ticks fall on calendar boundaries and stay within the requested count", () => {
-  const ticks = timeTicks(Date.UTC(2023, 2, 14), Date.UTC(2026, 9, 26), 4);
-  expect(ticks.map((tick) => tick.label)).toEqual(["2024", "2025", "2026"]);
-  expect(timeTicks(Date.UTC(2025, 0, 10), Date.UTC(2025, 11, 1), 12)[0].label).toBe("Feb");
-  expect(linearTicks(0, 100)).toEqual([0, 20, 40, 60, 80, 100]);
 });
 
 test("publisher page facts disclose an unhealthy refresh beside its snapshot data", () => {

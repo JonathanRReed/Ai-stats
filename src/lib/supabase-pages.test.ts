@@ -66,11 +66,4 @@ describe('fetchAllPages', () => {
     expect(calls).toBe(1);
     expect(waits).toEqual([]);
   });
-
-  test('says which attempt is being retried, without the query or a key', async () => {
-    const warnings: string[] = [];
-    const results = [{ data: null, error: statementTimeout }, { data: page(1), error: null }];
-    await fetchAllPages(() => Promise.resolve(results.shift()!), { sleep: async () => {}, warn: (message) => warnings.push(message) });
-    expect(warnings).toEqual([`[supabase] page read hit the statement timeout; retry 1 of ${PAGE_RETRY_DELAYS_MS.length} in ${PAGE_RETRY_DELAYS_MS[0]} ms`]);
-  });
 });

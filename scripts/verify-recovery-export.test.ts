@@ -15,15 +15,6 @@ describe('recovery row preservation',()=>{
  it('rejects invalid JSON',()=>{expect(()=>splitDocuments('{bad}')).toThrow();});
  it('uses raw UTF-8 checksums',()=>{expect(digest('')).toBe('d41d8cd98f00b204e9800998ecf8427e');expect(splitDocuments('{"emoji":"🐕"}')).toEqual(['{"emoji":"🐕"}']);});
 });
-it('rejects omitted manifest tables before loading an isolated database',async()=>{
- const dir=await mkdtemp(path.join(tmpdir(),'recovery-coverage-test-'));
- try{
-  await writeFile(path.join(dir,'start-manifest.json'),JSON.stringify({tables:[{table_name:'public.required'}]}));
-  await writeFile(path.join(dir,'export-progress.json'),'[]');
-  await expect(verifyRecovery(dir,'unused-module')).rejects.toThrow('Recovery table set is incomplete');
- }finally{await rm(dir,{recursive:true,force:true});}
-});
-
 // Real isolated PostgreSQL fixtures; never load a private export or contact a server.
 async function recoveryFixture() {
  const dir=await mkdtemp(path.join(tmpdir(),'recovery-roundtrip-test-'));

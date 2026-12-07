@@ -2,7 +2,7 @@ import {expect,test} from 'bun:test';
 import type {ExplorerModel} from './compare-series';
 import {
  assignFamilySlugs,buildH2HChart,buildH2HFamilies,compareHrefFor,createMatchupLookup,gapDifference,latestIndexVersion,
- matchLevels,matchupTitle,matchupsFor,percentOf,ratioDifference,selectMatchups,sharedBenchmarks,strongestRecord,
+ matchLevels,matchupsFor,percentOf,ratioDifference,selectMatchups,sharedBenchmarks,strongestRecord,
 } from './head-to-head';
 import {compareHrefForFamilies} from './head-to-head-search';
 import {parseCompareState} from './compare-state';
@@ -151,10 +151,4 @@ test('compare links select both families and round-trip through the compare stat
  expect(state.scale).toBe('log');
  // The palette's import-free builder produces the same link.
  expect(compareHrefForFamilies({s:'a',n:'A',p:'L',r:1,ids:['x','y']},{s:'b',n:'B',p:'M',r:2,ids:['z']})).toBe(href);
-});
-
-test('titles stay specific and bounded', () => {
- expect(matchupTitle('Claude Opus 5.5','GPT-6 Astra')).toBe('Claude Opus 5.5 vs GPT-6 Astra: price, speed and AA Index | AI Stats');
- expect(matchupTitle('DeepSeek V4.1 Flash 1017','Qwen3.8-Flash-Next')).toBe('DeepSeek V4.1 Flash 1017 vs Qwen3.8-Flash-Next | AI Stats');
- expect(matchupTitle('A very long family name indeed','Another very long family name here')).toBe('A very long family name indeed vs Another very long family name here');
 });

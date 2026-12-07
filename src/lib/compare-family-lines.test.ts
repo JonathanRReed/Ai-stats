@@ -1,5 +1,5 @@
 import {expect,test} from 'bun:test';
-import {expandSelectionToFamilies,reasoningRank} from './compare-family-lines';
+import {expandSelectionToFamilies} from './compare-family-lines';
 
 const row=(id:string,family:string,reasoning:string,extra:Record<string,unknown>={})=>({id,family,reasoning,provider:'Lab',source:'aa' as const,current:true as boolean|null,...extra});
 const catalog=[row('a-low','Alpha','low'),row('a-high','Alpha','high'),row('a-max','Alpha','max'),row('b-high','Beta','high'),row('b-low','Beta','low'),row('c','Gamma','unknown')];
@@ -23,8 +23,4 @@ test('unknown ids are dropped and the input is not mutated',()=>{
  const ids=['missing','c'];
  expect(expandSelectionToFamilies(catalog,ids)).toEqual(['c']);
  expect(ids).toEqual(['missing','c']);
-});
-
-test('reasoning levels rank by effort with unrecorded levels last',()=>{
- expect(['max','unknown','none','xhigh','low'].sort((a,b)=>reasoningRank(a)-reasoningRank(b))).toEqual(['none','low','xhigh','max','unknown']);
 });

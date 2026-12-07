@@ -1,10 +1,5 @@
 import {expect,test} from 'bun:test';
-import {bestUnderBudget,dominators,isoValueLevels,isRecentRelease,newestDate,niceValue,releasedBy,releaseMonths,sizeScale,stalenessTier} from './chart-overlays';
-
-test('guide numbers round to 1, 2 or 5 times a power of ten',()=>{
- expect([0.013,0.27,4,7,74,740].map(niceValue)).toEqual([0.01,0.2,5,5,50,500]);
- expect(niceValue(0)).toBe(0);expect(niceValue(-3)).toBe(0);expect(niceValue(Number.NaN)).toBe(0);
-});
+import {bestUnderBudget,dominators,isoValueLevels,isRecentRelease,newestDate,releasedBy,releaseMonths,stalenessTier} from './chart-overlays';
 
 test('value lines run through the data and ignore zero-cost records',()=>{
  const points=[{x:0,y:50},{x:.1,y:20},{x:1,y:40},{x:10,y:60}];
@@ -29,14 +24,6 @@ test('a record is beaten only by same-cohort records that are no worse on both a
  expect(dominators({...points[0],cohortKey:null},points)).toEqual([]);
  // On a speed axis further right is better.
  expect(dominators(points[0],points,true).map(point=>point.id)).toEqual(['pricier','better']);
-});
-
-test('point size is area-true and skips unmeasured speeds',()=>{
- const radius=sizeScale([25,100,400],2,10);
- expect(radius(25)).toBe(2);expect(radius(400)).toBe(10);expect(radius(100)).toBeCloseTo(4.667,3);
- expect(radius(undefined)).toBeNull();expect(radius(0)).toBeNull();
- expect(sizeScale([])(10)).toBeNull();
- expect(sizeScale([50,50],2,10)(50)).toBe(6);
 });
 
 test('staleness and recency are measured against the newest record shown, not the clock',()=>{

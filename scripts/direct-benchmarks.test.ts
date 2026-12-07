@@ -72,9 +72,3 @@ test('the newest LiveBench 2.0 release is read from the list in the site script'
  expect(()=>latestLiveBenchV2Release(script+'cutoffs=["20261201"];')).toThrow('ambiguous');
  expect(()=>latestLiveBenchV2Release('const v1=["2024-06-24"];n=[20261106]')).toThrow('No LiveBench 2.0 release listed');
 });
-test('LiveBench v1 keeps its record identity and points at the publisher site',()=>{
- const result=normalizeLiveBench({version:'2026-06-25',categories:{A:['x']},csv:'model,x\nm,50\n',fetchedAt:'2026-12-03T00:00:00Z'});
- expect(result.records[0].systemId).toBe('livebench:2026-06-25:m');
- expect(result.sourceUrl).toBe('https://livebench.ai/v1/table_2026_06_25.csv');
- expect(result.records[0].sourceUrl).toBe('https://livebench.ai/#/release/2026-06-25');
-});

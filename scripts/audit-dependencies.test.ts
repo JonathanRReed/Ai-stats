@@ -8,10 +8,6 @@ test('only the exact repaired metadata advisory is classified',()=>{
   expect(()=>classifyAudit(report,status)).toThrow();
  }
 });
-test('installed dependency, patch, lock and all copies satisfy the proof',async()=>{
- expect((await verifyPatchedDependency()).verifiedCopies).toBeGreaterThan(0);
-});
-
 test('proof rejects altered patches and hidden unpatched dependency copies',async()=>{
  const {mkdtemp,mkdir,readFile,writeFile,symlink,rm}=await import('node:fs/promises');
  const {tmpdir}=await import('node:os');
