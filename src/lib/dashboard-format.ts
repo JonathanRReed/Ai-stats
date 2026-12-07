@@ -24,7 +24,6 @@ export const formatContextLength = (value: number | null | undefined): string =>
   return String(num);
 };
 
-// Helper for score coloring
 export function getScoreClass(score: number | null | undefined): string {
   if (!score || score <= 0) return "score-none";
   const pct = score <= 1 ? score * 100 : score;

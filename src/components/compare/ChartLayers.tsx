@@ -20,7 +20,6 @@ type Props={
   blendAvailable:ReadonlySet<keyof BlendWeights>;
 };
 const PREFERRED_WEIGHTS:BlendWeights={intelligence:60,coding:30,speed:10};
-/** Start from the preferred split, dropping measures these records do not have. */
 const startingWeights=(available:ReadonlySet<keyof BlendWeights>):BlendWeights=>({
   intelligence:available.has('intelligence')?PREFERRED_WEIGHTS.intelligence:0,coding:available.has('coding')?PREFERRED_WEIGHTS.coding:0,speed:available.has('speed')?PREFERRED_WEIGHTS.speed:0});
 const monthLabel=(month:string)=>new Intl.DateTimeFormat('en-US',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(month));

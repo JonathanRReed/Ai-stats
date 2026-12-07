@@ -32,10 +32,6 @@ const metricValue = (group: {key: string; value: number | null}[], key: string):
 const aaSourceUrl = (record: Pick<MarketRecord, 'aaSlug'>): string =>
   record.aaSlug ? `https://artificialanalysis.ai/models/${encodeURIComponent(record.aaSlug)}` : 'https://artificialanalysis.ai/';
 
-// ---------------------------------------------------------------------------
-// 1. Usage versus score
-// ---------------------------------------------------------------------------
-
 export type UsageTotal = {permaslug: string; tokens: number; daysListed: number};
 
 /** Sum each model's daily token buckets across the snapshot window. "other" is not a model. */
@@ -99,10 +95,6 @@ export function buildUsageScore(records: MarketRecord[], snapshot: UsageSnapshot
     window: snapshot ? {startDate: snapshot.startDate, endDate: snapshot.endDate, asOf: snapshot.asOf, missingDays: snapshot.missingDays.length} : null,
   };
 }
-
-// ---------------------------------------------------------------------------
-// 2. Route prices
-// ---------------------------------------------------------------------------
 
 export type RouteCatalogRow = OpenRouterCatalogRow & {
   prompt_price_1m?: number | null; completion_price_1m?: number | null; fetched_at?: string | null; author_slug?: string | null;
@@ -185,10 +177,6 @@ export function logAxis(values: (number | null)[]): {min: number; max: number; p
   return {min: 10 ** low, max: 10 ** high, position, ticks};
 }
 
-// ---------------------------------------------------------------------------
-// 3. Latency versus speed
-// ---------------------------------------------------------------------------
-
 export type LatencySpeedPoint = {
   id: string; name: string; provider: string; path: string; family: string; reasoning: string;
   ttft: number; speed: number; observedAt: string | null; sourceUrl: string; note: string;
@@ -210,10 +198,6 @@ export function buildLatencySpeed(records: MarketRecord[]): LatencySpeedResult {
   points.sort((a, b) => a.ttft - b.ttft || b.speed - a.speed || a.name.localeCompare(b.name));
   return {points, missing, notes: [...new Set(points.map((point) => point.note))]};
 }
-
-// ---------------------------------------------------------------------------
-// Structured data
-// ---------------------------------------------------------------------------
 
 export type PageDataset = {id: string; name: string; description: string; isBasedOn: string[]; dateModified: string | null; variables: string[]};
 

@@ -32,19 +32,16 @@ const seconds = (value: number) => value < 1 ? `${(value * 1000).toFixed(0)} ms`
 const money = (value: number | null) => value === null ? "Not recorded" : `$${value < 0.01 && value > 0 ? value.toPrecision(2) : value.toFixed(2)}`;
 const percent = (value: number | null) => value === null ? "Not defined" : value === 0 ? "0%" : `${(value * 100).toFixed(1)}%`;
 
-// 1. Usage versus score
 const usagePoints: MarketPoint[] = usageScore.points.map((point) => ({
   id: point.id, label: point.name, family: point.family, provider: point.provider, x: point.tokens, y: point.intelligenceIndex,
   path: point.path, sourceUrl: point.sourceUrl, source: "Artificial Analysis",
   facts: [["OpenRouter tokens", compact(point.tokens)], ["Days in the daily top 50", String(point.daysListed)], ["AA Intelligence Index", point.intelligenceIndex.toFixed(1)], ["OpenRouter id", point.openRouterId]],
 }));
 
-// 2. Route prices
 const routeListDate = newest(routes.rows.map((row) => row.listFetchedAt)) ?? data.listFetchedAt;
 const routeFetchDate = newest(routes.rows.map((row) => row.routeFetchedAt));
 const routesWithGap = routes.rows.filter((row) => (row.input.gap ?? 0) !== 0 || (row.output.gap ?? 0) !== 0).length;
 
-// 3. Latency versus speed
 const latencyPoints: MarketPoint[] = latency.points.map((point) => ({
   id: point.id, label: point.name, family: point.family, provider: point.provider, x: point.ttft, y: point.speed,
   path: point.path, sourceUrl: point.sourceUrl, source: "Artificial Analysis",

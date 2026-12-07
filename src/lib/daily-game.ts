@@ -56,10 +56,6 @@ export const AXIS_LABELS: Record<GameAxis, { axis: string; short: string; unit: 
   'blended-price': { axis: 'Blended price (USD per 1M tokens, log scale)', short: 'blended price', unit: 'per 1M tokens' },
 };
 
-// --------------------------------------------------------------------------
-// Days
-// --------------------------------------------------------------------------
-
 const epochMs = Date.parse(GAME_EPOCH + 'T00:00:00Z');
 
 /** Whole UTC days since GAME_EPOCH (0 on the epoch day, negative before it). */
@@ -78,10 +74,6 @@ export function formatCountdown(ms: number): string {
   const pad = (value: number) => String(value).padStart(2, '0');
   return `${pad(Math.floor(total / 3600))}:${pad(Math.floor((total % 3600) / 60))}:${pad(total % 60)}`;
 }
-
-// --------------------------------------------------------------------------
-// Deterministic pick
-// --------------------------------------------------------------------------
 
 /** FNV-1a 32-bit with a final avalanche, so near-identical keys spread out. */
 export function hashString(value: string): number {
@@ -139,10 +131,6 @@ export function dailyPick<T extends { key: string }>(pool: T[], day: number, sal
   return byKey.get(picksThrough(keys, day, salt)[day]) ?? null;
 }
 
-// --------------------------------------------------------------------------
-// Feedback
-// --------------------------------------------------------------------------
-
 /** Each field describes the MYSTERY relative to the guess; null when either value is not recorded. */
 export type GuessFeedback = {
   correct: boolean;
@@ -173,10 +161,6 @@ export function compareGuess(guess: GameCandidate, mystery: GameCandidate): Gues
     release: guessDate && mysteryDate ? (guessDate === mysteryDate ? 'same' : mysteryDate > guessDate ? 'later' : 'earlier') : null,
   };
 }
-
-// --------------------------------------------------------------------------
-// Clues
-// --------------------------------------------------------------------------
 
 export function releaseQuarter(date: string | null | undefined): string | null {
   const value = validDate(date);
@@ -223,10 +207,6 @@ export function costRange(value: number): string | null {
 /** After `misses` wrong guesses, this many clues are visible. */
 export const revealedClueCount = (misses: number, available: number): number => Math.max(0, Math.min(misses, available));
 
-// --------------------------------------------------------------------------
-// Search
-// --------------------------------------------------------------------------
-
 const fold = (value: string) => value.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, ' ').trim();
 /** Autocomplete ranking: exact, then prefix, then word-start, then substring; lab names match too. */
 export function searchCandidates<T extends Pick<GameCandidate, 'key' | 'family' | 'provider'>>(candidates: T[], query: string, exclude: Iterable<string> = [], limit = 8): T[] {
@@ -252,10 +232,6 @@ export function exactCandidate<T extends Pick<GameCandidate, 'family'>>(candidat
   return q ? candidates.find((candidate) => fold(candidate.family) === q) ?? null : null;
 }
 
-// --------------------------------------------------------------------------
-// Place the release
-// --------------------------------------------------------------------------
-
 /** Candidates whose release date is recorded and that have at least `minEarlier` plotted records released strictly before them. */
 export function placeablePool(candidates: GameCandidate[], points: GamePoint[], minEarlier = 8): GameCandidate[] {
   return candidates.filter((candidate) => validDate(candidate.release) !== null && pointsBefore(points, candidate).length >= minEarlier);
@@ -274,10 +250,6 @@ export const placementError = (guess: number, actual: number): number => Math.ab
 export function placementBlocks(error: number): number {
   return [1, 3, 6, 10, 15].filter((limit) => error <= limit).length;
 }
-
-// --------------------------------------------------------------------------
-// Stats and sharing
-// --------------------------------------------------------------------------
 
 export type GameStats = {
   played: number;
@@ -326,8 +298,8 @@ export function parseStats(raw: string | null): GameStats {
   }
 }
 
-export const FILLED = '■'; // ■
-export const EMPTY = '□'; // □
+export const FILLED = '■';
+export const EMPTY = '□';
 
 /** Plain-text summary for "Copy result": no answer, no emoji. */
 export function guessResultText(puzzle: number, outcomes: boolean[], url: string): string {
