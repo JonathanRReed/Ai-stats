@@ -1,4 +1,5 @@
--- NOT APPLIED. Back up first and follow "Source snapshot retention" in
+-- Applied to Ai-dex on 2026-12-09 as version 20261209225715, after backup run
+-- 2026-12-09-source-snapshots. See "Source snapshot retention" in
 -- docs/operations/database-storage.md.
 create function private.prune_source_snapshots()
 returns table(source_key text, removed_rows bigint, removed_payload_bytes bigint)

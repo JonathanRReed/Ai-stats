@@ -36,23 +36,13 @@ To restore a row, download the object, check its SHA-256 against `payload_sha256
 
 ## Source snapshot retention
 
-`supabase/migrations/20261209190000_prune_source_snapshots.sql` has not been applied. It schedules pruning daily at 03:50 UTC. For each source, the function keeps the active cache row, the three most recently published other rows, and every row created, fetched or published in the last seven days. Pruning takes the same per-source advisory lock as staging and promotion.
+`supabase/migrations/20261209225715_prune_source_snapshots.sql` was applied on December 9, 2026. The cron job `prune-source-snapshots` runs `private.prune_source_snapshots()` daily at 03:50 UTC. For each source, the function keeps the active cache row, the three most recently published other rows, and every row created, fetched or published in the last seven days. Pruning takes the same per-source advisory lock as staging and promotion.
 
-1. Record the counts and sizes below. Take a verified backup before applying the migration. A direct backup of the affected table avoids loading large chunks into the backup Edge Function:
+The first run removed 484 of 560 rows. After `vacuum full private.source_snapshots;` the table went from 176.0 MB to 24.5 MB and the database from 363.3 MB to 211.8 MB. Daily pruning lets Postgres reuse space, so the table does not need another rewrite.
 
-   ```sh
-   pg_dump --format=custom --table=private.source_snapshots --file=source-snapshots.dump "$PROD_DB_URL"
-   pg_restore --data-only --file=/dev/null source-snapshots.dump
-   ```
+Every row that was in the table before the first prune is in backup run `2026-12-09-source-snapshots` in the `ai-dex-backup` bucket: 112 chunks, 560 rows, all verified against the manifest. That run holds this one table, so it never counts as a complete backup, and a later verify call with `"prune": true` removes it once newer complete runs fill the `keep` slots. Download it first if the old snapshots still matter by then.
 
-   Both commands should exit successfully. Keep the dump with the change record.
-2. Apply the retention migration as the database owner. Verify that the following query returns one active job with schedule `50 3 * * *`:
-
-   ```sql
-   select jobname, schedule, active from cron.job where jobname = 'prune-source-snapshots';
-   ```
-3. From an owner session, run `select * from private.prune_source_snapshots();` once. It returns the deleted row count and stored payload bytes per source. Run the measurements again. The December 9, 2026 sample would remove 481 of 556 rows and leave 75 rows with 23.2 MB of payload, down from 167.1 MB.
-4. In a quiet window, run `vacuum full private.source_snapshots;` as a standalone statement. It takes an exclusive table lock. Expect `VACUUM`, then recheck relation and database size. Daily pruning lets Postgres reuse space without further table rewrites.
+Measure `payload` with `pg_column_size`. Casting it to text reads every payload in full and can time out other queries on this database.
 
 ```sql
 select source_key, count(*) as rows, sum(pg_column_size(payload)) as payload_bytes
@@ -108,6 +98,8 @@ A verify call with `"prune": true` prunes when it reaches the end of the manifes
 The run of 2026-11-21 has no done markers, so it never counts as complete itself, but it is pruned once newer runs fill the `keep` slots.
 
 ### Schedule (not applied)
+
+The deployed `ai-dex-backup` function is older than this repository's. It fails on composite and integer primary keys, and a full run started by hand on December 9, 2026 also hit the worker resource limit. That run, `2026-12-09`, is incomplete: 128 unverified chunks for 8 tables. Deploy the current function before the next full backup.
 
 `supabase/migrations/20261204120000_schedule_ai_dex_backup.sql` adds two cron jobs, and has not been applied:
 
