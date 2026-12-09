@@ -14,7 +14,7 @@ test('prunes old snapshots while keeping active, recent and rollback evidence', 
       insert into public.intelligence_sources values ('main'), ('small');
     `);
     await db.exec(await readFile('supabase/migrations/20261002032322_validated_source_snapshots.sql', 'utf8'));
-    await db.exec(await readFile('supabase/migrations/20261209190000_prune_source_snapshots.sql', 'utf8'));
+    await db.exec(await readFile('supabase/migrations/20261209225715_prune_source_snapshots.sql', 'utf8'));
     await db.transaction(async tx => {
       await tx.exec(`
         insert into private.source_snapshots
