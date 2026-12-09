@@ -10,7 +10,8 @@ import { getModelPageRecords } from "../../lib/model-pages-data";
 import { buildModelSiblingLinks } from "../../lib/model-siblings";
 import { getMatchups, findMatchupFamily } from "../../lib/head-to-head-data";
 import { MATCHUPS_INDEX_PATH } from "../../lib/site-routes";
-import { buildModelVariantRows, type ModelVariantRow } from "../../lib/model-variants";
+import { buildModelVariantRows, variantEndpoints, type ModelVariantRow, type VariantCost } from "../../lib/model-variants";
+import { getModelCatalogData } from "../../lib/model-catalog-data";
 import { modelDisplayFacets } from "../../lib/compare-catalog";
 import { providerIcon } from "../../lib/provider-icons";
 import { benchmarkPath, labPath } from "../../lib/site-routes";
@@ -23,6 +24,10 @@ import {
   modelPageDescription,
   modelPageTitle,
   formatEpochScore,
+  formatExperimentalScore,
+  formatExperimentalCost,
+  formatExperimentalSamples,
+  formatExperimentalSpread,
   type ModelPageMetric,
   type ModelPageRecord,
 } from "../../lib/model-pages";
@@ -32,7 +37,14 @@ export const prerender = true;
 export const getStaticPaths = (async () => {
   const records = await getModelPageRecords();
   const siblingLinks = buildModelSiblingLinks(records);
-  const variantRows = buildModelVariantRows(records);
+  // Cost per task comes from the same Artificial Analysis catalog rows the position chart reads.
+  const catalog = await getModelCatalogData();
+  const variantCosts = new Map<string, VariantCost>(
+    catalog.records
+      .filter((model) => model.source === "aa")
+      .map((model) => [model.id, { taskCost: model.aaTaskCost ?? null, evaluationCost: model.aaEvaluationCost ?? null }]),
+  );
+  const variantRows = buildModelVariantRows(records, variantCosts);
   // Head-to-head pages exist for a bounded set of family pairs; link only to the ones that were built.
   const matchups = await getMatchups();
   const matchupsBySlug = new Map<string, { name: string; path: string }[]>();
@@ -130,8 +142,9 @@ const routePricing = published(
   record.pricing.filter((m) => m.source !== "Artificial Analysis" && !(openRouterMatchesAa && m.key.startsWith("openrouter_") && !m.key.includes("endpoint_min"))),
 );
 const measuredCount = published([...record.pricing, ...record.speed, ...record.context, ...record.benchmarks, ...record.indexes]).length;
-const sourceNames = [...new Set(record.aliases.map((alias) => alias.sourceName))];
-if (record.epochRuns.length) sourceNames.push("Epoch AI");
+const sourceNames = new Set(record.aliases.map((alias) => alias.sourceName));
+if (record.epochRuns.length) sourceNames.add("Epoch AI");
+for (const run of record.experimentalRuns) sourceNames.add(run.benchmark);
 
 const metricValue = (group: ModelPageMetric[], key: string): number | null => group.find((m) => m.key === key)?.value ?? null;
 const providerMark = providerIcon(record.provider, record.name);
@@ -144,15 +157,42 @@ const readouts = [
 ].filter((item): item is { label: string; value: string; unit: string } => item.value !== null);
 const family = modelDisplayFacets(record.name).family;
 const variantTop = Math.max(0, ...variants.map((row) => row.index ?? 0));
+const costTop = Math.max(0, ...variants.map((row) => row.taskCost ?? 0));
+const hasTaskCost = variants.some((row) => row.taskCost !== null);
+const hasEvaluationCost = variants.some((row) => row.evaluationCost !== null);
+const usd = (value: number | null): string =>
+  value === null
+    ? "Not available"
+    : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: value < 0.01 ? 4 : 2 }).format(value);
+const costEnds = variantEndpoints(variants, (row) => row.taskCost);
+const indexEnds = variantEndpoints(variants, (row) => row.index);
 // "Claude Opus 5.5 (Max, Default Fallback)" reads as "Max, Default Fallback" inside its own family table.
 const variantLabel = (row: ModelVariantRow): string => row.name.match(/\(([^)]*)\)\s*$/)?.[1] ?? row.name;
 
 const position = await getModelPosition(record.id);
 
+// A missing value means something different when the model has no reviewed match to that catalog yet.
+const openRouterBound = record.catalog.openRouterId !== null;
+const liteLlmBound = record.catalog.liteLlmId !== null;
+const unmatchedCatalogs = [openRouterBound ? null : "OpenRouter", liteLlmBound ? null : "LiteLLM"].filter((name): name is string => name !== null);
+const capabilitiesText = (): string => {
+  if (record.catalog.capabilities.length) return record.catalog.capabilities.join(", ");
+  if (!unmatchedCatalogs.length) return "Not listed";
+  if (unmatchedCatalogs.length === 2) return "No reviewed match to OpenRouter or LiteLLM yet";
+  const listed = unmatchedCatalogs[0] === "OpenRouter" ? "LiteLLM" : "OpenRouter";
+  return `Not listed by ${listed}. No reviewed match to ${unmatchedCatalogs[0]} yet`;
+};
+const missingSource = (source: string): string => (unmatchedCatalogs.includes(source) ? `${source}, no reviewed match yet` : source);
+
 // Receipt sections with nothing published collapse into one "Not measured" row, keeping their sentence.
 const receiptIndexes = published(record.indexes);
 const receiptSpeed = published(record.speed);
 const receiptBenchmarks = published(record.benchmarks);
+const experimentalHas = {
+  spread: record.experimentalRuns.some((run) => formatExperimentalSpread(run) !== null),
+  samples: record.experimentalRuns.some((run) => formatExperimentalSamples(run) !== null),
+  cost: record.experimentalRuns.some((run) => formatExperimentalCost(run) !== null),
+};
 const emptyPanels = [
   !receiptIndexes.length ? { title: "Artificial Analysis indexes", sentence: "No published AA index values for this record." } : null,
   !aaPricing.length && !routePricing.length ? { title: "Pricing", sentence: "No published token prices for this record." } : null,
@@ -166,6 +206,20 @@ const missingGroups = [
   { title: "Benchmark scores", metrics: record.benchmarks },
   { title: "Indexes", metrics: record.indexes },
 ].map((group) => ({ ...group, metrics: group.metrics.filter((m) => m.value === null) })).filter((group) => group.metrics.length);
+
+// Only sections this page actually renders get a link, so every jump lands on a heading.
+const jumpLinks = [
+  position ? { id: "position-heading", label: "Position" } : null,
+  variants.length ? { id: "variants-heading", label: "Reasoning levels" } : null,
+  receiptIndexes.length ? { id: "indexes-heading", label: "Indexes" } : null,
+  aaPricing.length || routePricing.length ? { id: "pricing-heading", label: "Pricing" } : null,
+  receiptSpeed.length ? { id: "speed-heading", label: "Speed" } : null,
+  receiptBenchmarks.length ? { id: "benchmarks-heading", label: "Benchmarks" } : null,
+  record.epochRuns.length ? { id: "epoch-heading", label: "Epoch runs" } : null,
+  record.experimentalRuns.length ? { id: "experimental-heading", label: "Experimental" } : null,
+  { id: "sources-heading", label: "Sources" },
+  headToHead.length ? { id: "matchups-heading", label: "Head to head" } : null,
+].filter((link): link is { id: string; label: string } => link !== null);
 
 const links = [
   { href: record.routes.aiStatsCompare, label: "Compare on AI Stats", primary: true, external: false },
@@ -182,6 +236,8 @@ const sourceLinks = [
   record.catalog.huggingFaceUrl ? { name: "Hugging Face Hub", href: record.catalog.huggingFaceUrl, note: "Public repository activity." } : null,
   record.catalog.liteLlmId ? { name: "LiteLLM", href: "https://github.com/BerriAI/litellm", note: "Token limits and capability flags." } : null,
   record.epochRuns.length ? { name: "Epoch AI Benchmarking Hub", href: "https://epoch.ai/benchmarks", note: "Independent benchmark runs listed below." } : null,
+  ...[...new Map(record.experimentalRuns.filter((run) => run.sourceLink).map((run) => [run.benchmark, run.sourceLink!]))]
+    .map(([name, href]) => ({ name, href, note: "Experimental benchmark results." })),
   record.poliBench ? { name: "PoliBench", href: record.poliBench.url, note: "Measured political-response profile, no claim about beliefs." } : null,
 ].filter((link): link is NonNullable<typeof link> => link !== null);
 ---
@@ -214,9 +270,6 @@ const sourceLinks = [
         </dl>
       ) : null}
       <p class="model-summary">{record.aaEvidenceNote}</p>
-      <p class="model-summary">
-        Price, speed and benchmarks from named sources. Blended price uses 3:1 input/output weighting.
-      </p>
       <dl class="model-facts eco-joined">
         <div>
           <dt>First observed</dt>
@@ -248,6 +301,13 @@ const sourceLinks = [
       </div>
     </header>
 
+    <nav class="model-jump" aria-labelledby="model-jump-title">
+      <span id="model-jump-title">On this page</span>
+      <ul>
+        {jumpLinks.map((link) => <li><a href={`#${link.id}`}>{link.label}</a></li>)}
+      </ul>
+    </nav>
+
     {position ? <ModelPosition position={position} /> : null}
     {position ? <ModelAlternatives position={position} /> : null}
 
@@ -255,15 +315,21 @@ const sourceLinks = [
       <section class="model-variants" aria-labelledby="variants-heading">
         <header>
           <h2 id="variants-heading">{family} at each reasoning level</h2>
-          <p>The same model under different reasoning settings, as Artificial Analysis measured each one. Index bars share one scale from zero.</p>
+          <p>Bars in a column share one scale from zero.</p>
+          {costEnds ? (
+            <p class="variants-summary">Cost per task is {usd(costEnds.first.taskCost)} at {variantLabel(costEnds.first)} and {usd(costEnds.last.taskCost)} at {variantLabel(costEnds.last)}.{indexEnds ? ` The Index is ${indexEnds.first.index!.toFixed(1)} at ${variantLabel(indexEnds.first)} and ${indexEnds.last.index!.toFixed(1)} at ${variantLabel(indexEnds.last)}.` : ""}</p>
+          ) : null}
         </header>
-        <div class="receipt-wrap"><table class="variants-table">
+        <div class="receipt-wrap" role="region" aria-label="Reasoning levels, scrolls sideways" tabindex="0"><table class:list={["variants-table", { "has-cost": hasTaskCost || hasEvaluationCost }]}>
           <thead>
             <tr>
               <th scope="col">Reasoning level</th>
               <th scope="col" class="num">AA Index</th>
               <th scope="col"><span class="sr-only">AA Index bar</span></th>
               <th scope="col" class="num">Blended $/1M</th>
+              {hasTaskCost ? <th scope="col" class="num">Cost per task</th> : null}
+              {hasTaskCost ? <th scope="col"><span class="sr-only">Cost per task bar</span></th> : null}
+              {hasEvaluationCost ? <th scope="col" class="num">Full evaluation cost</th> : null}
               <th scope="col" class="num">Tokens/s</th>
             </tr>
           </thead>
@@ -274,6 +340,9 @@ const sourceLinks = [
                 <td class="num">{row.index === null ? "Not available" : row.index.toFixed(1)}</td>
                 <td class="variant-bar-cell" aria-hidden="true">{row.index !== null && variantTop > 0 ? <span class="variant-bar" style={`width:${Math.max(0, (row.index / variantTop) * 100).toFixed(1)}%`}></span> : null}</td>
                 <td class="num">{row.blendedPrice === null ? "Not available" : money(row.blendedPrice)}</td>
+                {hasTaskCost ? <td class="num">{usd(row.taskCost)}</td> : null}
+                {hasTaskCost ? <td class="variant-bar-cell" aria-hidden="true">{row.taskCost !== null && costTop > 0 ? <span class="variant-bar variant-cost-bar" style={`width:${Math.max(0, (row.taskCost / costTop) * 100).toFixed(1)}%`}></span> : null}</td> : null}
+                {hasEvaluationCost ? <td class="num">{usd(row.evaluationCost)}</td> : null}
                 <td class="num">{row.outputSpeed === null ? "Not available" : row.outputSpeed.toFixed(1)}</td>
               </tr>
             ))}
@@ -285,7 +354,7 @@ const sourceLinks = [
     <div class="model-receipts">
       {receiptIndexes.length ? (
         <section class="receipt-row" aria-labelledby="indexes-heading">
-          <header><h2 id="indexes-heading">Artificial Analysis indexes</h2><p>Points on Artificial Analysis’s versioned scales.</p></header>
+          <header><h2 id="indexes-heading">Artificial Analysis indexes</h2></header>
           <div class="receipt-wrap"><table class="receipt receipt-sourced">
             <colgroup><col class="col-measure" /><col class="col-value" /><col class="col-source" /></colgroup>
             <thead><tr><th scope="col">Index</th><th scope="col" class="num">Points</th><th scope="col">Source</th></tr></thead>
@@ -355,7 +424,7 @@ const sourceLinks = [
             ))}
             <tr>
               <th scope="row">Capabilities</th>
-              <td>{record.catalog.capabilities.length ? record.catalog.capabilities.join(", ") : "Not listed"}</td>
+              <td>{capabilitiesText()}</td>
               <td>OpenRouter, LiteLLM</td>
             </tr>
             {record.catalog.inputModalities.length ? (
@@ -416,11 +485,36 @@ const sourceLinks = [
         </section>
       ) : null}
 
+      {record.experimentalRuns.length ? (
+        <section class="receipt-row" aria-labelledby="experimental-heading">
+          <header>
+            <h2 id="experimental-heading">Experimental scores</h2>
+            <p>Small independent benchmarks. Each has its own scale, shown beside the score, so scores do not compare across them. They stay out of the dashboard rankings.</p>
+          </header>
+          <div class="receipt-wrap" role="region" aria-label="Experimental scores, scrolls sideways" tabindex="0"><table class="receipt receipt-epoch receipt-experimental">
+            <thead><tr><th scope="col">Benchmark</th><th scope="col">Setting</th><th scope="col" class="num">Score</th>{experimentalHas.spread ? <th scope="col" class="num" title="Spread the source publishes. Each cell names its kind: 95% CI, standard error (SE) or standard deviation (SD).">Uncertainty</th> : null}{experimentalHas.samples ? <th scope="col" class="num" title="What the score rests on, in the source's own unit">Sample</th> : null}{experimentalHas.cost ? <th scope="col" class="num" title="Cost in US dollars, as the source publishes it">Cost</th> : null}<th scope="col">Source</th></tr></thead>
+            <tbody>
+              {record.experimentalRuns.map((run) => (
+                <tr>
+                  <th scope="row"><a href={benchmarkPath(run.benchmarkSlug)}>{run.benchmark}</a></th>
+                  <td>{run.setting ?? "Not recorded"}</td>
+                  <td class="num">{formatExperimentalScore(run)}{run.unit === "native" && run.metric !== "Elo" && run.metric ? <small class="unit-note">{run.metric}</small> : null}</td>
+                  {experimentalHas.spread ? <td class="num">{formatExperimentalSpread(run) ?? "None published"}</td> : null}
+                  {experimentalHas.samples ? <td class="num">{formatExperimentalSamples(run) ?? "Not recorded"}</td> : null}
+                  {experimentalHas.cost ? <td class="num">{formatExperimentalCost(run) ?? "Not recorded"}</td> : null}
+                  <td>{run.sourceLink ? <a href={run.sourceLink} rel="noopener noreferrer">{run.benchmark}</a> : run.benchmark}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table></div>
+        </section>
+      ) : null}
+
       {emptyPanels.length ? (
         <section class="receipt-row receipt-empty" aria-labelledby="empty-heading">
           <header>
             <h2 id="empty-heading">Not measured for this record</h2>
-            <p>Sections with no published value. A gap is not a zero.</p>
+            <p>A gap is not a zero.</p>
           </header>
           <ul class="receipt-empty-list">
             {emptyPanels.map((panel) => <li><strong>{panel.title}.</strong> {panel.sentence}</li>)}
@@ -431,13 +525,13 @@ const sourceLinks = [
       {missingMeasurements.length ? <details class="receipt-row receipt-missing">
         <summary>
           <h2>Unavailable measurements ({missingMeasurements.length})</h2>
-          <p>These fields were not reported for this record. They are not zero.</p>
+          <p>Not reported for this record{unmatchedCatalogs.length ? ", or not yet matched to a catalog" : ""}.</p>
         </summary>
         <div class="missing-groups">
           {missingGroups.map((group) => (
             <div>
               <h3>{group.title}</h3>
-              <ul>{group.metrics.map((metric) => <li>{metric.label} <span>{metric.source}</span></li>)}</ul>
+              <ul>{group.metrics.map((metric) => <li>{metric.label} <span>{missingSource(metric.source)}</span></li>)}</ul>
             </div>
           ))}
         </div>
@@ -446,7 +540,7 @@ const sourceLinks = [
       <section class="receipt-row" aria-labelledby="catalog-heading">
         <header>
           <h2 id="catalog-heading">Catalog identity</h2>
-          <p>The keys other tools use for this model. Exact matches only, so a missing row means no confirmed alias.</p>
+          <p>Keys other tools use for this model. Exact matches only.</p>
         </header>
         <div class="receipt-wrap"><table class="receipt">
           <colgroup><col class="col-measure" /><col class="col-value" /><col class="col-source" /></colgroup>
@@ -499,7 +593,7 @@ const sourceLinks = [
       <section class="receipt-row" aria-labelledby="sources-heading">
         <header>
           <h2 id="sources-heading">Sources</h2>
-          <p>Where each value came from. Corrections go to the source first, then to the contact page.</p>
+          <p>Where each value came from. Corrections go to the source first.</p>
         </header>
         <div class="receipt-body">
           <ul class="source-list">
@@ -510,7 +604,7 @@ const sourceLinks = [
               </li>
             ))}
           </ul>
-          <p class="panel-foot">Counted sources for this model: {sourceNames.join(", ")}. Contents belong to the named sources. Search and AI answers with a link back are welcome, training is not. <a href="/about">How the data is gathered</a>.</p>
+          <p class="panel-foot">Sources: {[...sourceNames].join(", ")}. Contents belong to the named sources. <a href="/about#data-use">Use of the data</a> · <a href="/about">How the data is gathered</a>.</p>
         </div>
       </section>
     </div>
@@ -648,8 +742,14 @@ const sourceLinks = [
   .variants-table .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; color: var(--ink-1); }
   .variants-table tr[aria-current="true"] th, .variants-table tr[aria-current="true"] .num { color: var(--ink-0); }
   .variants-table tbody tr:hover { background: var(--surface-1); }
+  .variants-table.has-cost { min-width: 52rem; }
+  .variants-summary { font-family: var(--font-mono); font-size: var(--text-xs); font-variant-numeric: tabular-nums; color: var(--ink-1); }
   .variant-bar-cell { width: 42%; min-width: 8rem; }
+  .variants-table.has-cost .variant-bar-cell { width: 18%; min-width: 5.5rem; }
+  .receipt .unit-note { display: block; font-family: var(--font-sans); font-size: var(--text-xs); color: var(--ink-2); white-space: normal; }
+  .receipt-experimental { min-width: 40rem; }
   .variant-bar { display: block; height: 8px; min-width: 2px; border-radius: 2px; background: var(--ink-3); }
   tr[aria-current="true"] .variant-bar { background: var(--signal); }
-  .receipt-wrap { min-width: 0; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--line-1) transparent; }
+  .variants-table .variant-cost-bar, .variants-table tr[aria-current="true"] .variant-cost-bar { background: var(--ink-2); }
+  .receipt-wrap { position: relative; min-width: 0; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--line-1) transparent; }
 </style>

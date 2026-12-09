@@ -2,18 +2,19 @@ import {COMPARE_CHARTS,AA_METRIC_LABELS} from './compare-state';
 import {expandCatalog,measurementBucket,validateMeasurementChunk,type CompareDelivery} from './compare-delivery';
 import type {ExplorerModel} from './compare-series';
 import {validateBrowseRanks} from './compare-browse-rank';
+import {EXPERIMENTAL_SOURCES} from './experimental-sources';
 export const RELEASE_SCHEMA='ai-stats-compare-release.v4';
 export const LEGACY_RELEASE_SCHEMA='ai-stats-compare-release.v1';
 const ACCEPTED_SCHEMAS=[RELEASE_SCHEMA,'ai-stats-compare-release.v3','ai-stats-compare-release.v2',LEGACY_RELEASE_SCHEMA] as const;
 const REQUIRED_SUGGESTION_CHARTS=['task-cost','cost-intelligence','speed-intelligence','price','total-cost'] as const;
 const FRONTIER_CHARTS=['task-cost','cost-intelligence','speed-intelligence','total-cost'] as const;
 export type ReleaseSource={sourceKey:string;fetchedAt:string|null;publishedAt:string|null;observedAt:string|null;contentHash:string|null;snapshotId:string|null;status:string;available:boolean};
-export type CompareReleaseManifest={schemaVersion:typeof ACCEPTED_SCHEMAS[number];generatedAt:string;datasetRevision:string;models:ExplorerModel[];defaultModelIds:string[];benchmarks:Array<{slug:string;name:string}>;sources:ReleaseSource[];delivery:CompareDelivery};
+export type CompareReleaseManifest={schemaVersion:typeof ACCEPTED_SCHEMAS[number];generatedAt:string;datasetRevision:string;models:ExplorerModel[];defaultModelIds:string[];benchmarks:Array<{slug:string;name:string;experimental?:boolean}>;sources:ReleaseSource[];delivery:CompareDelivery};
 const object=(value:unknown):value is Record<string,unknown>=>Boolean(value)&&typeof value==='object'&&!Array.isArray(value);
 const text=(value:unknown):value is string=>typeof value==='string'&&value.length>0&&value.length<=2048;
 const date=(value:unknown)=>value===null||typeof value==='string'&&Number.isFinite(Date.parse(value));
 const nullableText=(value:unknown)=>value===null||text(value);
-const sources=new Set(['artificial-analysis','epoch-ai','openrouter','huggingface','litellm','polibench','openrouter-usage','livebench','livebench-v2','weirdml','posttrainbench','terminal-bench','osworld','proofbench','blueprint-bench','apex-agents','gdp-pdf']);
+const sources=new Set(['artificial-analysis','epoch-ai','openrouter','huggingface','litellm','polibench','openrouter-usage','livebench','livebench-v2','weirdml','posttrainbench','terminal-bench','osworld','proofbench','blueprint-bench','apex-agents','gdp-pdf','vectara-hallucination','deepswe','lmarena-text','lmarena-vision','vals-vibe-code','vals-finance-agent',...EXPERIMENTAL_SOURCES]);
 export function readCompareRelease(value:unknown):CompareReleaseManifest{
  if(!object(value)||!ACCEPTED_SCHEMAS.includes(value.schemaVersion as typeof ACCEPTED_SCHEMAS[number])||typeof value.datasetRevision!=='string'||!/^[a-f0-9]{64}$/.test(value.datasetRevision)||!text(value.generatedAt)||!date(value.generatedAt)||!object(value.delivery))throw new Error('Invalid release manifest');
  const delivery=value.delivery,catalog=delivery.catalog;
@@ -76,7 +77,7 @@ export function readCompareRelease(value:unknown):CompareReleaseManifest{
  !Array.isArray(delivery.presets)||!delivery.presets.every(preset=>object(preset)&&text(preset.id)&&text(preset.label)&&text(preset.description)&&
  COMPARE_CHARTS.includes(preset.chart as typeof COMPARE_CHARTS[number])&&typeof preset.metricId==='string'&&Object.hasOwn(AA_METRIC_LABELS,preset.metricId)&&
  Array.isArray(preset.modelIds)&&preset.modelIds.length>0&&preset.modelIds.length<=100&&preset.modelIds.every(id=>text(id)&&ids.has(id))))throw new Error('Invalid release controls');
- if(!Array.isArray(value.benchmarks)||!value.benchmarks.every(row=>object(row)&&text(row.slug)&&/^[a-z0-9_-]{1,120}$/.test(row.slug)&&text(row.name))||
+ if(!Array.isArray(value.benchmarks)||!value.benchmarks.every(row=>object(row)&&text(row.slug)&&/^[a-z0-9_-]{1,120}$/.test(row.slug)&&text(row.name)&&(row.experimental===undefined||typeof row.experimental==='boolean'))||
  new Set(value.benchmarks.map(row=>row.slug)).size!==value.benchmarks.length)throw new Error('Invalid release benchmarks');
  if(!Array.isArray(value.sources)||!value.sources.length||!value.sources.every(row=>object(row)&&typeof row.sourceKey==='string'&&sources.has(row.sourceKey)&&
  typeof row.available==='boolean'&&typeof row.status==='string'&&['healthy','stale','failed','partial','unavailable'].includes(row.status)&&

@@ -2,7 +2,7 @@
 import { selectEpochArtifact, assertEpochArchiveCoverage } from './source-snapshots.mjs';
 
 import { createHash } from 'node:crypto';
-import { getEpochScoreMetric as getPrimaryScoreColumn, normalizeEpochRecord, buildPublicEpochRun, normalizeEpochModelMetadata } from './epoch-records.mjs';
+import { getEpochScoreMetric as getPrimaryScoreColumn, normalizeEpochRecord, buildPublicEpochRun, normalizeEpochCountry, normalizeEpochModelMetadata } from './epoch-records.mjs';
 
 import { createClient } from '@supabase/supabase-js';
 import { execFile } from 'node:child_process';
@@ -195,6 +195,8 @@ const dedupeRowsByKey = (rows, getKey) => {
 const main = async () => {
   await loadEnv();
   const dryRun = process.argv.includes('--dry-run');
+  const writeLegacyTables = process.argv.includes('--write-legacy-tables');
+  if (dryRun && writeLegacyTables) throw new Error('Choose either --dry-run or --write-legacy-tables.');
   const snapshotIndex = process.argv.indexOf('--write-public-snapshot');
   const snapshotPath = snapshotIndex >= 0 ? process.argv[snapshotIndex + 1] : null;
   const cacheIndex = process.argv.indexOf('--write-cache-snapshot');
@@ -202,15 +204,16 @@ const main = async () => {
   const supabaseUrl = process.env.PUBLIC_SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
-  if (!dryRun && (!supabaseUrl || !serviceKey)) {
+  if (!writeLegacyTables && !dryRun && !snapshotPath && !cachePath) {
+    throw new Error('Choose a snapshot output, --dry-run, or --write-legacy-tables.');
+  }
+  if (writeLegacyTables && (!supabaseUrl || !serviceKey)) {
     throw new Error('Set PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY before running the Epoch sync.');
   }
 
-  const supabase = dryRun
-    ? null
-    : createClient(supabaseUrl, serviceKey, {
-        auth: { persistSession: false },
-      });
+  const supabase = writeLegacyTables
+    ? createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } })
+    : null;
 
   const workDir = await mkdtemp(path.join(tmpdir(), 'aistats-epoch-'));
   const zipPath = path.join(workDir, 'benchmark_data.zip');
@@ -235,7 +238,7 @@ const main = async () => {
         model_name: toTextOrNull(row['Model name']),
         display_name: toTextOrNull(row['Display name']),
         organization: toTextOrNull(row.Organization),
-        country: toTextOrNull(row.Country),
+        country: normalizeEpochCountry(row.Country),
         model_accessibility: toTextOrNull(row['Model accessibility']),
         release_date: toTextOrNull(row['Release date']),
         eci_score: toNumberOrNull(row['ECI Score']),
@@ -303,7 +306,7 @@ const main = async () => {
         const score = scoreMetric ? toNumberOrNull(row[scoreMetric]) : null;
         const releaseDate = toTextOrNull(row['Release date']);
         const organization = toTextOrNull(row.Organization);
-        const country = toTextOrNull(row.Country);
+        const country = normalizeEpochCountry(row.Country);
 
         const existing = modelByVersion.get(modelVersion) ?? {};
         modelByVersion.set(modelVersion, {
@@ -379,7 +382,7 @@ const main = async () => {
       }
     }
 
-    if (dryRun) {
+    if (!supabase) {
       console.log(
         JSON.stringify(
           {

@@ -44,3 +44,43 @@ test('day inspection supports native button activation and bounded keyboard navi
  expect(view.usageKeyboardIndex?.('End',2,7)).toBe(6);
  expect(view.usageKeyboardIndex?.('Tab',2,7)).toBeNull();
 });
+
+const week={...snapshot,startDate:'2026-10-01',endDate:'2026-10-04',missingDays:['2026-10-03'],rows:[
+ {date:'2026-10-01',modelPermaslug:'lab/a',totalTokens:'50'},{date:'2026-10-01',modelPermaslug:'lab/b',totalTokens:'30'},{date:'2026-10-01',modelPermaslug:'other',totalTokens:'20'},
+ {date:'2026-10-02',modelPermaslug:'lab/a',totalTokens:'40'},{date:'2026-10-02',modelPermaslug:'lab/b',totalTokens:'40'},{date:'2026-10-02',modelPermaslug:'lab/c',totalTokens:'10'},{date:'2026-10-02',modelPermaslug:'other',totalTokens:'10'},
+ {date:'2026-10-04',modelPermaslug:'lab/a',totalTokens:'30'},{date:'2026-10-04',modelPermaslug:'lab/c',totalTokens:'50'},{date:'2026-10-04',modelPermaslug:'other',totalTokens:'20'}]};
+test('summary averages only the days a model was ranked and never counts an unranked day as zero',()=>{
+ const summary=view.buildUsageSummary(week,30);
+ expect(summary).toMatchObject({days:4,daysWithData:3,windowStart:'2026-10-01',windowEnd:'2026-10-04',firstDataDay:'2026-10-01',lastDataDay:'2026-10-04',tokens:300n,modelsSeen:3});
+ const row=(key:string)=>summary.rows.find(item=>item.key===key)!;
+ expect(row('lab/a')).toMatchObject({daysRanked:3,firstShare:50,lastShare:30,changePp:-20});
+ expect(row('lab/a').averageShare).toBeCloseTo((50+40+30)/3,4);
+ expect(row('lab/b')).toMatchObject({daysRanked:2,changePp:null,notRankedOn:['2026-10-04']});
+ expect(row('lab/b').averageShare).toBeCloseTo(35,4);
+ expect(row('lab/c')).toMatchObject({daysRanked:2,changePp:null,notRankedOn:['2026-10-01']});
+ expect(row('lab/c').averageShare).toBeCloseTo(30,4);
+});
+test('summary orders by share summed over the window, counts Other as outside the top 50, and keeps ten rows at most',()=>{
+ const summary=view.buildUsageSummary(week,30,2);
+ expect(summary.rows.map(item=>item.key)).toEqual(['lab/a','lab/b']);
+ expect(summary.outsideShare).toBeCloseTo(50/300*100,4);
+ const oneDay={...week,rows:[...week.rows.filter(row=>row.date!=='2026-10-04'||row.modelPermaslug!=='lab/c'),
+  {date:'2026-10-04',modelPermaslug:'lab/d',totalTokens:'50'}]};
+ // lab/d averages 50% on its one ranked day, above lab/a's 40% over three days.
+ expect(view.buildUsageSummary(oneDay,30).rows.map(item=>item.key)).toEqual(['lab/a','lab/b','lab/d','lab/c']);
+});
+test('summary follows the window and states the days the snapshot really holds',()=>{
+ const short=view.buildUsageSummary(week,7);
+ expect(short).toMatchObject({requestedDays:7,days:4,snapshotStart:'2026-10-01'});
+ const wide=view.buildUsageSummary({...week,startDate:'2026-09-01'},7);
+ expect(wide).toMatchObject({days:7,windowStart:'2026-09-28',daysWithData:3});
+ expect(()=>view.buildUsageSummary(week,14)).toThrow();
+});
+test('an empty window has no rows and no shares',()=>{
+ const none=view.buildUsageSummary({...week,rows:[]},30);
+ expect(none).toMatchObject({daysWithData:0,tokens:0n,outsideShare:null,modelsSeen:0,rows:[]});
+});
+test('a single day of data has no first-to-last change',()=>{
+ const one=view.buildUsageSummary({...week,rows:week.rows.filter(row=>row.date==='2026-10-02')},30);
+ expect(one.rows.every(item=>item.changePp===null&&item.notRankedOn.length===0)).toBe(true);
+});

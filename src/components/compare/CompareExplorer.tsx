@@ -5,7 +5,7 @@ import {validateBenchmarkAsset} from '../../lib/compare-benchmark-asset';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {parseCompareState,hasExplicitCompareSelection,usesSuggestedCompareSelection,benchmarkStartingSelection,readBenchmarkCache,AA_METRIC_LABELS,scoreMetricOptions,changeScoreMetric,type CompareState,type CompareChart} from '../../lib/compare-state';
 import {buildCompareSeries,epochScoreKey,combinedLogOmissions,logOmissionHeading,plottableSeriesPoints,type ExplorerModel} from '../../lib/compare-series';
-import {epochConditionKey,type EpochObservation} from '../../lib/epoch-observations';
+import {currentConditionKey,epochConditionKey,type EpochObservation} from '../../lib/epoch-observations';
 import {formatChartNumber} from '../../lib/compare-geometry';
 import {seriesCsv,downloadText,downloadChartPng,downloadChartSvg,copyChartSvg,chartOnlyUrl,chartExportCaption} from '../../lib/compare-export';
 import {availableCompareCharts,availableAaMetrics,selectAaBenchmarkModels,buildComparePresets,canonicalChartMenu,COMPARE_VIEW_LABELS} from '../../lib/compare-presets';
@@ -24,20 +24,21 @@ import {benchmarkPath} from '../../lib/site-routes';
 import ChartLayers,{type ScoreFileState} from './ChartLayers';
 import CompareTable from './CompareTable';
 import PinnedPair from './PinnedPair';
+import RangeBars from './RangeBars';
 import ComparisonChart from './ComparisonChart';
 import ModelSelector from './ModelSelector';
 import ObservationDetails from './ObservationDetails';
-export type ExplorerBenchmark={slug:string;name:string};
+export type ExplorerBenchmark={slug:string;name:string;experimental?:boolean};
 type Props={models:ExplorerModel[];benchmarks:ExplorerBenchmark[];defaultModelIds:string[];delivery?:CompareDelivery};
+const COPIED_NOTICE='Comparison link copied.';
 const EMPTY_OBSERVATIONS:EpochObservation[]=[];
 const EMPTY_SUGGESTED_IDS:string[]=[];
 const SCATTER_CHARTS:CompareChart[]=['task-cost','cost-intelligence','speed-intelligence','total-cost'];
 const VIEW_NOTES:Partial<Record<CompareChart,string>>={
-  'task-cost':'Intelligence Index against the measured cost of one index task. A line joins the reasoning levels of one model.',
-  'cost-intelligence':'Intelligence Index against blended token price, three input tokens to one output token.',
-  'speed-intelligence':'Intelligence Index against output speed. Further right is faster.',
-  'total-cost':'Intelligence Index against the cost of running the complete evaluation.',
-  price:'Input and output prices per million tokens, as each source lists them.',
+  'task-cost':'A line joins the reasoning levels of one model.',
+  'cost-intelligence':'Blended price: three input tokens to one output token.',
+  'total-cost':'The cost of running the complete evaluation.',
+  price:'Per million tokens, as each source lists them.',
   benchmark:'One benchmark at a time, on its publisher’s own scale.',
 };
 export default function CompareExplorer({models:initialModels,benchmarks,defaultModelIds,delivery}:Props){
@@ -58,7 +59,8 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   const pendingBenchmarkChoice=useRef<string|null>(null);
   const aaMetrics=useMemo(()=>delivery?.aaBenchmarkSelections?Object.entries(delivery.aaBenchmarkSelections).filter(([,groups])=>(state.includeHistory?groups.historical:groups.current).length).map(([key])=>[key,AA_METRIC_LABELS[key]] as [string,string]):delivery?.aaMetrics??availableAaMetrics(models,state.includeHistory),[delivery,models,state.includeHistory]);
   const [benchmarkCache,setBenchmarkCache]=useState<Record<string,EpochObservation[]>>({});
-  const [loadState,setLoadState]=useState('');const [loadFailed,setLoadFailed]=useState(false);const [retryAttempt,setRetryAttempt]=useState(0);const [notice,setNotice]=useState('');
+  const [loadState,setLoadState]=useState('');const [loadFailed,setLoadFailed]=useState(false);const [retryAttempt,setRetryAttempt]=useState(0);const [notice,setNotice]=useState('');const [linkCopied,setLinkCopied]=useState(false);const copiedTimer=useRef<number|undefined>(undefined);
+  useEffect(()=>()=>window.clearTimeout(copiedTimer.current),[]);
   const [hovered,setHovered]=useState<string|null>(null);const [pinned,setPinned]=useState<string|null>(null);
   // Display layers: shareable through the link, but never part of the selection or the data.
   const [options,setOptions]=useState<CompareViewOptions>(DEFAULT_VIEW_OPTIONS);
@@ -80,7 +82,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   useEffect(()=>{
     setLoadFailed(false);
     if(!epochSlug){setLoadState('');return;}
-    const selectPending=(verified:typeof observations)=>{if(pendingBenchmarkChoice.current===epochSlug){pendingBenchmarkChoice.current=null;customSelection.current=false;setState(previous=>{if(previous.metricId!=='epoch_'+epochSlug)return previous;const next={...previous,...benchmarkStartingSelection(models,verified.filter(row=>!previous.conditionKey||epochConditionKey(row.conditions)===previous.conditionKey),previous.scoreMetricKey),missingModelIds:[]};const url=new URL(window.location.href);url.search=comparisonParams(next,true).toString();window.history.replaceState(null,'',url);return next;});}};
+    const selectPending=(verified:typeof observations)=>{if(pendingBenchmarkChoice.current===epochSlug){pendingBenchmarkChoice.current=null;customSelection.current=false;setState(previous=>{if(previous.metricId!=='epoch_'+epochSlug)return previous;const saved=previous.conditionKey&&currentConditionKey(previous.conditionKey,verified[0]?.sourceKey);const next={...previous,...benchmarkStartingSelection(models,verified.filter(row=>!saved||epochConditionKey(row.conditions, row.sourceKey)===saved),previous.scoreMetricKey),missingModelIds:[]};const url=new URL(window.location.href);url.search=comparisonParams(next,true).toString();window.history.replaceState(null,'',url);return next;});}};
     const cached=readBenchmarkCache(benchmarkCache,epochSlug);
     if(cached){setLoadState('');selectPending(cached);return;}
     if(!benchmarks.some(benchmark=>benchmark.slug===epochSlug)){setLoadState('Unknown benchmark in this link.');return;}
@@ -197,6 +199,12 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   const active=displayed.points.find(point=>point.id===(pinned??hovered))??null;
   const visibleModels=models;
   const conditions=useMemo(()=>benchmarkConditionOptions(observations,state.scoreMetricKey),[observations,state.scoreMetricKey]);
+  useEffect(()=>{
+    const saved=state.conditionKey;
+    if(!saved||conditions.includes(saved))return;
+    const current=currentConditionKey(saved,observations[0]?.sourceKey);
+    if(conditions.includes(current))setState(previous=>previous.conditionKey===saved?{...previous,conditionKey:current}:previous);
+  },[conditions,observations,state.conditionKey]);
   const scoreMetrics=useMemo(()=>[...new Set(observations.map(epochScoreKey))].sort(),[observations]);
   const scoreOptions=scoreMetricOptions(scoreMetrics,state.scoreMetricKey);
   const unverifiedMembership=visibleModels.some(model=>model.source==='aa'&&model.current===null);
@@ -220,7 +228,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
     const ids=chart==='benchmark'?(epochSlug?benchmarkStartingSelection(models,observations,state.scoreMetricKey).modelIds:
       delivery?.aaBenchmarkSelections?.[state.metricId]?.[state.includeHistory?'historical':'current']??selectAaBenchmarkModels(measuredModels,state.metricId,8,state.includeHistory)):
       suggestedFor(chart);
-    if(ids){update({chart,modelIds:ids,missingModelIds:[]},true);setPresetDescription(SCATTER_CHARTS.includes(chart)?'Automatic selection: every reasoning level of the models on the Pareto line. Known free models are excluded.':'Automatic selection for this view. Known free models are excluded.');}
+    if(ids){update({chart,modelIds:ids,missingModelIds:[]},true);setPresetDescription(SCATTER_CHARTS.includes(chart)?'Automatic selection: every reasoning level of the models on the Pareto line. Free models are left out.':'Automatic selection. Free models are left out.');}
   };
   const changeChart=(chart:CompareChart)=>{if(customSelection.current){update({chart});return;}if(chart==='benchmark'){const metric='aa_intelligence_index';const ids=delivery?.aaBenchmarkSelections?.[metric]?.[state.includeHistory?'historical':'current']??selectAaBenchmarkModels(measuredModels,metric,8,state.includeHistory);update({chart,metricId:metric,modelIds:ids,missingModelIds:[]},true);return;}if(delivery?.suggestedModelIds?.[chart])chooseSuggested(chart);else update({chart});};
   // Phones swap the tab row for a menu; arrows and a sideways swipe on the heading move one view at a time.
@@ -244,10 +252,11 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
     onToggleFamily:(ids:string[],checked:boolean)=>update({modelIds:toggleCompareFamilySelection(state.modelIds,ids,checked)}),onToggle:toggle,
     onReasoning:(value:string)=>update({reasoningEfforts:value==='all'?[]:state.reasoningEfforts.includes(value)
       ?state.reasoningEfforts.filter(reason=>reason!==value):[...state.reasoningEfforts,value]})};
-  const chooseMeasured=()=>update(benchmarkStartingSelection(visibleModels,observations.filter(row=>!state.conditionKey||epochConditionKey(row.conditions)===state.conditionKey),state.scoreMetricKey),true);
+  const chooseMeasured=()=>update(benchmarkStartingSelection(visibleModels,observations.filter(row=>!state.conditionKey||epochConditionKey(row.conditions, row.sourceKey)===state.conditionKey),state.scoreMetricKey),true);
   const chooseBenchmark=(metricId:string)=>{const slug=metricId.startsWith('epoch_')?metricId.slice(6):null;const rows=slug?readBenchmarkCache(benchmarkCache,slug):null;if(!slug){update({metricId,conditionKey:null,scoreMetricKey:null,modelIds:delivery?.aaBenchmarkSelections?.[metricId]?.[state.includeHistory?'historical':'current']??selectAaBenchmarkModels(measuredModels,metricId,8,state.includeHistory),missingModelIds:[]},true);return;}update({metricId,conditionKey:null,scoreMetricKey:null,...(rows?{...benchmarkStartingSelection(models,rows),missingModelIds:[]}: {})},true);pendingBenchmarkChoice.current=rows?null:slug;};
   const share=async()=>{try{const url=new URL(window.location.href);url.search=writeViewOptions(comparisonParams(state,!customSelection.current),optionsRef.current).toString();
-    await navigator.clipboard.writeText(url.href);setNotice('Comparison link copied.');}catch{setNotice('Copy the address bar to share this comparison.');}};
+    await navigator.clipboard.writeText(url.href);setNotice(COPIED_NOTICE);setLinkCopied(true);window.clearTimeout(copiedTimer.current);
+    copiedTimer.current=window.setTimeout(()=>{setLinkCopied(false);setNotice(current=>current===COPIED_NOTICE?'':current);},2000);}catch{setNotice('Copy the address bar to share this comparison.');}};
   const metricName=state.chart==='benchmark'?(epochSlug?benchmarks.find(item=>item.slug===epochSlug)?.name??state.metricId:
     AA_METRIC_LABELS[state.metricId]??state.metricId)+(state.scoreMetricKey?' · '+JSON.parse(state.scoreMetricKey).join(' · '):''):COMPARE_VIEW_LABELS.find(item=>item.id===state.chart)?.label??state.chart;
   const chartCaption=()=>chartExportCaption(displayed.points,metricName,{scale:series.scale,axisLabel:series.kind==='scatter'?series.xLabel:series.yLabel,omitted:logNotice?[...logNotice.selected,...logNotice.reference]:[]})+
@@ -270,7 +279,9 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   // "Today" for a static page is the newest observation on the chart, or the month the timeline is showing.
   const today=asOfMonth?monthEnd(asOfMonth):newestDate(displayed.points.map(point=>point.receipt.observedAt));
   const staleCount=displayed.points.filter(point=>stalenessTier(point.receipt.observedAt,today)>0).length;
-  const view=series.kind==='scatter'?options.view:options.view==='table'?'table':'chart';
+  // A range needs a cost axis. On any other view the choice falls back to the scatter.
+  const rangeAvailable=state.chart==='task-cost'||state.chart==='total-cost';
+  const view=series.kind==='scatter'?options.view==='range'&&!rangeAvailable?'chart':options.view:options.view==='table'?'table':'chart';
   // Bars rank the horizontal measure (cost or speed), best first; the scatter already shows the score.
   const barsSeries=series.kind!=='scatter'?series:{...series,kind:'bars' as const,yLabel:series.xLabel,frontierGroups:{},
     points:[...series.points].sort((a,b)=>(series.higherXIsBetter?b.x-a.x:a.x-b.x)||a.id.localeCompare(b.id)).map((point,index)=>({...point,x:index,y:point.x,unit:series.xLabel}))};
@@ -295,17 +306,17 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   };
   const timelineNote=!timelineRequested?'':pendingIds.length?'Loading release dates…':!timelineOn?'Release dates are not recorded for enough of these records to replay.':
     `${effectiveState.modelIds.length} of ${timelinePool.models.length} models measured under index version ${timelinePool.version} had been released by the end of ${monthName(asOfMonth!)}.`+
-    (timelinePool.undated?` ${timelinePool.undated} with no recorded release date are left out.`:'')+' The faint line is today’s Pareto line.';
+    (timelinePool.undated?` ${timelinePool.undated} with no release date are left out.`:'');
   const togglePlay=()=>{if(playing){setPlaying(false);return;}
     if(months.indexOf(asOfMonth??'')>=months.length-1)updateOptions({asOf:months[0]});setPlaying(true);};
   const chartNotes=[
     budgetBest?`Under ${budgetText(options.budget!)} (${series.xLabel}), the highest ${series.yLabel} shown is ${budgetBest.label} at ${formatChartNumber(budgetBest.y)}.`:
       costAxis&&options.budget!==null?`Nothing shown costs ${budgetText(options.budget)} or less. Drag the budget line right.`:null,
-    costAxis&&options.valueLines&&view==='chart'?'Value lines join places with the same score per dollar. Further up and left is more score for the money.':null,
-    options.sizeBySpeed&&series.kind==='scatter'&&view==='chart'?'Point size shows output speed. Records with no speed measurement keep the standard size.':null,
+    costAxis&&options.valueLines&&view==='chart'?'Each value line joins points with the same score per dollar.':null,
+    options.sizeBySpeed&&series.kind==='scatter'&&view==='chart'?'Point size is output speed. Points with no speed keep the standard size.':null,
     customY?`Vertical axis: ${customY.label}. These are your numbers, not an AI Stats score.`:null,
     options.workload&&state.chart==='cost-intelligence'?`Horizontal axis: 30 days at ${formatChartNumber(options.workload.inputTokensPerDay/1e6)}M input and ${formatChartNumber(options.workload.outputTokensPerDay/1e6)}M output tokens a day, at each record’s list price.`:null,
-    staleCount&&series.kind==='scatter'&&view==='chart'?`${staleCount} faded ${staleCount===1?'point was':'points were'} last observed more than two weeks before the newest record shown.`:null,
+    staleCount&&series.kind==='scatter'&&view==='chart'?`${staleCount} faded ${staleCount===1?'point is':'points are'} over two weeks older than the newest record.`:null,
   ].filter((note):note is string=>Boolean(note));
   // Every publisher benchmark with runs, and every AA measure with a current value, has its own page.
   const benchmarkPage=state.chart!=='benchmark'?null:epochSlug?(benchmarks.some(item=>item.slug===epochSlug)?benchmarkPath(epochSlug):null):!state.includeHistory&&aaMetrics.some(([key])=>key===state.metricId)?benchmarkPath(state.metricId):null;
@@ -331,19 +342,21 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
         <div className="chart-controls">
         {state.chart==='benchmark'?<label htmlFor="benchmark-selector">Benchmark<select id="benchmark-selector" value={epochSlug||aaMetrics.some(([key])=>key===state.metricId)?state.metricId:''} onChange={event=>chooseBenchmark(event.target.value)}>
           {!epochSlug&&!aaMetrics.some(([key])=>key===state.metricId)?<option value="">Choose a benchmark</option>:null}<optgroup label="Artificial Analysis">{aaMetrics.map(([key,label])=><option key={key} value={key}>{label}</option>)}</optgroup>
-          <optgroup label="Benchmark publishers">{benchmarks.map(benchmark=><option key={benchmark.slug} value={'epoch_'+benchmark.slug}>{benchmark.name}</option>)}</optgroup></select></label>:null}
+          <optgroup label="Benchmark publishers">{benchmarks.filter(benchmark=>!benchmark.experimental).map(benchmark=><option key={benchmark.slug} value={'epoch_'+benchmark.slug}>{benchmark.name}</option>)}</optgroup>
+          {benchmarks.some(benchmark=>benchmark.experimental)?<optgroup label="Experimental">{benchmarks.filter(benchmark=>benchmark.experimental).map(benchmark=><option key={benchmark.slug} value={'epoch_'+benchmark.slug}>{benchmark.name}</option>)}</optgroup>:null}</select></label>:null}
         {epochSlug&&scoreOptions.visible?<label htmlFor="score-metric-selector">Score metric<select id="score-metric-selector" value={state.scoreMetricKey??''} onChange={event=>update(event.target.value?{...changeScoreMetric(event.target.value),...benchmarkStartingSelection(models,observations,event.target.value)}:changeScoreMetric(''),true)}>
           <option value="">Choose a score metric</option>{scoreOptions.missing?<option value={state.scoreMetricKey!}>Unavailable saved metric</option>:null}{scoreMetrics.map(key=><option key={key} value={key}>{JSON.parse(key).join(' · ')}</option>)}</select></label>:null}
-        {epochSlug&&(conditions.length||state.conditionKey)?<label htmlFor="condition-selector">Conditions<select id="condition-selector" value={state.conditionKey??''} onChange={event=>{const conditionKey=event.target.value||null;const automatic=!customSelection.current;update({...(automatic?benchmarkStartingSelection(models,observations.filter(row=>!conditionKey||epochConditionKey(row.conditions)===conditionKey),state.scoreMetricKey):{}),conditionKey},automatic);}}>
-          <option value="">All recorded runs</option>{state.conditionKey&&!conditions.includes(state.conditionKey)?<option value={state.conditionKey}>Unavailable saved conditions</option>:null}{conditions.map(key=><option value={key} key={key}>{key==='unknown'?'Not recorded':JSON.parse(key).map(([name,value]:[string,unknown])=>name+': '+value).join(' · ')}</option>)}</select></label>:null}
+        {epochSlug&&(conditions.some(key=>key!=='[]')||(state.conditionKey&&!conditions.includes(state.conditionKey)))?<label htmlFor="condition-selector">Conditions<select id="condition-selector" value={state.conditionKey??''} onChange={event=>{const conditionKey=event.target.value||null;const automatic=!customSelection.current;update({...(automatic?benchmarkStartingSelection(models,observations.filter(row=>!conditionKey||epochConditionKey(row.conditions, row.sourceKey)===conditionKey),state.scoreMetricKey):{}),conditionKey},automatic);}}>
+          <option value="">All recorded runs</option>{state.conditionKey&&!conditions.includes(state.conditionKey)?<option value={state.conditionKey}>Unavailable saved conditions</option>:null}{conditions.map(key=><option value={key} key={key}>{key==='unknown'?'Not recorded':key==='[]'?'None recorded':JSON.parse(key).map(([name,value]:[string,unknown])=>name+': '+value).join(' · ')}</option>)}</select></label>:null}
         <div className="scale-buttons view-switch" role="group" aria-label="Show as">
           <button type="button" aria-pressed={view==='chart'} onClick={()=>updateOptions({view:'chart'})}>{series.kind==='scatter'?'Scatter':'Bars'}</button>
           {series.kind==='scatter'?<button type="button" aria-pressed={view==='bars'} onClick={()=>updateOptions({view:'bars'})}>Bars</button>:null}
+          {rangeAvailable&&series.kind==='scatter'?<button type="button" aria-pressed={view==='range'} onClick={()=>updateOptions({view:'range'})}>Range</button>:null}
           <button type="button" aria-pressed={view==='table'} onClick={()=>updateOptions({view:'table'})}>Table</button></div>
         <div className="scale-buttons" role="group" aria-label="Horizontal axis scale"><button type="button" aria-pressed={displayedScale==='linear'} onClick={()=>update({scale:'linear'})}>Linear</button>
           <button type="button" aria-pressed={displayedScale==='log'} onClick={()=>update({scale:'log'})}>Log</button></div>
         <span className="chart-controls-rule" aria-hidden="true"/>
-        <button type="button" onClick={share}>Share</button>
+        <button type="button" onClick={share}>{linkCopied?'Link copied':'Copy link'}</button>
         <details className="export-menu"><summary>Export</summary><div><button type="button" disabled={!displayed.points.length||pendingIds.length>0} onClick={()=>downloadText(seriesCsv(displayed.points,{includeX:series.kind==='scatter',xLabel:series.xLabel,yLabel:series.yLabel,metricId:state.chart==='benchmark'?state.metricId:state.chart,metricName,scale:series.scale,omittedIds:series.omittedFromLog.map(point=>point.id),referenceIds:[...displayed.referenceIds]}),'ai-stats-comparison.csv')}>CSV with sources</button>
           <button type="button" disabled={!displayed.points.length||pendingIds.length>0||view==='table'} onClick={exportPng}>PNG chart</button>
           <button type="button" disabled={!displayed.points.length||pendingIds.length>0||view==='table'} onClick={()=>void exportSvg(false)}>SVG chart</button>
@@ -355,6 +368,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
         budgetStart={budgetStart} months={months} timelineLoading={timelineRequested&&pendingIds.length>0} asOfMonth={asOfMonth} fallbackMonth={(today??new Date().toISOString()).slice(0,7)+'-01'} playing={playing} onPlay={togglePlay} timelineNote={timelineNote}
         zoomed={zoom!==null} onResetZoom={()=>setZoom(null)} scores={scores?.file??null} onScoreFile={file=>void loadScores(file)} blendMissing={blend?.missing??0} blendAvailable={blendAvailable}/>:null}
       {armed&&active?<p className="compare-armed" role="status">Select a second point to set beside {active.label}. <button type="button" onClick={()=>setArmed(false)}>Cancel</button></p>:null}
+      <p className="share-notice" role="status">{notice}</p>
       {chartNotes.length?<ul className="chart-notes" aria-live="polite">{chartNotes.map(note=><li key={note}>{note}</li>)}</ul>:null}
       {state.missingModelIds.length?<p className="explorer-warning">Unavailable models in this link: {state.missingModelIds.join(', ')}</p>:null}
       {measurementStatus?<p className="explorer-warning" role="status">{measurementStatus}</p>:null}
@@ -362,7 +376,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
       {loadState?<p className="explorer-warning" role="status">{loadState}</p>:null}
       {epochSlug&&scoreOptions.missing&&observations.length?<p className="explorer-warning">The saved score metric is no longer available. Choose a recorded score metric above.</p>:null}
       {loadFailed?<button type="button" onClick={()=>setRetryAttempt(value=>value+1)}>Retry benchmark</button>:null}
-      {unverifiedMembership?<p className="explorer-warning">Current AA membership could not be verified. Records labelled Membership unverified may include retired models.</p>:null}
+      {unverifiedMembership?<p className="explorer-warning">AA membership could not be verified. Records labelled Membership unverified may be retired.</p>:null}
       {logNotice?<div className="explorer-warning" role="status">
         {logNotice.selected.length?<p>{logOmissionHeading(logNotice.selected,logNotice.axis,'selected')}:</p>:null}
         {logNotice.selected.length?<ul className="omitted-log-list" aria-label="Selected records not plotted on Log">{logNotice.selected.map(item=><li key={item.id}>{item.label}: {item.valueLabel}</li>)}</ul>:null}
@@ -375,27 +389,26 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
       {frontierCoverage?.truncated?<p className="explorer-warning">Current Pareto line reference is limited to {frontierDisplayCount} of {frontierCoverage.total} compatible records by the 100-record selection limit.</p>:null}
       {epochSlug&&!series.points.length&&observations.length?<button className="choose-measured" type="button" onClick={chooseMeasured}>Select measured models</button>:null}
       {view==='table'?<CompareTable series={series} points={displayed.points} referenceIds={displayed.referenceIds} activeId={active?.id??null} onPin={id=>setPinned(id)}/>:
+      view==='range'?<RangeBars series={series} scale={displayedScale} activeId={active?.id??null} onPreview={setHovered} onPin={pin} svgRef={svg} onShowLinear={()=>update({scale:'linear'})}/>:
       <ComparisonChart series={view==='bars'?barsSeries:series} referenceFrontier={view==='chart'?referenceFrontier??undefined:undefined} scale={displayedScale} labels={state.labels} endpointLane activeId={active?.id??null} onPreview={setHovered}
         onPin={pin} svgRef={svg} onShowLinear={()=>update({scale:'linear'})}
         overlays={{budget:costAxis?options.budget:null,budgetBestId:budgetBest?.id??null,budgetBestLabel:budgetBest?.label,onBudget:value=>updateOptions({budget:Number(value.toPrecision(4))}),budgetLabel:budgetText,valueLines:options.valueLines,sizeBySpeed:options.sizeBySpeed,
           zoom,onZoom:setZoom,soloFamily:solo,onSolo:setSolo,compareId,today,ghostLine,ghostLabel:ghostLine?'Pareto line today':undefined,domainPoints:timelineToday?.points,frontierFocus:timelineOn}}/>}
-      {view==='chart'&&series.kind==='scatter'&&displayed.points.length?<p className="chart-hint">Select a point for its record. Drag across the chart to zoom, double-click to reset. Select a model name to hold it in focus.</p>:null}
+      {view==='chart'&&series.kind==='scatter'&&displayed.points.length?<p className="chart-hint">Drag to zoom, double-click to reset.</p>:null}
       {pairFirst&&pairSecond?<PinnedPair series={series} first={pairFirst} second={pairSecond} onClose={()=>setCompareId(null)} onSwap={()=>{setPinned(compareId);setCompareId(pinned);}}/>:
       <div ref={detailsRef} className="observation-dock"><ObservationDetails series={series} point={pinned||series.kind!=='scatter'||view!=='chart'?active:null} pinned={Boolean(pinned)} onPin={()=>setPinned(pinned?null:active?.id??null)} onClose={()=>{setPinned(null);setHovered(null);setArmed(false);}}
         beatenBy={beatenBy} onInspect={id=>setPinned(id)} onCompare={view==='chart'&&series.kind==='scatter'?()=>setArmed(!armed):undefined} comparing={armed}/></div>}
-      {active&&displayed.referenceIds.has(active.id)?<p className="reference-inspection-note">Pareto reference model. This model is shown for context and is not in your selection. <button type="button" onClick={()=>toggle(active.modelId)}>Add to selection</button></p>:null}
+      {active&&displayed.referenceIds.has(active.id)?<p className="reference-inspection-note">On the Pareto line for reference. Not in your selection. <button type="button" onClick={()=>toggle(active.modelId)}>Add to selection</button></p>:null}
       <div className="source-strip"><span>{timelineOn?shownIds.size+' released by '+monthName(asOfMonth!):visibleModels.filter(model=>shownIds.has(model.id)).length+' selected'} · {plottableSeriesPoints(series).length} plotted observations{displayed.referencePoints.length?` + ${displayed.referencePoints.length} Pareto reference models`:''}{series.omittedFromLog.length?` · ${series.omittedFromLog.length} omitted on Log`:''}</span>
         <span>{[...new Set(series.points.map(point=>point.receipt.source))].join(' · ')||'No measurements selected'}</span>
         {series.excluded.length?<details><summary>{series.excluded.length} excluded</summary><ul>{series.excluded.map((item,index)=><li key={item.modelId+index}>
           {models.find(model=>model.id===item.modelId)?.name??item.modelId}: {item.reason}</li>)}</ul></details>:null}</div>
     </div><div className="desktop-family-rail"> <ModelSelector {...selectorProps}/></div></div>
     {embed?<p className="embed-credit"><a href="/compare" target="_blank" rel="noopener" onClick={event=>{const url=new URL(window.location.href);url.searchParams.delete('embed');event.currentTarget.href=url.href;}}>AI Stats</a> · sources and exact data on the full page</p>:null}
-    <p className="share-notice" role="status">{notice}</p>
     <details className="explorer-methodology"><summary>Sources and calculations</summary>
-      <p>Task cost is Artificial Analysis’s weighted average cost across its Intelligence Index evaluation tasks, including measured input, cache, reasoning, and answer-token charges. It is a benchmark methodology measure, not a universal real-world task price. Total evaluation cost is AA’s separately reported complete evaluation spend. Neither is derived from token price.</p>
-      <p>Blended prices use three input tokens for each output token. Missing or unsupported values are excluded and shown as exclusions; a recorded zero remains zero.</p>
-      <p>Automatic selections and reference Pareto lines exclude known free models and zero-cost points. Free models remain available through search and the Free text routes preset. Pareto lines compare models using the same AA index version and timing settings. Epoch results retain their benchmark and test settings.</p>
-      <p>Historical AA results are off by default. Select a point to see its source and date.</p>
+      <p>Task cost is Artificial Analysis’s weighted average cost across its Intelligence Index tasks, including input, cache, reasoning and answer tokens. It is a benchmark measure, not a real-world task price. Total evaluation cost is AA’s separate spend on the complete evaluation. Neither comes from token price.</p>
+      <p>Blended price weights input and output tokens 3:1. Missing values are excluded and listed. A recorded zero stays zero.</p>
+      <p>Automatic selections and Pareto lines leave out free models and zero-cost points. Free models stay in search and the Free text routes preset. Pareto lines compare records on the same AA index version and timing settings.</p>
     </details>
     <details className="explorer-data"><summary>Exact chart data ({displayed.points.length} observations)</summary><div className="exact-table-scroll"><table>
       <caption>{series.yLabel} · {series.xLabel}</caption><thead><tr><th>Model</th><th>Shown as</th><th>Reasoning</th><th>{series.kind==='scatter'?series.xLabel:'Series'}</th><th>{series.yLabel}</th>{epochSlug?<th>Conditions</th>:null}<th>Source</th><th>Observed</th></tr></thead>

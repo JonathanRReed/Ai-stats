@@ -86,7 +86,7 @@ const jsonLd = JSON.stringify({
 
     <header class="market-hero">
       <h1>Market signals</h1>
-      <p class="market-lede">Three views built from data AI Stats already records: how much a model is used on OpenRouter against its AA Intelligence Index, how far the cheapest OpenRouter route sits from the list price, and how fast models start and keep answering. Each view says what is plotted and what is left out.</p>
+      <p class="market-lede">OpenRouter usage, route prices, and time to first token.</p>
       <dl class="market-readouts">
         {readouts.map((item) => <div><dt>{item.label}</dt><dd>{item.value} <span>{item.unit}</span></dd></div>)}
       </dl>
@@ -98,13 +98,13 @@ const jsonLd = JSON.stringify({
     <section class="market-section" id="usage" aria-labelledby="usage-heading">
       <header class="market-section-head">
         <h2 id="usage-heading">Usage and score</h2>
-        <p>Each point is one model: horizontal position is the tokens it processed on OpenRouter across the daily usage window (log scale), vertical position its AA Intelligence Index. A model is plotted only when its AI Stats record carries a reviewed OpenRouter identity and that exact OpenRouter id or permaslug appears in the usage dataset. Usage measures popularity on one router, not quality.</p>
+        <p>Only models with a reviewed OpenRouter identity that appears in the usage data are plotted. Usage is popularity on one router, not quality.</p>
       </header>
       {usageScore.points.length ? (
         <MarketScatter client:visible points={usagePoints} xLabel="OpenRouter tokens in the usage window" yLabel="AA Intelligence Index (points)" logX logY={false} label="OpenRouter usage against AA Intelligence Index" />
       ) : (
         <div class="market-empty" role="status">
-          <p><strong>Nothing is plotted yet.</strong> Of the {usageScore.scoredModels} models with an AA Intelligence Index, {usageScore.excluded["no-openrouter-binding"]} have no reviewed OpenRouter identity in the AI Stats model registry, and {usageScore.excluded["not-in-usage-dataset"]} have one but do not appear in the usage dataset. AI Stats does not match models by name, so these stay unjoined until an exact identity is recorded.</p>
+          <p><strong>Nothing is plotted yet.</strong> Models are matched to OpenRouter only by a reviewed identity, never by name.</p>
         </div>
       )}
       <dl class="market-counts">
@@ -115,7 +115,7 @@ const jsonLd = JSON.stringify({
       </dl>
       <p class="market-sources">
         Sources: <a href="https://openrouter.ai/rankings" rel="noopener noreferrer">OpenRouter daily rankings dataset</a>
-        {usageScore.window ? <>, UTC days {formatDate(usageScore.window.startDate)} to {formatDate(usageScore.window.endDate)}, as of {formatDate(usageScore.window.asOf)}{usageScore.window.missingDays ? `, ${usageScore.window.missingDays} days missing` : ""}. Each day lists only that day's top 50 models, so totals count days in the top 50. Licensed <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener noreferrer">CC BY 4.0</a></> : <>, not available in this build</>}.
+        {usageScore.window ? <>, UTC days {formatDate(usageScore.window.startDate)} to {formatDate(usageScore.window.endDate)}, as of {formatDate(usageScore.window.asOf)}{usageScore.window.missingDays ? `, ${usageScore.window.missingDays} days missing` : ""}. Each day lists only its top 50 models. Licensed <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener noreferrer">CC BY 4.0</a></> : <>, not available in this build</>}.
         AA Intelligence Index from <a href="https://artificialanalysis.ai/" rel="noopener noreferrer">Artificial Analysis</a>.
       </p>
       {usageScore.points.length ? (
@@ -135,7 +135,7 @@ const jsonLd = JSON.stringify({
     <section class="market-section" id="routes" aria-labelledby="routes-heading">
       <header class="market-section-head">
         <h2 id="routes-heading">List price and cheapest route</h2>
-        <p>For each OpenRouter model with both prices recorded, the ring is the list price in OpenRouter's model catalog and the dot is the cheapest price among that model's OpenRouter routes, per 1M input and output tokens on log axes. Both prices describe the same OpenRouter model id, so no cross-source matching is involved. Rows are sorted by the larger relative gap; when the ring and dot coincide the routes do not undercut the list price.</p>
+        <p>The ring is the list price in OpenRouter's catalog. The dot is the cheapest route price, per 1M tokens. Where they coincide, no route undercuts the list price.</p>
       </header>
       {routes.rows.length ? <RouteDumbbells rows={routes.rows} /> : (
         <div class="market-empty" role="status"><p><strong>Nothing is plotted.</strong> No OpenRouter model in this build has both a list price and a recorded route price.</p></div>
@@ -147,7 +147,7 @@ const jsonLd = JSON.stringify({
         <div><dt>Left out, a price missing</dt><dd>{routes.withoutPair}</dd></div>
       </dl>
       <p class="market-sources">
-        Sources: list prices from the <a href="https://openrouter.ai/models" rel="noopener noreferrer">OpenRouter model catalog</a> snapshot retrieved {formatDate(routeListDate)}; route prices from OpenRouter's public endpoints API, retrieved {formatDate(routeFetchDate)} when this page was built. The two dates differ, so a list price change in between would show as a gap. Route detail is fetched for {routes.summaries} of {data.routeCatalogCount} catalog models per build, so most models are not covered here.
+        Sources: list prices from the <a href="https://openrouter.ai/models" rel="noopener noreferrer">OpenRouter model catalog</a> snapshot retrieved {formatDate(routeListDate)}; route prices from OpenRouter's public endpoints API{routeFetchDate ? `, retrieved ${formatDate(routeFetchDate)}` : ", retrieval date not recorded"}. Route detail covers {routes.summaries} of {data.routeCatalogCount} catalog models.
       </p>
       {routes.rows.length ? (
         <details class="market-table" open>
@@ -169,7 +169,7 @@ const jsonLd = JSON.stringify({
     <section class="market-section" id="latency" aria-labelledby="latency-heading">
       <header class="market-section-head">
         <h2 id="latency-heading">Time to first token and output speed</h2>
-        <p>Each point is one model record: horizontal position is its time to first token in seconds (log scale, lower is sooner), vertical position its output speed in tokens per second (log scale, higher is faster). Both are Artificial Analysis measurements from the same record. A model is plotted only when both are recorded.</p>
+        <p>Only records with both measurements are plotted.</p>
       </header>
       {latency.points.length ? (
         <MarketScatter client:visible points={latencyPoints} xLabel="Time to first token (seconds)" yLabel="Output speed (tokens/s)" logX logY label="Time to first token against output speed" />

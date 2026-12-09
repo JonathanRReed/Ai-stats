@@ -7,7 +7,8 @@ by the project.
 Excluded from the MIT License:
 
 - Benchmark data, rankings, and derived content sourced from
-  ArtificialAnalysis.ai, Epoch AI, and PoliBench.
+  ArtificialAnalysis.ai, Epoch AI, PoliBench, and the publishers listed in the
+  README, including GoBench, BullshitBench, and LLM Chess.
 - Third-party logos, marks, and brand assets, including files under
   `public/icons/`.
 - The Nebula Sans font files and related stylesheet under
@@ -27,7 +28,19 @@ weights.
 
 PoliBench snapshot notice: `public/data/polibench-snapshot.json` is derived
 from `src/data/liveBenchmark.generated.json` in the PoliBench repository at
-commit `f49763cdbca9387d823ba19578992434b5ac04b0`. It records live operational
+commit `7faa5014a9942501831e50ac6588e9f519924823`. It records live operational
 model-output evidence, not human or external validation and not a frozen paper
 release. The PoliBench source checkout used for this snapshot does not state a
 license for that dataset artifact; this notice makes no license claim for it.
+
+- LMArena publishes the Text and Vision leaderboard datasets under CC BY 4.0.
+  [Arena leaderboard dataset](https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset)
+- The Vectara Hallucination Leaderboard repository is Apache-2.0.
+  [Vectara repository](https://github.com/vectara/hallucination-leaderboard)
+- Vals AI states no license for the Vibe Code Bench and Finance Agent results.
+  [Vibe Code Bench](https://www.vals.ai/benchmarks/vibe-code-v1-1-1) · [Finance Agent](https://www.vals.ai/benchmarks/fabv2-1)
+- MathArena's code is MIT. Its ArXivMath and BrokenArXiv datasets are CC BY-NC-SA 4.0.
+  MathArena states no separate license for the leaderboard results.
+  [MathArena code](https://github.com/eth-sri/matharena) · [MathArena datasets](https://huggingface.co/MathArena/datasets)
+- Datacurve's DeepSWE repository is Apache-2.0. Datacurve states no separate
+  license for the leaderboard JSON. [DeepSWE repository](https://github.com/datacurve-ai/deep-swe)

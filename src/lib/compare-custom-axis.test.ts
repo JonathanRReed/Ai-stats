@@ -44,6 +44,14 @@ test('view options survive a link round trip and reject bad input',()=>{
  expect(parseViewOptions(new URLSearchParams('win=0&wout=0')).workload).toBeNull();
 });
 
+test('the range view survives a link round trip and unknown views still fall back',()=>{
+ const options={...DEFAULT_VIEW_OPTIONS,view:'range' as const};
+ const params=writeViewOptions(new URLSearchParams('chart=task-cost'),options);
+ expect(params.get('view')).toBe('range');
+ expect(parseViewOptions(params)).toEqual(options);
+ expect(parseViewOptions(new URLSearchParams('view=Range')).view).toBe('chart');
+});
+
 test('a workload turns token prices into a monthly cost and a custom axis replaces the score',()=>{
  const models=[model('a',{intelligence:50,priceBlended:2,priceInput:1,priceOutput:5}),model('b',{intelligence:60,priceBlended:4,priceInput:null,priceOutput:9})];
  const workload={inputTokensPerDay:1e6,outputTokensPerDay:2e5};

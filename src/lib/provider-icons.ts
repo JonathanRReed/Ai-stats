@@ -42,3 +42,23 @@ export function providerIcon(provider?: string | null, family?: string | null): 
   const match = byProvider ?? (family ? FAMILY_PATTERNS.find(([pattern]) => pattern.test(family)) : undefined);
   return match ? ICONS[match[1]] : null;
 }
+
+// OpenRouter model ids read "author/model-date". The author is a slug, so hyphens and short forms need a table.
+const OPENROUTER_AUTHORS: Record<string, string> = {
+  openai: 'OpenAI', anthropic: 'Anthropic', google: 'Google', 'x-ai': 'xAI', 'z-ai': 'Z AI', moonshotai: 'Moonshot',
+  mistralai: 'Mistral', 'meta-llama': 'Meta', meta: 'Meta', qwen: 'Alibaba', alibaba: 'Alibaba', deepseek: 'DeepSeek',
+  minimax: 'MiniMax', nvidia: 'NVIDIA', microsoft: 'Microsoft', cohere: 'Cohere', perplexity: 'Perplexity',
+  bytedance: 'ByteDance', 'bytedance-seed': 'ByteDance', xiaomi: 'Xiaomi',
+};
+
+/**
+ * The lab behind an OpenRouter id, as a name the colour and mark lookups understand.
+ * An author that is not in the table comes back as written, so its models still agree with each other.
+ * Null when the id has no author part.
+ */
+export function labFromOpenRouterSlug(slug: string): string | null {
+  const slash = slug.indexOf('/');
+  if (slash <= 0) return null;
+  const author = slug.slice(0, slash).trim().toLowerCase();
+  return OPENROUTER_AUTHORS[author] ?? author;
+}

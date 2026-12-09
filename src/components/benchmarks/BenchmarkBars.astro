@@ -1,10 +1,11 @@
 ---
 /**
  * Best recorded run per model as a horizontal bar list on the benchmark's own scale.
- * A whisker spans ± one recorded standard error; rows without one say so in text.
+ * A whisker spans the interval a run records (95% CI, or ± one standard error or deviation); rows without one say so in text.
  */
 import BenchmarkBarRow from "./BenchmarkBarRow.astro";
 import { formatTick, type BenchmarkCohort } from "../../lib/benchmark-pages";
+import { spreadSummary } from "../../lib/benchmark-run-columns";
 
 interface Props {
   cohort: BenchmarkCohort;
@@ -14,25 +15,31 @@ interface Props {
 const { cohort, visible = 25 } = Astro.props;
 const { scaleMin: min, scaleMax: max, unit } = cohort;
 const showConditions = cohort.conditionCount > 1;
+const spread = spreadSummary(cohort.runs);
+const anySpread = spread !== null;
+const mixedSpread = (spread?.kinds.length ?? 0) > 1;
+// A zero label only helps when the scale crosses zero and the label clears the end labels.
+const zeroAt = min < 0 && max > 0 ? (-min / (max - min)) * 100 : null;
+const zeroLabel = zeroAt !== null && zeroAt > 8 && zeroAt < 92 ? zeroAt : null;
 const head = cohort.leaderboard.slice(0, visible);
 const rest = cohort.leaderboard.slice(visible);
 ---
 
 <div class="bench-bars-frame">
   <ol class="bench-bars">
-    {head.map((row, index) => <BenchmarkBarRow row={row} rank={index + 1} unit={unit} min={min} max={max} showConditions={showConditions} />)}
+    {head.map((row, index) => <BenchmarkBarRow row={row} rank={index + 1} unit={unit} min={min} max={max} showConditions={showConditions} anySpread={anySpread} mixedSpread={mixedSpread} />)}
   </ol>
   {rest.length ? (
     <details class="bench-bars-more">
       <summary>Show the other {rest.length} {rest.length === 1 ? "model" : "models"}</summary>
       <ol class="bench-bars" start={visible + 1}>
-        {rest.map((row, index) => <BenchmarkBarRow row={row} rank={visible + index + 1} unit={unit} min={min} max={max} showConditions={showConditions} />)}
+        {rest.map((row, index) => <BenchmarkBarRow row={row} rank={visible + index + 1} unit={unit} min={min} max={max} showConditions={showConditions} anySpread={anySpread} mixedSpread={mixedSpread} />)}
       </ol>
     </details>
   ) : null}
   <div class="bench-bar-axis" aria-hidden="true">
     <span></span><span></span>
-    <span class="bench-bar-axis-scale"><span>{formatTick(min, unit)}</span><span>{formatTick(max, unit)}</span></span>
+    <span class="bench-bar-axis-scale"><span>{formatTick(min, unit)}</span>{zeroLabel !== null ? <span class="bench-bar-axis-zero" style={`left:${zeroLabel.toFixed(2)}%`}>0</span> : null}<span>{formatTick(max, unit)}</span></span>
     <span></span>
   </div>
 </div>

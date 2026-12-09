@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { logOmissions, logOmissionHeading, plottableSeriesPoints, type ExplorerModel } from '../../lib/compare-series';
 import { buildOverviewSeries, overviewSuggestions, defaultOverviewMetric, overviewCohorts, overviewObservationDate, retainAvailableProvider, UNKNOWN_VERSION, type OverviewMetric } from '../../lib/overview-series';
-import ComparisonChart, { familyColor } from './ComparisonChart';
+import ComparisonChart, { labFamilyColor } from './ComparisonChart';
+import { providerIcon } from '../../lib/provider-icons';
 import ObservationDetails from './ObservationDetails';
 import { expandSelectionToFamilies } from '../../lib/compare-family-lines';
 
@@ -52,7 +53,12 @@ export default function OverviewExplorer({ models,suggestions }: Props) {
   const visiblePoints = useMemo(() => plottableSeriesPoints(visibleSeries), [visibleSeries]);
   const omitted = useMemo(() => logOmissions(series.omittedFromLog, series.kind), [series]);
   const visibleFamilies = useMemo(() => [...new Set(visiblePoints.map(point=>point.family))].sort((a,b)=>a.localeCompare(b)), [visiblePoints]);
+  const providerOf = useMemo(() => new Map(visiblePoints.map(point => [point.family, point.provider])), [visiblePoints]);
   const active = series.points.find(point => point.id === (pinned ?? activeId)) ?? null;
+  const withMeasure = useMemo(() => cohortRows.filter(model => metric==='task-cost'
+    ? typeof model.aaTaskCost==='number'&&model.aaTaskCost>0 : typeof model.priceBlended==='number').length, [cohortRows,metric]);
+  const suggestedNow = useMemo(()=>suggestionIds(metric,cohort),[models,metric,cohort,provider,suggestions]);
+  const atSuggestion = !showAllMeasured && selectedIds.length===suggestedNow.length && suggestedNow.every(id=>selectedIds.includes(id));
   const costAvailable = cohort !== UNKNOWN_VERSION && buildOverviewSeries(models,'task-cost',cohort).points.length>0;
   const comparisonUrl = (id:string) => `/compare?${new URLSearchParams({chart:metric,m:id,metric:'aa_intelligence_index',scale:series.scale}).toString()}`;
 
@@ -82,7 +88,8 @@ export default function OverviewExplorer({ models,suggestions }: Props) {
       <ComparisonChart series={visibleSeries} labels={showLabels} endpointLane compact activeId={active?.id??null} onPreview={setActiveId}
         onPin={id=>setPinned(pinned===id?null:id)} svgRef={svg} onShowLinear={()=>setScale('linear')}/>
       <aside className="overview-family-key" aria-label="Visible model families">
-        {visibleFamilies.map(family=><span key={family} title={family}><i style={{background:familyColor(family)}}/>{family}</span>)}
+        {visibleFamilies.map(family=>{const provider=providerOf.get(family),mark=providerIcon(provider,family);
+          return <span key={family} title={family}><i style={{background:labFamilyColor(family,provider)}}/>{mark?<img className={'overview-key-mark'+(mark.mono?' is-mono':'')} src={mark.src} alt="" width="14" height="14"/>:null}{family}</span>;})}
         {!visibleFamilies.length?<p>{frontierFiltered.length&&series.scale==='log'?'None of these records can be drawn on Log.':'No points match this cohort and metric.'}</p>:null}
       </aside>
       <ObservationDetails series={series} point={active} pinned={Boolean(pinned)} onPin={()=>setPinned(pinned?null:active?.id??null)} onClose={()=>{setPinned(null);setActiveId(null);}}/>
@@ -100,19 +107,20 @@ export default function OverviewExplorer({ models,suggestions }: Props) {
         {provider&&!providers.includes(provider)?<option value={provider}>Unavailable: {provider}</option>:null}{providers.map(value=><option key={value}>{value}</option>)}</select></label>
       <label className="overview-check"><input type="checkbox" checked={frontierOnly} onChange={event=>setFrontierOnly(event.target.checked)}/>Show Pareto models only</label>
       <label className="overview-check"><input type="checkbox" checked={showAllMeasured} onChange={event=>setShowAllMeasured(event.target.checked)}/>Show all measured models</label>
-      <button type="button" onClick={()=>{customSelection.current=false;setSelectedIds(suggestionIds(metric,cohort));setShowAllMeasured(false);}}>Suggested models</button>
+      <button type="button" disabled={atSuggestion} onClick={()=>{customSelection.current=false;setSelectedIds(suggestedNow);setShowAllMeasured(false);}}>Reset to suggested models</button>
     </div>
     <details className="overview-model-picker"><summary>Search, add, or remove models ({selectedIds.length} selected)</summary>
       <label>Find a model<input type="search" value={search} onChange={event=>setSearch(event.target.value)} placeholder="Search full model name"/></label>
       <ul>{matchingRows.slice(0,40).map(model=><li key={model.id}><label><input type="checkbox" checked={selectedIds.includes(model.id)} onChange={()=>{customSelection.current=true;setSelectedIds(old=>old.includes(model.id)?old.filter(id=>id!==model.id):[...old,model.id]);setShowAllMeasured(false);}}/>{model.name} · {model.provider??'Unknown provider'}</label></li>)}</ul>
       {!matchingRows.length?<p>No matching models.</p>:null}
-      {matchingRows.length>40?<p>Showing first 40 matches. Narrow the search to find a specific record.</p>:null}
+      {matchingRows.length>40?<p>Showing the first 40. Search to narrow.</p>:null}
     </details>
     {metric==='task-cost'?<details className="overview-methodology"><summary>How AA task cost is measured</summary>
-      <p>AA reports a weighted average across its Intelligence Index evaluation tasks. Its cost includes the measured input, cache, reasoning, and answer-token charges for those evaluations. This is a benchmark methodology measure, not a prediction of what every real-world prompt will cost.</p>
-    </details>:<p className="overview-methodology-note">Token prices use the recorded 3:1 input/output blend. Zero is a measured price when the source reports it.</p>}
+      <p>A weighted average across AA’s Intelligence Index tasks, including input, cache, reasoning and answer tokens. It is a benchmark measure, not a prediction of what a real prompt costs.</p>
+    </details>:<p className="overview-methodology-note">Blended price weights input and output 3:1.</p>}
     <dl className="overview-summary" aria-label="Selected cohort summary">
       <div><dt>AA records in cohort</dt><dd>{cohortRows.length.toLocaleString('en-US')}</dd></div>
+      <div><dt>{metric==='task-cost'?'With a cost per task':'With a token price'}</dt><dd>{withMeasure.toLocaleString('en-US')} of {cohortRows.length.toLocaleString('en-US')}</dd></div>
       <div><dt>Plotted for these axes</dt><dd>{plottable.length.toLocaleString('en-US')}</dd></div>
       <div><dt>Latest source observation</dt><dd>{dateLabel(overviewObservationDate(cohortRows,cohort))}</dd></div>
     </dl>

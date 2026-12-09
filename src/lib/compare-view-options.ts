@@ -3,7 +3,7 @@ import type {CompareWorkload} from './compare-series';
 /** Display choices layered on a comparison. They travel in the link but never change the selection or the data. */
 export type BlendWeights={intelligence:number;coding:number;speed:number};
 export type CompareViewOptions={
- view:'chart'|'bars'|'table';
+ view:'chart'|'bars'|'table'|'range';
  /** A cost ceiling on the horizontal axis, in that axis's unit. */
  budget:number|null;
  valueLines:boolean;
@@ -34,7 +34,7 @@ export function parseViewOptions(params:URLSearchParams):CompareViewOptions{
  const weights=parts.length===3&&parts.every(part=>Number.isFinite(part)&&part>=0&&part<=100)&&parts.some(part=>part>0)
   ?{intelligence:parts[0],coding:parts[1],speed:parts[2]}:null;
  return {
-  view:view==='bars'||view==='table'?view:'chart',
+  view:view==='bars'||view==='table'||view==='range'?view:'chart',
   budget:positive(params.get('budget')),
   valueLines:params.get('lines')==='1',
   sizeBySpeed:params.get('size')==='speed',

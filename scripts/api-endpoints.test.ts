@@ -1,6 +1,7 @@
 /// <reference types="bun" />
 
 import { expect, mock, test } from "bun:test";
+import type { catalogReadReceipt } from "../src/lib/catalog-cache";
 
 const queryState = {
   table: "",
@@ -22,7 +23,31 @@ const queryResult = [
   },
 ];
 
+type CatalogReceipt = ReturnType<typeof catalogReadReceipt>;
+
+const availableCatalogs = ["openrouter", "huggingface", "litellm"].map((sourceKey): CatalogReceipt => ({
+  sourceKey,
+  available: true,
+  status: "healthy",
+  reason: null,
+  fetchedAt: "2026-12-09T00:00:00Z",
+  publishedAt: "2026-12-09T00:10:00Z",
+  snapshotId: "1",
+  contentHash: "a".repeat(64),
+}));
+const unavailableCatalog = (sourceKey: string) => ({
+  sourceKey,
+  available: false,
+  status: "unavailable",
+  reason: "No validated cache available",
+  fetchedAt: null,
+  publishedAt: null,
+  snapshotId: null,
+  contentHash: null,
+});
+
 const publicCatalogs = {
+  availability: availableCatalogs,
   openRouterModels: [
     {
       openrouter_id: "openai/gpt-4o-mini",
@@ -97,6 +122,8 @@ const publicCatalogs = {
   ],
 };
 
+let publicCatalogResponse = publicCatalogs;
+
 const query = {
   select(select: string) {
     queryState.select = select;
@@ -131,7 +158,7 @@ mock.module("../src/lib/supabase", () => ({
   enrichModelsWithPublicCatalogData: (models: unknown[]) => models,
   getModels: async () => queryResult,
   getVerifiedCatalogBindings:async()=>({}),
-  getPublicCatalogModels: async () => publicCatalogs,
+  getPublicCatalogModels: async () => publicCatalogResponse,
 }));
 
 const [
@@ -187,10 +214,23 @@ test("model detail routes generate one cacheable static payload per model", asyn
   });
 });
 
-test("public catalogs endpoint serializes the public contract and cache header", async () => {
+test("public catalogs endpoint serializes all three populated sources and their receipts", async () => {
+  publicCatalogResponse = publicCatalogs;
   const response = await getPublicCatalogs({} as never);
 
   expect(response.status).toBe(200);
   expect(response.headers.get("Cache-Control")).toBe("public, max-age=3600");
-  expect(await response.json()).toMatchObject(publicCatalogs);
+  expect(await response.json()).toEqual(publicCatalogs);
+});
+
+test("public catalogs endpoint marks a failed source while keeping the other two", async () => {
+  publicCatalogResponse = {
+    ...publicCatalogs,
+    huggingFaceModels: [],
+    availability: [availableCatalogs[0], unavailableCatalog("huggingface"), availableCatalogs[2]],
+  };
+
+  const response = await getPublicCatalogs({} as never);
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual(publicCatalogResponse);
 });

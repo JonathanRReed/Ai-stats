@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { diffHistory, runKey, sameScore, type HistoryRun, type HistoryVersion } from "./change-log-diff";
+import { publisherVersion } from "./change-log-history";
 
 const run = (model: string, score: number | null, extra: Partial<HistoryRun> = {}): HistoryRun => ({
   benchmarkSlug: "gpqa_diamond", benchmarkName: "GPQA Diamond", model, score, unit: "fraction", version: null, metric: "Score", conditions: null, ...extra,
@@ -91,4 +92,25 @@ test("score equality ignores only floating-point noise and condition key order",
   expect(sameScore(0.1 + 0.2, 0.3)).toBe(true);
   expect(sameScore(0.286, 0.285714285714286)).toBe(false);
   expect(runKey(run("A", 1, { conditions: { a: 1, b: 2 } }))).toBe(runKey(run("A", 2, { conditions: { b: 2, a: 1 } })));
+});
+
+test("publisher systems sharing a model and setting both get revisions", () => {
+  const data = {
+    benchmarkVersion: "track-1",
+    records: [
+      { systemId: "flash-a", modelId: "deepseek-flash", label: "Flash A", score: 1705, conditions: { reasoningEffort: "Max", games: 30 } },
+      { systemId: "flash-b", modelId: "deepseek-flash", label: "Flash B", score: 1632, conditions: { reasoningEffort: "Max", games: 30 } },
+    ],
+  };
+  const before = publisherVersion({ ...data, fetchedAt: "2026-10-01" }, "gobench")!;
+  const after = publisherVersion({
+    ...data, fetchedAt: "2026-10-02",
+    records: data.records.map(row => ({ ...row, modelId: "deepseek-v4-flash", score: row.score + 1, conditions: { ...row.conditions, games: 31 } })),
+  }, "gobench")!;
+  const diff = diffHistory([before, after]);
+  expect(diff.firstRecorded).toEqual([]);
+  expect(diff.revisions).toMatchObject([
+    { model: "Flash A", before: 1705, after: 1706, conditions: { reasoningEffort: "Max" } },
+    { model: "Flash B", before: 1632, after: 1633, conditions: { reasoningEffort: "Max" } },
+  ]);
 });

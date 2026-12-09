@@ -136,7 +136,7 @@ const strongestRows = topA && topB ? [
 ].filter((row) => row.label !== "Context window" || Boolean(ctxA || ctxB)) : [];
 
 const indexGapTop = topA && topB ? gapDifference(topA.intelligence, topB.intelligence, names) : null;
-const lead = `Artificial Analysis measurements for every reasoning level of ${a.name} (${a.provider}) and ${b.name} (${b.provider}), compared only where both have a value.`;
+const lead = `Every reasoning level of ${a.name} and ${b.name}, compared only where both have a value.`;
 const title = matchupTitle(a.name, b.name);
 const description = [
   `${a.name} vs ${b.name}: AA Intelligence Index, cost per task, token prices, output speed and latency at each reasoning level, with sources and dates.`,
@@ -236,7 +236,7 @@ const sideRows = (row: { level: string; a: ExplorerModel; b: ExplorerModel }) =>
     <section class="h2h-section" aria-labelledby="h2h-chart-heading">
       <header>
         <h2 id="h2h-chart-heading">Intelligence Index against {chart.axis === "task-cost" ? "cost per task" : "blended price"}</h2>
-        <p>Up and to the left is a higher Index for less money. The plot shows what was measured; it does not pick a model.</p>
+        <p>Up and to the left is a higher Index for less money.</p>
       </header>
       {chart.points.length ? <VersusChart chart={chart} a={a} b={b} id="h2h-plot" /> : <p class="h2h-empty">Neither family has an Index with a usable cost, so there is nothing to plot.</p>}
     </section>
@@ -244,7 +244,7 @@ const sideRows = (row: { level: string; a: ExplorerModel; b: ExplorerModel }) =>
     <section class="h2h-section" aria-labelledby="h2h-levels-heading">
       <header>
         <h2 id="h2h-levels-heading">At each reasoning level</h2>
-        <p>Rows pair the two families only where both recorded the same reasoning level. Every other setting is listed after the table.</p>
+        <p>Rows pair levels that both families recorded. Other settings follow the table.</p>
       </header>
       {levels.shared.length ? (
         <div class="h2h-table-wrap">
@@ -282,7 +282,7 @@ const sideRows = (row: { level: string; a: ExplorerModel; b: ExplorerModel }) =>
           </table>
         </div>
       ) : (
-        <p class="h2h-empty">These two families share no recorded reasoning level, so no row compares like with like. Their settings are listed below.</p>
+        <p class="h2h-empty">These families share no reasoning level. Their settings are listed below.</p>
       )}
       {levels.onlyA.length || levels.onlyB.length ? (
         <div class="h2h-unmatched">
@@ -314,7 +314,7 @@ const sideRows = (row: { level: string; a: ExplorerModel; b: ExplorerModel }) =>
         <h2 id="h2h-top-heading">At their strongest</h2>
         <p>
           {topA && topB
-            ? <>Each family at its highest AA Intelligence Index: {a.name} <span class="h2h-inline-variant">{variantName(topA)}</span> and {b.name} <span class="h2h-inline-variant">{variantName(topB)}</span>.{indexGapTop ? ` ${indexGapTop.text}.` : ""} A difference is shown only when both values exist.</>
+            ? <>Each family at its highest AA Intelligence Index: {a.name} <span class="h2h-inline-variant">{variantName(topA)}</span> and {b.name} <span class="h2h-inline-variant">{variantName(topB)}</span>.{indexGapTop ? ` ${indexGapTop.text}.` : ""}</>
             : "At least one family has no AA Intelligence Index, so there is no strongest setting to compare."}
         </p>
       </header>
@@ -408,7 +408,7 @@ const sideRows = (row: { level: string; a: ExplorerModel; b: ExplorerModel }) =>
           </li>
         ) : null}
       </ul>
-      <p class="h2h-foot">Cost per task is what Artificial Analysis spent per AA Intelligence Index task at list prices. Blended price weights input and output 3:1. Speed and latency are measured by Artificial Analysis; your own route will differ. <a href="/about">How the data is gathered</a>.</p>
+      <p class="h2h-foot">Cost per task is what Artificial Analysis spent per Index task at list prices. Blended price weights input and output 3:1. <a href="/about">How the data is gathered</a>.</p>
     </section>
 
     <nav class="h2h-section h2h-links" aria-labelledby="h2h-links-heading">

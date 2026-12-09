@@ -24,7 +24,7 @@ const dateModified=manifest.generatedAt;
     {unavailableSources.length?<p role="status">Partial catalog. Could not load: {unavailableSources.join(', ')}.</p>:null}
     <div class="compare-cohort-notice"><CohortNotice /></div>
     <CompareLive client:load initial={manifest} />
-    <noscript><p class="compare-noscript">This is the default measured selection. Interactive filters need JavaScript; the exact data and source links remain available.</p></noscript>
+    <noscript><p class="compare-noscript">This is the default selection. Filters need JavaScript.</p></noscript>
   </main>
   <Footer />
 </Layout>

@@ -1,6 +1,6 @@
 # Ai-dex database storage
 
-The Ai-dex project runs on the Supabase free plan, which caps each project database at 500 MB. These changes keep it under that cap without dropping any value. Migration `20261125172100_drop_unused_benchmark_observation_indexes` also drops three `benchmark_observations` indexes that no query uses (about 200 MB).
+The Ai-dex project runs on the Supabase free plan, which caps each project database at 500 MB. Migration `20261125172100_drop_unused_benchmark_observation_indexes` also drops three `benchmark_observations` indexes that no query uses (about 200 MB).
 
 ## Benchmark observations
 
@@ -33,6 +33,38 @@ Each archived row keeps `payload_object_path`, `payload_sha256` and `payload_byt
 ```
 
 To restore a row, download the object, check its SHA-256 against `payload_sha256`, then set `data` and `raw` from it (SQL `null` where the flag is true) and clear the four `payload_*` columns in the same update.
+
+## Source snapshot retention
+
+`supabase/migrations/20261209190000_prune_source_snapshots.sql` has not been applied. It schedules pruning daily at 03:50 UTC. For each source, the function keeps the active cache row, the three most recently published other rows, and every row created, fetched or published in the last seven days. Pruning takes the same per-source advisory lock as staging and promotion.
+
+1. Record the counts and sizes below. Take a verified backup before applying the migration. A direct backup of the affected table avoids loading large chunks into the backup Edge Function:
+
+   ```sh
+   pg_dump --format=custom --table=private.source_snapshots --file=source-snapshots.dump "$PROD_DB_URL"
+   pg_restore --data-only --file=/dev/null source-snapshots.dump
+   ```
+
+   Both commands should exit successfully. Keep the dump with the change record.
+2. Apply the retention migration as the database owner. Verify that the following query returns one active job with schedule `50 3 * * *`:
+
+   ```sql
+   select jobname, schedule, active from cron.job where jobname = 'prune-source-snapshots';
+   ```
+3. From an owner session, run `select * from private.prune_source_snapshots();` once. It returns the deleted row count and stored payload bytes per source. Run the measurements again. The December 9, 2026 sample would remove 481 of 556 rows and leave 75 rows with 23.2 MB of payload, down from 167.1 MB.
+4. In a quiet window, run `vacuum full private.source_snapshots;` as a standalone statement. It takes an exclusive table lock. Expect `VACUUM`, then recheck relation and database size. Daily pruning lets Postgres reuse space without further table rewrites.
+
+```sql
+select source_key, count(*) as rows, sum(pg_column_size(payload)) as payload_bytes
+from private.source_snapshots
+group by rollup (source_key)
+order by source_key nulls last;
+
+select pg_total_relation_size('private.source_snapshots') as relation_bytes,
+       pg_database_size(current_database()) as database_bytes;
+```
+
+To roll back a source, choose a known-good retained row and restore its payload and pointer in one reviewed transaction. Take `pg_advisory_xact_lock(hashtextextended(source_key, 0))` for that source before reading or changing the pointer. Keep the original observation and fetch timestamps. The promotion RPC rejects older evidence. For a pruned row, recover it from the backup into private history and restore the pointer in the same transaction so pruning cannot remove the restored row.
 
 ## Full backups
 

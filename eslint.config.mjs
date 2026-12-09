@@ -29,6 +29,8 @@ export default [
       "@typescript-eslint/ban-ts-comment": "off",
       "@typescript-eslint/no-unused-expressions": "off",
       "prefer-const": "off",
+      // A table that scrolls sideways is a labelled region the keyboard can reach (WCAG 2.1.1).
+      "astro/jsx-a11y/no-noninteractive-tabindex": ["error", { tags: [], roles: ["tabpanel", "region"], allowExpressionValues: true }],
     },
   },
 ];

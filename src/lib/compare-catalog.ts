@@ -1,6 +1,7 @@
 import {isAutomaticCandidate} from './automatic-selection';
 import type {ExplorerModel} from './compare-series';
 import {normalizeAaEvidence,AA_EVALUATION_KEYS} from './aa-evidence';
+import {aaAdditionalMetricValues} from './aa-metrics';
 import type {AaModel} from './supabase';
 const record=(value:unknown):Record<string,unknown>=>value&&typeof value==='object'&&!Array.isArray(value)?value as Record<string,unknown>:{};
 const text=(value:unknown):string|null=>typeof value==='string'&&value.trim()?value.trim():null;
@@ -36,7 +37,7 @@ export function buildExplorerCatalog(aaRows:unknown[],epochRows:unknown[],catalo
       latency:number(row.median_time_to_first_answer_token),indexVersion:typeof version==='string'||typeof version==='number'?String(version):null,
       performancePrompt:text(metadata.performance_prompt),observedAt:text(row.last_seen),
       sourceUrl:row.slug?'https://artificialanalysis.ai/models/'+encodeURIComponent(row.slug):'https://artificialanalysis.ai/',
-      metrics:Object.fromEntries(Object.keys(AA_EVALUATION_KEYS).map(key=>[key,number(record(row)[key])])),
+      metrics:{...Object.fromEntries(Object.keys(AA_EVALUATION_KEYS).map(key=>[key,number(record(row)[key])])),...aaAdditionalMetricValues(row)},
       ...(text(metadata.release_date)?{releaseDate:text(metadata.release_date)!.slice(0,10)}:{}),
     });
   }

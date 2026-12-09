@@ -2,13 +2,13 @@ import HorizontalBars from './HorizontalBars';
 import {useEffect,useId,useRef,useState,type PointerEvent as ReactPointerEvent,type RefObject} from 'react';
 import {plotGeometry,formatChartNumber,type PlotZoom} from '../../lib/compare-geometry';
 import {compatibleVariantLines,frontierSegments,plottableSeriesPoints,EXPLORER_SOURCE_LABELS,type CompareSeries,type SeriesPoint} from '../../lib/compare-series';
-import {familyColor} from '../../lib/family-color';
+import {familyColor,labFamilyColor} from '../../lib/family-color';
 import {endpointLabels} from '../../lib/endpoint-labels';
 import {providerIcon} from '../../lib/provider-icons';
 import {reasoningRank} from '../../lib/compare-family-lines';
 import {compactLegendStartY} from '../../lib/chart-legend-layout';
 import {bestUnderBudget,dominators,isoValueLevels,isRecentRelease,sizeScale,stalenessTier} from '../../lib/chart-overlays';
-export {familyColor};
+export {familyColor,labFamilyColor};
 
 /** Optional layers. Each one explains the measurements; none of them moves a point. */
 export type ChartOverlays={
@@ -164,7 +164,7 @@ export default function ComparisonChart({series,referenceFrontier,scale,labels,e
     return {name,values,x,y,boxWidth,boxHeight};
   })():null;
   const inspect=(point:SeriesPoint)=>point.label+': '+formatChartNumber(point.x)+' '+series.xLabel+' · '+formatChartNumber(point.y)+' '+point.unit;
-  const xTitle=series.xLabel+(chartScale==='log'?' · log scale':'');
+  const xTitle=series.xLabel+(series.kind==='scatter'?series.higherXIsBetter?' · higher is better':' · lower is better':'')+(chartScale==='log'?' · log scale':'');
   const budgetText=budget!==null?(budgetLabel?.(budget)??formatChartNumber(budget)):'';
 
   return <div className="comparison-plot" ref={frame} style={{minHeight:height}}>
@@ -189,7 +189,7 @@ export default function ComparisonChart({series,referenceFrontier,scale,labels,e
         <text className="plot-legend" x={plot.right-274} y="17">{formatChartNumber(Math.min(...speeds))} to {formatChartNumber(Math.max(...speeds))} tokens/s</text></g>:null}
       {compactLegend.map((point,index)=>{const x=12+(index%legendColumns)*Math.max(96,(width-24)/legendColumns),y=legendStartY+Math.floor(index/legendColumns)*15;
         return <g key={familyKey(point)}>
-         <circle cx={x+4} cy={y-4} r="3.5" fill={familyColor(point.family)}/><text className="plot-legend" x={x+12} y={y}><title>{`${EXPLORER_SOURCE_LABELS[point.source]} · ${point.provider} · ${point.family}`}</title>{clip(point.family,width<420?18:16)}</text>
+         <circle cx={x+4} cy={y-4} r="3.5" fill={labFamilyColor(point.family,point.provider)}/><text className="plot-legend" x={x+12} y={y}><title>{`${EXPLORER_SOURCE_LABELS[point.source]} · ${point.provider} · ${point.family}`}</title>{clip(point.family,width<420?18:16)}</text>
         </g>;})}
       {legendOverflow?<text className="plot-legend" x={width-12} y={legendStartY+Math.ceil(compactLegend.length/legendColumns)*15} textAnchor="end">+{legendOverflow} in Models</text>:null}
 
@@ -210,13 +210,13 @@ export default function ComparisonChart({series,referenceFrontier,scale,labels,e
         onPointerDown={startBrush} onPointerMove={moveBrush} onPointerUp={endBrush} onPointerCancel={()=>setBrush(null)} onDoubleClick={()=>onZoom?.(null)}/>
 
       {laneLabels.map(item=>{const point=byId.get(item.id);if(!point)return null;
-        return <line key={'leader:'+item.group} className="family-endpoint-leader" data-emphasis={emphasis(item.group)} stroke={familyColor(point.family)}
+        return <line key={'leader:'+item.group} className="family-endpoint-leader" data-emphasis={emphasis(item.group)} stroke={labFamilyColor(point.family,point.provider)}
           x1={px(item.cx+7)} y1={px(item.cy)} x2={laneX-7} y2={px(item.labelY)}/>;})}
       <g clipPath={`url(#${clipId})`}>
         {ghostLine&&ghostLine.length>1?<polyline className="ghost-frontier" aria-label={ghostLabel}
           points={ghostLine.filter(point=>chartScale!=='log'||point.x>0).map(point=>px(plot.xPixel(point.x))+','+px(plot.yPixel(point.y))).join(' ')}/>:null}
         {lines.map(points=><polyline key={'line:'+familyKey(points[0])+':'+points[0].cohortKey} className="variant-link" data-emphasis={emphasis(familyKey(points[0]))}
-          stroke={familyColor(points[0].family)} points={points.map(point=>px(point.cx)+','+px(point.cy)).join(' ')}/>)}
+          stroke={labFamilyColor(points[0].family,points[0].provider)} points={points.map(point=>px(point.cx)+','+px(point.cy)).join(' ')}/>)}
         {(!displayReference?Object.entries(series.frontierGroups):[]).flatMap(([key,ids])=>frontierSegments(ids,byId).map((run,index)=><polyline key={key+':'+index} className="frontier-line"
           points={run.map(point=>px(point.cx)+','+px(point.cy)).join(' ')}/>))}
         {displayReference&&Object.entries(displayReference.frontierGroups).map(([key,ids])=><g key={'reference:'+key}>
@@ -243,7 +243,7 @@ export default function ComparisonChart({series,referenceFrontier,scale,labels,e
         <circle cx={px(point.cx)} cy={px(point.cy)} r={Math.max(12,size+4)} fill="transparent"/>
         {recentIds.has(point.id)?<circle className="release-ring" cx={px(point.cx)} cy={px(point.cy)} r={px(size+4.5)}/>:null}
         {budgetBest?.id===point.id||compareId===point.id?<circle className="callout-ring" cx={px(point.cx)} cy={px(point.cy)} r={px(size+4.5)}/>:null}
-        <circle className="point-mark" cx={px(point.cx)} cy={px(point.cy)} r={px(size)} fill={familyColor(point.family)}/>
+        <circle className="point-mark" cx={px(point.cx)} cy={px(point.cy)} r={px(size)} fill={labFamilyColor(point.family,point.provider)}/>
       </g>;})}
 
       {budgetX!==null?<rect className="budget-shade" aria-hidden="true" x={px(budgetX)} y={plot.top-8} width={px(Math.max(0,plot.right-budgetX))} height={plot.bottom-plot.top+8}/>:null}
@@ -261,7 +261,7 @@ export default function ComparisonChart({series,referenceFrontier,scale,labels,e
         width={px(Math.abs(brush.x1-brush.x0))} height={px(Math.abs(brush.y1-brush.y0))}/>:null}
 
       {laneLabels.map(item=>{const point=byId.get(item.id);if(!point)return null;
-        const mark=providerIcon(point.provider,point.family),color=familyColor(point.family),name=laneName(point);
+        const mark=providerIcon(point.provider,point.family),color=labFamilyColor(point.family,point.provider),name=laneName(point);
         return <g key={'label:'+item.group} className="family-endpoint" data-emphasis={emphasis(item.group)} data-reference={selectedFamilies.has(item.group)?undefined:'true'} aria-label={name+' endpoint'}
           role={onSolo?'button':undefined} tabIndex={onSolo?0:undefined} aria-pressed={onSolo?soloFamily===item.group:undefined}
           onPointerEnter={()=>onPreview(item.id)} onPointerLeave={()=>onPreview(null)}

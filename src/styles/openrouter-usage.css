@@ -1,7 +1,7 @@
 .usage-module{margin:2.5rem 0;padding:1.5rem 0;border-top:1px solid var(--line-1,#333);color:var(--ink-0,#eee);font-family:inherit}
 .usage-heading{display:flex;justify-content:space-between;align-items:center;gap:1rem 1.5rem;flex-wrap:wrap}
 .usage-heading h2,.usage-unavailable h2{font-size:clamp(1.4rem,2.5vw,2rem);font-weight:650;margin:0 0 .3rem}
-.usage-heading p,.usage-settings p,.usage-caveat,.usage-source{color:var(--ink-2,#999);font-size:var(--text-xs,.75rem);line-height:1.6}
+.usage-heading p,.usage-settings p,.usage-source{color:var(--ink-2,#999);font-size:var(--text-xs,.75rem);line-height:1.6}
 .usage-controls{display:flex;gap:.75rem;flex-wrap:wrap}
 .usage-controls [role=group]{display:flex;border:1px solid var(--line-1,#444);border-radius:var(--radius-md,6px);overflow:hidden}
 .usage-module button{display:inline-flex;align-items:center;min-height:var(--home-control-h,36px);font:inherit;font-size:var(--text-sm,.875rem);padding:0 .8rem;cursor:pointer;background:var(--surface-1,#181818);color:var(--ink-1,#ccc);border:0;transition:background-color var(--dur-fast,120ms) var(--ease-standard,ease),color var(--dur-fast,120ms) var(--ease-standard,ease)}
@@ -36,6 +36,8 @@
 .usage-inspector dl>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:10px 0;align-items:start;border-bottom:1px solid var(--line-0,#222)}
 .usage-inspector dt{display:flex;gap:8px;align-items:baseline;font-size:.75rem;line-height:1.45;overflow-wrap:anywhere}
 .usage-inspector dt i{width:8px;height:8px;flex:none}
+.usage-lab-mark{width:14px;height:14px;flex:none;object-fit:contain;align-self:center}
+.usage-lab-mark.is-mono{filter:var(--mark-filter)}
 .usage-inspector dd{min-width:0;max-width:none;overflow-wrap:anywhere;font: .75rem/1.45 var(--font-mono,monospace);white-space:nowrap;margin:0}
 .usage-inspector .usage-aggregate{color:var(--ink-2,#999)}
 .usage-table-scroll{overflow:auto;max-height:28rem}
@@ -45,13 +47,32 @@
 .usage-data caption{text-align:left;padding:.5rem 0;color:var(--ink-2,#999);font-family:var(--font-sans,inherit)}
 .usage-data th{color:var(--ink-1,#ccc);font-weight:500}
 .usage-data td{font-variant-numeric:tabular-nums}
-.usage-caveat,.usage-source{font-size:var(--text-xs,.75rem);line-height:1.6;color:var(--ink-2,#999)}
-.usage-caveat{max-width:70ch}
+.usage-source{font-size:var(--text-xs,.75rem);line-height:1.6;color:var(--ink-2,#999)}
 .usage-source{margin-top:.75rem;overflow-wrap:anywhere}
 .usage-source a{color:var(--ink-1,#ccc);text-decoration:underline;text-decoration-color:var(--line-1,#444)}
 .usage-source a:hover{color:var(--ink-0,#eee);text-decoration-color:currentColor}
 .usage-source time{font-family:var(--font-mono,monospace);font-variant-numeric:tabular-nums}
 /* Stale or failed refresh is an evidence state: gold, with the text saying which. */
 .usage-warning{margin:0 0 .75rem;font-size:var(--text-sm,.875rem);color:var(--warn,#d0a85a)}
+.usage-readouts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin:0 0 1rem;border-block:1px solid var(--line-0,#222)}
+.usage-readouts>div{display:grid;gap:.2rem;padding:.7rem 1rem .7rem 0;min-width:0}
+.usage-readouts dt{font-size:var(--text-xs,.75rem);color:var(--ink-2,#999)}
+.usage-readouts dd{margin:0;font:500 var(--text-lg,1.125rem) var(--font-mono,monospace);font-variant-numeric:tabular-nums;color:var(--ink-0,#eee)}
+.usage-ranked{margin:1.25rem 0 0;display:grid;gap:.5rem}
+.usage-ranked h3{margin:0;font-size:var(--text-base,1rem);font-weight:650}
+.usage-ranked p{margin:0;color:var(--ink-1,#ccc);font-size:var(--text-sm,.875rem);line-height:1.6;max-width:70ch}
+.usage-ranked-scroll{overflow-x:auto}
+.usage-ranked table{border-collapse:collapse;width:100%;min-width:34rem;font-size:var(--text-sm,.875rem)}
+.usage-ranked th,.usage-ranked td{padding:.5rem .75rem;border-top:1px solid var(--line-0,#222);text-align:right;vertical-align:baseline;font-variant-numeric:tabular-nums}
+.usage-ranked thead th{border-top:0;font-size:var(--text-xs,.75rem);font-weight:500;color:var(--ink-2,#999)}
+.usage-ranked th:first-child,.usage-ranked td:first-child{text-align:left;padding-left:0}
+.usage-ranked th:not(:first-child),.usage-ranked td:not(:first-child){width:1%;white-space:nowrap}
+/* The fixed back-to-top button sits over the right edge, so the last column stops short of it. */
+.usage-ranked th:last-child,.usage-ranked td:last-child{padding-right:calc(var(--control-h,44px) + 1.75rem)}
+.usage-ranked tbody th{font:500 var(--text-xs,.75rem) var(--font-mono,monospace);color:var(--ink-1,#ccc);overflow-wrap:anywhere}
+.usage-ranked-model{display:flex;gap:.5rem;align-items:baseline;min-width:12rem}
+.usage-ranked-model i{width:8px;height:8px;flex:none}
+.usage-ranked td{font-family:var(--font-mono,monospace);white-space:nowrap}
+.usage-ranked tbody tr:last-child th,.usage-ranked tbody tr:last-child td{border-bottom:1px solid var(--line-0,#222)}
 @media(max-width:900px){.usage-visualization{grid-template-columns:minmax(0,1fr);gap:12px}.usage-visualization .usage-inspector{padding:12px 0;border-left:0;border-top:1px solid var(--line-1,#444)}.usage-visualization .usage-inspector dl{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px}}
-@media(max-width:600px){.usage-module{margin:1.5rem 0}.usage-heading{gap:.8rem}.usage-settings{display:block}.usage-inspector dl{grid-template-columns:1fr}.usage-controls{gap:.5rem}.usage-module button{padding:0 .65rem}.usage-source{font-size:.7rem}.usage-visualization .usage-inspector dl{grid-template-columns:1fr}}
+@media(max-width:600px){.usage-readouts{grid-template-columns:repeat(2,minmax(0,1fr))}.usage-module{margin:1.5rem 0}.usage-heading{gap:.8rem}.usage-settings{display:block}.usage-inspector dl{grid-template-columns:1fr}.usage-controls{gap:.5rem}.usage-module button{padding:0 .65rem}.usage-source{font-size:.7rem}.usage-visualization .usage-inspector dl{grid-template-columns:1fr}}

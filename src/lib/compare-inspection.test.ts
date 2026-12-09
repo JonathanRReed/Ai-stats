@@ -34,7 +34,7 @@ test('receipts keep source, current values and exact identity immediate while au
  series.points[0].receipt={...receipt,conditions:{shots:3},snapshotId:'snapshot:exact'};
  const html=renderToStaticMarkup(createElement(ObservationDetails,{point:series.points[0],pinned:true,onPin:()=>{},onClose:()=>{},series}));
  expect(html).toContain('USD / AA Index task');expect(html).toContain('0.25');expect(html).toContain('Measurement details');
- expect(html).toContain('Observed');expect(html).toContain('4.3');expect(html).toContain('shots: 3');expect(html).toContain('snapshot:exact');expect(html).toContain('native:exact-id');
+ expect(html).toContain('Observed');expect(html).toContain('4.3');expect(html).toContain('shots 3');expect(html).toContain('snapshot:exact');expect(html).toContain('native:exact-id');
  expect(html).not.toContain('observation-floating');
 });
 

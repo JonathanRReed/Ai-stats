@@ -37,7 +37,7 @@ The additive migration `20261002032322_validated_source_snapshots.sql` introduce
 
 ### Rollback
 
-Old snapshots are retained. Disable the new reader or ingestion feature first if its behavior is wrong; the old static artifact remains a fallback. To restore cached data, inspect the recorded prior snapshot and use an explicit reviewed transaction to restore that payload and pointer from private history. The normal promotion RPC deliberately rejects older data, so do not falsify timestamps to force a rollback. Do not delete historical snapshots, legacy rows or source receipts.
+The [snapshot retention runbook](database-storage.md#source-snapshot-retention) explains which rows are kept and how to restore a prior payload and pointer from history or backup. Disable the new reader or ingestion feature first if its behavior is wrong. The checked-in artifact remains a fallback. Preserve the recorded timestamps. Leave legacy rows and source receipts in place.
 
 The new tables are additive. A code rollback can ignore them; dropping them is unnecessary and is not part of ordinary recovery.
 
@@ -93,7 +93,7 @@ Observed, retrieved and published timestamps are distinct. Missing source observ
 
 Run scripts/validate-catalog-refresh-db.mjs in an isolated Postgres-compatible environment before applying the migration. It verifies leases, daily allowance, backoff, unchanged publication time, stale-worker rejection, retained data and anonymous access boundaries.
 
-Do not clear provider backoff or a quota counter simply to make a test pass. Investigate a large catalog shrink before accepting it. For a rollback, choose a verified immutable private.source_snapshots entry and restore only that source's public pointer under service access, preserving the original observed/fetched dates and marking the rollback explicitly. Never delete source history or manufacture a new retrieval date for old evidence.
+Do not clear provider backoff or a quota counter simply to make a test pass. Investigate a large catalog shrink before accepting it. For a rollback, choose a verified immutable private.source_snapshots entry and restore only that source's public pointer under service access, preserving the original observed/fetched dates and marking the rollback explicitly. Follow the [snapshot retention runbook](database-storage.md#source-snapshot-retention) for pruned history.
 
 ## Official OpenRouter daily usage
 

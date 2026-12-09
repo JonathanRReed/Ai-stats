@@ -126,9 +126,9 @@ const pointTitle = (point: H2HChart["points"][number]) =>
   })}
   <figcaption id={`${id}-caption`}>
     {chart.axis === "task-cost"
-      ? "Each point is one reasoning level. Cost per task is what Artificial Analysis spent per AA Intelligence Index task."
-      : "Each point is one reasoning level. Cost per task is missing for at least one of these families, so both use blended token price instead."}
-    {" "}Lines join levels from lowest effort up. The x-axis is logarithmic.
+      ? "Each point is one reasoning level."
+      : "Each point is one reasoning level. A family has no cost per task, so both use blended price."}
+    {" "}Lines join levels from lowest effort up.
     {chart.unplotted.length ? (
       <span class="h2h-unplotted">
         Not plotted: {chart.unplotted.map((item, index) => <>{index ? "; " : ""}{item.name} ({item.reason})</>)}.

@@ -11,6 +11,7 @@ import {compareFamilyKey} from './compare-families';
 import {reasoningRank} from './compare-family-lines';
 import type {ExplorerModel} from './compare-series';
 import {AA_METRIC_LABELS,serializeCompareState,type CompareChart} from './compare-state';
+import {AA_ADDITIONAL_METRICS,isAaAdditionalMetric} from './aa-metrics';
 import {slugify} from './model-pages';
 import {familySlug,matchupPath} from './site-routes';
 
@@ -318,7 +319,7 @@ export function sharedBenchmarks(a:ExplorerModel,b:ExplorerModel,names:{a:string
   if(key==='aa_intelligence_index')continue;
   const x=a.metrics?.[key],y=b.metrics?.[key];
   if(!finite(x)||!finite(y))continue;
-  const scale=INDEX_KEYS.has(key)?'points':'percent';
+  const scale=INDEX_KEYS.has(key)||(isAaAdditionalMetric(key)&&AA_ADDITIONAL_METRICS[key].unit==='points')?'points':'percent';
   const difference=scale==='points'?gapDifference(x,y,names):gapDifference(x*100,y*100,names,'percentage points');
   rows.push({key,label,scale,a:x,b:y,difference:difference!});
  }

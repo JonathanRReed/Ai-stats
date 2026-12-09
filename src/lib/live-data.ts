@@ -5,6 +5,7 @@ import type {
   EpochModel,
 } from './supabase';
 import { dedupeAaModelsBySlug, hydrateEpochModelsFromRuns } from './data-integrity';
+import { readAaAdditionalMetrics } from './aa-evidence';
 import type { TaskPreset } from './model-intelligence';
 import { preferPublishedEpoch } from './epoch-selection';
 
@@ -316,7 +317,8 @@ const normalizeAaModel = (row: Record<string, unknown>): AaModel => ({
   creator_id: toStringOrNull(row.creator_id),
   creator_name: toStringOrNull(row.creator_name),
   creator_slug: toStringOrNull(row.creator_slug),
-  evaluations: (row.evaluations as Record<string, unknown> | null) ?? null,
+  evaluations: (row.evaluations as AaModel['evaluations']) ?? null,
+  ...readAaAdditionalMetrics(row.evaluations as AaModel['evaluations']),
   source_metadata: (row.source_metadata as AaModel['source_metadata']) ?? null,
   aa_intelligence_index: toNumberOrNull(row.aa_intelligence_index),
   aa_coding_index: toNumberOrNull(row.aa_coding_index),

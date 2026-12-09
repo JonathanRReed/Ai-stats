@@ -1,23 +1,32 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
-import { join } from "node:path";
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 describe("not-found page", () => {
-  let outputDirectory = "";
+  let fixtureDirectory = "";
   let notFoundHtml = "";
 
   beforeAll(async () => {
     // Astro moves assets from .astro with rename(), so the output must share
     // the project's filesystem even when the system temp directory does not.
-    const temporaryRoot = fileURLToPath(new URL("../.tmp/", import.meta.url));
+    const projectRoot = fileURLToPath(new URL("../", import.meta.url));
+    const temporaryRoot = join(projectRoot, ".tmp");
     await mkdir(temporaryRoot, { recursive: true });
-    outputDirectory = await mkdtemp(join(temporaryRoot, "ai-stats-404-"));
+    fixtureDirectory = await mkdtemp(join(temporaryRoot, "ai-stats-404-"));
+    const sourceDirectory = join(fixtureDirectory, "src");
+    const pages = join(sourceDirectory, "pages");
+    await mkdir(pages, { recursive: true });
+    await symlink(join(projectRoot, "src/pages/404.astro"), join(pages, "404.astro"));
+    const config = join(fixtureDirectory, "astro.config.mjs");
+    await writeFile(config, `import project from "../../astro.config.mjs";
+export default { ...project, srcDir: ${JSON.stringify(relative(projectRoot, sourceDirectory))} };`);
+    const outputDirectory = join(fixtureDirectory, "dist");
     const build = Bun.spawn(
-      // This fixture checks the recovery page without data credentials. Keep it
-      // isolated from the production artifact and its populated-data gate.
-      ["bun", "--bun", "run", "astro", "build", "--outDir", outputDirectory],
+      ["bun", "--bun", "run", "astro", "build",
+        "--config", relative(projectRoot, config), "--outDir", outputDirectory],
       {
+        cwd: projectRoot,
         env: { ...process.env, ASTRO_TELEMETRY_DISABLED: "1" },
         stdout: "pipe",
         stderr: "pipe",
@@ -35,12 +44,11 @@ describe("not-found page", () => {
     ).toBe(0);
 
     notFoundHtml = await readFile(join(outputDirectory, "404.html"), "utf8");
-    // A full Astro build. Slower machines and cold caches need more than a minute.
-  }, 180_000);
+  }, 60_000);
 
   afterAll(async () => {
-    if (outputDirectory) {
-      await rm(outputDirectory, { recursive: true, force: true });
+    if (fixtureDirectory) {
+      await rm(fixtureDirectory, { recursive: true, force: true });
     }
   });
 

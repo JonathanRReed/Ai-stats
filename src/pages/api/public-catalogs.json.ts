@@ -1,9 +1,12 @@
 import type { APIRoute } from 'astro';
 import { getPublicCatalogModels } from '../../lib/supabase';
 
+export const prerender = true;
+
 export const GET: APIRoute = async () => {
   try {
     const {
+      availability,
       openRouterModels,
       huggingFaceModels,
       liteLlmModels,
@@ -13,6 +16,7 @@ export const GET: APIRoute = async () => {
 
     return new Response(
       JSON.stringify({
+        availability,
         openRouterModels: openRouterModels.map((model) => ({
           openrouter_id: model.openrouter_id,
           canonical_slug: model.canonical_slug,

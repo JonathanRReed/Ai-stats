@@ -1,5 +1,7 @@
 import {test,expect} from 'bun:test';
-import {normalizeLiveBench,normalizeLiveBenchV2,latestLiveBenchV2Release,normalizeWeirdML,normalizePostTrainBench} from './direct-benchmarks.mjs';
+import {normalizeLiveBench,normalizeLiveBenchV2,latestLiveBenchV2Release,normalizeWeirdML,normalizePostTrainBench,liveBenchMetadata,postTrainBenchMetadata} from './direct-benchmarks.mjs';
+import {normalizeGoBench,normalizeBullshitBench,normalizeLlmChess} from './direct-benchmarks.mjs';
+import {normalizeVectara,normalizeMathArena,normalizeDeepSwe,normalizeValsBenchmark,normalizeArena} from './direct-benchmarks.mjs';
 test('LiveBench matches equal category means, not a mean of all questions',()=>{
  const result=normalizeLiveBench({version:'2026-06-25',categories:{A:['x','y'],B:['z']},csv:'model,x,y,z\nm,100,0,100\n',fetchedAt:'2026-10-03T00:00:00Z'});
  expect(result.records[0].score).toBe(75);expect(result.records[0].benchmarkVersion).toBe('2026-06-25');
@@ -71,4 +73,142 @@ test('the newest LiveBench 2.0 release is read from the list in the site script'
  // A second list of real dates could be anything, so the refresh stops and keeps the last good file.
  expect(()=>latestLiveBenchV2Release(script+'cutoffs=["20261201"];')).toThrow('ambiguous');
  expect(()=>latestLiveBenchV2Release('const v1=["2024-06-24"];n=[20261106]')).toThrow('No LiveBench 2.0 release listed');
+});
+
+const experimentalFetchedAt='2026-12-09T00:00:00Z';
+
+test('GoBench accepts only Track 1 players with at least 14 scored games',()=>{
+ const result={player:'gpt6.2-astra-high-api-multi',model:'GPT-6.2 Astra',api_model_id:'gpt-6.2-astra',api:'openai_responses_api',
+  reasoning_setting:'High',elo:2493,ci95_low:2358,ci95_high:2629,games_scored:14,run_finished_at:'2026-11-29T12:00:00+00:00'};
+ const snapshot=normalizeGoBench({ratings_as_of:'2026-12-05T17:22:16.160496+00:00',metric:{name:'Elo',higher_is_better:true},tracks:[
+  {id:2,results:[{...result,player:'engine'}]},
+  {id:1,results:[result,{...result,player:'short-run',games_scored:13}]},
+ ]},experimentalFetchedAt);
+ expect(snapshot.observedAt).toBe('2026-12-05T17:22:16.160Z');
+ expect(snapshot.records).toHaveLength(1);
+ expect(snapshot.records[0]).toMatchObject({systemId:'gobench:track-1:gpt6.2-astra-high-api-multi',modelId:'gpt-6.2-astra',unit:'elo',score:2493,
+  evaluatedAt:'2026-11-29T12:00:00.000Z',conditions:{reasoningEffort:'High',ci95Low:2358,ci95High:2629,games:14}});
+});
+
+test('BullshitBench preserves system identity and uses reasoning from the model suffix when needed',()=>{
+ const header='model,avg_score,org,reasoning,green_rate,answered_count\n';
+ const manifest={generated_at_utc:'2026-11-19T09:21:36Z'};
+ const snapshot=normalizeBullshitBench(header+'lab/model@reasoning=high,1.65,lab,,0.84,95\nlab/model@reasoning=none,0.42,lab,none,,\n',manifest,experimentalFetchedAt);
+ expect(snapshot.records).toMatchObject([
+  {systemId:'bullshitbench:v2:lab/model@reasoning=high',modelId:'lab/model',label:'model',score:1.65,
+   conditions:{reasoningEffort:'high',greenRate:0.84,answered:95}},
+  {systemId:'bullshitbench:v2:lab/model@reasoning=none',modelId:'lab/model',score:0.42,
+   conditions:{reasoningEffort:'none',greenRate:null,answered:null}},
+ ]);
+ expect(()=>normalizeBullshitBench(header+'lab/model,,lab,none,0,0\n',manifest,experimentalFetchedAt)).toThrow();
+});
+
+test('LLM Chess keeps negative Elo and skips local quantizations and blank ratings',()=>{
+ const header='Player,elo,elo_moe_95,total_games\n';
+ const metadata={aliases:{'muse-ember-xhigh':'canonical'},models:{
+  canonical:{mode_family:'Muse Ember',reasoning_level:'xhigh',date_released:'2026-10-01'},
+  'muse-ember-max':{mode_family:'Muse Ember Max',reasoning_level:'default'},
+  'qwen-max':{mode_family:'qwen-max',reasoning_level:'none'},
+ }};
+ const snapshot=normalizeLlmChess(header.trimEnd()+',min_game_date\nmuse-ember-xhigh,-823,88,64,2026-10-02\nmuse-ember-max,1210,80,30,\nqwen-max,-99,,,\nunknown-max,100,10,20,\nmuse-ember@bf16,280,20,40,\nTernary-Bonsai-2-27B-gguf:TQ1_0-high,403,20,40,\nnot-rated,,0,60,\n',experimentalFetchedAt,metadata);
+ expect(snapshot.records).toMatchObject([
+  {systemId:'llm-chess:refined:muse-ember-xhigh',modelId:'Muse Ember',label:'Muse Ember',unit:'elo',score:-823,firstGameAt:'2026-10-02',modelReleasedAt:'2026-10-01',evaluatedAt:null,
+   conditions:{reasoningEffort:'xhigh',ci95Low:-911,ci95High:-735,games:64}},
+  {systemId:'llm-chess:refined:muse-ember-max',modelId:'Muse Ember Max',label:'Muse Ember Max',conditions:{reasoningEffort:'default'}},
+  {systemId:'llm-chess:refined:qwen-max',modelId:'qwen-max',label:'qwen-max',conditions:{reasoningEffort:'none',ci95Low:null,ci95High:null,games:null}},
+  {systemId:'llm-chess:refined:unknown-max',modelId:'unknown-max',label:'unknown-max',conditions:{reasoningEffort:null}},
+ ]);
+ expect(()=>normalizeLlmChess(header+'invalid,unrated,0,60\n',experimentalFetchedAt)).toThrow();
+});
+
+
+test('publisher display metadata preserves release-specific labels, variants and disclosures',()=>{
+ const live=liveBenchMetadata('const a={fable:{displayName:"Fable Max Effort",organization:"Anthropic",variants:[{rawName:"fable-high",displayName:"Fable High Effort"}]}},b={fable:{displayName:"Fable 2",organization:"Anthropic",effort:"xhigh"}};');
+ expect(live.v1.get('fable-high')).toEqual({displayName:'Fable High Effort',effort:'High'});
+ expect(live.v2.get('fable')).toEqual({displayName:'Fable 2',effort:'xhigh'});
+ const onlyV1=liveBenchMetadata('const a={fable:{displayName:"Fable Max Effort",organization:"Anthropic"}};');
+ expect(onlyV1.v1.get('fable')?.displayName).toBe('Fable Max Effort');
+ expect(()=>onlyV1.v2).toThrow('LiveBench v2 display metadata changed');
+ const post=postTrainBenchMetadata('const agentInfo={"fable-5.1":{name:"Fable 5.1",scaffold:"Claude Code",reasoningEffort:"Max",provenanceLabel:"mixed GPQA",provenanceNote:"Five cells use Opus 5."}};');
+ const result=normalizePostTrainBench({resultsVersion:'v1.2',benchmarkKeys:['a'],benchmarkWeights:{a:1},aggregatedScores:{'fable-5.1':{avg:37.27,std:1.65,n:2}}},'a'.repeat(40),experimentalFetchedAt,post);
+ expect(result.records[0]).toMatchObject({label:'Fable 5.1',conditions:{agent:'Claude Code',reasoningEffort:'Max',fallback:'mixed GPQA'},
+  provenanceNote:'Five cells use Opus 5.'});
+});
+
+test('Vectara preserves hallucination direction and the other columns from HHEM-2.3',()=>{
+ const readme=`<!-- LEADERBOARD_START -->
+Last updated on November 30, 2026
+|Model|Hallucination Rate|Factual Consistency Rate|Answer Rate|Average Summary Length (Words)|
+|----|----:|----:|----:|----:|
+|antgroup/finix_s1_32b|1.8 %|98.2 %|99.5 %|172.4|
+<!-- LEADERBOARD_END -->
+This leaderboard uses HHEM-2.3, Vectara's commercial hallucination evaluation model, to compute the LLM rankings.`;
+ const result=normalizeVectara(readme,experimentalFetchedAt);
+ expect(result).toMatchObject({benchmarkVersion:'HHEM-2.3',observedAt:'2026-11-30T00:00:00.000Z',records:[{
+  systemId:'vectara-hallucination:HHEM-2.3:antgroup/finix_s1_32b',score:1.8,unit:'percent',higherIsBetter:false,
+  extras:{factualConsistencyRatePercent:98.2,answerRatePercent:99.5,averageSummaryLengthWords:172.4},
+ }]});
+ expect(()=>normalizeVectara(readme.replace('HHEM-2.3','HHEM-3.0'),experimentalFetchedAt)).toThrow('judge changed');
+ const row='|antgroup/finix_s1_32b|1.8 %|98.2 %|99.5 %|172.4|';
+ expect(normalizeVectara(readme.replace(row,row+'\n |lab/indented|2.0 %|98.0 %|99.0 %|170|'),experimentalFetchedAt).records).toHaveLength(2);
+ expect(()=>normalizeVectara(readme.replace(row,row+'\nlab/unframed|2.0 %|98.0 %|99.0 %|170|'),experimentalFetchedAt)).toThrow('Invalid Vectara result');
+});
+
+test('MathArena keeps per-problem cost, accuracy error and the real model name suffix Max',()=>{
+ const header=['Rank','Model Name','Provider','Accuracy (± 95% CI)','Cost','Output Tokens','Input Tokens','Average Retries','Average Time','Open','Parameters','Active Parameters']
+  .map(name=>name==='Cost'?'<th title="Cost in USD for one model run on one problem.">Cost</th>':'<th>'+name+'</th>').join('');
+ const cells=['9','<a href="/models/qwen_qwen4_max">Qwen4 Max</a>','Qwen','47.14% ± 6.31%','$1.74','158854','9720729','0.00','87m 14s','❌','—','—'];
+ const flagged=['1','<a href="/models/openai_gpt_62_sol">GPT-6.2 Sol (max) <span class="contamination-warning">⚠️</span></a>',
+  'OpenAI','95.74% ± 5.77%','$0.60','42646','649986','0.00','9m 42s','❌','—','—'];
+ const missing=['N/A','<a href="/models/anthropic_fable_52_max">Claude-Fable-5.2 (max)</a>','Anthropic','N/A','N/A','N/A','N/A','—','—','❌','—','—'];
+ const row=(id:string,values:string[])=>'<tr class="model-row" data-config="'+id+'">'+values.map(value=>'<td>'+value+'</td>').join('')+'</tr>';
+ const result=normalizeMathArena({table:'<table><thead><tr>'+header+'</tr></thead><tbody>'+
+  row('qwen/qwen4_max',cells)+row('openai/gpt-62-sol',flagged)+row('anthropic/fable_52_max',missing)+'</tbody></table>'},'matharena-arxivmath',experimentalFetchedAt);
+ expect(result.records).toEqual([expect.objectContaining({
+  modelId:'qwen/qwen4_max',label:'Qwen4 Max',score:47.14,conditions:{},costUsdPerTask:1.74,uncertainty:{kind:'ci95',halfWidth:6.31},
+  extras:{averageOutputTokens:158854,averageInputTokens:9720729,averageRetries:0,averageTimeSeconds:5234},
+ }),expect.objectContaining({label:'GPT-6.2 Sol',conditions:{reasoningEffort:'max',possibleContamination:true}})]);
+ // A row whose markup the parser no longer recognises must stop the refresh, not shorten the board.
+ expect(()=>normalizeMathArena({table:'<table><thead><tr>'+header+'</tr></thead><tbody>'+row('qwen/qwen4_max',cells)+
+  '<tr data-config="openai/gpt-62-sol" class="model-row">'+flagged.map(value=>'<td>'+value+'</td>').join('')+'</tr></tbody></table>'},'matharena-arxivmath',experimentalFetchedAt)).toThrow('row markup changed');
+});
+
+test('DeepSWE retains a configuration, confidence bounds, runs, pass@4 and mean cost',()=>{
+ const result=normalizeDeepSwe({generated_at:'2026-09-22T06:27:15.860279+00:00',n_tasks_in_set:113,rows:[{
+  model:'gpt-6-astra',harness:'mini-swe-agent',provider:'openai',reasoning_effort:'xhigh',config:'mini_swe_agent_gpt_6_astra_xhigh',
+  pass_at_1:0.7411504424778761,pass_at_4:0.8053097345132744,ci_lo:0.7124964807371247,ci_hi:0.7698044042186275,
+  n_runs:4,mean_cost_usd:4.429117203539823,mean_output_tokens:29557.327433628318,mean_agent_steps:28.754424778761063,
+  n_attempted:452,n_tasks_attempted:113,
+ }]},experimentalFetchedAt);
+ expect(result).toMatchObject({benchmarkVersion:'v1.1',observedAt:'2026-09-22T06:27:15.860Z',records:[{
+  systemId:'deepswe:v1.1:mini_swe_agent_gpt_6_astra_xhigh',score:0.7411504424778761,unit:'fraction',
+  conditions:{harness:'mini-swe-agent',reasoningEffort:'xhigh'},
+  uncertainty:{kind:'ci95',low:0.7124964807371247,high:0.7698044042186275},
+  samples:{count:4,unit:'runs'},costUsdPerTask:4.429117203539823,
+  extras:{passAt4Percent:80.53097345132744,meanOutputTokens:29557.327433628318,meanAgentSteps:28.754424778761063},
+ }]});
+});
+
+test('Vals joins the model inventory to publisher labels and keeps stderr and cost per test',()=>{
+ const result=normalizeValsBenchmark({metadata:{slug:'vibe-code-v1-1-1',benchmark_id:'vibe_code_bench_v1_1_1',version:'1.1.1',
+  updated:'2026-12-08',archived:false,use_cost_per_test:true,total_models:1,models:['google/cobalt-c-high-1p00']},
+  tasks:{overall:{'google/cobalt-c-high-1p00':{accuracy:80.228,stderr:3.248,cost_per_test:6.755234,
+   provider:'Google',harness:'OpenHands',reasoning_effort:'xhigh',token_tasks_measured:50}}}},
+ 'vals-vibe-code',experimentalFetchedAt,new Map([['google/cobalt-c-high-1p00','Gemini 4 Neon']]));
+ expect(result).toMatchObject({benchmarkVersion:'v1.1.1',observedAt:'2026-12-08T00:00:00.000Z',records:[{
+  modelId:'google/cobalt-c-high-1p00',label:'Gemini 4 Neon',score:80.228,costUsdPerTask:6.755234,
+  conditions:{harness:'OpenHands',reasoningEffort:'xhigh'},uncertainty:{kind:'stderr',halfWidth:3.248},
+  extras:{tokenTasksMeasured:50},
+ }]});
+});
+
+test('Arena uses the exported model identifier, score bounds, votes and publication date',()=>{
+ const result=normalizeArena([{model_name:'Gemini 4 Carbon (High)',category:'overall',organization:'google',
+  rating:1526.543936260111,rating_lower:1516.9230780950577,rating_upper:1536.1647944251642,
+  vote_count:4255,leaderboard_publish_date:'2026-11-22'}],'lmarena-text',experimentalFetchedAt);
+ expect(result).toMatchObject({benchmarkVersion:'style-controlled',observedAt:'2026-11-22T00:00:00.000Z',records:[{
+  modelId:'Gemini 4 Carbon (High)',label:'Gemini 4 Carbon',score:1526.543936260111,unit:'elo',
+  conditions:{reasoningEffort:'high'},uncertainty:{kind:'ci95',low:1516.9230780950577,high:1536.1647944251642},
+  samples:{count:4255,unit:'votes'},
+ }]});
 });

@@ -61,6 +61,10 @@ const description =
 						derived subsets.
 					</p>
 					<p>
+						GoBench, BullshitBench, and LLM Chess publish the experimental benchmark scores.
+						AI Stats excludes them from its dashboard rankings.
+					</p>
+					<p>
 						Model availability, routing metadata, provider directory data, usage totals, embedding models,
 						modalities, context length, and route pricing are also sourced from
 						<a href="https://openrouter.ai/" target="_blank" rel="noopener noreferrer">OpenRouter</a>
@@ -79,6 +83,35 @@ const description =
 					<p class="static-note">
 						AI Stats is public and noncommercial. I use it to learn, compare model tradeoffs, and keep my
 						own model choices honest.
+					</p>
+				</div>
+			</section>
+
+			<section class="static-section" id="how-measured" aria-labelledby="how-measured-heading">
+				<h2 id="how-measured-heading">How this is measured</h2>
+				<div class="static-prose">
+					<p id="data-use">
+						<strong>Using the data.</strong> Contents belong to the named sources. Search and AI answers with a
+						link back are welcome. Training is not.
+					</p>
+					<p>
+						<strong>Cost per task.</strong> Artificial Analysis's weighted average cost across its Intelligence
+						Index tasks, including input, cache, reasoning and answer tokens. It is a benchmark measure, not a
+						real-world task price, and it does not come from token price. Blended price weights input and output
+						tokens 3:1.
+					</p>
+					<p id="usage-share">
+						<strong>OpenRouter usage.</strong> A model's daily share is its tokens divided by all reported tokens
+						that day, including the tokens outside the top 50. Each day lists only its top 50 models, so a model
+						missing from a day has unknown traffic, not zero. Average share is the mean over the days a model was
+						ranked, and the table orders models by that share summed over the window. Change compares the first and last ranked day, in percentage points. Providers count tokens
+						differently.
+					</p>
+					<p id="benchmark-method">
+						<strong>Benchmark pages.</strong> Each benchmark keeps its own scale and is never combined with another.
+						Runs recorded under different conditions share one ranking, and each row names its conditions. A
+						best-score line needs at least six dated runs across three dates, with two record-setting runs. Dates
+						are release dates unless a row says evaluated.
 					</p>
 				</div>
 			</section>

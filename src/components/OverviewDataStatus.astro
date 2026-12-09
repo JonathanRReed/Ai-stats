@@ -20,7 +20,7 @@ const recentSources=[...freshness.sources].filter(source=>source.lastObservedAt!
 const dateFormatter=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
 ---
 <section class="overview-data-status" aria-label="Source coverage and status">
- <header class="overview-status-heading"><h2>Coverage and source updates</h2><p>Counts describe records and runs in the current build snapshot.</p></header>
+ <header class="overview-status-heading"><h2>Coverage and source updates</h2></header>
  <div class="overview-status-grid">
   <section class="coverage-panel" aria-labelledby="coverage-title"><h3 id="coverage-title">Measurement coverage</h3><div class="coverage-list">
    {coverageRows.map(row=><div><div><span>{row.label}</span><b>{row.detail}</b></div>{row.max>0?<progress value={row.value} max={row.max} aria-label={`${row.label}: ${row.detail}`}>{row.value} of {row.max}</progress>:null}</div>)}

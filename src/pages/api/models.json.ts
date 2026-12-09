@@ -9,6 +9,7 @@ import {
   type AaModel,
 } from '../../lib/supabase';
 import { toModelDrawerPayload } from '../../lib/model-api';
+import { aaEvaluationKey, isAaAdditionalMetric } from '../../lib/aa-metrics';
 
 const SEARCH_MAX_LENGTH = 80;
 const BENCHMARK_COLUMNS = new Set<keyof AaModel>([
@@ -52,6 +53,8 @@ export const GET: APIRoute = async ({ url }) => {
 
     if (benchmark && BENCHMARK_COLUMNS.has(benchmark as keyof AaModel)) {
       query = query.not(benchmark, 'is', null);
+    } else if (benchmark && isAaAdditionalMetric(benchmark)) {
+      query = query.not('evaluations->>' + aaEvaluationKey(benchmark), 'is', null);
     }
 
     const { data, error } = await query;

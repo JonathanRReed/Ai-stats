@@ -1,5 +1,5 @@
 import type { EpochBenchmarkRun } from './supabase';
-import type { EpochObservation } from './epoch-observations';
+import { publisherRunDates, runMeasurements, type EpochObservation } from './epoch-observations';
 export type ComparisonEvidence<T> = {
   schemaVersion: 2;
   models: T[];
@@ -102,6 +102,7 @@ export function buildEpochScoreIndex(
 
 export function fromEpochRuns(runs: EpochBenchmarkRun[], fetchedAt: string | null = null): EpochObservation[] {
   return runs.map(run => ({
+    ...runMeasurements(run), ...publisherRunDates(run),
     id: run.id, modelVersion: run.model_version,
     benchmarkSlug: run.benchmark_slug ?? run.benchmark_id,
     benchmarkVersion: run.benchmark_version ?? null,
@@ -112,6 +113,8 @@ export function fromEpochRuns(runs: EpochBenchmarkRun[], fetchedAt: string | nul
     fetchedAt: run.source_fetched_at ?? fetchedAt, snapshotId: null,
     sourceName: run.source_key ? run.source_name ?? run.source_key : 'Epoch AI',
     sourceKey: run.source_key ?? 'epoch-ai',
+    ...(run.release_date ? { releaseDate: run.release_date } : {}),
+    ...(typeof run.higher_is_better === 'boolean' ? { higherIsBetter: run.higher_is_better } : {}),
     ...(typeof run.stderr === 'number' && Number.isFinite(run.stderr) && run.stderr >= 0 ? { stderr: run.stderr } : {}),
   }));
 }

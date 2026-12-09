@@ -17,6 +17,11 @@ test('unavailable cost views and benchmark fields stay out of controls',()=>{
  expect(availableCompareCharts([aa('a')]).map(c=>c.id)).not.toContain('task-cost');
  expect(availableCompareCharts([aa('a',{aaTaskCost:0})]).map(c=>c.id)).toContain('task-cost');
  expect(availableAaMetrics([aa('a')]).map(([key])=>key)).toEqual(['aa_intelligence_index','aa_coding_index']);
+ const rows=[aa('a',{metrics:{aa_legal_index:56,ifbench:null}}),aa('old',{current:false,indexVersion:null,metrics:{ifbench:.65}})];
+ expect(availableAaMetrics(rows)).toContainEqual(['aa_legal_index','Legal Index']);
+ expect(availableAaMetrics(rows,true)).toContainEqual(['ifbench','IFBench']);
+ expect(buildAaBenchmarkSelections(rows).aa_legal_index.current).toEqual(['a']);
+ expect(buildAaBenchmarkSelections(rows).ifbench).toBeUndefined();
 });
 
 test('turning off history resets a source that has no current records',()=>{

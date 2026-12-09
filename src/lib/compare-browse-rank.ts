@@ -3,7 +3,7 @@ import {epochScoreKey} from './compare-series';
 import {compareFamilyKey} from './compare-families';
 export type {FamilyBrowseSort} from './compare-families';
 import {rankedBenchmarkModels,benchmarkConditionKey} from './benchmark-suggestions';
-import type {EpochObservation} from './epoch-observations';
+import {benchmarkHigherIsBetter,type EpochObservation} from './epoch-observations';
 import {AA_METRIC_LABELS} from './compare-state';
 
 /**
@@ -120,12 +120,12 @@ export function browseRankingFor(input:RankingInput):BrowseRanking{
   const conditionKey=input.conditionKey??(conditionKeys.length===1?conditionKeys[0]:null);
   if(!conditionKey)return alphabetical(byScore.length?`${name} runs use different test settings; choose conditions to rank like-for-like.`:`${name} has no measured scores for this metric.`);
   const rows=byScore.filter(row=>benchmarkConditionKey(row)===conditionKey);
-  const higherIsBetter=slug!=='btf3_external';
+  const higherIsBetter=benchmarkHigherIsBetter(rows[0]);
   const catalog=models.filter(model=>model.source==='epoch'||model.source==='publisher');
   const keys=familyKeysFor(models,rankedBenchmarkModels(catalog,rows,catalog.length,higherIsBetter));
   if(!keys.length)return alphabetical(`No current records have ${name} scores for these settings.`);
   const metricLabel=(JSON.parse(scoreKey) as string[]).join(' · ');
-  return {keys,rankedCount:keys.length,basis:`Ranked by ${name} (${metricLabel}; ${higherIsBetter?'higher':'lower'} is better) for the selected test settings, current records only. Other families follow alphabetically.`};
+  return {keys,rankedCount:keys.length,basis:`Ranked by ${name} (${metricLabel}; ${higherIsBetter?'higher':'lower'} is better), current records only. The rest follow alphabetically.`};
  }
  const key=browseRankKey(chart,metricId),entry=input.ranks?.policy===BROWSE_RANK_POLICY?input.ranks.ranks[key]:undefined;
  const label=chart==='benchmark'?(AA_METRIC_LABELS[metricId]?`AA ${AA_METRIC_LABELS[metricId]}`:null):CHART_BASIS[chart]??null;
@@ -134,5 +134,5 @@ export function browseRankingFor(input:RankingInput):BrowseRanking{
  if(!entry)return alphabetical(`No current records have comparable ${label.split(',')[0]} measurements.`);
  const indices=decodeRankIndices(entry[1]);
  const keys=[...new Set(indices.map(index=>models[index]).filter((model):model is ExplorerModel=>Boolean(model)).map(compareFamilyKey))];
- return {keys,rankedCount:keys.length,basis:`Ranked by ${label} (index version ${entry[0]}; higher is better). Other families follow alphabetically.`};
+ return {keys,rankedCount:keys.length,basis:`Ranked by ${label} (index version ${entry[0]}). The rest follow alphabetically.`};
 }

@@ -9,6 +9,7 @@ import {
   CommandList,
 } from '@/components/ui/command';
 import { readModelSearchIndex, type ModelSearchEntry } from '@/lib/model-search-index';
+import { opensModelSearchOnSlash } from '@/lib/model-search-shortcut';
 import { readMatchupSearchIndex, resolveVersusQuery, type MatchupSearchIndex } from '@/lib/head-to-head-search';
 
 const MAX_RESULTS = 40;
@@ -72,6 +73,12 @@ export default function ModelSearchPalette() {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
         changeOpen(!isOpen.current);
+        return;
+      }
+      const dialogOpen = isOpen.current || document.querySelector('dialog[open], [role="dialog"], [aria-modal="true"]') !== null;
+      if (opensModelSearchOnSlash(event, dialogOpen)) {
+        event.preventDefault();
+        changeOpen(true);
       }
     };
     document.addEventListener('keydown', onKey);

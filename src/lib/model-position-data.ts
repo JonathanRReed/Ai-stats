@@ -76,6 +76,7 @@ export type ModelPosition = {
   dataDate: string | null;
   cohortSize: number;
   family: string;
+  provider: string;
   familyCount: number;
   charts: Record<ChartSize, SharedChart & { familyPath: string | null; target: Plotted }>;
   dominators: { total: number; items: Comparison[] };
@@ -195,6 +196,7 @@ export async function getModelPosition(recordId: string): Promise<ModelPosition 
     dataDate: group.dataDate,
     cohortSize: group.population.length,
     family: record.family,
+    provider: record.provider,
     familyCount: line.length,
     charts: { wide: withFamily(group.charts.wide), narrow: withFamily(group.charts.narrow) },
     dominators: { total: dominators.total, items: dominators.nearest },

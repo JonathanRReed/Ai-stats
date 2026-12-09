@@ -30,6 +30,6 @@ export default function PinnedPair({series,first,second,onClose,onSwap}:Props){
         <tr><th scope="row">Source</th><td>{first.receipt.source}</td><td>{second.receipt.source}</td><td/></tr>
       </tbody>
     </table>
-    {!comparable?<p className="pinned-pair-note">These two records were not measured under the same index version and settings, so their scores are not directly comparable.</p>:null}
+    {!comparable?<p className="pinned-pair-note">Different index version or settings, so these scores do not compare directly.</p>:null}
   </section>;
 }

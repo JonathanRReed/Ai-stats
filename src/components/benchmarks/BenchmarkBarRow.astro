@@ -1,5 +1,6 @@
 ---
-import { formatScore, formatStderr, type BenchmarkRun, type LeaderRow } from "../../lib/benchmark-pages";
+import { formatScore, type BenchmarkRun, type LeaderRow } from "../../lib/benchmark-pages";
+import { conditionText, runInterval, spreadText } from "../../lib/benchmark-run-columns";
 
 interface Props {
   row: LeaderRow;
@@ -8,16 +9,23 @@ interface Props {
   min: number;
   max: number;
   showConditions: boolean;
+  /** True when some run in the cohort records a spread, so a row without one says so. */
+  anySpread: boolean;
+  /** True when the cohort mixes kinds of spread, so each row names its own. */
+  mixedSpread: boolean;
 }
 
-const { row, rank, unit, min, max, showConditions } = Astro.props;
+const { row, rank, unit, min, max, showConditions, anySpread, mixedSpread } = Astro.props;
 const at = (value: number) => Math.min(100, Math.max(0, ((value - min) / (max - min)) * 100));
 const zero = at(Math.max(min, 0));
 const end = at(row.value);
+const zeroMark = min < 0 && max > 0 ? zero : null;
 const barLeft = Math.min(zero, end);
 const barWidth = Math.max(0.4, Math.abs(end - zero));
-const whisker = row.stderr === null ? null : { left: at(row.value - row.stderr), right: at(row.value + row.stderr) };
-const detail = [row.lab, showConditions ? row.conditionLabel : null, row.runsForModel > 1 ? `best of ${row.runsForModel} runs` : null]
+const interval = runInterval(row);
+const whisker = interval === null ? null : { left: at(interval.low), right: at(interval.high) };
+const spread = spreadText(row, mixedSpread);
+const detail = [row.lab, showConditions && row.conditions !== null ? conditionText(row.conditions) : null, row.runsForModel > 1 ? `best of ${row.runsForModel} runs` : null]
   .filter(Boolean)
   .join(" · ");
 ---
@@ -29,13 +37,14 @@ const detail = [row.lab, showConditions ? row.conditionLabel : null, row.runsFor
     {detail ? <small>{detail}</small> : null}
   </span>
   <span class="bench-bar-track" aria-hidden="true">
+    {zeroMark !== null ? <span class="bench-bar-zero" style={`left:${zeroMark.toFixed(2)}%`}></span> : null}
     <span class="bench-bar-fill" style={`left:${barLeft.toFixed(2)}%;width:${barWidth.toFixed(2)}%`}></span>
     {whisker ? <span class="bench-bar-whisker" style={`left:${whisker.left.toFixed(2)}%;width:${Math.max(0.2, whisker.right - whisker.left).toFixed(2)}%`}></span> : null}
   </span>
   <span class="bench-bar-value">
     {formatScore(row.value, unit)}
-    {row.stderr === null
-      ? <small class="is-missing"><span aria-hidden="true">no s.e.</span><span class="sr-only">, standard error not recorded</span></small>
-      : <small><span class="sr-only">, standard error </span>{formatStderr(row.stderr, unit)}</small>}
+    {spread !== null
+      ? <small><span class="sr-only">, </span>{spread}</small>
+      : anySpread ? <small class="is-missing"><span aria-hidden="true">no interval</span><span class="sr-only">, uncertainty not recorded</span></small> : null}
   </span>
 </li>

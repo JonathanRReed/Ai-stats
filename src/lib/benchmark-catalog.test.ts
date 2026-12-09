@@ -4,6 +4,7 @@ import { expect, test } from "bun:test";
 import {
   getEpochBenchmarkAttribution,
   getEpochBenchmarksWithRuns,
+  getFeaturedEpochBenchmarkSlugs,
 } from "./benchmark-catalog";
 import type { EpochBenchmark, EpochBenchmarkRun } from "./supabase";
 
@@ -56,6 +57,22 @@ test("getEpochBenchmarksWithRuns drops unrated benchmarks and keeps scored ones 
     "simplebench_external",
     "webdev_arena_external",
   ]);
+});
+
+test("the featured order drops stopped and superseded benchmarks", () => {
+  const benchmarks = [
+    benchmark("gpqa_diamond", "GPQA Diamond"),
+    benchmark("aider_polyglot_external", "Aider Polyglot"),
+    { ...benchmark("frontiermath", "FrontierMath"), metadata: { superseded_by: "FrontierMath v2" } },
+  ];
+  const runs = [
+    run("gpqa_diamond", 0.5, { release_date: "2026-03-01" }),
+    run("gpqa_diamond", 0.6, { release_date: "2026-06-12" }),
+    run("aider_polyglot_external", 0.7, { release_date: "2026-06-11" }),
+    run("frontiermath", 0.8, { release_date: "2026-12-01" }),
+  ];
+  const featured = getFeaturedEpochBenchmarkSlugs(benchmarks, runs, "2026-12-09T23:59:59Z");
+  expect(featured).toEqual(["gpqa_diamond"]);
 });
 
 test("getEpochBenchmarkAttribution uses benchmark-specific fallbacks before generic row metadata", () => {

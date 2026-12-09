@@ -1,5 +1,6 @@
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment -- untyped browser code moved verbatim from the Dashboard.astro inline script
 // @ts-nocheck
+import { aaAdditionalMetricEntries } from "../../../lib/aa-metrics";
 // Client-rendered model browser cards and shared table markup.
 // The server-rendered first page lives in ModelCard.astro and ModelBrowserSection.astro.
 import {hasFiniteMetricValue,parseFiniteMetricValue} from "../../../lib/metric-values";
@@ -108,6 +109,9 @@ export const createCardMarkup = (model) => {
     ["Coding", model.aa_coding_index],
     ["Math", model.aa_math_index],
   ].filter(([, value]) => hasFiniteMetricValue(value));
+  // The card keeps the headline scores. The other Artificial Analysis indexes and evaluations are in the details.
+  const moreAaCount = [...aaAdditionalMetricEntries(model, "points"), ...aaAdditionalMetricEntries(model, "fraction")]
+    .filter(([, value]) => hasFiniteMetricValue(value)).length;
 
 
   return `
@@ -164,11 +168,11 @@ export const createCardMarkup = (model) => {
       </div>
 ${allBenchmarks.length ? `
       <section class="card-metric-panel mt-2 px-3 py-2">
-        <div class="text-[length:var(--text-xs)] text-muted">Benchmarks</div>
+        <div class="text-[length:var(--text-xs)] text-muted">Artificial Analysis benchmarks</div>
         <div class="mt-1.5 grid grid-cols-2 gap-x-4 gap-y-1 text-[length:var(--text-xs)]">
           ${allBenchmarks.map(([label,value]) => `<div class="flex items-center justify-between"><span class="text-subtle">${label}</span><span class="font-semibold ${getScoreClass(value)}">${formatScore(value)}</span></div>`).join("")}
         </div>
-      </section>` : `<p class="card-metric-panel mt-2 px-3 py-2 text-subtle">No benchmark measurements available.</p>`}
+      </section>` : moreAaCount === 0 ? `<p class="card-metric-panel mt-2 px-3 py-2 text-subtle">No benchmark measurements available.</p>` : ""}
       ${aaIndexes.length ? `
       <section class="card-metric-panel mt-2 px-3 py-2">
         <div class="text-[length:var(--text-xs)] text-muted">Artificial Analysis indexes (points)</div>
@@ -176,6 +180,7 @@ ${allBenchmarks.length ? `
           ${aaIndexes.map(([label,value]) => `<div class="border border-highlight-med bg-overlay px-1.5 py-1.5"><div class="text-[length:var(--text-xs)] text-muted">${label}</div><div class="font-bold ${getScoreClass(value)}">${formatIndex(value)}</div></div>`).join("")}
         </div>
       </section>` : ""}
+      ${moreAaCount > 0 ? `<p class="mt-2 px-1 text-subtle">${moreAaCount} more Artificial Analysis ${moreAaCount === 1 ? "score" : "scores"} in details</p>` : ""}
       ${catalogMarkup}
     </div>
   `;

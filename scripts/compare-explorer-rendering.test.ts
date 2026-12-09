@@ -31,5 +31,5 @@ test('price plots label input and output series in the chart and inspection',asy
 test('unknown AA membership is visibly disclosed',async()=>{
  const html=renderToStaticMarkup(createElement(component.default,{models:[{id:'unknown',name:'A',family:'A',source:'aa',sourceModelId:'unknown',current:null,intelligence:20,priceBlended:1}],benchmarks:[],defaultModelIds:['unknown']}));
  expect(html).toContain('Membership unverified');
- expect(html).toContain('Current AA membership could not be verified');
+ expect(html).toContain('AA membership could not be verified');
 });

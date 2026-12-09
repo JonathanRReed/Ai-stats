@@ -260,7 +260,7 @@ type SourceFreshnessViewRow = {
   is_enabled?: unknown;
 };
 
-const readLiveSourceFreshness = async (): Promise<SourceFreshness[] | null> => {
+const readLiveSourceFreshness = async (forceRefresh: boolean): Promise<SourceFreshness[] | null> => {
   if (!supabase) return null;
   try {
     const { data, error } = await supabase
@@ -269,7 +269,7 @@ const readLiveSourceFreshness = async (): Promise<SourceFreshness[] | null> => {
       .order('display_name', { ascending: true });
     if (error || !data?.length) return null;
     const rows = data as SourceFreshnessViewRow[];
-    const usage=await getOpenRouterUsageSnapshot();
+    const usage=await getOpenRouterUsageSnapshot(forceRefresh);
     const catalogResult=await supabase.from('source_snapshot_cache')
       .select('source_key,snapshot_id,content_hash,observed_at,fetched_at,published_at,record_count,refresh_status,refresh_message');
     const catalogRows=catalogResult.error?[]:(catalogResult.data??[]) as Record<string,unknown>[];
@@ -357,11 +357,11 @@ type DataFreshnessOptions = {
   forceRefresh?: boolean;
 };
 
-const resolveDataFreshness = async (): Promise<DataFreshness> => {
+const resolveDataFreshness = async (forceRefresh = false): Promise<DataFreshness> => {
   const [aaLastSeen, epoch, liveSources] = await Promise.all([
     readAaLastSeen(),
     readEpochSnapshotMetadata(),
-    readLiveSourceFreshness(),
+    readLiveSourceFreshness(forceRefresh),
   ]);
   const staticSources = await readStaticSources(aaLastSeen, epoch);
   const sources = mergeSourceFreshness(staticSources, liveSources, ['epoch-ai', 'simplebench', 'polibench']);
@@ -388,7 +388,7 @@ const resolveDataFreshness = async (): Promise<DataFreshness> => {
  * Never throws: a missing source degrades to `null` instead of failing the build.
  */
 export const getDataFreshness = (options: DataFreshnessOptions = {}): Promise<DataFreshness> => {
-  if (options.forceRefresh) return resolveDataFreshness();
+  if (options.forceRefresh) return resolveDataFreshness(true);
   cached ??= resolveDataFreshness();
   return cached;
 };

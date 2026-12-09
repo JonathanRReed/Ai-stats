@@ -63,7 +63,9 @@ const payloadJson = JSON.stringify(payload).replace(/</g, "\\u003c");
       payload = JSON.parse(document.getElementById("last-visit-data")?.textContent ?? "") as VisitPayload;
     } catch { return; }
     if (!payload || !Array.isArray(payload.candidates)) return;
-    const {items, total, complete} = updatesSinceLastVisit(payload, state.baseline);
+    // Three rows on a phone keep the first chart on screen. The "more in all models" link covers the rest.
+    const limit = window.matchMedia("(max-width: 600px)").matches ? 3 : undefined;
+    const {items, total, complete} = updatesSinceLastVisit(payload, state.baseline, limit);
     if (!items.length) return;
 
     const list = root.querySelector("[data-last-visit-list]");

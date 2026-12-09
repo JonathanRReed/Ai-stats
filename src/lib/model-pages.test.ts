@@ -1,9 +1,10 @@
 /// <reference types="bun" />
 
 import { expect, test } from "bun:test";
-import type { AaModel } from "./supabase";
+import type { AaModel, EpochBenchmarkRun } from "./supabase";
 import {
   buildModelJsonLd,
+  buildModelPageRecord,
   buildModelPageRecords,
   matchEpochRuns,
   modelPageSlug,
@@ -206,4 +207,33 @@ test('measured zero token prices survive the model receipt',()=>{
 test('an OpenRouter name match does not authorize a PoliBench association',()=>{
  const [record]=buildModelPageRecords([model({openrouter_id:'lab/a'})],{poliBench:{models:[{modelSlug:'lab/a',label:'A',status:'completed'}]} as never});
  expect(record.poliBench).toBeNull();
+});
+
+test("experimental scores require an explicit binding for the source and system", () => {
+  const astra = model({ id: "astra-high", slug: "gpt-6-2-astra-high", name: "GPT-6.2 Astra (High)" });
+  const systemId = "gobench:track-1:gpt6.2-astra-high-api-multi";
+  const goBench: EpochBenchmarkRun = {
+    id: systemId, model_version: systemId,
+    benchmark_id: "publisher_gobench_track_1", benchmark_slug: "publisher_gobench_track_1",
+    source_key: "gobench", source_name: "GoBench", source_link: "https://rolandgao.com/blog/gobench/",
+    score: 2493.135, score_metric: "Elo", score_unit: "native",
+    conditions: { reasoningEffort: "High" },
+    uncertainty: { kind: "ci95", low: 2357.54, high: 2628.73 }, samples: { count: 30, unit: "games" },
+    country: null, organization: "OpenAI", release_date: null, stderr: null,
+  };
+  const build = (context: Parameters<typeof buildModelPageRecord>[2]) =>
+    buildModelPageRecord(astra, astra.slug!, { publisherRuns: [goBench], ...context });
+  const context = { verifiedBindings: { [astra.id]: { gobench: systemId } } };
+  const bound = build(context);
+  expect(bound).toMatchObject({ schema: "ai-stats-model-page.v1", experimentalRuns: [{
+    benchmark: "GoBench", benchmarkSlug: "publisher_gobench_track_1", setting: "High", metric: "Elo",
+    score: 2493.135, unit: "native", low: 2357.54, high: 2628.73, games: 30, sourceLink: goBench.source_link,
+  }] });
+  expect(modelRecordToText(bound)).toContain("- Experimental scores, not used in rankings: GoBench 2,493 Elo (High, 95% range 2,358 to 2,629, 30 games)");
+  expect(build({}).experimentalRuns).toEqual([]);
+  expect(build({ verifiedBindings: { [astra.id]: { gobench: "gpt-6.2-astra" } } }).experimentalRuns).toEqual([]);
+  expect(build({
+    publisherRuns: [{ ...goBench, source_key: "epoch-ai" }],
+    verifiedBindings: { [astra.id]: { "epoch-ai": systemId } },
+  }).experimentalRuns).toEqual([]);
 });

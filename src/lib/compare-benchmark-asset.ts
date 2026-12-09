@@ -9,6 +9,7 @@ export function validateBenchmarkAsset(payload:unknown,slug:string):EpochObserva
  const ids=new Set<string>();
  for(const row of payload.observations){
  if(!plain(row)||!text(row.id)||ids.has(row.id as string)||!text(row.modelVersion)||row.benchmarkSlug!==slug||
+ (row.higherIsBetter!==undefined&&typeof row.higherIsBetter!=='boolean')||
  (row.benchmarkVersion!==undefined&&!nullableText(row.benchmarkVersion))||
  (row.sourceName!==undefined&&!nullableText(row.sourceName))||(row.sourceKey!==undefined&&!nullableText(row.sourceKey))||
  !nullableText(row.metricKey)||!['native','percent','fraction'].includes(row.unit as string)||

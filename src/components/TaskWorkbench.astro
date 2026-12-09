@@ -120,7 +120,7 @@ const workbenchPayloadJson = JSON.stringify({
   </form>
 
   <section class="reasoning-evidence" data-reasoning-evidence hidden aria-label="Reasoning benchmark results">
-    <p>Recent model releases with one unambiguous run per variant. Open Compare for all results. The budget filter applies to AA results only.</p>
+    <p>Recent releases, one run per variant. The budget filter applies to AA results only.</p>
     <div class="reasoning-benchmarks">
       {reasoningHighlights.map(benchmark => (
         <article>
@@ -245,7 +245,7 @@ const workbenchPayloadJson = JSON.stringify({
       ))}
     </dl>
     <p data-coverage-rule>
-      Values are normalized only within this filtered set. Each row must have at least {defaultPreset.minimumCoverage} of {weightedKeys.length} named measurements. Missing values stay missing. This order describes the selected measurements, it does not recommend a model.
+      Values are normalized within this filtered set. Each row needs at least {defaultPreset.minimumCoverage} of {weightedKeys.length} named measurements. Missing values stay missing.
     </p>
   </aside>
 
@@ -436,7 +436,7 @@ const workbenchPayloadJson = JSON.stringify({
     text(status, isEmpty ? "No models have enough comparable measurements for these filters." : `${ranked.length} models shown with enough named measurements.`);
     text(
       coverageRule,
-      `Values are normalized only within this filtered set. Each row must have at least ${preset.minimumCoverage} of ${weightedKeys.length} named measurements. Missing values stay missing. This order describes the selected measurements, it does not recommend a model.`,
+      `Values are normalized within this filtered set. Each row needs at least ${preset.minimumCoverage} of ${weightedKeys.length} named measurements. Missing values stay missing.`,
     );
     renderWeights(preset);
   };

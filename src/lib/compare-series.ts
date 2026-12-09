@@ -1,5 +1,6 @@
 import type {CompareState} from './compare-state';
-import {epochConditionKey,type EpochObservation} from './epoch-observations';
+import {AA_ADDITIONAL_METRICS,isAaAdditionalMetric} from './aa-metrics';
+import {benchmarkHigherIsBetter,epochConditionKey,type EpochObservation} from './epoch-observations';
 import {formatChartNumber} from './compare-geometry';
 
 export type ExplorerModel = {
@@ -35,6 +36,11 @@ export type SeriesPoint = {
   releasedAt?:string; outputSpeed?:number;
   /** Standard error in the same unit as `y`, when the source records one. */
   stderr?:number;
+  /** Published interval in the same unit as `y`, as the source records it. Display only. */
+  uncertainty?:{kind:'ci95'|'stderr'|'sd';low?:number;high?:number;halfWidth?:number};
+  /** What the score rests on, in the source's own unit (votes, runs, games). */
+  samples?:{count:number;unit:string};
+  costUsdPerTask?:number;costUsdTotal?:number;
 };
 export type BarCategoryLabel={x:number;label:string;title:string;ariaLabel:string};
 /** Short, unique category labels for bar charts; point values and positions are untouched. */
@@ -200,32 +206,41 @@ export function buildCompareSeries(evidence:ExplorerEvidence,state:CompareState,
     const slug=state.metricId.slice(6);
     const versions=new Map(models.filter(model=>(model.source==='epoch'||model.source==='publisher')).map(model=>[model.sourceModelId,model]));
     const rows=evidence.observations.filter(row=>versions.has(row.modelVersion)&&row.benchmarkSlug===slug&&finite(row.value)&&
-      (!state.conditionKey||epochConditionKey(row.conditions)===state.conditionKey)&&
+      (!state.conditionKey||epochConditionKey(row.conditions, row.sourceKey)===state.conditionKey)&&
       (!state.scoreMetricKey||epochScoreKey(row)===state.scoreMetricKey));
     const units=new Set(rows.map(epochScoreKey));
     if(units.size>1){
       for(const model of versions.values())result.excluded.push({modelId:model.id,reason:'Incompatible benchmark metrics or units'});
       result.yLabel='Choose a compatible benchmark metric';return result;
     }
-    const conditions=new Set(rows.map(row=>epochConditionKey(row.conditions)));
+    const conditions=new Set(rows.map(row=>epochConditionKey(row.conditions, row.sourceKey)));
     result.mixedConditions=conditions.size>1;
     rows.sort((a,b)=>state.modelIds.indexOf(versions.get(a.modelVersion)!.id)-state.modelIds.indexOf(versions.get(b.modelVersion)!.id)||a.id.localeCompare(b.id)).forEach((row,index)=>{
       const model=versions.get(row.modelVersion)!;
       const unit=row.unit==='fraction'||row.unit==='percent'?'percent':row.metricKey??'Source-native score';
+      const settingsKey=epochConditionKey(row.conditions,row.sourceKey);
       add(model,index,row.value!*(row.unit==='fraction'?100:1),'observation',unit,
         {source:row.sourceName??'Epoch AI',sourceUrl:sourceUrl(row.sourceUrl),observedAt:row.evaluationDate,fetchedAt:row.fetchedAt,
           indexVersion:row.benchmarkVersion??null,conditions:row.conditions,snapshotId:row.snapshotId},
-        model.id+':'+row.id,row.conditions===null||!row.benchmarkVersion?null:slug+':'+row.benchmarkVersion+':'+epochScoreKey(row)+':'+epochConditionKey(row.conditions));
-      if(finite(row.stderr)&&row.stderr>=0)result.points[result.points.length-1].stderr=row.stderr*(row.unit==='fraction'?100:1);
+        model.id+':'+row.id,settingsKey==='unknown'||!row.benchmarkVersion?null:slug+':'+row.benchmarkVersion+':'+epochScoreKey(row)+':'+settingsKey);
+      const point=result.points[result.points.length-1],scale=row.unit==='fraction'?100:1;
+      if(finite(row.stderr)&&row.stderr>=0)point.stderr=row.stderr*scale;
+      if(row.uncertainty){const {kind,low,high,halfWidth}=row.uncertainty;
+        point.uncertainty={kind,...(finite(low)?{low:low*scale}:{}),...(finite(high)?{high:high*scale}:{}),...(finite(halfWidth)?{halfWidth:halfWidth*scale}:{})};}
+      if(row.samples)point.samples=row.samples;
+      if(finite(row.costUsdPerTask))point.costUsdPerTask=row.costUsdPerTask;
+      if(finite(row.costUsdTotal))point.costUsdTotal=row.costUsdTotal;
     });
     result.yLabel=rows[0]?.unit==='fraction'||rows[0]?.unit==='percent'?'Score (%)':rows[0]?.metricKey??'Source-native score';
-    if(slug==='btf3_external')result.yLabel+=' (lower is better)';
+    if(!benchmarkHigherIsBetter(rows[0]))result.yLabel+=' (lower is better)';
     for(const model of models)if(!result.points.some(point=>point.modelId===model.id)){
       result.excluded.push({modelId:model.id,reason:'No matching benchmark observation'});
     }
   } else {
     result.xLabel=workload?'USD / month for your workload':state.chart==='cost-intelligence'?'USD / 1M tokens (3:1 input/output)':state.chart==='speed-intelligence'?'Output tokens / second':state.chart==='task-cost'?'USD / AA Index task':state.chart==='total-cost'?'USD / complete AA evaluation':'Model';
     result.yLabel=result.kind==='scatter'?customY?.label??'AA Intelligence Index':state.chart==='price'?'USD / 1M tokens':'AA benchmark value';
+    const additional=state.chart==='benchmark'&&isAaAdditionalMetric(state.metricId)?AA_ADDITIONAL_METRICS[state.metricId]:null;
+    if(additional)result.yLabel=additional.unit==='fraction'?'Score (%)':'Index points';
     models.forEach((model,index)=>{
       const cohort=model.source==='aa'&&verifiedIndexVersion(model.indexVersion)&&(state.chart!=='speed-intelligence'||model.performancePrompt)?model.indexVersion+':'+(model.performancePrompt??'unknown'):null;
       if(state.chart==='price'){
@@ -235,7 +250,13 @@ export function buildCompareSeries(evidence:ExplorerEvidence,state:CompareState,
         if(!count)result.excluded.push({modelId:model.id,reason:'Missing token prices'});
       }else if(state.chart==='benchmark'){
         const value=state.metricId==='aa_intelligence_index'?model.intelligence:state.metricId==='aa_coding_index'?model.coding:model.metrics?.[state.metricId];
-        if(finite(value))add(model,index,value,'benchmark',state.metricId.endsWith('_index')?'Index points':'Source-native score',receiptFor(model),model.id,cohort);
+        if(finite(value)){
+          const fraction=additional?.unit==='fraction';
+          const unit=fraction?'percent':state.metricId.endsWith('_index')?'Index points':'Source-native score';
+          const receipt=receiptFor(model);
+          if(additional){receipt.indexVersion=null;receipt.conditions=null;}
+          add(model,index,fraction?value*100:value,'benchmark',unit,receipt,model.id,additional?null:cohort);
+        }
         else result.excluded.push({modelId:model.id,reason:'Missing benchmark measurement'});
       }else{
         const x=workload?workloadMonthlyCost(model,workload):state.chart==='cost-intelligence'?model.priceBlended:state.chart==='task-cost'?model.aaTaskCost:state.chart==='total-cost'?model.aaEvaluationCost:model.outputSpeed;
