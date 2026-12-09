@@ -96,7 +96,7 @@ export default function OverviewExplorer({ models,suggestions }: Props) {
     </div>
     <div className="overview-footer">
       <p className="overview-plot-status" aria-live="polite">{visiblePoints.length} of {plottable.length} plotted points · {cohortRows.length} records in this version.{omitted.length?` ${omitted.length} measured ${omitted.length===1?'record is':'records are'} not plotted on Log.`:''}</p>
-      <a className="overview-open-compare" href={`/compare?${new URLSearchParams({chart:metric}).toString()}`}>Open in Compare</a>
+      <a className="overview-open-compare" href={`/compare?${new URLSearchParams({chart:metric}).toString()}`} rel="nofollow">Open in Compare</a>
     </div>
     <div className="overview-chart-controls" aria-label="Overview chart filters">
       <label>AA Index version<select value={cohort} onChange={event=>{setCohort(event.target.value);if(!customSelection.current)setSelectedIds(suggestionIds(metric,event.target.value));setActiveId(null);setPinned(null);}}>
@@ -131,7 +131,7 @@ export default function OverviewExplorer({ models,suggestions }: Props) {
       <div className="exact-table-scroll"><table><caption>{series.yLabel} against {series.xLabel}. Values and receipt dates are from this record's source payload.</caption>
         <thead><tr><th scope="col">Model record</th><th scope="col">Provider</th><th scope="col">Index version</th><th scope="col">{series.xLabel}</th><th scope="col">Intelligence Index</th><th scope="col">Observed</th><th scope="col">Source</th></tr></thead>
         <tbody>{series.points.map(point=><tr key={point.id} data-active={active?.id===point.id}>
-          <th scope="row"><button type="button" onClick={()=>{setPinned(point.id);setActiveId(point.id);}}>{point.label}</button><a className="overview-compare-link" href={comparisonUrl(point.modelId)}>Compare</a></th>
+          <th scope="row"><button type="button" onClick={()=>{setPinned(point.id);setActiveId(point.id);}}>{point.label}</button><a className="overview-compare-link" href={comparisonUrl(point.modelId)} rel="nofollow">Compare</a></th>
           <td>{models.find(model=>model.id===point.modelId)?.provider??'Unknown provider'}</td><td>{point.receipt.indexVersion??'Unknown'}</td><td>{String(point.x)}</td><td>{String(point.y)}</td>
           <td>{dateLabel(point.receipt.observedAt)}</td><td>{point.receipt.sourceUrl?<a href={point.receipt.sourceUrl} target="_blank" rel="noreferrer">{point.receipt.source}</a>:point.receipt.source}</td>
         </tr>)}</tbody>

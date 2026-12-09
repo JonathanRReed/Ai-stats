@@ -172,6 +172,12 @@ test("the JSON-LD graph exposes a Dataset with a download and measured variables
   expect(dataset.dateModified).toBe("2026-09-04");
   expect(dataset.temporalCoverage).toBe("2026-06-01/2026-09-04");
   expect(dataset.creator).toEqual({ "@id": "https://jonathanrreed.com/#person" });
+  expect(dataset.includedInDataCatalog).toMatchObject({
+    "@type": "DataCatalog",
+    name: "AI Stats",
+    url: "https://aistats.jonathanrreed.com/",
+  });
+  expect(dataset.license).toBe("https://aistats.jonathanrreed.com/about#data-use");
   expect((dataset.distribution as Array<{ contentUrl: string }>)[0].contentUrl).toBe(
     "https://aistats.jonathanrreed.com/api/model-pages/test-model-1.json",
   );

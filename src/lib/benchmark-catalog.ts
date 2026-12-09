@@ -6,6 +6,7 @@ export type BenchmarkAttribution = {
   viaName?: string;
   viaUrl?: string;
   license?: string;
+  licenseUrl?: string;
 };
 
 export const VALUABLE_FREE_BENCHMARK_SLUGS = [
@@ -171,6 +172,7 @@ const EPOCH_SOURCE_FALLBACKS: Record<string, BenchmarkAttribution> = {
     viaName: 'Epoch AI Benchmarking Hub',
     viaUrl: 'https://epoch.ai/benchmarks',
     license: 'Apache 2.0 subset via Epoch export',
+    licenseUrl: 'https://www.apache.org/licenses/LICENSE-2.0',
   },
   arc_agi_2_external: {
     sourceName: 'ARC Prize, ARC-AGI-2',
@@ -220,6 +222,7 @@ const EPOCH_SOURCE_FALLBACKS: Record<string, BenchmarkAttribution> = {
     viaName: 'Epoch AI Benchmarking Hub',
     viaUrl: 'https://epoch.ai/benchmarks',
     license: 'Apache 2.0 subset via Epoch export',
+    licenseUrl: 'https://www.apache.org/licenses/LICENSE-2.0',
   },
   webdev_arena_external: {
     sourceName: 'WebDev Arena Leaderboard',
@@ -247,7 +250,11 @@ export const getEpochBenchmarkAttribution = (
   runs: EpochBenchmarkRun[],
 ): BenchmarkAttribution => {
   if(benchmark.metadata?.source_key&&benchmark.metadata.source_url){
-    return {sourceName:benchmark.source??benchmark.name,sourceUrl:benchmark.metadata.source_url};
+    const sourceKey = benchmark.metadata.source_key;
+    const licenseUrl = ['livebench', 'livebench-v2', 'lmarena-text', 'lmarena-vision'].includes(sourceKey)
+      ? 'https://creativecommons.org/licenses/by/4.0/'
+      : undefined;
+    return {sourceName:benchmark.source??benchmark.name,sourceUrl:benchmark.metadata.source_url,...(licenseUrl ? {licenseUrl} : {})};
   }
   const fallback = EPOCH_SOURCE_FALLBACKS[benchmark.slug];
   const sourceCounts = new Map<
@@ -293,6 +300,7 @@ export const getEpochBenchmarkAttribution = (
     viaName: fallback?.viaName ?? EPOCH_BENCHMARK_ATTRIBUTION.sourceName,
     viaUrl: fallback?.viaUrl ?? EPOCH_BENCHMARK_ATTRIBUTION.sourceUrl,
     license: fallback?.license ?? EPOCH_BENCHMARK_ATTRIBUTION.license,
+    ...(fallback?.licenseUrl ? { licenseUrl: fallback.licenseUrl } : {}),
   };
 };
 

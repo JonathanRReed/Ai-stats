@@ -227,7 +227,7 @@ const links = [
   record.routes.promptInfo ? { href: record.routes.promptInfo, label: "Cost a workload on Prompt Info", primary: false, external: true } : null,
   { href: record.routes.aiNewsSearch, label: "Announcements on AI News", primary: false, external: true },
   record.routes.poliBench ? { href: record.routes.poliBench, label: "Political-response profile on PoliBench", primary: false, external: true } : null,
-  { href: `/api/model-pages/${record.slug}.json`, label: "Download JSON", primary: false, external: false },
+  { href: `/api/model-pages/${record.slug}.json`, label: "Download JSON", primary: false, external: false, download: true },
 ].filter((link): link is NonNullable<typeof link> => link !== null);
 
 const sourceLinks = [
@@ -293,7 +293,8 @@ const sourceLinks = [
           <a
             href={link.href}
             class={`eco-btn ${link.primary ? "eco-btn-primary" : "eco-btn-secondary"}`}
-            rel={link.external ? "noopener" : undefined}
+            rel={link.external ? "noopener" : link.download || link.href.startsWith("/compare?") ? "nofollow" : undefined}
+            download={link.download}
           >
             {link.label}
           </a>

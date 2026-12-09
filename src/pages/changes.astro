@@ -67,7 +67,7 @@ const DAY_LEAD = 10;
       <dl class="changes-readouts">
         {readouts.map((item) => <div><dt>{item.label}</dt><dd>{item.value}</dd></div>)}
       </dl>
-      <p class="changes-links"><a href={`${CHANGES_PATH}.xml`}>Atom feed</a><a href="#method">How this log is built</a></p>
+      <p class="changes-links"><a href={`${CHANGES_PATH}.xml`} rel="nofollow">Atom feed</a><a href="#method">How this log is built</a></p>
     </header>
 
     {unavailable.length ? (
