@@ -1,5 +1,6 @@
 ---
 import { scriptSafeJson } from "../../lib/script-json";
+import { datasetMetadata } from "../../lib/dataset-metadata";
 import Layout from "../../components/Layout.astro";
 import Header from "../../components/Header.astro";
 import Footer from "../../components/Footer.astro";
@@ -49,10 +50,10 @@ const jsonLd = JSON.stringify({
       description,
       url: `${SITE_ORIGIN}${BENCHMARKS_INDEX_PATH}`,
       creator: AUTHOR_REF,
-      isPartOf: { "@id": `${SITE_ORIGIN}/#website` },
+      ...datasetMetadata(SITE_ORIGIN),
       ...(dateModified ? { dateModified } : {}),
       isBasedOn: ["https://artificialanalysis.ai/", "https://epoch.ai/benchmarks"],
-      hasPart: pages.slice(0, 60).map((page) => ({ "@id": `${SITE_ORIGIN}${page.path}#dataset` })),
+      hasPart: pages.slice(0, 60).map((page) => `${SITE_ORIGIN}${page.path}#dataset`),
       inLanguage: "en-US",
     },
     {

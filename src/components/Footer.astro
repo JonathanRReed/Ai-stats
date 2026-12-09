@@ -39,7 +39,6 @@ const sources = [
 const openData = [
   { href: "/api/models.json", label: "Models JSON" },
   { href: "/llms-full.txt", label: "Full model listing for assistants" },
-  { href: "/api/compare-initial.json", label: "Compare snapshot JSON" },
   { href: "/data/epoch-benchmark-snapshot.json", label: "Epoch snapshot" },
   { href: "/data/polibench-snapshot.json", label: "PoliBench snapshot" },
 ];
@@ -68,7 +67,7 @@ const openData = [
         <h2 id="footer-data-heading">Open data</h2>
         <ul>
           {openData.map((item) => (
-            <li><a href={item.href}>{item.label}</a></li>
+            <li><a href={item.href} rel="nofollow" download={item.href.endsWith(".json")}>{item.label}</a></li>
           ))}
           <li><a href="https://github.com/JonathanRReed/Ai-stats" target="_blank" rel="noopener noreferrer">Source on GitHub</a></li>
         </ul>

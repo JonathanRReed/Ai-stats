@@ -82,7 +82,7 @@ const plotted = page.chart ? page.chart.lines.reduce((sum, line) => sum + line.p
         {indexed.length < page.models.length ? ` ${page.models.length - indexed.length} of ${page.models.length} models have no recorded Index.` : ""}
       </p>
       <div class="data-actions">
-        {compareHref ? <a class="eco-btn eco-btn-primary" href={compareHref}>Compare {plural(Math.min(indexed.length, 100), "indexed model")}</a> : null}
+        {compareHref ? <a class="eco-btn eco-btn-primary" href={compareHref} rel="nofollow">Compare {plural(Math.min(indexed.length, 100), "indexed model")}</a> : null}
         <a class="eco-btn eco-btn-secondary" href={LABS_INDEX_PATH}>Every lab</a>
       </div>
     </header>

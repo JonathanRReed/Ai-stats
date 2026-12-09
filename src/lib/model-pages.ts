@@ -17,6 +17,7 @@ import { aaEvidenceNote } from './aa-evidence';
 import { AA_ADDITIONAL_METRIC_IDS, AA_ADDITIONAL_METRICS, isAaAdditionalMetric } from './aa-metrics';
 import { isCurrentMeasuredModel } from './model-spotlight';
 import { EXPERIMENTAL_SOURCES } from './publisher-evidence';
+import { datasetMetadata } from './dataset-metadata';
 
 export const SITE_ORIGIN = 'https://aistats.jonathanrreed.com';
 export const MODEL_PAGE_SCHEMA = 'ai-stats-model-page.v1' as const;
@@ -568,7 +569,7 @@ export const buildModelJsonLd = (record: ModelPageRecord): Record<string, unknow
       url: record.url,
       about: { '@id': `${record.url}#model` },
       creator: AUTHOR_REF,
-      isPartOf: { '@id': `${SITE_ORIGIN}/#website` },
+      ...datasetMetadata(SITE_ORIGIN),
       isBasedOn: [...sources],
       ...(record.firstSeen && record.lastSeen
         ? { temporalCoverage: `${record.firstSeen.slice(0, 10)}/${record.lastSeen.slice(0, 10)}` }

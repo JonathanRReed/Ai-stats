@@ -12,6 +12,7 @@ import { benchmarkPath } from './site-routes';
 import type { BenchmarkAttribution } from './benchmark-catalog';
 import { SITE_ORIGIN } from './model-pages';
 import { AUTHOR_REF } from './author';
+import { ARTIFICIAL_ANALYSIS_DATA_TERMS, datasetMetadata } from './dataset-metadata';
 
 export type BenchmarkSource = 'artificial-analysis' | 'epoch-ai' | 'publisher';
 export const BENCHMARK_SOURCE_LABELS: Record<BenchmarkSource, string> = {
@@ -349,9 +350,8 @@ export function buildBenchmarkJsonLd(page: BenchmarkPage): Record<string, unknow
       description: benchmarkPageDescription(page),
       url,
       creator: AUTHOR_REF,
-      isPartOf: { '@id': `${SITE_ORIGIN}/#website` },
+      ...datasetMetadata(SITE_ORIGIN, page.source === 'artificial-analysis' ? ARTIFICIAL_ANALYSIS_DATA_TERMS : page.attribution.licenseUrl),
       isBasedOn: basedOn,
-      ...(page.attribution.license ? { license: page.attribution.license } : {}),
       ...(page.firstDate && page.lastDate ? { temporalCoverage: `${page.firstDate}/${page.lastDate}` } : {}),
       ...(page.fetchedAt ? { dateModified: page.fetchedAt.slice(0, 10) } : {}),
       variableMeasured: page.cohorts.map((cohort) => ({

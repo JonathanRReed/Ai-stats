@@ -14,7 +14,7 @@ const dateFormat=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',ti
 ---
 {releases.length>0?<section class="recent-releases" aria-labelledby="recent-release-heading">
  <header><h2 id="recent-release-heading">Latest releases</h2><span>Release dates from Artificial Analysis</span></header>
- <ul>{releases.map(model=><li><a href={compareRecordHref(model.id,'benchmark',false,'aa_intelligence_index')}>
+ <ul>{releases.map(model=><li><a href={compareRecordHref(model.id,'benchmark',false,'aa_intelligence_index')} rel="nofollow">
   <div class="release-date"><time datetime={model.releaseDate!}>{dateFormat.format(new Date(model.releaseDate!))}</time><span>{model.provider}</span></div>
   <strong>{model.name}</strong>
   <span class="release-metric">{typeof model.score==='number'&&Number.isFinite(model.score)?<>AA Index <b>{formatIndex(model.score)}</b></>:'View measurements'}<span aria-hidden="true">↗</span></span>

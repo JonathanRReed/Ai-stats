@@ -11,6 +11,13 @@
 /_astro/*
   Cache-Control: public, max-age=31536000, immutable
 
+/api/*
+  X-Robots-Tag: noindex
+
+/*.json
+  ! X-Robots-Tag
+  X-Robots-Tag: noindex
+
 https://ai-stats.pages.dev/*
   X-Robots-Tag: noindex
 

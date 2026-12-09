@@ -1,6 +1,7 @@
 ---
 import CohortNotice from "../../components/CohortNotice.astro";
 import { scriptSafeJson } from "../../lib/script-json";
+import { datasetMetadata } from "../../lib/dataset-metadata";
 import CatalogCoverage from "../../components/CatalogCoverage.astro";
 import Layout from "../../components/Layout.astro";
 import Header from "../../components/Header.astro";
@@ -72,7 +73,7 @@ const jsonLd = JSON.stringify({
       description,
       url: `${SITE_ORIGIN}/models`,
       creator: AUTHOR_REF,
-      isPartOf: { "@id": `${SITE_ORIGIN}/#website` },
+      ...datasetMetadata(SITE_ORIGIN),
       ...(dateModified ? { dateModified } : {}),
       isBasedOn: [
         "https://artificialanalysis.ai/",
@@ -86,7 +87,7 @@ const jsonLd = JSON.stringify({
         { "@type": "DataDownload", encodingFormat: "text/plain", contentUrl: `${SITE_ORIGIN}/llms-full.txt` },
       ],
       hasPart: providers.slice(0, 40).flatMap((group) =>
-        group.models.slice(0, 3).map((record) => ({ "@id": `${record.url}#dataset` })),
+        group.models.slice(0, 3).map((record) => `${record.url}#dataset`),
       ),
       inLanguage: "en-US",
     },
@@ -122,7 +123,7 @@ import { providerIcon } from "../../lib/provider-icons";
         <div><dt>Data refreshed</dt><dd>{refreshed}</dd></div>
         <div><dt>Models</dt><dd>{records.length}</dd></div>
         <div><dt>Providers</dt><dd>{providers.length}</dd></div>
-        <div><dt>Machine-readable</dt><dd><a href="/api/models.json">models.json</a> · <a href="/llms-full.txt">llms-full.txt</a></dd></div>
+        <div><dt>Machine-readable</dt><dd><a href="/api/models.json" rel="nofollow" download>models.json</a> · <a href="/llms-full.txt" rel="nofollow">llms-full.txt</a></dd></div>
       </dl>
       ) : null}
       <CatalogCoverage />
@@ -156,8 +157,8 @@ import { providerIcon } from "../../lib/provider-icons";
       <section class="eco-panel models-unavailable">
         <h2>Model data is unavailable</h2>
         <p>
-          Data exports: <a href="/api/models.json">models.json</a> and{" "}
-          <a href="/llms-full.txt">llms-full.txt</a>.
+          Data exports: <a href="/api/models.json" rel="nofollow" download>models.json</a> and{" "}
+          <a href="/llms-full.txt" rel="nofollow">llms-full.txt</a>.
         </p>
       </section>
     ) : null}

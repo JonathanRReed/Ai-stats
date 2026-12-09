@@ -3,7 +3,7 @@ export type AppReleaseEnv={PUBLIC_SUPABASE_URL?:string;PUBLIC_SUPABASE_ANON_KEY?
 type Fetcher=(url:string,init?:RequestInit)=>Promise<Response>;
 const json=(data:unknown,status=200,cache='no-store')=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':cache,'X-Robots-Tag':'noindex'}});
 export async function serveAppRelease(request:Request,env:AppReleaseEnv,fetchImpl:Fetcher=fetch):Promise<Response>{
- if(!['GET','HEAD'].includes(request.method))return new Response('Method not allowed',{status:405,headers:{Allow:'GET, HEAD'}});
+ if(!['GET','HEAD'].includes(request.method))return new Response('Method not allowed',{status:405,headers:{Allow:'GET, HEAD','X-Robots-Tag':'noindex'}});
  const path=new URL(request.url).pathname;
  const current=path==='/api/releases/current.json';
  const match=path.match(/^\/api\/releases\/([a-f0-9]{64})\/(manifest|measurements\/[a-f0-9]{2}|benchmarks\/[a-z0-9_-]{1,120})\.json$/);

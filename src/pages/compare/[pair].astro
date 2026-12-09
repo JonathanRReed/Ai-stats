@@ -1,6 +1,7 @@
 ---
 import CohortNotice from "../../components/CohortNotice.astro";
 import { scriptSafeJson } from "../../lib/script-json";
+import { datasetMetadata, ARTIFICIAL_ANALYSIS_DATA_TERMS } from "../../lib/dataset-metadata";
 import type { GetStaticPaths } from "astro";
 import Layout from "../../components/Layout.astro";
 import Header from "../../components/Header.astro";
@@ -171,7 +172,7 @@ const jsonLd = JSON.stringify({
       description,
       url: pageUrl,
       creator: AUTHOR_REF,
-      isPartOf: { "@id": `${SITE_ORIGIN}/#website` },
+      ...datasetMetadata(SITE_ORIGIN, ARTIFICIAL_ANALYSIS_DATA_TERMS),
       isBasedOn: ["https://artificialanalysis.ai/", ...[topA, topB].map((r) => r?.sourceUrl).filter((u): u is string => Boolean(u))],
       about: [a, b].map((family) => {
         const link = (family === a ? linksA : linksB)[0];
@@ -228,7 +229,7 @@ const sideRows = (row: { level: string; a: ExplorerModel; b: ExplorerModel }) =>
         <div><dt>{b.name}</dt><dd>{b.provider} · {b.records.length} {b.records.length === 1 ? "setting" : "settings"} · {b.rank ? `#${b.rank} by highest AA Index` : "No AA Index"}</dd></div>
       </dl>
       <div class="h2h-actions">
-        <a class="eco-btn eco-btn-primary" href={compareHref}>Open both in Compare</a>
+        <a class="eco-btn eco-btn-primary" href={compareHref} rel="nofollow">Open both in Compare</a>
         <a class="eco-btn eco-btn-secondary" href={MATCHUPS_INDEX_PATH}>All matchups</a>
       </div>
     </header>
@@ -430,7 +431,7 @@ const sideRows = (row: { level: string; a: ExplorerModel; b: ExplorerModel }) =>
           </div>
         ))}
       </div>
-      <p class="h2h-foot"><a href={MATCHUPS_INDEX_PATH}>Every matchup</a> · <a href={compareHref}>Open both in Compare</a></p>
+      <p class="h2h-foot"><a href={MATCHUPS_INDEX_PATH}>Every matchup</a> · <a href={compareHref} rel="nofollow">Open both in Compare</a></p>
     </nav>
   </main>
 

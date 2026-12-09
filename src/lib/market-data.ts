@@ -12,6 +12,7 @@ import type {ModelPageRecord} from './model-pages';
 import type {UsageSnapshot} from './openrouter-usage';
 import {modelDisplayFacets} from './compare-catalog';
 import {CHANGES_PATH, MARKET_PATH} from './site-routes';
+import {datasetMetadata} from './dataset-metadata';
 
 /** The routes this lane adds. The lead wires nav, sitemap and cross-links from this list. */
 export const marketLaneRoutes = (): {path: string; title: string; kind: 'page' | 'feed'}[] => [
@@ -199,7 +200,7 @@ export function buildLatencySpeed(records: MarketRecord[]): LatencySpeedResult {
   return {points, missing, notes: [...new Set(points.map((point) => point.note))]};
 }
 
-export type PageDataset = {id: string; name: string; description: string; isBasedOn: string[]; dateModified: string | null; variables: string[]};
+export type PageDataset = {id: string; name: string; description: string; isBasedOn: string[]; dateModified: string | null; variables: string[]; license?: string};
 
 /** Dataset and breadcrumb nodes appended to the Layout's page graph, one Dataset per chart. */
 export function pageJsonLd(page: {url: string; name: string; datasets: PageDataset[]}, origin: string, author: Record<string, unknown>): Record<string, unknown>[] {
@@ -211,7 +212,7 @@ export function pageJsonLd(page: {url: string; name: string; datasets: PageDatas
       description: dataset.description,
       url: `${page.url}#${dataset.id}`,
       creator: author,
-      isPartOf: {'@id': `${origin}/#website`},
+      ...datasetMetadata(origin, dataset.license),
       isBasedOn: dataset.isBasedOn,
       ...(dataset.dateModified ? {dateModified: dataset.dateModified} : {}),
       variableMeasured: dataset.variables.map((name) => ({'@type': 'PropertyValue', name})),

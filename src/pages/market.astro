@@ -8,6 +8,7 @@ import MarketScatter, { type MarketPoint } from "../components/market/MarketScat
 import RouteDumbbells from "../components/market/RouteDumbbells.astro";
 import { getMarketData } from "../lib/market-load";
 import { pageJsonLd } from "../lib/market-data";
+import { ARTIFICIAL_ANALYSIS_DATA_TERMS } from "../lib/dataset-metadata";
 import { SITE_ORIGIN } from "../lib/model-pages";
 import { AUTHOR_REF } from "../lib/author";
 import { MARKET_PATH, CHANGES_PATH } from "../lib/site-routes";
@@ -68,7 +69,7 @@ const jsonLd = JSON.stringify({
     { id: "routes", name: "OpenRouter list price against cheapest route", description: "List price and the cheapest recorded OpenRouter route price per 1M tokens for the same OpenRouter model.",
       isBasedOn: ["https://openrouter.ai/"], dateModified: isoDay(routeFetchDate), variables: ["List input price", "Cheapest route input price", "List output price", "Cheapest route output price"] },
     { id: "latency", name: "Time to first token against output speed", description: "Artificial Analysis measurements of time to first token and output speed.",
-      isBasedOn: ["https://artificialanalysis.ai/"], dateModified: isoDay(latencyObserved), variables: ["Time to first token", "Output speed"] },
+      isBasedOn: ["https://artificialanalysis.ai/"], dateModified: isoDay(latencyObserved), variables: ["Time to first token", "Output speed"], license: ARTIFICIAL_ANALYSIS_DATA_TERMS },
   ] }, SITE_ORIGIN, AUTHOR_REF),
 });
 ---

@@ -93,6 +93,7 @@ test("getEpochBenchmarkAttribution uses benchmark-specific fallbacks before gene
     viaName: "Epoch AI Benchmarking Hub",
     viaUrl: "https://epoch.ai/benchmarks",
     license: "Apache 2.0 subset via Epoch export",
+    licenseUrl: "https://www.apache.org/licenses/LICENSE-2.0",
   });
 
   const customBenchmark = benchmark("custom_benchmark", "Custom Benchmark");
