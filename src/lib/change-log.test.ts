@@ -68,7 +68,7 @@ test("revisions are grouped per benchmark per day and keep both values and dates
 test("first-recorded groups name the models and the comparison base", () => {
   const entries = firstRecordedEntries([{ source: "epoch-ai", benchmarkSlug: "hle", benchmarkName: "HLE", fetchedAt: "2026-10-04T01:00:00Z",
     previousFetchedAt: "2026-10-03T01:00:00Z", count: 2, models: ["A", "B"] }], window, sources);
-  expect(entries[0].summary).toBe("2 models with a first result on this benchmark in the Epoch AI snapshot retrieved Oct 4, 2026 and in no earlier snapshot read for this log: A, B.");
+  expect(entries[0].summary).toBe("2 models with a first result in the Epoch AI snapshot of Oct 4, 2026: A, B.");
 });
 
 test("evaluation entries need a recorded evaluation date inside the window", () => {

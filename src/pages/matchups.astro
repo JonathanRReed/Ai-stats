@@ -113,9 +113,7 @@ const mark = (provider: string, family?: string) => providerIcon(provider, famil
     <header class="matchups-hero">
       <h1>Matchups</h1>
       <p>
-        Two model families side by side on Artificial Analysis measurements, compared level by level and only where both have a value.
-        There is a page for every pair among the {MATCHUP_TOP_FAMILIES} families with the highest AA Intelligence Index, and for every
-        pair from the same lab among the top {MATCHUP_LAB_POOL}. For any other pair, use Compare.
+        Two model families side by side, level by level, only where both have a value. Pages exist for every pair among the top {MATCHUP_TOP_FAMILIES} families by AA Intelligence Index, and for same-lab pairs among the top {MATCHUP_LAB_POOL}. Use Compare for any other pair.
       </p>
       <dl class="matchups-facts">
         <div><dt>Matchups</dt><dd>{matchups.length}</dd></div>
@@ -170,7 +168,7 @@ const mark = (provider: string, family?: string) => providerIcon(provider, famil
         <div class="matchups-groups">
           <section class="matchups-group" aria-labelledby="matchups-cross-heading" data-group>
             <h2 id="matchups-cross-heading">Across labs</h2>
-            <p>Listed under the family with the higher AA Intelligence Index. The order describes the index, it does not recommend a model.</p>
+            <p>Listed under the family with the higher AA Intelligence Index.</p>
             <div>
               {crossList.map((cluster) => {
                 const m = mark(cluster.provider, cluster.title);

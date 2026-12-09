@@ -1,7 +1,8 @@
 import {supabase} from './supabase';
+import {memoizeBuildRead} from './build-read';
 import {parseUsageCache} from '../../scripts/sync-openrouter-usage.mjs';
 import type {UsageSnapshot} from './openrouter-usage';
-export async function getOpenRouterUsageSnapshot(){
+async function readOpenRouterUsageSnapshot(){
  if(!supabase)return null;
  try{
   const {data,error}=await supabase.from('source_snapshot_cache')
@@ -10,4 +11,10 @@ export async function getOpenRouterUsageSnapshot(){
   const parsed=error?null:parseUsageCache(data);
   return parsed?{snapshot:parsed.snapshot as UsageSnapshot,receipt:parsed.receipt}:null;
  }catch{return null;}
+}
+
+const readBuildUsageSnapshot = memoizeBuildRead(readOpenRouterUsageSnapshot);
+
+export function getOpenRouterUsageSnapshot(forceRefresh = false) {
+ return forceRefresh ? readOpenRouterUsageSnapshot() : readBuildUsageSnapshot();
 }

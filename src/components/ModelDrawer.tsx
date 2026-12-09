@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { parseFiniteMetricValue } from '../lib/metric-values';
 import { getModelContextLength } from '../lib/dashboard-format';
 import { formatIndex } from '../lib/format-utils';
+import { aaAdditionalMetricEntries, type AaAdditionalMetrics } from '../lib/aa-metrics';
 
 type DrawerPhase = 'closed' | 'entering' | 'open' | 'leaving';
 
@@ -11,7 +12,7 @@ interface DrawerLoadError {
   label?: string;
 }
 
-interface ModelData {
+interface ModelData extends AaAdditionalMetrics {
   id: string;
   name: string;
   slug?: string | null;
@@ -619,7 +620,7 @@ export default function ModelDrawer() {
           </section>
 
           <section className="rounded-lg border border-border-color bg-surface p-4">
-            <h3 className="mb-3 font-mono text-xs font-bold text-muted">Benchmarks</h3>
+            <h3 className="mb-3 font-mono text-xs font-bold text-muted">Artificial Analysis benchmarks</h3>
             <div className="grid gap-3 sm:grid-cols-2">
               {[
                 ['MMLU Pro', model.mmlu_pro],
@@ -629,6 +630,7 @@ export default function ModelDrawer() {
                 ['LiveCodeBench', model.livecodebench],
                 ['SciCode', model.scicode],
                 ['Math 500', model.math_500],
+                ...aaAdditionalMetricEntries(model, 'fraction').filter(([, value]) => value != null),
               ].map(([label, value]) => (
                 <div key={label as string} className="flex items-center justify-between border border-highlight-med bg-overlay px-3 py-2">
                   <span className="font-mono text-sm text-subtle">{label}</span>
@@ -647,6 +649,7 @@ export default function ModelDrawer() {
                 ['AA Index', model.aa_intelligence_index],
                 ['Coding', model.aa_coding_index],
                 ['Math', model.aa_math_index],
+                ...aaAdditionalMetricEntries(model, 'points').filter(([, value]) => value != null),
               ].map(([label, value]) => (
                 <div key={label as string} className="border border-highlight-med bg-overlay p-3 text-center">
                   <div className="font-mono text-xs text-subtle">{label}</div>

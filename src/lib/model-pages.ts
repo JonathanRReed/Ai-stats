@@ -1,4 +1,5 @@
-import type {VerifiedBindings} from './catalog-bindings';
+import { publisherRunDates, runMeasurements, type PublisherRunDates, type RunMeasurements } from './epoch-observations';
+import type {BoundSource,VerifiedBindings} from './catalog-bindings';
 /**
  * Build-time model pages: one static URL per Artificial Analysis row.
  *
@@ -11,8 +12,11 @@ import type { AaModel, EpochBenchmark, EpochBenchmarkRun } from './supabase';
 import type { PublicPoliBenchModel, PublicPoliBenchSnapshot } from './polibench-snapshot';
 import { buildPassportRoutes, type ModelPassport, type ModelPassportAlias } from './model-passport';
 import { AUTHOR_REF } from './author';
+import { formatUsd, reportedCost } from './measure-format';
 import { aaEvidenceNote } from './aa-evidence';
+import { AA_ADDITIONAL_METRIC_IDS, AA_ADDITIONAL_METRICS, isAaAdditionalMetric } from './aa-metrics';
 import { isCurrentMeasuredModel } from './model-spotlight';
+import { EXPERIMENTAL_SOURCES } from './publisher-evidence';
 
 export const SITE_ORIGIN = 'https://aistats.jonathanrreed.com';
 export const MODEL_PAGE_SCHEMA = 'ai-stats-model-page.v1' as const;
@@ -53,6 +57,21 @@ export type ModelPageEpochRun = {
   releaseDate: string | null;
 };
 
+export type ModelPageExperimentalRun = RunMeasurements & PublisherRunDates & {
+  evaluationDate?: string | null;
+  releaseDate?: string | null;
+  benchmark: string;
+  benchmarkSlug: string;
+  setting: string | null;
+  metric: string | null;
+  score: number;
+  unit: NonNullable<EpochBenchmarkRun['score_unit']>;
+  low: number | null;
+  high: number | null;
+  games: number | null;
+  sourceLink: string | null;
+};
+
 export type ModelPagePoliBench = {
   slug: string;
   label: string;
@@ -86,6 +105,7 @@ export type ModelPageRecord = {
   benchmarks: ModelPageMetric[];
   indexes: ModelPageMetric[];
   epochRuns: ModelPageEpochRun[];
+  experimentalRuns: ModelPageExperimentalRun[];
   catalog: {
     openRouterId: string | null;
     openRouterName: string | null;
@@ -117,11 +137,43 @@ export type ModelPageRecord = {
 export type ModelPageContext = {
   epochBenchmarks?: EpochBenchmark[];
   epochRuns?: EpochBenchmarkRun[];
+  publisherRuns?: EpochBenchmarkRun[];
   poliBench?: PublicPoliBenchSnapshot | null;
   verifiedBindings?:VerifiedBindings;
 };
 
 const preciseNumber=(value:number):string=>new Intl.NumberFormat('en-US',{maximumSignificantDigits:12,useGrouping:false}).format(value);
+const num = (value: unknown): number | null => typeof value === 'number' && Number.isFinite(value) ? value : null;
+const rounded = (value: number): string => Math.round(value).toLocaleString('en-US');
+export const formatExperimentalScore = (run: ModelPageExperimentalRun): string =>
+  run.unit === 'native'
+    ? run.metric === 'Elo' ? `${rounded(run.score)} Elo` : run.score.toFixed(2)
+    : formatEpochScore(run.score, run.unit);
+/** A bound or half-width on the run's own scale: Elo and other native scores round to whole numbers, shares keep one decimal. */
+const experimentalBound = (run: ModelPageExperimentalRun, value: number): string =>
+  run.unit === 'fraction' ? `${(value * 100).toFixed(1)}%` : run.unit === 'percent' ? `${value.toFixed(1)}%` :
+    run.metric === 'Elo' ? rounded(value) : Math.abs(value) >= 100 ? rounded(value) : value.toFixed(2);
+export const formatExperimentalRange = (run: ModelPageExperimentalRun): string | null =>
+  run.low !== null && run.high !== null ? `${experimentalBound(run, run.low).replace(/%$/, '')} to ${experimentalBound(run, run.high)}` : null;
+
+const UNCERTAINTY_NAMES = { ci95: '95% CI', stderr: 'SE', sd: 'SD' } as const;
+/** The published spread with its kind named, or null when the source records none. */
+export const formatExperimentalSpread = (run: ModelPageExperimentalRun): string | null => {
+  const spread = run.uncertainty;
+  if (!spread) return null;
+  const name = UNCERTAINTY_NAMES[spread.kind];
+  if (spread.low !== undefined && spread.high !== undefined) {
+    return `${name} ${experimentalBound(run, spread.low).replace(/%$/, '')} to ${experimentalBound(run, spread.high)}`;
+  }
+  return spread.halfWidth !== undefined ? `${name} ± ${experimentalBound(run, spread.halfWidth)}` : null;
+};
+/** What the score rests on, in the source's own unit: "4 runs", "10,321 votes". */
+export const formatExperimentalSamples = (run: ModelPageExperimentalRun): string | null =>
+  run.samples ? `${run.samples.count.toLocaleString('en-US')} ${run.samples.unit}` : null;
+export const formatExperimentalCost = (run: ModelPageExperimentalRun): string | null =>
+  reportedCost(run.costUsdPerTask) !== undefined ? `${formatUsd(run.costUsdPerTask!)} per task` :
+    reportedCost(run.costUsdTotal) !== undefined ? `${formatUsd(run.costUsdTotal!)} total` : null;
+
 export function formatEpochScore(value:number|null,unit:'native'|'percent'|'fraction'|null):string{
   if(value===null)return 'Not available';
   if(unit==='fraction')return `${preciseNumber(value*100)}%`;
@@ -222,6 +274,12 @@ export const buildModelPageRecord = (
   const huggingFaceId = text(model.hf_model_id);
   const poliBench = findPoliBenchModel(context.verifiedBindings?.[model.id]?.polibench, context.poliBench);
   const now = new Date().toISOString();
+  const additional = AA_ADDITIONAL_METRIC_IDS.map(key => {
+    const { label, unit } = AA_ADDITIONAL_METRICS[key];
+    return unit === 'points'
+      ? metric(key, 'Artificial Analysis ' + label, finite(model[key]), 'points', 'Artificial Analysis')
+      : metric(key, label, finite(model[key]), 'fraction correct', 'Artificial Analysis');
+  });
 
   const aliases: ModelPassportAlias[] = [
     {
@@ -340,15 +398,38 @@ export const buildModelPageRecord = (
       metric('livecodebench', 'LiveCodeBench', finite(model.livecodebench), 'fraction correct', 'Artificial Analysis'),
       metric('scicode', 'SciCode', finite(model.scicode), 'fraction correct', 'Artificial Analysis'),
       metric('math_500', 'MATH-500', finite(model.math_500), 'fraction correct', 'Artificial Analysis'),
+      ...additional.filter(entry => entry.unit === 'fraction correct'),
     ],
     indexes: [
       metric('aa_intelligence_index', 'Artificial Analysis Intelligence Index', finite(model.aa_intelligence_index), 'points', 'Artificial Analysis'),
       metric('aa_coding_index', 'Artificial Analysis Coding Index', finite(model.aa_coding_index), 'points', 'Artificial Analysis'),
       metric('aa_agentic_index', 'Artificial Analysis Agentic Index', finite(model.aa_agentic_index), 'points', 'Artificial Analysis'),
       metric('aa_math_index', 'Artificial Analysis Math Index', finite(model.aa_math_index), 'points', 'Artificial Analysis'),
+      ...additional.filter(entry => entry.unit === 'points'),
     ],
     epochRuns: matchEpochRuns(model, context.epochRuns ?? [], context.epochBenchmarks ?? [],
       context.verifiedBindings?.[model.id]?.['epoch-ai']?[context.verifiedBindings[model.id]['epoch-ai']!]:[]),
+    experimentalRuns: (context.publisherRuns ?? []).flatMap((run) => {
+      const score = num(run.score);
+      if (score === null || !run.source_key || !EXPERIMENTAL_SOURCES.has(run.source_key) ||
+        context.verifiedBindings?.[model.id]?.[run.source_key as BoundSource] !== run.model_version) return [];
+      return [{
+        benchmark: run.source_name ?? run.benchmark_name ?? run.source_key,
+        benchmarkSlug: run.benchmark_slug ?? run.benchmark_id,
+        setting: typeof run.conditions?.reasoningEffort === 'string' ? run.conditions.reasoningEffort : null,
+        metric: run.score_metric ?? null,
+        score,
+        unit: run.score_unit ?? 'native',
+        ...runMeasurements(run),
+        ...publisherRunDates(run),
+        evaluationDate: run.evaluation_date ?? null,
+        releaseDate: run.release_date,
+        low: run.uncertainty?.kind === 'ci95' ? run.uncertainty.low ?? null : null,
+        high: run.uncertainty?.kind === 'ci95' ? run.uncertainty.high ?? null : null,
+        games: run.samples?.unit === 'games' ? run.samples.count : null,
+        sourceLink: run.source_link ?? null,
+      }];
+    }),
     catalog: {
       openRouterId,
       openRouterName: text(model.openrouter_name),
@@ -459,6 +540,7 @@ export const buildModelJsonLd = (record: ModelPageRecord): Record<string, unknow
   if (record.catalog.liteLlmId) sources.add(SOURCE_URLS.LiteLLM);
   if (record.catalog.huggingFaceId) sources.add(SOURCE_URLS['Hugging Face Hub']);
   if (record.epochRuns.length) sources.add(SOURCE_URLS['Epoch AI']);
+  for (const run of record.experimentalRuns) if (run.sourceLink) sources.add(run.sourceLink);
   if (record.poliBench) sources.add(SOURCE_URLS.PoliBench);
   const sameAs = [record.catalog.openRouterUrl, record.catalog.huggingFaceUrl, record.poliBench?.url ?? null]
     .filter((value): value is string => value !== null);
@@ -523,14 +605,16 @@ const score = (value: number | null): string => {
 /** Compact per-model lines for llms-full.txt. */
 export const modelRecordToText = (record: ModelPageRecord): string => {
   const get = (group: ModelPageMetric[], key: string) => group.find((m) => m.key === key)?.value ?? null;
+  const capabilityIndexes = record.indexes.flatMap(m =>
+    isAaAdditionalMetric(m.key) && m.value !== null ? [`${AA_ADDITIONAL_METRICS[m.key].label} ${m.value.toFixed(1)}`] : []);
   const lines = [
     `### ${record.name} (${record.provider})`,
     `- Page: ${record.url}`,
     `- JSON: ${SITE_ORIGIN}/api/model-pages/${record.slug}.json`,
     `- Price per 1M tokens (Artificial Analysis): input ${money(get(record.pricing, 'price_1m_input_tokens'))}, output ${money(get(record.pricing, 'price_1m_output_tokens'))}, blended 3:1 ${money(get(record.pricing, 'price_1m_blended_3_to_1'))}`,
     `- Speed (Artificial Analysis): ${get(record.speed, 'median_output_tokens_per_second')?.toFixed(1) ?? 'n/a'} tokens/s, time to first token ${get(record.speed, 'median_time_to_first_token_seconds')?.toFixed(2) ?? 'n/a'} s`,
-    `- AA indexes: intelligence ${score(get(record.indexes, 'aa_intelligence_index'))}, coding ${score(get(record.indexes, 'aa_coding_index'))}, math ${score(get(record.indexes, 'aa_math_index'))}`,
-    `- Benchmarks: ${record.benchmarks.map((m) => `${m.label} ${score(m.value)}`).join(', ')}`,
+    `- AA indexes: intelligence ${score(get(record.indexes, 'aa_intelligence_index'))}, coding ${score(get(record.indexes, 'aa_coding_index'))}, math ${score(get(record.indexes, 'aa_math_index'))}${capabilityIndexes.length ? ', ' + capabilityIndexes.join(', ') : ''}`,
+    `- Benchmarks (Artificial Analysis): ${record.benchmarks.filter(m => m.value !== null || !isAaAdditionalMetric(m.key)).map(m => `${m.label} ${score(m.value)}`).join(', ')}`,
   ];
   const contextLength = get(record.context, 'openrouter_context_length');
   if (contextLength) lines.push(`- Context length (OpenRouter): ${contextLength.toLocaleString('en-US')} tokens`);
@@ -538,6 +622,13 @@ export const modelRecordToText = (record: ModelPageRecord): string => {
   if (record.catalog.huggingFaceId) lines.push(`- Hugging Face: ${record.catalog.huggingFaceId}`);
   if (record.epochRuns.length) {
     lines.push(`- Epoch AI runs: ${record.epochRuns.map((run) => `${run.benchmark} ${formatEpochScore(run.score,run.scoreUnit)}${run.conditions?` (${Object.entries(run.conditions).map(([key,value])=>`${key}: ${value}`).join(', ')})`:''}`).join(', ')}`);
+  }
+  if (record.experimentalRuns.length) {
+    lines.push(`- Experimental scores, not used in rankings: ${record.experimentalRuns.map((run) => {
+      const range = formatExperimentalRange(run);
+      const details = [run.setting, range ? `95% range ${range}` : null, run.games !== null ? `${run.games} games` : null].filter(Boolean).join(', ');
+      return `${run.benchmark} ${formatExperimentalScore(run)}${details ? ` (${details})` : ''}`;
+    }).join(', ')}`);
   }
   if (record.poliBench) lines.push(`- PoliBench profile: ${record.poliBench.url} (${record.poliBench.evidenceLabel})`);
   if (record.firstSeen || record.lastSeen) {

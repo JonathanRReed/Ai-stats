@@ -1,4 +1,5 @@
 import type { AaModel } from "./supabase";
+import { aaAdditionalMetricValues } from "./aa-metrics";
 
 type DrawerModelSource = AaModel & {
   context_window?: number | null;
@@ -30,6 +31,7 @@ export const toModelDrawerPayload = (model: DrawerModelSource) => ({
   aa_coding_index: model.aa_coding_index,
   aa_agentic_index: model.aa_agentic_index ?? null,
   aa_math_index: model.aa_math_index,
+  ...aaAdditionalMetricValues(model),
   context_window: model.context_window ?? null,
   litellm_max_input_tokens: model.litellm_max_input_tokens ?? null,
   max_output_tokens: model.max_output_tokens ?? null,

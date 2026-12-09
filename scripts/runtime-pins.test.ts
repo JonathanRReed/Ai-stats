@@ -15,3 +15,10 @@ test('every Bun workflow uses the package pin and the shared Node version file',
     expect(workflow).toMatch(/uses: actions\/setup-node@[a-f0-9]{40}/);
   }
 });
+
+test('local Node version files and the engine range use the same pin', async () => {
+  const node = (await rootFile('.node-version')).trim();
+  expect(node).toMatch(/^26\.\d+\.\d+$/);
+  expect((await rootFile('.nvmrc')).trim()).toBe(node);
+  expect(pkg.engines.node).toBe(`>=${node} <27`);
+});

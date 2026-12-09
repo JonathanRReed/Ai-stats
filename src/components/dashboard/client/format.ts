@@ -1,5 +1,6 @@
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment -- untyped browser code moved verbatim from the Dashboard.astro inline script
 // @ts-nocheck
+import { aaAdditionalMetricValues } from "../../../lib/aa-metrics";
 // Pure display helpers for the homepage client script (moved unchanged from Dashboard.astro).
 import {formatPrice as formatCatalogPrice} from "../../../lib/format-utils";
 import {parseFiniteMetricValue} from "../../../lib/metric-values";
@@ -73,6 +74,7 @@ export const toDrawerModel = (model) => ({
   aa_intelligence_index: model.aa_intelligence_index,
   aa_coding_index: model.aa_coding_index,
   aa_math_index: model.aa_math_index,
+  ...aaAdditionalMetricValues(model),
   context_window: model.context_window,
   litellm_max_input_tokens: model.litellm_max_input_tokens,
   max_output_tokens: model.max_output_tokens,

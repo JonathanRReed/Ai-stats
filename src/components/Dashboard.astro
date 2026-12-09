@@ -14,7 +14,6 @@ import Header from "./Header.astro";
 import Footer from "./Footer.astro";
 import ScrollToTop from "./ScrollToTop.astro";
 import {
-  VALUABLE_FREE_BENCHMARK_SLUGS,
   AA_BENCHMARK_ATTRIBUTION,
   getEpochBenchmarkAttribution,
 } from "../lib/benchmark-catalog";
@@ -58,7 +57,7 @@ const {
   openRouterProviders,
   openRouterModelCount,
 } = publicCatalogs;
-const { epochRuns, epochModels } = catalog.benchmarks;
+const { epochModels } = catalog.epoch;
 const models = enrichModelsWithPublicCatalogData(baseModels, publicCatalogs, catalog.bindings);
 const publicPoliBenchSnapshot = await getPublicPoliBenchSnapshot();
 const dailyUsage = await getOpenRouterUsageSnapshot();
@@ -96,8 +95,8 @@ const workbenchModels = currentMeasuredModels.map((model) => ({
 const dataFreshness = await getDataFreshness();
 
 const epochLeaderboard = await getEpochLeaderboardSource();
-const {benchmarks: epochBenchmarksWithRuns, labels: epochBenchmarkNames, modelNames: benchmarkModelNameRecord} = epochLeaderboard;
-const preferredEpochBenchmarkSlugs = [...VALUABLE_FREE_BENCHMARK_SLUGS];
+const {benchmarks: epochBenchmarksWithRuns, runs: epochRuns, labels: epochBenchmarkNames, modelNames: benchmarkModelNameRecord} = epochLeaderboard;
+const preferredEpochBenchmarkSlugs = epochLeaderboard.featuredSlugs;
 const initialEpochLeaderboard = buildInitialEpochLeaderboardData(
   epochBenchmarksWithRuns,
   epochRuns,
@@ -145,7 +144,7 @@ const definitionFacts = [
   totalModels > 0
     ? `${totalModels.toLocaleString("en-US")} current measured models with input, output, and blended token prices`
     : null,
-  epochRuns.length > 0
+  catalog.epoch.epochRuns.length > 0
     ? `${catalog.epoch.epochModels.length.toLocaleString("en-US")} models scored across ${catalog.epoch.epochBenchmarks.length} Epoch AI benchmarks in ${catalog.epoch.epochRuns.length.toLocaleString("en-US")} recorded runs`
     : null,
   openRouterTotal > 0
@@ -175,7 +174,7 @@ for (const [cohortKey, attributionKey] of Object.entries(leaderboard.cohortAttri
     class="telemetry-main eco-container flex flex-col gap-8 pb-20 pt-2"
   >
     <header class="stats-page-heading">
-      <div><h1>AI model stats</h1><p>Benchmarks, prices and usage.</p></div>
+      <div><h1>AI model stats</h1><p>Intelligence scores, prices, speed and OpenRouter usage for current models, each with its source and date.</p></div>
       <a href="/compare" class="eco-btn eco-btn-primary">Compare models</a>
     </header>
     <nav class="stats-nav" aria-label="Stats sections">
@@ -217,7 +216,7 @@ for (const [cohortKey, attributionKey] of Object.entries(leaderboard.cohortAttri
         <CatalogCoverage />
         <details class="dashboard-definition">
           <summary>Data in this build</summary>
-          <p>{definitionFacts.join("; ")}. Charts update when a new source snapshot is published and the site rebuilds.</p>
+          <p>{definitionFacts.join("; ")}.</p>
         </details>
         <PublicCatalogPanel publicCatalogs={publicCatalogs} models={models} />
       </div>

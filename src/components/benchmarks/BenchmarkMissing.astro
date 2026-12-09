@@ -1,0 +1,5 @@
+---
+interface Props { text?: string }
+const { text = "Not recorded" } = Astro.props;
+---
+<span class="bench-missing"><span aria-hidden="true">–</span><span class="sr-only">{text}</span></span>

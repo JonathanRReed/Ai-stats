@@ -74,7 +74,7 @@ export function modelEntries(models: ModelChangeInput[], window: ChangeWindow, o
     const releasedInWindow = inWindow(released, window);
     if (releasedInWindow && released) {
       entries.push({...base, id: `model-release:${model.id}`, date: released, timestamp: stamp(released), kind: 'model-release',
-        title: model.name, summary: `${model.provider}. Release date as recorded by Artificial Analysis.${seen ? ` First observed by AI Stats ${shortDate(seen)}.` : ''}${page}`});
+        title: model.name, summary: `${model.provider}.${seen ? ` First observed by AI Stats ${shortDate(seen)}.` : ''}${page}`});
     } else if (inWindow(seen, window) && seen !== observationStart && (released === null || released < window.start)) {
       entries.push({...base, id: `model-added:${model.id}`, date: seen, timestamp: stamp(model.firstSeen as string), kind: 'model-added',
         title: model.name, summary: `${model.provider}. First observed by AI Stats in the Artificial Analysis feed. ${released ? `Released ${shortDate(released)}.` : 'Release date not recorded.'}${page}`});
@@ -85,7 +85,7 @@ export function modelEntries(models: ModelChangeInput[], window: ChangeWindow, o
 
 /** Score text in the unit the source stored, with just enough digits to tell two values apart. */
 export function formatScorePair(before: number, after: number, unit: string | null): [string, string] {
-  const scale = unit === 'fraction' ? 100 : 1, suffix = unit === 'fraction' || unit === 'percent' ? '%' : '';
+  const scale = unit === 'fraction' ? 100 : 1, suffix = unit === 'fraction' || unit === 'percent' ? '%' : unit === 'elo' ? ' Elo' : '';
   const format = (value: number, digits: number) => new Intl.NumberFormat('en-US', {maximumSignificantDigits: digits, useGrouping: false}).format(value * scale) + suffix;
   for (let digits = 3; digits <= 15; digits++) {
     const pair: [string, string] = [format(before, digits), format(after, digits)];
@@ -117,7 +117,7 @@ export function revisionEntries(revisions: ScoreRevision[], window: ChangeWindow
     const latest = group.map((revision) => revision.afterFetchedAt).sort().at(-1) as string;
     return {id: `score-revised:${key}`, date: date as string, timestamp: stamp(latest), kind: 'score-revised' as const, title: first.benchmarkName,
       href: benchmarkPath(first.benchmarkSlug), source: source.name, sourceUrl: source.url, items,
-      summary: `${group.length} stored ${group.length === 1 ? 'score' : 'scores'} changed between two ${source.name} snapshots. Same benchmark, model, version, metric, unit and conditions.`};
+      summary: `${group.length} stored ${group.length === 1 ? 'score' : 'scores'} changed between two ${source.name} snapshots.`};
   });
 }
 
@@ -129,7 +129,7 @@ export function firstRecordedEntries(groups: FirstRecorded[], window: ChangeWind
     const shown = group.models.slice(0, 8);
     return [{id: `results-recorded:${date}|${group.source}|${group.benchmarkSlug}`, date, timestamp: stamp(group.fetchedAt), kind: 'results-recorded' as const,
       title: group.benchmarkName, href: benchmarkPath(group.benchmarkSlug), source: source.name, sourceUrl: source.url,
-      summary: `${group.count} ${group.count === 1 ? 'model' : 'models'} with a first result on this benchmark in the ${source.name} snapshot retrieved ${shortDate(group.fetchedAt)} and in no earlier snapshot read for this log: ${shown.join(', ')}${group.models.length > shown.length ? `, and ${group.models.length - shown.length} more` : ''}.`}];
+      summary: `${group.count} ${group.count === 1 ? 'model' : 'models'} with a first result in the ${source.name} snapshot of ${shortDate(group.fetchedAt)}: ${shown.join(', ')}${group.models.length > shown.length ? `, and ${group.models.length - shown.length} more` : ''}.`}];
   });
 }
 

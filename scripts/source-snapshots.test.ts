@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import * as snapshots from './source-snapshots.mjs';
+import { buildPublicEpochRun, normalizeEpochModelMetadata, normalizeEpochRecord } from './epoch-records.mjs';
 
 const input = { sourceKey: 'epoch-ai', observedAt: '2026-10-01T12:00:00Z',
   fetchedAt: '2026-10-02T00:00:00Z', records: [{ id: 'run-a', value: 0, conditions: { format: 'diff' } }] };
@@ -85,6 +86,26 @@ test('Epoch cache records preserve membership and omit download-only timestamps'
   expect(first).toBeDefined();
   expect(snapshots.prepareSourceSnapshot(first).contentHash).toBe(snapshots.prepareSourceSnapshot(second).contentHash);
 });
+test('Epoch country order does not change a snapshot hash or a fallback run identity', () => {
+  const makeSnapshot = (country: string) => {
+    const raw = { 'Model version': 'model', Country: country, Score: '0' };
+    const observation = normalizeEpochRecord(raw, 'test');
+    return {
+      ...epoch,
+      models: [normalizeEpochModelMetadata({ model_version: 'model', country })],
+      runs: [buildPublicEpochRun({
+        epoch_run_id: observation?.id, model_version: 'model', score: 0,
+        score_metric: 'Score', country, raw,
+      }, 'test')],
+    };
+  };
+  const a = makeSnapshot('United States of America, France');
+  const b = makeSnapshot('France,United States of America');
+  expect(a.models[0]?.country).toBe('France,United States of America');
+  expect(a.runs[0].country).toBe('France,United States of America');
+  expect(snapshots.selectEpochArtifact(a, b).changed).toBe(false);
+});
+
 test('partial Epoch corpora cannot be promoted as valid snapshots', () => {
   expect(() => snapshots.buildEpochCacheInput?.({ ...epoch, runs: [] })).toThrow('incomplete');
   expect(() => snapshots.buildEpochCacheInput?.({ ...epoch, runs: [{ ...epoch.runs[0], model_version: 'missing' }] })).toThrow('identity');

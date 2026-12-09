@@ -18,6 +18,7 @@ import {
 } from '../../lib/metric-values';
 import { selectBenchmarkSnapshotModels } from '../../lib/model-spotlight';
 import type { AaModel } from '../../lib/supabase';
+import { AA_ADDITIONAL_METRIC_IDS, AA_ADDITIONAL_METRICS, aaAdditionalMetricValues } from '../../lib/aa-metrics';
 
 type CompareModelRecord = Record<string, unknown>;
 type EpochDemoModel = {
@@ -65,6 +66,7 @@ const compactCompareModelForClient = (model: CompareModelRecord) => ({
   scicode: model.scicode,
   math_500: model.math_500,
   aime: model.aime,
+  ...(model.isIllustrativeFallback ? {} : aaAdditionalMetricValues(model)),
   price_1m_blended_3_to_1: model.price_1m_blended_3_to_1,
   price_1m_input_tokens: model.price_1m_input_tokens,
   price_1m_output_tokens: model.price_1m_output_tokens,
@@ -140,6 +142,8 @@ export const GET: APIRoute = async () => {
     math_500: 'Math 500',
     aime: 'AIME',
     elo: 'ELO Rating',
+    ...Object.fromEntries(AA_ADDITIONAL_METRIC_IDS.filter(id =>
+      models.some(model => hasFiniteMetricValue(model[id]))).map(id => [id, AA_ADDITIONAL_METRICS[id].label])),
   };
   epochBenchmarksWithData.forEach((benchmark) => {
     availableBenchmarks[`epoch_${benchmark.slug}`] =

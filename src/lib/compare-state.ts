@@ -1,10 +1,12 @@
 import {epochScoreKey} from './compare-series';
-import type {EpochObservation} from './epoch-observations';
+import {benchmarkHigherIsBetter,type EpochObservation} from './epoch-observations';
 import {SOURCE_RECORD_TYPES} from './model-identity';
 import {benchmarkConditionKey,mostCoveredBenchmarkCondition,rankedBenchmarkModels} from './benchmark-suggestions';
+import {AA_ADDITIONAL_METRICS} from './aa-metrics';
 export const AA_METRIC_LABELS:Record<string,string> = {
  aa_intelligence_index:'Intelligence Index',aa_coding_index:'Coding Index',aa_agentic_index:'Agentic Index',aa_math_index:'Math Index',
  mmlu_pro:'MMLU-Pro',gpqa:'GPQA Diamond',hle:"Humanity's Last Exam",livecodebench:'LiveCodeBench',scicode:'SciCode',math_500:'MATH-500',aime:'AIME',
+ ...Object.fromEntries(Object.entries(AA_ADDITIONAL_METRICS).map(([key,metric])=>[key,metric.label])),
 };
 export const COMPARE_CHARTS = ['cost-intelligence','speed-intelligence','price','benchmark','task-cost','total-cost'] as const;
 export type CompareChart = typeof COMPARE_CHARTS[number];
@@ -151,6 +153,6 @@ export function benchmarkStartingSelection(catalog:CompareCatalogEntry[],observa
  const scoreRows=scored.filter(row=>epochScoreKey(row)===scoreMetricKey);
  const conditionKey=mostCoveredBenchmarkCondition(catalog,scoreRows);
  const matching=conditionKey===null?[]:scoreRows.filter(row=>benchmarkConditionKey(row)===conditionKey);
- const higherIsBetter=matching[0]?.benchmarkSlug!=='btf3_external';
+ const higherIsBetter=benchmarkHigherIsBetter(matching[0]);
  return {modelIds:rankedBenchmarkModels(catalog,matching,8,higherIsBetter),scoreMetricKey,conditionKey};
 }

@@ -15,16 +15,20 @@ import "../../styles/benchmark-pages.css";
 export const prerender = true;
 
 const pages = await getBenchmarkPageData();
-const ORDER: BenchmarkSource[] = ["artificial-analysis", "epoch-ai", "publisher"];
-const NOTES: Record<BenchmarkSource, string> = {
-  "artificial-analysis": "Metrics with a value for at least one model in the current Artificial Analysis list.",
-  "epoch-ai": "Runs collected by the Epoch AI Benchmarking Hub, each credited to its original publisher. Pages marked Epoch archive have a newer copy taken straight from the publisher.",
+type GroupKey = BenchmarkSource | "experimental";
+const ORDER: GroupKey[] = ["artificial-analysis", "epoch-ai", "publisher", "experimental"];
+const LABELS: Record<GroupKey, string> = { ...BENCHMARK_SOURCE_LABELS, experimental: "Experimental" };
+const NOTES: Record<GroupKey, string> = {
+  "artificial-analysis": "",
+  "epoch-ai": "Collected by the Epoch AI Benchmarking Hub and credited to each publisher. Epoch archive pages have a newer copy from the publisher.",
   publisher: "Snapshots taken straight from the benchmark publisher, one version per page.",
+  experimental: "Small independent benchmarks, each on its own scale.",
 };
-const groups = ORDER.map((source) => ({
-  source,
-  label: BENCHMARK_SOURCE_LABELS[source],
-  pages: pages.filter((page) => page.source === source).sort((a, b) => b.runCount - a.runCount || a.name.localeCompare(b.name)),
+const groupOf = (page: BenchmarkPage): GroupKey => (page.experimental ? "experimental" : page.source);
+const groups = ORDER.map((key) => ({
+  key,
+  label: LABELS[key],
+  pages: pages.filter((page) => groupOf(page) === key).sort((a, b) => b.runCount - a.runCount || a.name.localeCompare(b.name)),
 })).filter((group) => group.pages.length);
 const totalRuns = pages.reduce((sum, page) => sum + page.runCount, 0);
 const fetched = pages.map((page) => page.fetchedAt).filter((value): value is string => Boolean(value)).sort();
@@ -72,7 +76,7 @@ const jsonLd = JSON.stringify({
     <header class="data-hero">
       <h1>Benchmarks</h1>
       <p class="data-summary">
-        Every benchmark with recorded results, on its own scale. Scores from different benchmarks are never combined.
+        Every benchmark with recorded results. Scores are never combined across benchmarks.
       </p>
       <dl class="data-readouts">
         <div><dt>Benchmarks</dt><dd>{pages.length}</dd></div>
@@ -91,10 +95,10 @@ const jsonLd = JSON.stringify({
     {!pages.length ? <p class="data-summary">Benchmark data is temporarily unavailable.</p> : null}
 
     {groups.map((group) => (
-      <section class="bench-index-group" aria-labelledby={`group-${group.source}`} data-group>
+      <section class="bench-index-group" aria-labelledby={`group-${group.key}`} data-group>
         <header>
-          <h2 id={`group-${group.source}`}>{group.label} <span data-group-count>{group.pages.length}</span></h2>
-          <p>{NOTES[group.source]}</p>
+          <h2 id={`group-${group.key}`}>{group.label} <span data-group-count>{group.pages.length}</span></h2>
+          {NOTES[group.key] ? <p>{NOTES[group.key]}</p> : null}
         </header>
         <div class="bench-index-head" aria-hidden="true"><span>Benchmark</span><span>Source</span><span>Runs</span><span>Model dates</span></div>
         <ul class="bench-index-list">
@@ -113,7 +117,7 @@ const jsonLd = JSON.stringify({
     ))}
 
     <p class="data-foot">
-      Benchmark results belong to the named sources. Epoch AI Benchmarking Hub licence: {EPOCH_BENCHMARK_ATTRIBUTION.license}. Missing values are not zero. <a href="/about">How the data is gathered</a>.
+      Benchmark results belong to the named sources. Epoch AI Benchmarking Hub licence: {EPOCH_BENCHMARK_ATTRIBUTION.license}. <a href="/about">How the data is gathered</a>.
     </p>
   </main>
 

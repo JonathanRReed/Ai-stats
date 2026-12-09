@@ -8,8 +8,8 @@ const day = (value: string | null) =>
 {freshness.stale ? (
   <p class="cohort-notice" role="status">
     <strong>Newer models are not shown yet.</strong>
-    The list of current models was last published on {day(freshness.listedAt)}. Measurements run through {day(freshness.measuredAt)},
-    so models released in between are missing from rankings, charts and comparisons on this page.
+    The current-model list was published {day(freshness.listedAt)} and measurements run through {day(freshness.measuredAt)}.
+    Models released in between are missing here.
     <a href="/changes">See what has been released since</a>.
   </p>
 ) : null}

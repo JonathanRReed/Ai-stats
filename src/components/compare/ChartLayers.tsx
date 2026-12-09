@@ -55,7 +55,7 @@ export default function ChartLayers({options,onOptions,scatter,costAxis,canCostW
           {canCostWorkload?<fieldset>
             <legend><label className="toolbar-check"><input type="checkbox" checked={Boolean(options.workload)}
               onChange={event=>onOptions({workload:event.target.checked?{inputTokensPerDay:1e6,outputTokensPerDay:25e4}:null})}/>Cost my workload</label></legend>
-              <p>Turns list prices into a monthly bill: tokens per day, times each record’s input and output price, times 30 days.</p>
+              <p>List prices applied to tokens a day, for 30 days.</p>
               <div className="axis-menu-pair">
                 <label htmlFor={id+'-win'}>Input, million tokens a day<input id={id+'-win'} type="number" min="0" step="0.1" inputMode="decimal" disabled={!options.workload}
                   value={options.workload?million(options.workload.inputTokensPerDay):1} onChange={event=>setWorkload(Number(event.target.value),million(options.workload?.outputTokensPerDay??25e4))}/></label>
@@ -66,7 +66,7 @@ export default function ChartLayers({options,onOptions,scatter,costAxis,canCostW
           <fieldset>
             <legend><label className="toolbar-check"><input type="checkbox" checked={Boolean(weights)} disabled={!weights&&blendAvailable.size<2}
               onChange={event=>{onOptions({weights:event.target.checked?DEFAULT_WEIGHTS:null});if(event.target.checked)onScoreFile(null);}}/>Weight the vertical axis</label></legend>
-            <p>Each measure is rescaled 0 to 100 across the records shown, then averaged by your weights. Records missing a weighted measure are left out. This is your weighting, not an AI Stats score.</p>
+            <p>Each measure is scaled 0 to 100 across the records shown, then averaged by your weights. Records missing a weighted measure are left out.</p>
             {BLEND_MEASURES.filter(measure=>blendAvailable.has(measure.key)||Boolean(weights?.[measure.key])).map(measure=><label key={measure.key} className="axis-menu-slider" htmlFor={id+'-'+measure.key}>
               <span>{measure.label}{blendAvailable.has(measure.key)?'':' (not measured here)'}</span>
               <input id={id+'-'+measure.key} type="range" min="0" max="100" step="5" disabled={!weights||!blendAvailable.has(measure.key)} value={weights?.[measure.key]??DEFAULT_WEIGHTS[measure.key]}
@@ -77,7 +77,7 @@ export default function ChartLayers({options,onOptions,scatter,costAxis,canCostW
           </fieldset>
           <fieldset>
             <legend>Plot your own scores</legend>
-            <p>A CSV with two columns: model name, then your score. It is read in this browser and never uploaded. Names must match a record exactly.</p>
+            <p>A CSV of model name and score. It is read in this browser and never uploaded. Names must match exactly.</p>
             <label className="axis-menu-file" htmlFor={id+'-file'}>{scores?'Replace file':'Choose a CSV file'}
               <input id={id+'-file'} type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" onChange={event=>{onScoreFile(event.target.files?.[0]??null);event.target.value='';}}/></label>
             {scores?<div role="status" className="axis-menu-result">

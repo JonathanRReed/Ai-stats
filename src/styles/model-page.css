@@ -133,3 +133,13 @@
 @media (prefers-reduced-motion: reduce) {
   .receipt-missing > summary h2::before { transition: none; }
 }
+
+/* On this page ------------------------------------------------------- */
+.model-jump { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-4); padding-block: var(--space-2); border-block: 1px solid var(--line-0); font-size: var(--text-sm); }
+.model-jump > span { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--ink-2); }
+.model-jump ul { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-5); list-style: none; margin: 0; padding: 0; }
+.model-jump a { display: inline-block; padding-block: var(--space-1); color: var(--ink-1); text-decoration: none; }
+.model-jump a:hover { color: var(--ink-0); text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 640px) {
+  .model-jump a { display: inline-flex; align-items: center; min-height: 44px; }
+}

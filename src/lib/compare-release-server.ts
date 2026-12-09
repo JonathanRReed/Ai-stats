@@ -23,6 +23,6 @@ export async function getCompareReleaseManifest():Promise<CompareReleaseManifest
  ];
  const manifest:Omit<CompareReleaseManifest,'datasetRevision'>={schemaVersion:RELEASE_SCHEMA,generatedAt:latest(sources.map(source=>source.fetchedAt))??new Date(0).toISOString(),
  models:initialModels,defaultModelIds,delivery,sources,benchmarks:getEpochBenchmarksWithRuns(data.benchmarks.epochBenchmarks,data.benchmarks.epochRuns)
- .filter(benchmark=>/^[a-z0-9_-]{1,120}$/.test(benchmark.slug)).map(benchmark=>({slug:benchmark.slug,name:getCompareBenchmarkLabel(benchmark)}))};
+ .filter(benchmark=>/^[a-z0-9_-]{1,120}$/.test(benchmark.slug)).map(benchmark=>({slug:benchmark.slug,name:getCompareBenchmarkLabel(benchmark),...(benchmark.metadata?.experimental===true?{experimental:true}:{})}))};
  return {...manifest,datasetRevision:releaseDatasetRevision(manifest,fromEpochRuns(data.benchmarks.epochRuns.filter(run=>manifest.benchmarks.some(benchmark=>benchmark.slug===run.benchmark_slug)),data.epoch.fetchedAt))};
 }

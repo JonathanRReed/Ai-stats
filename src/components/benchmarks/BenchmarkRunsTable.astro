@@ -1,8 +1,12 @@
 ---
 /**
  * Every scored run in one cohort. Rendered best first; with JavaScript the column headers sort.
+ * A column appears only when some run in the cohort has a value for it.
  */
-import { formatScore, formatStderr, type BenchmarkCohort } from "../../lib/benchmark-pages";
+import Missing from "./BenchmarkMissing.astro";
+import type { BenchmarkCohort } from "../../lib/benchmark-pages";
+import { formatScore } from "../../lib/benchmark-pages";
+import { buildDateColumns, buildRunColumns, conditionParts, conditionText } from "../../lib/benchmark-run-columns";
 
 interface Props {
   cohort: BenchmarkCohort;
@@ -11,18 +15,29 @@ interface Props {
 }
 
 const { cohort, caption, showConditions = true } = Astro.props;
-const columns: Array<{ key: string; label: string; numeric: boolean; initial?: "ascending" | "descending" }> = [
-  { key: "model", label: "Model", numeric: false },
-  { key: "lab", label: "Lab", numeric: false },
-  { key: "score", label: "Score", numeric: true, initial: cohort.higherIsBetter ? "descending" : "ascending" },
-  { key: "stderr", label: "Std. error", numeric: true },
-  ...(showConditions ? [{ key: "conditions", label: "Conditions", numeric: false }] : []),
-  { key: "date", label: "Date", numeric: false },
-];
+const { runs } = cohort;
+const measured = buildRunColumns(runs);
+const dated = buildDateColumns(runs);
+const lead = measured.filter((column) => !column.more);
+const more = measured.filter((column) => column.more);
+const showLab = runs.some((run) => run.lab);
+// When every row cites the same page, the header already says so.
+const showSource = new Set(runs.map((run) => `${run.sourceName ?? ""}|${run.sourceUrl ?? ""}`)).size > 1;
 const host = (url: string) => {
   try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return url; }
 };
 const sourceLabel = (name: string | null, url: string | null) => name ?? (url ? host(url) : null);
+const headerCell = (column: { key: string; label: string; title?: string; numeric: boolean; more?: boolean }) => column;
+const sortable = [
+  { key: "model", label: "Model", numeric: false },
+  ...(showLab ? [{ key: "lab", label: "Lab", numeric: false }] : []),
+  { key: "score", label: "Score", numeric: true, initial: cohort.higherIsBetter ? "descending" : "ascending" },
+  ...lead.map(headerCell),
+  ...(showConditions ? [{ key: "conditions", label: "Conditions", numeric: false }] : []),
+  ...dated.map(headerCell),
+  ...more.map(headerCell),
+] as Array<{ key: string; label: string; title?: string; numeric: boolean; more?: boolean; initial?: "ascending" | "descending" }>;
+const cells = (columns: typeof measured, run: (typeof runs)[number]) => columns.map((column) => ({ column, cell: column.cell(run) }));
 ---
 
 <div class="bench-table-wrap">
@@ -30,27 +45,39 @@ const sourceLabel = (name: string | null, url: string | null) => name ?? (url ? 
     <caption class="sr-only">{caption}</caption>
     <thead>
       <tr>
-        {columns.map((column) => (
-          <th scope="col" class:list={{ num: column.numeric }} aria-sort={column.initial} data-sort-key={column.key} data-numeric={column.numeric ? "1" : undefined}>
+        {sortable.map((column) => (
+          <th scope="col" class:list={{ num: column.numeric, "bench-more": column.more }} title={column.title} aria-sort={column.initial} data-sort-key={column.key} data-numeric={column.numeric ? "1" : undefined}>
             <span class="bench-sort-label">{column.label}</span>
           </th>
         ))}
-        <th scope="col">Source</th>
+        {showSource ? <th scope="col">Source</th> : null}
       </tr>
     </thead>
     <tbody>
-      {cohort.runs.map((run) => {
-        const date = run.releaseDate ? { value: run.releaseDate.slice(0, 10), basis: "released" } : run.evaluationDate ? { value: run.evaluationDate.slice(0, 10), basis: "evaluated" } : null;
+      {runs.map((run) => {
+        const { shown, long } = conditionParts(run.conditions);
         const source = sourceLabel(run.sourceName, run.sourceUrl);
+        const cell = ({ column, cell }: { column: (typeof measured)[number]; cell: ReturnType<(typeof measured)[number]["cell"]> }) => (
+          <td class:list={{ num: column.numeric, "bench-date": column.key === "released" || column.key === "measured", "bench-more": column.more }} data-sort-value={cell?.sort ?? ""} title={cell?.title}>
+            {cell ? <>{cell.text}{cell.basis ? <> <small>{cell.basis}</small></> : null}</> : <Missing />}
+          </td>
+        );
         return (
           <tr>
             <th scope="row" data-sort-value={run.modelName.toLowerCase()}>{run.modelPath ? <a href={run.modelPath}>{run.modelName}</a> : run.modelName}</th>
-            <td data-sort-value={(run.lab ?? "").toLowerCase()}>{run.lab ?? <span class="bench-missing">Not recorded</span>}</td>
+            {showLab ? <td data-sort-value={(run.lab ?? "").toLowerCase()}>{run.lab ?? <Missing />}</td> : null}
             <td class="num" data-sort-value={run.value}>{formatScore(run.value, run.unit)}</td>
-            <td class="num" data-sort-value={run.stderr ?? ""}>{run.stderr === null ? <span class="bench-missing">Not recorded</span> : formatStderr(run.stderr, run.unit)}</td>
-            {showConditions ? <td data-sort-value={run.conditionLabel.toLowerCase()} class:list={{ "bench-missing": run.conditions === null }}>{run.conditionLabel}</td> : null}
-            <td class="bench-date" data-sort-value={date?.value ?? ""}>{date ? <span>{date.value} <small>{date.basis}</small></span> : <span class="bench-missing">Not recorded</span>}</td>
-            <td>{run.sourceUrl ? <a href={run.sourceUrl} rel="noopener noreferrer">{source}</a> : source ?? <span class="bench-missing">Not recorded</span>}</td>
+            {cells(lead, run).map(cell)}
+            {showConditions ? (
+              <td class="bench-small" data-sort-value={conditionText(run.conditions).toLowerCase()} title={long.map((part) => `${part.label}: ${part.value}`).join("\n") || undefined}>
+                {run.conditions === null ? <Missing /> : shown.length ? (
+                  <span class="bench-cond">{shown.map((part) => <span><span class="bench-cond-label">{part.label}</span> {part.value}</span>)}</span>
+                ) : long.length ? <span class="bench-missing">Long settings on hover</span> : <Missing text="None recorded" />}
+              </td>
+            ) : null}
+            {cells(dated, run).map(cell)}
+            {cells(more, run).map(cell)}
+            {showSource ? <td class="bench-small">{run.sourceUrl ? <a href={run.sourceUrl} rel="noopener noreferrer">{source}</a> : source ?? <Missing />}</td> : null}
           </tr>
         );
       })}
@@ -63,6 +90,24 @@ const sourceLabel = (name: string | null, url: string | null) => name ?? (url ? 
   const enhance = () => {
     for (const table of document.querySelectorAll<HTMLTableElement>("table[data-sortable]:not([data-sort-ready])")) {
       table.dataset.sortReady = "1";
+      // Secondary columns (time, tokens, parameters) stay hidden until asked for. Without JavaScript they all show.
+      const extra = Array.from(table.querySelectorAll<HTMLElement>("thead th.bench-more")).map((th) => th.textContent?.trim() ?? "");
+      if (extra.length) {
+        table.dataset.compact = "1";
+        const toggle = document.createElement("button");
+        toggle.type = "button";
+        toggle.className = "bench-more-toggle";
+        toggle.textContent = "Show more columns";
+        toggle.title = [...new Set(extra)].join(", ");
+        toggle.setAttribute("aria-expanded", "false");
+        toggle.addEventListener("click", () => {
+          const open = table.dataset.compact === "1";
+          if (open) delete table.dataset.compact; else table.dataset.compact = "1";
+          toggle.setAttribute("aria-expanded", String(open));
+          toggle.textContent = open ? "Show fewer columns" : "Show more columns";
+        });
+        table.closest(".bench-table-wrap")?.before(toggle);
+      }
       const headers = Array.from(table.querySelectorAll<HTMLTableCellElement>("thead th[data-sort-key]"));
       const body = table.tBodies[0];
       if (!body) continue;

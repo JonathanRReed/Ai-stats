@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { EXPLORER_SOURCE_LABELS, type ExplorerModel } from '../../lib/compare-series';
 import { compareCatalogScope, familySelectionState, groupCompareFamilies, type CompareFamily, type FamilyBrowseSort } from '../../lib/compare-families';
 import { compareFamilyPage } from '../../lib/compare-family-pages';
-import { familyColor } from '../../lib/family-color';
+import { labFamilyColor } from '../../lib/family-color';
 import { providerIcon } from '../../lib/provider-icons';
 import { reasoningLabel } from '../../lib/compare-family-lines';
 import type { ComparePreset } from '../../lib/compare-presets';
@@ -33,6 +33,7 @@ type Props = {
   onBrowseSort?: (value: FamilyBrowseSort) => void;
 };
 
+const sameIds = (a: string[], b: string[]) => a.length === b.length && new Set([...a, ...b]).size === a.length;
 const reasoningLevels = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'unknown'];
 
 export default function ModelSelector({
@@ -140,7 +141,7 @@ export default function ModelSelector({
             : null}
           <span
             className="family-color-dot"
-            style={{ '--family-color': familyColor(group.family) } as React.CSSProperties}
+            style={{ '--family-color': labFamilyColor(group.family, group.provider) } as React.CSSProperties}
             aria-hidden="true"
           />
         </button>
@@ -246,7 +247,7 @@ export default function ModelSelector({
         {hasQuery
           ? <button type="button" className="rail-action" onClick={() => onQuery('')}>Clear search</button>
           : suggestedIds.length
-            ? <button type="button" className="rail-action" onClick={onSuggested}>Use suggestions</button>
+            ? <button type="button" className="rail-action" onClick={onSuggested} disabled={sameIds(selected, suggestedIds)}>Reset to suggested models</button>
             : null}
       </div>
       {browseBasis
@@ -303,7 +304,7 @@ export default function ModelSelector({
         <button type="button" onClick={onReset} disabled={!selected.length}>Clear selection</button>
         {presets.length
           ? <details className="rail-presets">
-            <summary>Other starting points</summary>
+            <summary>Ready-made sets</summary>
             <div>{presets.map(preset => (
               <button type="button" key={preset.id} title={preset.description} onClick={() => onPreset(preset)}>
                 {preset.label}

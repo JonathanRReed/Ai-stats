@@ -1,7 +1,7 @@
 import type {AaModel,ModelAliasRow,IntelligenceSourceRow,PublicCatalogModels} from './supabase';
-export type BoundSource='openrouter'|'huggingface'|'litellm'|'epoch-ai'|'polibench';
+export type BoundSource='openrouter'|'huggingface'|'litellm'|'epoch-ai'|'polibench'|'gobench'|'bullshitbench'|'llm-chess'|'matharena-arxivmath'|'matharena-brokenarxiv';
 export type VerifiedBindings=Record<string,Partial<Record<BoundSource,string>>>;
-const TARGETS=new Set<BoundSource>(['openrouter','huggingface','litellm','epoch-ai','polibench']);
+const TARGETS=new Set<BoundSource>(['openrouter','huggingface','litellm','epoch-ai','polibench','gobench','bullshitbench','llm-chess','matharena-arxivmath','matharena-brokenarxiv']);
 /** Only reviewed registry associations may join measurements across sources. */
 export function buildVerifiedBindings(models:AaModel[],aliases:ModelAliasRow[],sources:IntelligenceSourceRow[]):VerifiedBindings{
  const sourceKeys=new Map(sources.map(source=>[source.id,source.source_key]));

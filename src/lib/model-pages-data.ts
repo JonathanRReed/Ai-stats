@@ -19,10 +19,12 @@ const load = async (): Promise<ModelPageRecord[]> => {
   return buildModelPageRecords(models, {
     epochBenchmarks: epochEvidence.epochBenchmarks,
     epochRuns: epochEvidence.epochRuns,
+    publisherRuns: catalog.publishers.runs,
     poliBench,
     verifiedBindings:catalog.bindings,
   });
 };
 
 let cached: Promise<ModelPageRecord[]> | undefined;
-export const getModelPageRecords = (): Promise<ModelPageRecord[]> => (cached ??= load());
+export const getModelPageRecords = (): Promise<ModelPageRecord[]> =>
+  (cached ??= load().catch((error) => { cached = undefined; throw error; }));

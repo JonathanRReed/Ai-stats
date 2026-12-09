@@ -78,7 +78,7 @@ const plotted = page.chart ? page.chart.lines.reduce((sum, line) => sum + line.p
         {readouts.map((item) => <div><dt>{item.label}</dt><dd>{item.value}{item.unit ? <span> {item.unit}</span> : null}</dd></div>)}
       </dl>
       <p class="data-summary">
-        Every {page.provider} model in the current Artificial Analysis list. Index, prices and speed are from Artificial Analysis{version ? ` (Intelligence Index ${version})` : ""}; context length is from OpenRouter; release dates are as Artificial Analysis records them.
+        Every {page.provider} model in the current Artificial Analysis list{version ? `, Intelligence Index ${version}` : ""}. Context length is from OpenRouter.
         {indexed.length < page.models.length ? ` ${page.models.length - indexed.length} of ${page.models.length} models have no recorded Index.` : ""}
       </p>
       <div class="data-actions">
@@ -92,9 +92,7 @@ const plotted = page.chart ? page.chart.lines.reduce((sum, line) => sum + line.p
         <h2 id="chart-heading">Index against {page.chart?.axis === "task" ? "cost per task" : "price"}, by family</h2>
         {page.chart ? (
           <p>
-            {plural(plotted, "model")} in {plural(page.chart.lines.length, "family", "families")}. Each line joins one family's reasoning levels, lowest effort first.
-            {page.chart.axis === "task" ? " Cost is what Artificial Analysis spent per Intelligence Index task." : " Fewer than half of the indexed models have a cost per task, so the axis is the blended token price instead."}
-            The cost axis is logarithmic.
+            {plural(plotted, "model")} in {plural(page.chart.lines.length, "family", "families")}. Each line joins one family's reasoning levels.{page.chart.axis === "task" ? "" : " Fewer than half of the indexed models have a cost per task, so the axis is blended token price."}
           </p>
         ) : (
           <p>Not drawn. No {page.provider} model has both a recorded AA Intelligence Index and a recorded cost.</p>
@@ -125,7 +123,7 @@ const plotted = page.chart ? page.chart.lines.reduce((sum, line) => sum + line.p
     <section class="data-section" aria-labelledby="timeline-heading">
       <header>
         <h2 id="timeline-heading">Release timeline</h2>
-        <p>Newest first, by the release date Artificial Analysis records. Index bars share one scale from zero.</p>
+        <p>Newest first. Index bars share one scale from zero.</p>
       </header>
       <div class="lab-timeline">
         {page.timeline.map((year) => (
@@ -167,7 +165,7 @@ const plotted = page.chart ? page.chart.lines.reduce((sum, line) => sum + line.p
     <section class="data-section" aria-labelledby="models-heading">
       <header>
         <h2 id="models-heading">Models by family</h2>
-        <p>Families ordered by their highest Index, reasoning levels lowest first. Prices in US dollars per one million tokens. Missing values are not zero.</p>
+        <p>Ordered by highest Index. Prices are US dollars per million tokens. Missing values are not zero.</p>
       </header>
       <div class="bench-table-wrap">
         <table class="bench-table lab-table">
@@ -210,7 +208,7 @@ const plotted = page.chart ? page.chart.lines.reduce((sum, line) => sum + line.p
         <li><a href="https://artificialanalysis.ai/" rel="noopener noreferrer">Artificial Analysis</a><span>Intelligence Index, cost per task, token prices, output speed and release dates.</span></li>
         <li><a href="https://openrouter.ai/" rel="noopener noreferrer">OpenRouter</a><span>Context length.</span></li>
       </ul>
-      <p class="data-foot">This page describes recorded values; it does not rank or recommend a model. Contents belong to the named sources. <a href="/about">How the data is gathered</a>.</p>
+      <p class="data-foot">Contents belong to the named sources. <a href="/about">How the data is gathered</a>.</p>
     </section>
   </main>
 

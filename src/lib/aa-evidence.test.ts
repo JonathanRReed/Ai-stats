@@ -19,3 +19,9 @@ test('unknown historical provenance is not assigned the latest version', () => {
   expect(aaEvidenceNote({ intelligence_index_version: 4.2, performance_prompt: 'long' })).toContain('10,000 input tokens');
   expect(aaEvidenceNote({ intelligence_index_version: 4.3, performance_prompt: 'v3' })).toContain('performance v3 means');
 });
+
+test('JSON-only scores survive on historical rows without inventing missing measurements', () => {
+  const row = { evaluations: { artificial_analysis_legal_index: 56, lcr: 0, ifbench: null } } as unknown as AaModel;
+  const result = normalizeAaEvidence(row);
+  expect(result).toMatchObject({ aa_legal_index: 56, lcr: 0, ifbench: null, aime_25: null });
+});

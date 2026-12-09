@@ -3,6 +3,7 @@
  * publisher benchmark with a scored run (the same list Compare offers) and every Artificial
  * Analysis metric in AA_METRIC_LABELS with at least one current value.
  */
+import { publisherRunDates, runMeasurements } from './epoch-observations';
 import { getModelCatalogData } from './model-catalog-data';
 import { getModelPageRecords } from './model-pages-data';
 import { publisherSourceFreshness } from './data-freshness';
@@ -15,6 +16,7 @@ import {
   getEpochBenchmarksWithRuns,
 } from './benchmark-catalog';
 import { AA_METRIC_LABELS } from './compare-state';
+import { AA_ADDITIONAL_METRIC_IDS, AA_ADDITIONAL_METRICS, isAaAdditionalMetric } from './aa-metrics';
 import { resolveEpochModelDisplayName } from './epoch-model-display-name';
 import type { ExplorerModel } from './compare-series';
 import type { EpochBenchmark, EpochBenchmarkRun } from './supabase';
@@ -54,8 +56,13 @@ export function epochBenchmarkFacts(benchmark: EpochBenchmark, snapshot?: Publis
     return value ? [{ label, value }] : [];
   });
   if (snapshot) {
+    if (snapshot.publisherUpdatedDate) facts.push({ label: 'Publisher updated', value: snapshot.publisherUpdatedDate });
     const freshness = publisherSourceFreshness(snapshot, snapshot.sourceKey);
-    if (freshness.status !== 'healthy') facts.push({ label: 'Source status', value: freshness.message });
+    if (snapshot.refreshStatus === 'failed') {
+      facts.push({ label: 'Source status', value: `Refresh is failing. Last successful fetch was ${snapshot.fetchedAt.slice(0, 10)}.` });
+    } else if (freshness.status !== 'healthy') {
+      facts.push({ label: 'Source status', value: freshness.message });
+    }
   }
   return facts;
 }
@@ -71,7 +78,14 @@ export function epochPageRuns(
     .filter((run) => run.benchmark_slug === benchmark.slug && finite(run.score))
     .map((run) => {
       const scaled = displayScale(run.score as number, run.score_unit ?? 'native');
+      const uncertainty = run.uncertainty;
+      const spreadValue = (value: number | undefined) => value === undefined ? undefined :
+        displayScale(value, run.score_unit ?? 'native').value;
       return makeRun({
+        ...runMeasurements(run),
+        ...publisherRunDates(run),
+        uncertainty: uncertainty && {kind: uncertainty.kind,
+          low: spreadValue(uncertainty.low), high: spreadValue(uncertainty.high), halfWidth: spreadValue(uncertainty.halfWidth)},
         id: run.id,
         modelKey: run.model_version,
         modelName: resolveEpochModelDisplayName(run.model_version, names),
@@ -91,7 +105,8 @@ export function epochPageRuns(
     });
 }
 
-export const AA_INDEX_KEYS = new Set(['aa_intelligence_index', 'aa_coding_index', 'aa_agentic_index', 'aa_math_index']);
+export const AA_INDEX_KEYS = new Set(['aa_intelligence_index', 'aa_coding_index', 'aa_agentic_index', 'aa_math_index',
+  ...AA_ADDITIONAL_METRIC_IDS.filter(key => AA_ADDITIONAL_METRICS[key].unit === 'points')]);
 export const aaMetricValue = (model: ExplorerModel, key: string): number | null => {
   const value = key === 'aa_intelligence_index' ? model.intelligence : key === 'aa_coding_index' ? model.coding : model.metrics?.[key];
   return finite(value) ? value : null;
@@ -111,7 +126,8 @@ export function aaPageRuns(
     .map((model) => ({ model, value: aaMetricValue(model, key) }))
     .filter((row): row is { model: ExplorerModel; value: number } => row.value !== null);
   const index = AA_INDEX_KEYS.has(key);
-  const fraction = !index && rows.length > 0 && rows.every((row) => row.value >= 0 && row.value <= 1);
+  const fraction = isAaAdditionalMetric(key) ? AA_ADDITIONAL_METRICS[key].unit === 'fraction'
+    : !index && rows.length > 0 && rows.every((row) => row.value >= 0 && row.value <= 1);
   return rows.map(({ model, value }) => {
     const scaled = displayScale(value, index ? 'points' : fraction ? 'fraction' : 'native');
     const page = pages.get(model.id);
@@ -125,7 +141,7 @@ export function aaPageRuns(
       stderr: null,
       unit: scaled.unit,
       metric: AA_METRIC_LABELS[key],
-      version: index && model.indexVersion ? `Index v${model.indexVersion}` : null,
+      version: index && !isAaAdditionalMetric(key) && model.indexVersion ? `Index v${model.indexVersion}` : null,
       conditions: null,
       releaseDate: releaseDates[model.id] ?? null,
       evaluationDate: null,
@@ -183,14 +199,19 @@ async function load(): Promise<BenchmarkPage[]> {
     const source: BenchmarkSource = sourceKey ? 'publisher' : 'epoch-ai';
     const snapshot = sourceKey ? data.publishers.snapshots.find((item) =>
       item.sourceKey === sourceKey && item.benchmarkVersion === benchmark.metadata?.version) : undefined;
+    const runs = epochPageRuns(benchmark, raw, names, labs);
+    const newestModelRelease = source === 'epoch-ai' ? latest(runs.map((run) => run.releaseDate)) : null;
+    const facts = epochBenchmarkFacts(benchmark, snapshot);
+    if (newestModelRelease) facts.push({ label: 'Newest evaluated model release', value: newestModelRelease.slice(0, 10) });
     pages.push(assembleBenchmarkPage({
       slug: benchmark.slug,
       name: epochBenchmarkName(benchmark),
       source,
+      experimental: benchmark.metadata?.experimental === true,
       attribution: getEpochBenchmarkAttribution(benchmark, raw),
       description: text(benchmark.description),
-      facts: epochBenchmarkFacts(benchmark, snapshot),
-      runs: epochPageRuns(benchmark, raw, names, labs),
+      facts,
+      runs,
       higherIsBetter: (run) => direction.get(run.id) ?? true,
       fetchedAt: source === 'publisher' ? latest(raw.map((run) => run.source_fetched_at)) : data.epoch.fetchedAt,
     }));
@@ -205,13 +226,14 @@ async function load(): Promise<BenchmarkPage[]> {
   for (const key of Object.keys(AA_METRIC_LABELS)) {
     const runs = aaPageRuns(key, data.records, releaseDates, pageById);
     if (!runs.length) continue;
+    const additional = isAaAdditionalMetric(key) ? AA_ADDITIONAL_METRICS[key] : null;
     const versions = [...new Set(runs.map((run) => run.version).filter((value): value is string => value !== null))];
     pages.push(assembleBenchmarkPage({
       slug: key,
       name: aaBenchmarkName(key),
       source: 'artificial-analysis',
-      attribution: AA_BENCHMARK_ATTRIBUTION,
-      description: null,
+      attribution: additional ? { ...AA_BENCHMARK_ATTRIBUTION, sourceUrl: 'https://artificialanalysis.ai/' + additional.path } : AA_BENCHMARK_ATTRIBUTION,
+      description: additional?.description ?? null,
       facts: [
         { label: 'Metric', value: AA_METRIC_LABELS[key] },
         ...(versions.length ? [{ label: 'Index version', value: versions.join(', ') }] : []),

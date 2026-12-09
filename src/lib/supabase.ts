@@ -1,9 +1,12 @@
+import type { PublisherRunDates, RunMeasurements } from './epoch-observations';
 import {buildVerifiedBindings,enrichVerifiedCatalog,type VerifiedBindings} from './catalog-bindings';
 import {normalizeEmbeddingCatalog,catalogPricePerMillion} from '../../scripts/public-catalogs.mjs';
 import {parseCatalogCache,catalogReadReceipt} from './catalog-cache';
 import { readAaCohort } from './aa-membership';
+import { memoizeBuildRead } from './build-read';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { AA_MODEL_SELECT_COLUMNS } from './aa-model-columns';
+import type { AaAdditionalMetrics } from './aa-metrics';
 import { fetchAllPages } from './supabase-pages';
 import {
   dedupeAaModelsBySlug,
@@ -46,7 +49,13 @@ export type EpochModel = {
 };
 
 export type EpochBenchmark = {
-  metadata?: Record<string, string | null> | null;
+  metadata?: (Record<string, string | boolean | null> & {
+    benchmark?: string | null;
+    source_key?: string | null;
+    source_url?: string | null;
+    superseded_by?: string | null;
+    experimental?: boolean;
+  }) | null;
   id: string;
   slug: string;
   name: string;
@@ -54,7 +63,7 @@ export type EpochBenchmark = {
   source: string | null;
 };
 
-export type EpochBenchmarkRun = {
+export type EpochBenchmarkRun = RunMeasurements & PublisherRunDates & {
   source_key?: string;
   source_fetched_at?: string;
   higher_is_better?: boolean;
@@ -77,7 +86,7 @@ export type EpochBenchmarkRun = {
   benchmark_slug?: string;
 };
 
-export type AaModel = {
+export type AaModel = AaAdditionalMetrics & {
   current_source_member?: boolean | null;
   id: string;
   name: string | null;
@@ -330,6 +339,7 @@ type OpenRouterApiEndpoint = {
 };
 
 export type PublicCatalogModels = {
+  availability: ReturnType<typeof catalogReadReceipt>[];
   openRouterModels: OpenRouterModel[];
   huggingFaceModels: HuggingFaceHubModel[];
   liteLlmModels: LiteLLMCatalogModel[];
@@ -351,12 +361,14 @@ async function readPublicCatalog(sourceKey: string) {
     return error?null:parseCatalogCache(data,sourceKey);
   } catch { return null; }
 }
+const compareCatalogKeys = ['openrouter', 'huggingface', 'litellm'] as const;
+const readCompareCatalogs = compareCatalogKeys.map(key => memoizeBuildRead(() => readPublicCatalog(key)));
+
 /** Full validated cached catalogs for Compare; no paid-only filter, row cap or upstream request. */
 export async function getCompareCatalogSources() {
-  const keys=['openrouter','huggingface','litellm'] as const;
-  const caches=await Promise.all(keys.map(key=>readPublicCatalog(key)));
+  const caches = await Promise.all(readCompareCatalogs.map(read => read()));
   return {openrouter:caches[0]?.records??[],huggingface:caches[1]?.records??[],litellm:caches[2]?.records??[],
-    availability:keys.map((key,index)=>catalogReadReceipt(key,caches[index]))};
+    availability:compareCatalogKeys.map((key,index)=>catalogReadReceipt(key,caches[index]))};
 }
 async function fetchHuggingFaceCachedModels(limit: number): Promise<HuggingFaceHubModel[]> {
   const cached=await readPublicCatalog('huggingface');
@@ -520,6 +532,26 @@ async function fetchOpenRouterEndpointSummaries(
     .map((result) => result.value);
 }
 
+const readAaCohortRows = memoizeBuildRead(async () => {
+  if (!supabase) return [];
+  const rows = await fetchAllPages<unknown>((from, to) =>
+    supabase
+      .from('aa_models')
+      .select(AA_MODEL_SELECT_COLUMNS.join(','))
+      .order('aa_intelligence_index', { ascending: false, nullsFirst: false })
+      .range(from, to),
+  );
+  return readAaCohort({
+    models: async () => rows as AaModel[],
+    cache: async () => {
+      const result = await supabase.from('source_snapshot_cache').select('source_key,record_count,payload')
+        .eq('source_key', 'artificial-analysis').maybeSingle();
+      if (result.error) throw result.error;
+      return result.data;
+    },
+  }, true);
+}, cohort => cohort[0]?.current_source_member != null);
+
 /**
  * Fetches models from public.aa_models and returns an array with UI-friendly fields.
  * Adds company_name derived from creator_name for the existing UI.
@@ -529,29 +561,11 @@ export async function getModels(includeHistory = false, preserveSourceRecords = 
     console.warn('[supabase] Client unavailable, returning empty model list.');
     return [];
   }
-
-  const select = AA_MODEL_SELECT_COLUMNS.join(',');
-
-  const data = await fetchAllPages<unknown>((from, to) =>
-    supabase
-      .from('aa_models')
-      .select(select)
-      .order('aa_intelligence_index', { ascending: false, nullsFirst: false })
-      .range(from, to),
-  ).catch((error) => {
+  const rows = await readAaCohortRows().catch(error => {
     console.error('[supabase] getModels error:', error);
     throw error;
   });
-
-  const cohort = await readAaCohort({
-    models: async () => (data ?? []) as AaModel[],
-    cache: async () => {
-      const result = await supabase.from('source_snapshot_cache').select('source_key,record_count,payload')
-        .eq('source_key', 'artificial-analysis').maybeSingle();
-      if (result.error) throw result.error;
-      return result.data;
-    },
-  }, includeHistory);
+  const cohort = includeHistory ? rows : rows.filter(model => model.current_source_member !== false);
   const prepared = cohort.map((model) => ({
     ...model,
     company_name: model.creator_name ?? null,
@@ -559,7 +573,7 @@ export async function getModels(includeHistory = false, preserveSourceRecords = 
   return preserveSourceRecords?sortAaModelsByIntelligence(prepared.map(normalizeAaOperationalMetrics)):normalizeAaModelsForDisplay(prepared);
 }
 
-export async function getCanonicalModels(): Promise<CanonicalModelRow[]> {
+export const getCanonicalModels = memoizeBuildRead(async (): Promise<CanonicalModelRow[]> => {
   if (!supabase) return [];
   return fetchAllPages<CanonicalModelRow>((from, to) =>
     supabase
@@ -568,9 +582,9 @@ export async function getCanonicalModels(): Promise<CanonicalModelRow[]> {
       .order('canonical_key', { ascending: true })
       .range(from, to),
   );
-}
+});
 
-export async function getModelAliases(): Promise<ModelAliasRow[]> {
+export const getModelAliases = memoizeBuildRead(async (): Promise<ModelAliasRow[]> => {
   if (!supabase) return [];
   return fetchAllPages<ModelAliasRow>((from, to) =>
     supabase
@@ -579,9 +593,9 @@ export async function getModelAliases(): Promise<ModelAliasRow[]> {
       .order('canonical_model_id', { ascending: true })
       .range(from, to),
   );
-}
+});
 
-export async function getIntelligenceSources(): Promise<IntelligenceSourceRow[]> {
+export const getIntelligenceSources = memoizeBuildRead(async (): Promise<IntelligenceSourceRow[]> => {
   if (!supabase) return [];
   const { data, error } = await supabase
     .from('intelligence_sources')
@@ -589,7 +603,7 @@ export async function getIntelligenceSources(): Promise<IntelligenceSourceRow[]>
     .order('source_key', { ascending: true });
   if (error) throw error;
   return (data ?? []) as IntelligenceSourceRow[];
-}
+});
 
 /**
  * Fetches epoch.ai models sorted by ECI score
@@ -994,6 +1008,7 @@ export async function getPublicCatalogModels(): Promise<PublicCatalogModels> {
   ]);
 
   return {
+    availability: cached.availability,
     openRouterModels,
     huggingFaceModels,
     liteLlmModels,

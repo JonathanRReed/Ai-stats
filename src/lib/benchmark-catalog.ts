@@ -41,9 +41,34 @@ export const VALUABLE_FREE_BENCHMARK_SET = new Set<string>(
   VALUABLE_FREE_BENCHMARK_SLUGS,
 );
 
+const FEATURED_MAX_MODEL_AGE_DAYS = 180;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export function getFeaturedEpochBenchmarkSlugs(
+  benchmarks: EpochBenchmark[],
+  runs: EpochBenchmarkRun[],
+  fetchedAt: string | null,
+): string[] {
+  const candidates = new Map(benchmarks.map((row) => [row.slug, row]));
+  const cutoff = (Math.floor(Date.parse(fetchedAt ?? '') / DAY_MS) - FEATURED_MAX_MODEL_AGE_DAYS) * DAY_MS;
+  const latestRelease = new Map<string, number>();
+  for (const run of runs) {
+    const release = Date.parse(run.release_date ?? '');
+    if (run.score === null || !Number.isFinite(release)) continue;
+    const slug = run.benchmark_slug ?? run.benchmark_id;
+    latestRelease.set(slug, Math.max(release, latestRelease.get(slug) ?? 0));
+  }
+  return VALUABLE_FREE_BENCHMARK_SLUGS.filter((slug) => {
+    const benchmark = candidates.get(slug);
+    return benchmark && !benchmark.metadata?.superseded_by &&
+      (!Number.isFinite(cutoff) || (latestRelease.get(slug) ?? Infinity) >= cutoff);
+  });
+}
+
 export const getEpochBenchmarksWithRuns = (
   benchmarks: EpochBenchmark[],
   runs: EpochBenchmarkRun[],
+  preferredSlugs?: readonly string[],
 ): EpochBenchmark[] => {
   const slugsWithRuns = new Set(
     runs
@@ -53,14 +78,16 @@ export const getEpochBenchmarksWithRuns = (
 
   return sortEpochBenchmarksByValue(
     benchmarks.filter((benchmark) => slugsWithRuns.has(benchmark.slug)),
+    preferredSlugs,
   );
 };
 
 export const sortEpochBenchmarksByValue = (
   benchmarks: EpochBenchmark[],
+  preferredSlugs: readonly string[] = VALUABLE_FREE_BENCHMARK_SLUGS,
 ): EpochBenchmark[] => {
   const rank = new Map<string, number>(
-    VALUABLE_FREE_BENCHMARK_SLUGS.map((slug, index) => [slug, index]),
+    preferredSlugs.map((slug, index) => [slug, index]),
   );
 
   return [...benchmarks].sort((a, b) => {
@@ -272,7 +299,7 @@ export const getEpochBenchmarkAttribution = (
 export const ORIGINAL_PUBLISHER_REPLACEMENTS:Record<string,string>={
  terminalbench_external:'terminal-bench',live_bench_external:'livebench',posttrainbench_external:'posttrainbench',
  weirdml_v3_external:'weirdml',osworld_2_external:'osworld',proofbench_external:'proofbench',
- blueprint_bench_2_external:'blueprint-bench',apex_agents_external:'apex-agents',gdp_pdf_external:'gdp-pdf'
+ blueprint_bench_2_external:'blueprint-bench',apex_agents_external:'apex-agents',gdp_pdf_external:'gdp-pdf',deepswe_external:'deepswe'
 };
 /** Keep the default Stats menu current; source archives remain available in Compare. */
 export function preferPublisherBenchmarks(benchmarks:EpochBenchmark[]):EpochBenchmark[]{

@@ -198,9 +198,9 @@ const records = (count: number) => `${count} ${count === 1 ? "record" : "records
 /** One or two sentences that say what the chart shows, generated from the counts. */
 export function positionSummary(name: string, counts: PositionCounts, measure: CostMeasure): string {
   const short = COST_MEASURES[measure].short;
-  const first = `Among ${counts.total} current Artificial Analysis records with both an Intelligence Index and a ${short}, ${counts.higher} score higher than ${name} and ${counts.cheaper} cost less.`;
+  const first = `Of ${counts.total} current records with an Intelligence Index and a ${short}, ${counts.higher} score higher than ${name} and ${counts.cheaper} cost less.`;
   const second = counts.dominating
     ? `${records(counts.dominating)} ${counts.dominating === 1 ? "scores" : "score"} at least as high for no more, so it is not on the Pareto line.`
-    : `None scores at least as high for no more, so it is on the Pareto line for these two measures.`;
+    : `None scores at least as high for no more, so it is on the Pareto line.`;
   return `${first} ${second}`;
 }

@@ -35,6 +35,10 @@ const SCORE_COLUMNS = [
   'Binary accuracy', 'Pooled score',
 ];
 const text = value => typeof value === 'string' && value.trim() ? value.trim() : null;
+export function normalizeEpochCountry(value) {
+  const country = text(value);
+  return country?.includes(',') ? country.split(',').map(name => name.trim()).sort().join(',') : country;
+}
 const number = value => {
   if (typeof value !== 'string' && typeof value !== 'number') return null;
   const cleaned = String(value).trim().replace(/,/g, '').replace(/%$/, '');
@@ -71,6 +75,8 @@ export function normalizeEpochRecord(row, benchmarkSlug, context = {}) {
   const conditions = normalizeEpochConditions(settings);
   const canonicalRow = Object.fromEntries(Object.entries(row)
     .filter(([,value]) => value !== undefined)
+    .map(([key, value]) => [key, key === 'Country' && typeof value === 'string' && value.includes(',')
+      ? normalizeEpochCountry(value) : value])
     .sort(([a], [b]) => a.localeCompare(b)));
   const source = text(row['Source link']) ?? text(row['Source Link']) ?? text(row['Source link (site from table)']) ?? text(row.Source);
   let sourceUrl = null;
@@ -99,7 +105,7 @@ export function buildPublicEpochRun(run, benchmarkSlug, context = {}) {
     benchmark_id: benchmarkSlug, benchmark_slug: benchmarkSlug,
     score: run.score, score_metric: run.score_metric,
     release_date: run.release_date ?? null, organization: run.organization ?? null,
-    country: run.country ?? null, stderr: run.stderr ?? null,
+    country: normalizeEpochCountry(run.country), stderr: run.stderr ?? null,
     source_name: run.source_name ?? null, source_link: observation?.sourceUrl ?? null,
     conditions: observation?.conditions ?? null,
     evaluation_date: observation?.evaluationDate ?? null,
@@ -136,7 +142,7 @@ export function normalizeEpochModelMetadata(row) {
  const version=text(row?.model_version);if(!version)return null;
  return {model_version:version,model_name:text(row.model_group)??version,
   display_name:text(row.display_name)??text(row.model_group)??version,
-  organization:text(row.organization),country:text(row.country),model_accessibility:text(row.accessibility),
+  organization:text(row.organization),country:normalizeEpochCountry(row.country),model_accessibility:text(row.accessibility),
   release_date:text(row.date),training_compute_flop:number(row.training_compute_flop),
   eci_score:null,training_compute_confidence:null,description:null};
 }

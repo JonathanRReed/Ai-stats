@@ -14,9 +14,9 @@ Popularity, route availability, benchmark results, and political profiles measur
 | --- | --- |
 | [Artificial Analysis](https://artificialanalysis.ai) | Pricing, its benchmark scores, speed, and latency |
 | [Epoch AI Benchmarking Hub](https://epoch.ai/benchmarks) | Published benchmark runs |
-| LiveBench v1, LiveBench 2.0, WeirdML, PostTrainBench, Terminal-Bench, OSWorld, ProofBench, Blueprint-Bench, APEX-Agents, GDP.pdf | Benchmark results collected from the publishers |
+| LiveBench v1, LiveBench 2.0, WeirdML, PostTrainBench, Terminal-Bench, OSWorld, ProofBench, Blueprint-Bench, APEX-Agents, GDP.pdf, GoBench, BullshitBench, LLM Chess, LMArena Text, LMArena Vision, Vectara Hallucination Leaderboard, Vals AI Vibe Code Bench, Vals AI Finance Agent, DeepSWE, MathArena ArXivMath, MathArena BrokenArXiv | Benchmark results collected from the publishers |
 | [PoliBench](https://github.com/JonathanRReed/Poli-bench) | Model-output measurements and directional political profiles, not quality scores |
-| [OpenRouter](https://openrouter.ai/) | Models, providers, routes, modalities, context limits, usage rankings, and route prices |
+| [OpenRouter](https://openrouter.ai/) | Models, providers, routes, modalities, context limits, daily token usage, and route prices |
 | [Hugging Face Hub](https://huggingface.co/docs/hub/api) | Repository popularity and model tags |
 | [LiteLLM](https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json) | Additional pricing, context, and capability metadata |
 
@@ -57,7 +57,7 @@ The [production migration guide](docs/operations/ai-stats-production-migration.m
 
 [openrouter_catalog.sql](supabase/openrouter_catalog.sql) creates `public.openrouter_models`, `public.openrouter_model_endpoints`, and `public.sync_openrouter_models()`.
 
-The catalog data path uses `public.openrouter_models` when available, otherwise OpenRouter's public `/api/v1/models?output_modalities=all` endpoint. Additional public sources include `/api/v1/models/count`, `/api/v1/providers`, `/api/v1/embeddings/models`, and model endpoint routes capped to the top catalog routes. `/rankings/` supplies weekly usage signals.
+The catalog data path uses `public.openrouter_models` when available, otherwise OpenRouter's public `/api/v1/models?output_modalities=all` endpoint. Additional public sources include `/api/v1/models/count`, `/api/v1/providers`, `/api/v1/embeddings/models`, and model endpoint routes capped to the top catalog routes. The site reads daily OpenRouter token totals from the `openrouter-usage` snapshot in `source_snapshot_cache`.
 
 Hugging Face and LiteLLM add cross-checks. Their popularity, tags, and capability fields do not become benchmark scores.
 
@@ -66,7 +66,7 @@ Hugging Face and LiteLLM add cross-checks. Their popularity, tags, and capabilit
 Apply [epoch_benchmark_sync.sql](supabase/epoch_benchmark_sync.sql), then import the [Benchmarking Hub export](https://epoch.ai/data/benchmark_data.zip):
 
 ```sh
-SUPABASE_SERVICE_ROLE_KEY=... bun run sync:epoch
+SUPABASE_SERVICE_ROLE_KEY=... bun run sync:epoch --write-legacy-tables
 ```
 
 The sync loads the ECI model file and benchmark CSVs. It upserts definitions by slug, models by `model_version`, and runs by Epoch run ID. Raw rows remain available for traceability; auxiliary ECI files go into `public.epoch_data_files`.

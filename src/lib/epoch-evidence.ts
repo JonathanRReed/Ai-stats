@@ -49,4 +49,7 @@ export async function readEpochEvidence(sources: EpochSources = defaultSources):
 
 let cached: ReturnType<typeof readEpochEvidence> | undefined;
 /** One selected dataset and timestamp for charts, comparisons, API, and health. */
-export const getEpochEvidence = () => cached ??= readEpochEvidence();
+export const getEpochEvidence = () => cached ??= readEpochEvidence().then((evidence) => {
+  if (!evidence.epochRuns.length) cached = undefined;
+  return evidence;
+}).catch((error) => { cached = undefined; throw error; });

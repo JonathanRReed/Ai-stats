@@ -16,6 +16,7 @@ test('catalog roundtrip preserves history, membership unknown and source-native 
 });
 test('measurement chunks reject mismatched revisions, foreign identities and malformed values',()=>{
  const bucket=measurementBucket(models[0].id);const rows=models.filter(row=>measurementBucket(row.id)===bucket);
+ rows[0]={...rows[0],metrics:{aa_legal_index:56,ifbench:0,aime_25:null}};
  const known=expandCatalog(compactCatalog(models));
  const payload={schemaVersion:1,revision:'abc',bucket,records:rows};
  expect(validateMeasurementChunk(payload,'abc',bucket,known)).toEqual(rows);
@@ -23,7 +24,7 @@ test('measurement chunks reject mismatched revisions, foreign identities and mal
  expect(()=>validateMeasurementChunk({...payload,records:[{...rows[0],source:'aa'}]},'abc',bucket,known)).toThrow();
  expect(()=>validateMeasurementChunk({...payload,records:[{...rows[0],priceInput:'0'}]},'abc',bucket,known)).toThrow();
  expect(()=>validateMeasurementChunk({...payload,records:[]},'abc',bucket,known)).toThrow();
- for(const malformed of [{family:{}},{observedAt:42},{reasoning:[]},{indexVersion:4.3},{metrics:false},{metrics:0},{metrics:''}])expect(()=>validateMeasurementChunk({...payload,records:[{...rows[0],...malformed},...rows.slice(1)]},'abc',bucket,known)).toThrow();
+ for(const malformed of [{family:{}},{observedAt:42},{reasoning:[]},{indexVersion:4.3},{metrics:false},{metrics:0},{metrics:''},{metrics:{ifbench:69}},{metrics:{aa_legal_index:101}}])expect(()=>validateMeasurementChunk({...payload,records:[{...rows[0],...malformed},...rows.slice(1)]},'abc',bucket,known)).toThrow();
 });
 
 test('compact catalog carries revision-consistent browse ranks without restoring measurement fields',()=>{

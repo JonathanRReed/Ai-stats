@@ -20,4 +20,8 @@ async function load(){
 }
 let cached:ReturnType<typeof load>|undefined;
 /** One immutable source inventory per server/build process; no per-visitor upstream calls. */
-export const getModelCatalogData=()=>cached??=load().catch(error=>{cached=undefined;throw error;});
+export const getModelCatalogData=()=>cached??=load().then(data=>{
+ if(supabase&&(data.catalogs.availability.some(source=>!source.available)||
+    data.aaModels.some(model=>model.current_source_member===null)))cached=undefined;
+ return data;
+}).catch(error=>{cached=undefined;throw error;});

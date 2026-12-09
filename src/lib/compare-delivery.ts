@@ -1,6 +1,7 @@
 import type {ExplorerModel} from './compare-series';
 import type {CompareChart} from './compare-state';
 import type {ComparePreset} from './compare-presets';
+import {isAaAdditionalMetric,isAaAdditionalMetricValue} from './aa-metrics';
 import {buildBrowseRanks,type BrowseRanks} from './compare-browse-rank';
 const SOURCES:ExplorerModel['source'][]=['aa','epoch','openrouter','huggingface','litellm','catalog','publisher'];
 type CompactRow=[string,string,number,number,boolean|null,string|null,string|null,string|null,string|null,number];
@@ -47,7 +48,7 @@ export function validateMeasurementChunk(payload:unknown,revision:string,bucket:
  if(['inputModalities','outputModalities'].some(key=>{const value=(row as unknown as Record<string,unknown>)[key];
  return value!==undefined&&(!Array.isArray(value)||value.some(item=>typeof item!=='string'));}))throw new Error('Invalid modality metadata');
  if(metricKeys.some(key=>row[key]!==null&&row[key]!==undefined&&!finite(row[key])))throw new Error('Invalid measurement value');
- if(row.metrics!==null&&row.metrics!==undefined&&(typeof row.metrics!=='object'||Array.isArray(row.metrics)||Object.values(row.metrics).some(value=>value!==null&&!finite(value))))throw new Error('Invalid benchmark value');
+ if(row.metrics!==null&&row.metrics!==undefined&&(typeof row.metrics!=='object'||Array.isArray(row.metrics)||Object.entries(row.metrics).some(([key,value])=>value!==null&&(isAaAdditionalMetric(key)?!isAaAdditionalMetricValue(key,value):!finite(value)))))throw new Error('Invalid benchmark value');
  seen.add(row.id);
  }
  if(seen.size!==expected.size)throw new Error('Incomplete measurement chunk');

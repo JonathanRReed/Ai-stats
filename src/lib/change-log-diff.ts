@@ -1,9 +1,9 @@
 /**
  * Build-time differ over dated snapshot versions of one source.
  *
- * A result is identified by what it measures, not by the source's row id (Epoch has
- * re-keyed rows between exports): benchmark, model name as the source writes it,
- * benchmark version, metric, unit and conditions. A score revision is reported only
+ * Publisher runs use source, version and system ID. Epoch has re-keyed rows between
+ * exports, so its runs use benchmark, model, version, metric, unit and conditions.
+ * A score revision is reported only
  * when that identity is unique in two consecutive versions and the stored score
  * changed; both values and both retrieval dates are kept. "First recorded" uses the coarser
  * benchmark and model pair, so a field the pipeline started exporting later does not turn
@@ -11,6 +11,8 @@
  */
 
 export type HistoryRun = {
+  modelLabel?: string;
+  publisherIdentity?: [source: string, version: string, systemId: string];
   benchmarkSlug: string;
   benchmarkName: string;
   model: string;
@@ -56,9 +58,8 @@ const stable = (value: unknown): unknown => {
   return value;
 };
 
-/** The identity of a measurement, independent of the source's row id. */
 export const runKey = (run: HistoryRun): string =>
-  JSON.stringify([run.benchmarkSlug, run.model, run.version, run.metric, run.unit, stable(run.conditions ?? null)]);
+  JSON.stringify(run.publisherIdentity ?? [run.benchmarkSlug, run.model, run.version, run.metric, run.unit, stable(run.conditions ?? null)]);
 
 /** A model's results on one benchmark, used for "first recorded": schema fields added later never make an old result look new. */
 export const pairKey = (run: Pick<HistoryRun, 'benchmarkSlug' | 'model'>): string => JSON.stringify([run.benchmarkSlug, run.model]);
@@ -94,12 +95,12 @@ export function diffHistory(input: HistoryVersion[]): HistoryDiff {
       const counted = new Set<string>();
       for (const run of version.runs) {
         const pair = pairKey(run);
-        if (seenPairs.has(pair) || counted.has(pair)) continue;
+        if (seenPairs.has(pair) || counted.has(pair) || (run.publisherIdentity && seenPairs.has(runKey(run)))) continue;
         counted.add(pair);
         const group = fresh.get(run.benchmarkSlug) ?? {source: version.source, benchmarkSlug: run.benchmarkSlug, benchmarkName: run.benchmarkName,
             fetchedAt: version.fetchedAt, previousFetchedAt: previous.version.fetchedAt, count: 0, models: []};
         group.count++;
-        group.models.push(run.model);
+        group.models.push(run.modelLabel ?? run.model);
         fresh.set(run.benchmarkSlug, group);
       }
       for (const [key, run] of current.runs) {
@@ -107,14 +108,17 @@ export function diffHistory(input: HistoryVersion[]): HistoryDiff {
         if (!before || previous.ambiguous.has(key) || current.ambiguous.has(key)) continue;
         if (before.score === null || run.score === null || !Number.isFinite(before.score) || !Number.isFinite(run.score)) continue;
         if (sameScore(before.score, run.score)) continue;
-        revisions.push({source: version.source, benchmarkSlug: run.benchmarkSlug, benchmarkName: run.benchmarkName, model: run.model,
+        revisions.push({source: version.source, benchmarkSlug: run.benchmarkSlug, benchmarkName: run.benchmarkName, model: run.modelLabel ?? run.model,
           unit: run.unit, metric: run.metric, version: run.version, conditions: run.conditions,
           before: before.score, after: run.score, beforeFetchedAt: previous.version.fetchedAt, afterFetchedAt: version.fetchedAt});
       }
       for (const group of fresh.values()) group.models.sort((a, b) => a.localeCompare(b));
       firstRecorded.push(...[...fresh.values()].sort((a, b) => b.count - a.count || a.benchmarkName.localeCompare(b.benchmarkName)));
     }
-    for (const run of version.runs) seenPairs.add(pairKey(run));
+    for (const run of version.runs) {
+      seenPairs.add(pairKey(run));
+      if (run.publisherIdentity) seenPairs.add(runKey(run));
+    }
     previous = current;
   }
   return {

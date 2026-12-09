@@ -7,7 +7,7 @@
  * when they share a metric, unit and benchmark version (the Compare score key), and runs under
  * different conditions are labelled as such rather than silently merged.
  */
-import { epochConditionKey } from './epoch-observations';
+import { epochConditionKey, type PublisherRunDates, type RunMeasurements } from './epoch-observations';
 import { benchmarkPath } from './site-routes';
 import type { BenchmarkAttribution } from './benchmark-catalog';
 import { SITE_ORIGIN } from './model-pages';
@@ -23,7 +23,7 @@ export const BENCHMARK_SOURCE_LABELS: Record<BenchmarkSource, string> = {
 export type RunConditions = Record<string, string | number | boolean> | null;
 
 /** One recorded score, already on the scale it is displayed on (fractions become percent). */
-export type BenchmarkRun = {
+export type BenchmarkRun = RunMeasurements & PublisherRunDates & {
   id: string;
   modelKey: string;
   modelName: string;
@@ -67,7 +67,6 @@ export type BenchmarkCohort = {
   runs: BenchmarkRun[];
   leaderboard: LeaderRow[];
   conditionCount: number;
-  stderrCoverage: 'all' | 'some' | 'none';
   steps: BestScoreSteps;
   scaleMax: number;
   scaleMin: number;
@@ -82,6 +81,7 @@ export type BenchmarkPage = {
   path: string;
   name: string;
   source: BenchmarkSource;
+  experimental: boolean;
   sourceLabel: string;
   attribution: BenchmarkAttribution;
   description: string | null;
@@ -175,15 +175,17 @@ export function bestScoreSteps(runs: BenchmarkRun[], higherIsBetter: boolean, mi
   };
 }
 
-const stderrCoverage = (runs: BenchmarkRun[]): BenchmarkCohort['stderrCoverage'] => {
-  const count = runs.filter((run) => run.stderr !== null).length;
-  return count === 0 ? 'none' : count === runs.length ? 'all' : 'some';
-};
-
 /** Scale for bars: percent runs from 0 to 100, other units from 0 (or the lowest value) to the highest. */
 export function cohortScale(runs: BenchmarkRun[]): { min: number; max: number } {
-  const highs = runs.map((run) => run.value + (run.stderr ?? 0));
-  const lows = runs.map((run) => run.value - (run.stderr ?? 0));
+  // The same spread the whiskers draw: a standard error first, then the published bounds or half-width.
+  const bounds = runs.map((run) => {
+    const { low, high, halfWidth } = run.uncertainty ?? {};
+    if (run.stderr === null && low !== undefined && high !== undefined) return { low, high };
+    const half = run.stderr ?? halfWidth ?? 0;
+    return { low: run.value - half, high: run.value + half };
+  });
+  const highs = bounds.map((bound) => bound.high);
+  const lows = bounds.map((bound) => bound.low);
   if (runs.length && runs.every((run) => run.unit === 'percent')) {
     return { min: Math.min(0, ...lows), max: Math.max(100, ...highs) };
   }
@@ -216,7 +218,6 @@ export function buildCohorts(runs: BenchmarkRun[], higherIsBetter: (run: Benchma
         runs: sorted,
         leaderboard: bestRunPerModel(sorted, group.higher),
         conditionCount: new Set(sorted.map((run) => run.conditionKey)).size,
-        stderrCoverage: stderrCoverage(sorted),
         steps: bestScoreSteps(sorted, group.higher),
         scaleMin: scale.min,
         scaleMax: scale.max,
@@ -243,6 +244,7 @@ export function makeRun(input: Omit<BenchmarkRun, 'conditionKey' | 'conditionLab
 export function assembleBenchmarkPage(input: {
   slug: string; name: string; source: BenchmarkSource; attribution: BenchmarkAttribution; description: string | null;
   facts: BenchmarkFact[]; runs: BenchmarkRun[]; higherIsBetter: (run: BenchmarkRun) => boolean; fetchedAt: string | null;
+  experimental?: boolean;
 }): BenchmarkPage {
   const path = benchmarkPath(input.slug);
   const cohorts = buildCohorts(input.runs, input.higherIsBetter);
@@ -254,6 +256,7 @@ export function assembleBenchmarkPage(input: {
     path,
     name: input.name,
     source: input.source,
+    experimental: input.experimental === true,
     sourceLabel: BENCHMARK_SOURCE_LABELS[input.source],
     attribution: input.attribution,
     description: input.description,
@@ -290,7 +293,7 @@ export function formatStderr(value: number, unit: BenchmarkRun['unit']): string 
   return unit === 'percent' ? `± ${text} pp` : `± ${text}`;
 }
 export const unitLabel = (unit: BenchmarkRun['unit'], metric: string | null): string =>
-  unit === 'percent' ? 'percent' : unit === 'points' ? 'index points' : metric ? `${metric}, source scale` : 'source scale';
+  unit === 'percent' ? 'percent' : unit === 'points' ? 'index points' : metric === 'Elo' ? 'Elo' : metric ? `${metric}, source scale` : 'source scale';
 
 export function linearTicks(min: number, max: number, target = 5): number[] {
   if (!Number.isFinite(min) || !Number.isFinite(max) || max <= min) return [min];

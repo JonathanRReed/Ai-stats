@@ -116,7 +116,7 @@ test("the summary sentence follows the counts", () => {
   const counts = positionCounts(target, population);
   expect(counts).toEqual({ total: 4, higher: 2, cheaper: 2, dominating: 1 });
   expect(positionSummary("T", counts, "task")).toBe(
-    "Among 4 current Artificial Analysis records with both an Intelligence Index and a cost per task, 2 score higher than T and 2 cost less. 1 record scores at least as high for no more, so it is not on the Pareto line.",
+    "Of 4 current records with an Intelligence Index and a cost per task, 2 score higher than T and 2 cost less. 1 record scores at least as high for no more, so it is not on the Pareto line.",
   );
-  expect(positionSummary("T", { total: 4, higher: 1, cheaper: 2, dominating: 0 }, "blended")).toContain("on the Pareto line for these two measures");
+  expect(positionSummary("T", { total: 4, higher: 1, cheaper: 2, dominating: 0 }, "blended")).toContain("on the Pareto line");
 });

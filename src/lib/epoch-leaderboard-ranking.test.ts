@@ -9,6 +9,11 @@ import {
  type EpochRankingPayload,
 } from './epoch-leaderboard-ranking';
 import type {EpochBenchmark,EpochBenchmarkRun} from './supabase';
+import {currentConditionKey,epochConditionKey} from './epoch-observations';
+import {buildEpochLeaderboardSource} from './epoch-leaderboard-server';
+import {adaptPublisherEvidence} from './publisher-evidence';
+import {fromEpochRuns} from './compare-evidence';
+import {benchmarkStartingSelection} from './compare-state';
 
 const R1='a'.repeat(64),R2='b'.repeat(64);
 const benchmark:EpochBenchmark={id:'gpqa',slug:'gpqa',name:'GPQA',description:null,source:null,metadata:{benchmark:'epoch'}};
@@ -139,4 +144,34 @@ test('collapse, re-expand, or a metric switch during an in-flight expansion is n
  counts.set('livebench',20);
  expect(visibleCountAfterExpansion({key:'gpqa',desired:50,loaded:false,available:5,visibleCounts:counts})).toBe(5);
  expect(counts.get('livebench')).toBe(20);
+});
+
+test('the dashboard ranking excludes experimental evidence while Compare keeps a publisher board whole',async()=>{
+ const publishers=adaptPublisherEvidence(await Promise.all(['gobench','bullshitbench','llm-chess','terminal-bench'].map(
+  key=>Bun.file('public/data/publisher-benchmarks/'+key+'.json').json(),
+ )));
+ const ranking=buildEpochLeaderboardSource({
+  publishers,
+  benchmarks:{epochBenchmarks:[benchmark,...publishers.benchmarks],epochRuns:[...topFive,...publishers.runs],epochModels:[],fetchedAt:null},
+ });
+ expect(ranking.benchmarks.map(row=>row.slug)).toEqual(['gpqa','publisher_terminal_bench_4_1_0']);
+ const payload=buildEpochRankingPayload(ranking);
+ expect(new Set(payload.runs.map(row=>row.benchmark_slug))).toEqual(new Set(['gpqa','publisher_terminal_bench_4_1_0']));
+
+ const goBench=fromEpochRuns(publishers.runs.filter(row=>row.source_key==='gobench'));
+ const selection=benchmarkStartingSelection(publishers.models,goBench);
+ expect(selection.modelIds.length).toBeGreaterThan(1);
+ const selected=goBench.filter(row=>selection.modelIds.includes('publisher:'+row.modelVersion));
+ // GoBench ranks every player on one board, so reasoning settings stay on the rows and do not split it.
+ expect(new Set(goBench.map(row=>epochConditionKey(row.conditions,row.sourceKey))).size).toBe(1);
+ expect(new Set(selected.map(row=>row.conditions?.reasoningEffort)).size).toBeGreaterThan(1);
+ expect(selected.every(row=>!Object.hasOwn(row.conditions??{},'ci95Low'))).toBe(true);
+ expect(new Set(selected.map(row=>row.uncertainty?.low)).size).toBeGreaterThan(1);
+});
+
+test('a saved Compare condition from before measurements left the key still finds its board',()=>{
+ const saved=JSON.stringify([['harness','loop_truncated_tools_agent'],['reasoningEffort','max'],['samples',480]]);
+ expect(currentConditionKey(saved,'apex-agents')).toBe(epochConditionKey({harness:'loop_truncated_tools_agent',reasoningEffort:'max'},'apex-agents'));
+ expect(currentConditionKey('unknown','apex-agents')).toBe('unknown');
+ expect(epochConditionKey(null,'lmarena-text')).toBe(epochConditionKey({reasoningEffort:'high'},'lmarena-text'));
 });

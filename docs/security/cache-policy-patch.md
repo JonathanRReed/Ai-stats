@@ -1,12 +1,8 @@
 # HTTP cache policy patch
 
-GHSA-ch52-4w7c-c8xp affects http-cache-semantics 4.2.0. There is no upstream patched release as of 2026-10-03. The checked-in Bun patch rejects security-restricted cache entries before max-stale reuse, direct stale-while-revalidate, and stale-if-error fallback. Ordinary public stale reuse and cookie opt-ins remain supported.
+Astro 7.4.14 requires http-cache-semantics 4.3.0 or later in the 4.x line. The checked-in Bun patch keeps the project's restrictions on stale cache reuse. The upstream release already rejects wildcard members when matching Vary fields.
 
-`bun run audit` verifies the exact package version, patch mapping, patch SHA-256, every installed module copy and resolved entrypoint. It runs installed-package regression tests, then reads the unfiltered Bun audit JSON. Only the exact repaired advisory is permitted; other findings, missing patches, unknown copies, invalid output and audit service failures block release. This is a local remediation, not an upstream fixed release. Raw `bun audit` will still report the version-based advisory.
-
-Upstream reference: https://github.com/kornelski/http-cache-semantics/pull/58
-
-The patch also closes stale-if-error and direct stale-while-revalidate sibling paths. Expired shared s-maxage responses also require revalidation; their ordinary fresh lifetime remains usable. Replace the patch with a trusted upstream fixed release and remove this exception when available.
+`bun run audit` verifies the exact package version, patch mapping, patch SHA-256, every installed module copy and resolved entrypoint. It runs the installed-package regression tests and requires an empty Bun audit result. GitHub withdrew the original advisory on October 28, 2026, so the audit has no advisory exception. [Advisory record](https://github.com/advisories/GHSA-ch52-4w7c-c8xp).
 
 ## October 9, 2026 hardening and upstream review
 
@@ -25,16 +21,13 @@ scripts. It still fails 8 of this repository's 10 pre-existing cache-policy
 regressions, so it does not replace this project's stricter local policy.
 The maintainer closed and disputed the original proposed CVE fix in
 [upstream PR 58](https://github.com/kornelski/http-cache-semantics/pull/58).
-Do not describe the 4.3.0 release as implementing this patch or silently remove
-the integrity-verified exception. These are dependency-level hardening tests,
-not proof that the static visitor-facing site exposes a shared response cache.
+The tests exercise the library in isolation.
 
-The October 9 lockfile update also pins the smallest qualified upstream fixes:
-`postcss-selector-parser` 7.1.6, `sharp` 0.35.5 (prebuilt librsvg 2.63.2),
-`smol-toml` 1.9.1, and `source-map-js` 1.2.2. Registry repositories and
-maintainers, published package contents, and install hooks were inspected before
-installation with lifecycle scripts disabled. The lockfile changes are limited
-to those four packages and Sharp's matching platform libraries.
+The October 9 lockfile update pinned the smallest qualified upstream fixes for
+`postcss-selector-parser`, `sharp`, `smol-toml` and `source-map-js`. The December 9
+update removed the overrides for `postcss-selector-parser`, `sharp` and
+`source-map-js` because the dependency ranges now resolve past them (7.2.1, 0.35.6
+and 1.3.0). The `smol-toml` override stays in `package.json`, pinned to 1.9.1.
 
 `smol-toml` 1.9.0 repairs the reported complexity issue but accepts malformed
 extra exponent signs such as `1e++2`; the signed
@@ -42,5 +35,3 @@ extra exponent signs such as `1e++2`; the signed
 repairs that regression. `scripts/dependency-security-compatibility.test.ts`
 checks the version floors (the `smol-toml` 1.9.1 floor excludes the release that
 accepts `1e++2`), malformed source-map offsets, and the loaded librsvg version.
-The dependency audit still permits only the existing, integrity-verified
-cache-policy exception and rejects other findings.

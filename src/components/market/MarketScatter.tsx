@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { axisScale } from '../../lib/market-axis';
-import { familyColor } from '../../lib/family-color';
+import { labFamilyColor } from '../../lib/family-color';
 
 import '../../styles/compare-explorer.css';
 import '../../styles/market.css';
@@ -57,6 +57,7 @@ export default function MarketScatter({ points, xLabel, yLabel, logX, logY, labe
     points.forEach((point) => counts.set(point.family, (counts.get(point.family) ?? 0) + 1));
     return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   }, [points]);
+  const providerOf = useMemo(() => new Map(points.map((point) => [point.family, point.provider])), [points]);
 
   const move = (event: KeyboardEvent<SVGGElement>, id: string) => {
     if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setPinned(pinned === id ? null : id); return; }
@@ -101,7 +102,7 @@ export default function MarketScatter({ points, xLabel, yLabel, logX, logY, labe
             onFocus={() => setActiveId(point.id)} onBlur={() => setActiveId(null)}
             onClick={() => setPinned(pinned === point.id ? null : point.id)} onKeyDown={(event) => move(event, point.id)}>
             <circle cx={round(cx(point.x))} cy={round(cy(point.y))} r="10" fill="transparent" />
-            <circle className="point-mark" cx={round(cx(point.x))} cy={round(cy(point.y))} r={isActive ? 6.5 : 4} fill={familyColor(point.family)} />
+            <circle className="point-mark" cx={round(cx(point.x))} cy={round(cy(point.y))} r={isActive ? 6.5 : 4} fill={labFamilyColor(point.family, point.provider)} />
           </g>;
         })}
         {active ? <text className="point-label" x={round(labelX + (labelAnchor === 'end' ? -12 : 12))} y={round(cy(active.y) - 10)} textAnchor={labelAnchor}>{active.label}</text> : null}
@@ -116,16 +117,16 @@ export default function MarketScatter({ points, xLabel, yLabel, logX, logY, labe
             <button type="button" onClick={() => { setPinned(null); setActiveId(null); }}>Clear</button>
           </div>
         </div>
-        <p className="market-point-lab"><i style={{ background: familyColor(active.family) }} aria-hidden="true" />{active.provider} · {active.family}</p>
+        <p className="market-point-lab"><i style={{ background: labFamilyColor(active.family, active.provider) }} aria-hidden="true" />{active.provider} · {active.family}</p>
         <dl>{active.facts.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
         <p className="market-point-links">
           <a href={active.path}>Model page</a>
           <a href={active.sourceUrl} rel="noopener noreferrer">{active.source}</a>
         </p>
-      </section> : <p className="market-point-hint">Hover or focus a point to read it. Click or press Enter to pin it; arrow keys move between points.</p>}
+      </section> : <p className="market-point-hint">Hover or focus a point to read it. Enter pins it; arrow keys move between points.</p>}
       <details className="market-family-key">
         <summary>Colour key ({families.length} families)</summary>
-        <ul>{families.map(([family, count]) => <li key={family}><i style={{ background: familyColor(family) }} aria-hidden="true" />{family} <span>{count}</span></li>)}</ul>
+        <ul>{families.map(([family, count]) => <li key={family}><i style={{ background: labFamilyColor(family, providerOf.get(family)) }} aria-hidden="true" />{family} <span>{count}</span></li>)}</ul>
       </details>
     </aside>
   </div>;

@@ -114,7 +114,7 @@ import { providerIcon } from "../../lib/provider-icons";
       <h1>Models</h1>
       <p class="models-lead">
         {hasRecords
-          ? `Prices, speed and benchmark results for ${records.length} models.`
+          ? `Prices, speed and benchmark results for ${records.length} models, ordered by AA Index within each provider.`
           : "Model data is temporarily unavailable."}
       </p>
       {hasRecords ? (
@@ -147,7 +147,7 @@ import { providerIcon } from "../../lib/provider-icons";
           <button type="button" id="models-expand" class="eco-btn eco-btn-secondary eco-btn-sm">Open every provider</button>
           <button type="button" id="models-collapse" class="eco-btn eco-btn-secondary eco-btn-sm">Close every provider</button>
         </div>
-        <p class="models-search-status" id="models-search-status" role="status">Providers are closed. Open one, or search to look across all {records.length} models.</p>
+        <p class="models-search-status" id="models-search-status" role="status">Open a provider, or search all {records.length} models.</p>
       </div>
       ) : null}
     </header>
@@ -177,7 +177,6 @@ import { providerIcon } from "../../lib/provider-icons";
           </span>
           <span class="models-group-hint" aria-hidden="true"></span>
         </summary>
-        <p class="models-group-note">Ordered by AA Index where one is published. This describes the data, it does not recommend a model.</p>
         <div class="models-table-wrap">
           <table class="models-table">
             <thead>
@@ -219,7 +218,7 @@ import { providerIcon } from "../../lib/provider-icons";
     {hasRecords ? (
       <section class="models-flat" id="models-flat" aria-labelledby="models-flat-heading" hidden>
         <h2 id="models-flat-heading" class="sr-only">All models in one table</h2>
-        <p class="models-group-note" id="models-flat-note">Every model in one table. Choose a column to sort; models without that value stay at the bottom either way.</p>
+        <p class="models-group-note" id="models-flat-note">Choose a column to sort. Models without that value stay at the bottom.</p>
         <div class="models-table-wrap">
           <table class="models-table models-flat-table" aria-describedby="models-flat-note">
             <thead>

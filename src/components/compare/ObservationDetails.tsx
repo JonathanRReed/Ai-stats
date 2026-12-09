@@ -1,5 +1,15 @@
 import type {SeriesPoint,CompareSeries} from '../../lib/compare-series';
 import {formatChartNumber} from '../../lib/compare-geometry';
+import {conditionText,formatCount,formatUsd,reportedCost} from '../../lib/measure-format';
+const KIND:Record<string,string>={ci95:'95% CI',stderr:'Standard error',sd:'Standard deviation'};
+const unitName=(unit:string)=>unit.charAt(0).toUpperCase()+unit.slice(1);
+/** The recorded interval as text, or null when it only repeats the standard error row. */
+const spreadValue=(point:SeriesPoint)=>{
+ const u=point.uncertainty;if(!u||(u.kind==='stderr'&&point.stderr!==undefined))return null;
+ const unit=' '+point.unit;
+ if(u.low!==undefined&&u.high!==undefined)return formatChartNumber(u.low)+' to '+formatChartNumber(u.high)+unit;
+ return u.halfWidth!==undefined?'± '+formatChartNumber(u.halfWidth)+unit:null;
+};
 type Props={point:SeriesPoint|null;series:CompareSeries;pinned:boolean;onPin:()=>void;onClose:()=>void;floating?:boolean;
  /** Records shown that beat this one on both axes. Omit to leave the section out entirely. */
  beatenBy?:SeriesPoint[];onInspect?:(id:string)=>void;
@@ -24,6 +34,10 @@ export default function ObservationDetails({point,series,pinned,onPin,onClose,fl
       <button type="button" onClick={onClose} aria-label="Close observation">×</button></div></div>
     <dl className="observation-values"><div><dt>{point.series==='input'?'Input token price':point.series==='output'?'Output token price':series.yLabel}</dt><dd>{formatChartNumber(point.y)} {point.unit}</dd></div>
       {point.stderr!==undefined?<div><dt>Standard error</dt><dd>± {formatChartNumber(point.stderr)}</dd></div>:null}
+      {spreadValue(point)!==null?<div><dt>{KIND[point.uncertainty!.kind]}</dt><dd>{spreadValue(point)}</dd></div>:null}
+      {point.samples?<div><dt>{unitName(point.samples.unit)}</dt><dd>{formatCount(point.samples.count)}</dd></div>:null}
+      {reportedCost(point.costUsdPerTask)!==undefined?<div><dt>Cost per task</dt><dd>{formatUsd(point.costUsdPerTask!)}</dd></div>:null}
+      {reportedCost(point.costUsdTotal)!==undefined?<div><dt>Total cost</dt><dd>{formatUsd(point.costUsdTotal!)}</dd></div>:null}
       {series.kind==='scatter'?<div><dt>{series.xLabel}</dt><dd>{formatChartNumber(point.x)}</dd></div>:null}</dl>
     {beatenBy&&point.cohortKey?<div className="observation-beaten">
       {beatenBy.length?<><p>{beatenBy.length} shown {beatenBy.length===1?'record beats':'records beat'} it on both measures:</p>
@@ -39,7 +53,7 @@ export default function ObservationDetails({point,series,pinned,onPin,onClose,fl
       {receipt.indexVersion?<div><dt>Index version</dt><dd>{receipt.indexVersion}</dd></div>:null}
       <div><dt>Observed</dt><dd>{receipt.observedAt?.slice(0,10)??'Not recorded'}</dd></div>
       {receipt.fetchedAt?<div><dt>Retrieved</dt><dd>{receipt.fetchedAt.slice(0,10)}</dd></div>:null}
-      <div><dt>Conditions</dt><dd>{receipt.conditions?Object.entries(receipt.conditions).map(([key,value])=>key+': '+value).join(' · '):'Not recorded'}</dd></div>
+      <div><dt>Conditions</dt><dd>{receipt.conditions?conditionText(receipt.conditions):'Not recorded'}</dd></div>
       {receipt.snapshotId?<div><dt>Snapshot</dt><dd>{receipt.snapshotId}</dd></div>:null}
       <div><dt>Record ID</dt><dd>{point.id}</dd></div>
     </dl></details>

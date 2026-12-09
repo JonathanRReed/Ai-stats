@@ -1,8 +1,8 @@
 diff --git a/index.js b/index.js
-index f01e9a16b4781dc24c8f43dc7a4c8e6d1e4ae5eb..40fdbdd89253dcafde13bd62d16fde5dfa05ca28 100644
+index 56c26025074cbcf218e3ec4d810662da93f8024e..7ac7be1ec9db1be4764b14ac5932337c5d3ef7b5 100644
 --- a/index.js
 +++ b/index.js
-@@ -132,7 +132,7 @@ function parseCacheControl(header) {
+@@ -132,7 +132,7 @@
      const parts = header.trim().split(/,/);
      for (const part of parts) {
          const [k, v] = part.split(/=/, 2);
@@ -11,7 +11,7 @@ index f01e9a16b4781dc24c8f43dc7a4c8e6d1e4ae5eb..40fdbdd89253dcafde13bd62d16fde5d
      }
  
      return cc;
-@@ -395,7 +395,7 @@ module.exports = class CachePolicy {
+@@ -396,7 +396,7 @@
          this._assertRequestHasHeaders(req);
  
          // In all circumstances, a cache MUST NOT ignore the must-revalidate directive
@@ -20,16 +20,7 @@ index f01e9a16b4781dc24c8f43dc7a4c8e6d1e4ae5eb..40fdbdd89253dcafde13bd62d16fde5d
              return this._evaluateRequestMissResult(req);
          }
  
-@@ -485,7 +485,7 @@ module.exports = class CachePolicy {
-         }
- 
-         // A Vary header field-value of "*" always fails to match
--        if (this._resHeaders.vary === '*') {
-+        if ((this._resHeaders.vary || '').split(',').some(value => value.trim() === '*')) {
-             return false;
-         }
- 
-@@ -596,6 +596,20 @@ module.exports = class CachePolicy {
+@@ -619,6 +619,20 @@
       * Returns the maximum age (freshness lifetime) of the response in seconds.
       * @returns {number} The max-age value in seconds.
       */
@@ -50,7 +41,7 @@ index f01e9a16b4781dc24c8f43dc7a4c8e6d1e4ae5eb..40fdbdd89253dcafde13bd62d16fde5d
      maxAge() {
          if (!this.storable() || this._rescc['no-cache']) {
              return 0;
-@@ -612,7 +626,7 @@ module.exports = class CachePolicy {
+@@ -635,7 +649,7 @@
              return 0;
          }
  
@@ -59,7 +50,7 @@ index f01e9a16b4781dc24c8f43dc7a4c8e6d1e4ae5eb..40fdbdd89253dcafde13bd62d16fde5d
              return 0;
          }
  
-@@ -664,7 +678,9 @@ module.exports = class CachePolicy {
+@@ -687,7 +701,9 @@
       * @returns {number} Time-to-live in milliseconds.
       */
      timeToLive() {
@@ -69,7 +60,7 @@ index f01e9a16b4781dc24c8f43dc7a4c8e6d1e4ae5eb..40fdbdd89253dcafde13bd62d16fde5d
          const staleIfErrorAge = age + toNumberOrZero(this._rescc['stale-if-error']);
          const staleWhileRevalidateAge = age + toNumberOrZero(this._rescc['stale-while-revalidate']);
          return Math.round(Math.max(0, age, staleIfErrorAge, staleWhileRevalidateAge) * 1000);
-@@ -683,6 +699,7 @@ module.exports = class CachePolicy {
+@@ -706,6 +722,7 @@
       * @returns {boolean} `true` if `stale-if-error` condition allows use of a stale response.
       */
      _useStaleIfError() {
@@ -77,7 +68,7 @@ index f01e9a16b4781dc24c8f43dc7a4c8e6d1e4ae5eb..40fdbdd89253dcafde13bd62d16fde5d
          return this.maxAge() + toNumberOrZero(this._rescc['stale-if-error']) > this.age();
      }
  
-@@ -690,6 +707,7 @@ module.exports = class CachePolicy {
+@@ -713,6 +730,7 @@
       * @returns {boolean} `true` if `stale-while-revalidate` is currently allowed.
       */
      useStaleWhileRevalidate() {
@@ -85,7 +76,7 @@ index f01e9a16b4781dc24c8f43dc7a4c8e6d1e4ae5eb..40fdbdd89253dcafde13bd62d16fde5d
          const swr = toNumberOrZero(this._rescc['stale-while-revalidate']);
          return swr > 0 && this.maxAge() + swr > this.age();
      }
-@@ -719,13 +737,13 @@ module.exports = class CachePolicy {
+@@ -742,13 +760,13 @@
          this._ignoreCargoCult = !!obj.icc;
          this._status = obj.st;
          this._resHeaders = obj.resh;

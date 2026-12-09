@@ -62,13 +62,17 @@ test("runs under different conditions stay labelled and are counted", () => {
   expect(conditionLabel({})).toBe("None recorded");
 });
 
-test("standard error coverage is reported, never assumed", () => {
+test("a run without a standard error keeps it null", () => {
   const none = buildCohorts([run("a", "A", 1), run("b", "B", 2)], () => true)[0];
-  const some = buildCohorts([run("a", "A", 1, { stderr: 0.5 }), run("b", "B", 2)], () => true)[0];
-  const all = buildCohorts([run("a", "A", 1, { stderr: 0.5 })], () => true)[0];
-  expect([none.stderrCoverage, some.stderrCoverage, all.stderrCoverage]).toEqual(["none", "some", "all"]);
   expect(none.leaderboard.every((row) => row.stderr === null)).toBe(true);
   expect(formatStderr(2.25, "percent")).toBe("± 2.3 pp");
+});
+
+test("the bar scale widens only for a spread the whiskers draw", () => {
+  const scale = (extra: Partial<BenchmarkRun>) => buildCohorts([run("a", "A", 1500, { unit: "native", ...extra })], () => true)[0].scaleMax;
+  expect(scale({ uncertainty: { kind: "ci95", low: 1400, high: 1650 } })).toBe(1650);
+  expect(scale({ uncertainty: { kind: "ci95", high: 1650 } })).toBe(1500);
+  expect(scale({ uncertainty: { kind: "ci95", halfWidth: 40 } })).toBe(1540);
 });
 
 test("the step line only records new bests, dated by release then evaluation date", () => {
@@ -140,17 +144,23 @@ test("AA pages use current rows only and keep index versions apart", () => {
   expect(runs.map((row) => row.id)).toEqual(["a", "d"]);
   expect(runs[0]).toMatchObject({ unit: "points", version: "Index v5", modelPath: "/models/a", lab: "Lab A", releaseDate: "2025-05-01", stderr: null });
   expect(buildCohorts(runs, () => true)).toHaveLength(2);
+  const capabilityRuns = aaPageRuns("aa_legal_index", [
+    { ...model("a", 50, true), metrics: { aa_legal_index: 56 } },
+    { ...model("b", 40, false), metrics: { aa_legal_index: 60 } },
+    model("c", 40, true),
+  ], {}, new Map());
+  expect(capabilityRuns.map(({ id, value, unit, version }) => [id, value, unit, version])).toEqual([["a", 56, "points", null]]);
 });
 
 test("publisher page facts disclose an unhealthy refresh beside its snapshot data", () => {
-  const terminal = { ...benchmark, metadata: { source_key: "terminal-bench", version: "4.0.0" } };
+  const terminal = { ...benchmark, metadata: { source_key: "terminal-bench", version: "4.1.0" } };
   const snapshot: PublisherSnapshot = {
-    schemaVersion: 1, sourceKey: "terminal-bench", benchmarkVersion: "4.0.0",
+    schemaVersion: 1, sourceKey: "terminal-bench", benchmarkVersion: "4.1.0",
     sourceUrl: "https://hub.harborframework.com/", fetchedAt: new Date().toISOString(),
     observedAt: null, records: [],
   };
-  expect(epochBenchmarkFacts(terminal, { ...snapshot, refreshStatus: "failed" })).toContainEqual({
-    label: "Source status", value: "Refresh failed; showing the last checked snapshot.",
+  expect(epochBenchmarkFacts(terminal, { ...snapshot, fetchedAt: "2026-11-30T13:39:30.574Z", refreshStatus: "failed" })).toContainEqual({
+    label: "Source status", value: "Refresh is failing. Last successful fetch was 2026-11-30.",
   });
-  expect(epochBenchmarkFacts(terminal, snapshot)).toEqual([{ label: "Version", value: "4.0.0" }]);
+  expect(epochBenchmarkFacts(terminal, snapshot)).toEqual([{ label: "Version", value: "4.1.0" }]);
 });

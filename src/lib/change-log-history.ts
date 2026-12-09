@@ -8,6 +8,7 @@
 import {execFileSync, spawn} from 'node:child_process';
 import type {HistoryRun, HistoryVersion} from './change-log-diff';
 import {PUBLISHER_NAMES} from './publisher-evidence';
+import {publisherSettings} from './epoch-observations';
 
 export const EPOCH_SNAPSHOT_FILE = 'public/data/epoch-benchmark-snapshot.json';
 export const publisherSnapshotFile = (key: string) => `public/data/publisher-benchmarks/${key}.json`;
@@ -49,10 +50,10 @@ export function publisherVersion(raw: unknown, sourceKey: string): HistoryVersio
   const slug = publisherBenchmarkSlug(sourceKey, version), name = `${PUBLISHER_NAMES[sourceKey] ?? sourceKey} ${version}`;
   const runs: HistoryRun[] = [];
   for (const item of data.records) {
-    const row = object(item), model = text(row?.modelId) ?? text(row?.label);
-    if (!row || !model) continue;
-    runs.push({benchmarkSlug: slug, benchmarkName: name, model, score: finite(row.score), unit: text(row.unit), version,
-      metric: text(row.metric), conditions: object(row.conditions)});
+    const row = object(item), model = text(row?.modelId) ?? text(row?.label), systemId = text(row?.systemId);
+    if (!row || !model || !systemId) continue;
+    runs.push({benchmarkSlug: slug, benchmarkName: name, model, modelLabel: text(row.label) ?? undefined, score: finite(row.score), unit: text(row.unit), version,
+      metric: text(row.metric), publisherIdentity: [sourceKey, version, systemId], conditions: publisherSettings(object(row.conditions), sourceKey)});
   }
   return {source: sourceKey, fetchedAt, runs};
 }

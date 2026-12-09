@@ -1,4 +1,5 @@
 import {createHash} from 'node:crypto';
+import ts from 'typescript';
 
 const finite=value=>typeof value==='number'&&Number.isFinite(value);
 const text=value=>typeof value==='string'&&value.trim()?value.trim():null;
@@ -6,6 +7,7 @@ const timestamp=value=>{
  if(!text(value)||!/^\d{4}-\d{2}-\d{2}T/.test(value)||!Number.isFinite(Date.parse(value)))throw new Error('Invalid source timestamp');
  return new Date(value).toISOString();
 };
+const publisherDate=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value))?value:undefined;
 const commit=value=>{
  if(!/^[a-f0-9]{7,40}$/.test(value??''))throw new Error('Missing publisher commit');
  return value;
@@ -46,8 +48,61 @@ const liveBenchRelease=version=>{
  return version;
 };
 
+// Read publisher configuration as syntax. Only literal object properties are used.
+const scriptTree=script=>ts.createSourceFile('publisher.js',script,ts.ScriptTarget.Latest,true,ts.ScriptKind.JS);
+const properties=node=>node&&ts.isObjectLiteralExpression(node)?node.properties.filter(p=>ts.isPropertyAssignment(p)&&
+ (ts.isIdentifier(p.name)||ts.isStringLiteral(p.name))):[];
+const property=(node,key)=>properties(node).find(p=>p.name.text===key)?.initializer;
+const literal=(node,key)=>{
+ const value=property(node,key);
+ return value&&ts.isStringLiteral(value)?value.text:undefined;
+};
+
+export function liveBenchMetadata(script){
+ const tables={v1:[],v2:[]};
+ function visit(node){
+  if(ts.isVariableDeclaration(node)){
+   const rows=properties(node.initializer);
+   if(rows.length&&rows.every(p=>literal(p.initializer,'displayName')&&literal(p.initializer,'organization'))){
+    tables[rows.some(p=>literal(p.initializer,'effort'))?'v2':'v1'].push(rows);
+   }
+  }
+  ts.forEachChild(node,visit);
+ }
+ visit(scriptTree(script));
+ const metadata=version=>{
+  if(tables[version].length!==1)throw new Error('LiveBench '+version+' display metadata changed');
+  const models=new Map();
+  const setting=(row,label)=>literal(row,'effort')??
+   (version==='v1'?label.match(/\b(minimal|low|medium|high|xhigh|max) effort\)?$/i)?.[1]:undefined);
+  for(const {name,initializer:row} of tables[version][0]){
+   const displayName=literal(row,'displayName'),effort=setting(row,displayName);
+   models.set(name.text,{displayName,effort});
+   const variants=property(row,'variants');
+   if(variants&&ts.isArrayLiteralExpression(variants))for(const variant of variants.elements){
+    const rawName=literal(variant,'rawName'),label=literal(variant,'displayName')??displayName;
+    if(rawName)models.set(rawName,{displayName:label,effort:setting(variant,label)??effort});
+   }
+  }
+  return models;
+ };
+ // Read on use, so a change to one version's table does not fail the other source.
+ return {get v1(){return metadata('v1');},get v2(){return metadata('v2');}};
+}
+
+export function postTrainBenchMetadata(script){
+ const declaration=scriptTree(script).statements.filter(ts.isVariableStatement)
+  .flatMap(statement=>[...statement.declarationList.declarations]).find(node=>node.name.getText()==='agentInfo');
+ const rows=properties(declaration?.initializer);
+ if(!rows.length)throw new Error('PostTrainBench agent metadata changed');
+ return new Map(rows.map(({name,initializer:row})=>[name.text,{
+  name:literal(row,'name'),agent:literal(row,'scaffold'),reasoningEffort:literal(row,'reasoningEffort'),
+  fallback:literal(row,'provenanceLabel'),provenanceNote:literal(row,'provenanceNote'),
+ }]));
+}
+
 /** Published Global Average is the mean of category means, NOT question-weighted. */
-export function normalizeLiveBench({version,categories,csv,fetchedAt}){
+export function normalizeLiveBench({version,categories,csv,fetchedAt,metadata=new Map()}){
  liveBenchRelease(version);const fetched=timestamp(fetchedAt);
  const groups=Object.entries(categories??{});
  if(!groups.length||groups.some(([,columns])=>!Array.isArray(columns)||!columns.length||columns.some(column=>!text(column))))throw new Error('Invalid LiveBench category schema');
@@ -64,8 +119,9 @@ export function normalizeLiveBench({version,categories,csv,fetchedAt}){
   // The publisher's v1 averaging code set these two totals by hand.
   const publishedOverride=modelId==='grok-3-thinking'?72:modelId==='grok-3'?58:null;
   const score=publishedOverride??Number((values.reduce((a,b)=>a+b,0)/values.length).toFixed(2));
-  records.push({systemId:'livebench:'+version+':'+modelId,modelId,label:modelId,benchmarkSlug:'livebench',benchmarkVersion:version,
-   metric:'Global Average',unit:'points',score,higherIsBetter:true,conditions:{aggregation:'equal category means'},
+  const model=metadata.get(modelId);
+  records.push({systemId:'livebench:'+version+':'+modelId,modelId,label:model?.displayName??modelId,benchmarkSlug:'livebench',benchmarkVersion:version,
+   metric:'Global Average',unit:'points',score,higherIsBetter:true,conditions:{aggregation:'equal category means',...(model?.effort?{reasoningEffort:model.effort}:{})},
    categoryScores:scores,evaluatedAt:null,sourceUrl:liveBenchReleaseUrl(version)});
  }
  return {schemaVersion:1,sourceKey:'livebench',fetchedAt:fetched,observedAt:null,benchmarkVersion:version,
@@ -102,7 +158,7 @@ export const liveBenchV2CategoriesUrl=release=>LIVEBENCH_SITE+'data/'+release+'/
  * A model missing a suite (blank while it runs, or n/a) is left out here until
  * every suite has a score, so a partial Overall is never ranked beside a full one.
  */
-export function normalizeLiveBenchV2({release,categories,csv,fetchedAt}){
+export function normalizeLiveBenchV2({release,categories,csv,fetchedAt,metadata=new Map()}){
  if(!/^20\d{6}$/.test(release??''))throw new Error('Invalid LiveBench 2.0 release');
  const version=liveBenchRelease(release.slice(0,4)+'-'+release.slice(4,6)+'-'+release.slice(6));
  const fetched=timestamp(fetchedAt);
@@ -138,9 +194,10 @@ export function normalizeLiveBenchV2({release,categories,csv,fetchedAt}){
   if(!complete)continue;
   const total=suites.reduce((sum,[suite])=>sum+weightOf(suite),0);
   const score=Number((suites.reduce((sum,[suite])=>sum+scores[suite]*weightOf(suite),0)/total).toFixed(2));
-  records.push({systemId:'livebench-v2:'+version+':'+modelId,modelId,label:modelId,benchmarkSlug:'livebench-v2',benchmarkVersion:version,
+  const model=metadata.get(modelId);
+  records.push({systemId:'livebench-v2:'+version+':'+modelId,modelId,label:model?.displayName??modelId,benchmarkSlug:'livebench-v2',benchmarkVersion:version,
    metric:'Overall',unit:'points',score,higherIsBetter:true,
-   conditions:{aggregation,...(weighted.length?{weights:weighted.map(([suite,weight])=>suite+' x'+weight).join(', ')}:{}),suites:suites.length},
+   conditions:{aggregation,...(model?.effort?{reasoningEffort:model.effort}:{}),...(weighted.length?{weights:weighted.map(([suite,weight])=>suite+' x'+weight).join(', ')}:{}),suites:suites.length},
    categoryScores:scores,evaluatedAt:null,sourceUrl:liveBenchReleaseUrl(version)});
  }
  return {schemaVersion:1,sourceKey:'livebench-v2',fetchedAt:fetched,observedAt:null,benchmarkVersion:version,
@@ -159,23 +216,28 @@ export function normalizeWeirdML(payload,fetchedAt){
    metric:'Composite score',unit:'fraction',score:model.score,higherIsBetter:true,
    conditions:{agent:text(model.agent),harnesses,reasoningEffort:text(model.reasoning_effort)},
    interval:Array.isArray(model.interval)&&model.interval.length===2&&model.interval.every(finite)?model.interval:null,
-   runs:Number.isSafeInteger(model.runs)?model.runs:null,evaluatedAt:null,sourceUrl:'https://htihle.github.io/weirdml.html',sourceCommit:payload.source_commit};
+   runs:Number.isSafeInteger(model.runs)?model.runs:null,modelReleasedAt:publisherDate(model.release_date),
+   // WeirdML reports a task-weighted mean API cost per run.
+   extras:finite(model.mean_api_cost_usd)?{meanApiCostUsdPerRun:model.mean_api_cost_usd}:undefined,
+   evaluatedAt:null,sourceUrl:'https://htihle.github.io/weirdml.html',sourceCommit:payload.source_commit};
  });
  return {schemaVersion:1,sourceKey:'weirdml',fetchedAt:fetched,observedAt:observed,benchmarkVersion:'v3',
   sourceUrl:'https://htihle.github.io/assets/data/weirdml_v3.json',records:nonempty(records)};
 }
 
 /** Use the publisher's weighted aggregate; never substitute historical v1.1. */
-export function normalizePostTrainBench(payload,revision,fetchedAt){
+export function normalizePostTrainBench(payload,revision,fetchedAt,metadata=new Map()){
  if(payload?.resultsVersion!=='v1.2'||!Array.isArray(payload.benchmarkKeys)||!payload.benchmarkKeys.length||!payload.benchmarkWeights||!payload.aggregatedScores)throw new Error('Unsupported PostTrainBench source schema');
  commit(revision);const fetched=timestamp(fetchedAt);
  const weights=payload.benchmarkKeys.map(key=>payload.benchmarkWeights[key]);
  if(weights.some(value=>!finite(value)||value<0)||Math.abs(weights.reduce((a,b)=>a+b,0)-1)>1e-8)throw new Error('Invalid PostTrainBench weighting');
  const records=Object.entries(payload.aggregatedScores).map(([modelId,result])=>{
   if(!text(modelId)||!finite(result.avg)||result.avg<0||result.avg>100||!Number.isSafeInteger(result.n)||result.n<1)throw new Error('Invalid PostTrainBench result');
-  return {systemId:'posttrainbench:v1.2:'+modelId,modelId,label:modelId,benchmarkSlug:'posttrainbench',benchmarkVersion:'v1.2',
+  const {name,agent,reasoningEffort,fallback,provenanceNote}=metadata.get(modelId)??{};
+  return {systemId:'posttrainbench:v1.2:'+modelId,modelId,label:name??modelId,benchmarkSlug:'posttrainbench',benchmarkVersion:'v1.2',
    metric:'Weighted aggregate',unit:'percent',score:result.avg,higherIsBetter:true,
-   conditions:{benchmarkWeights:JSON.stringify(payload.benchmarkWeights)},runs:result.n,
+   conditions:{benchmarkWeights:JSON.stringify(payload.benchmarkWeights),...(agent?{agent}:{}),
+    ...(reasoningEffort?{reasoningEffort}:{}),...(fallback?{fallback}:{})},provenanceNote,runs:result.n,
    standardDeviation:finite(result.std)?result.std:null,evaluatedAt:null,
    sourceUrl:'https://posttrainbench.com/',sourceCommit:revision};
  });
@@ -199,17 +261,39 @@ export function normalizeOSWorld(payload,fetchedAt){
   publisherUpdatedDate:typeof payload.updatedAt==='string'?payload.updatedAt:null,records:nonempty(records)};
 }
 
-export function normalizeProofBench(payload,fetchedAt){
+export const VALS_BENCHMARKS={
+ proofbench:{slug:'proof_bench',id:'proof_bench',version:'1.1'},
+ 'vals-vibe-code':{slug:'vibe-code-v1-1-1',id:'vibe_code_bench_v1_1_1',version:'1.1.1'},
+ 'vals-finance-agent':{slug:'fabv2-1',id:'finance_agent_v2_1',version:'2.1'},
+};
+
+export function normalizeValsBenchmark(payload,sourceKey,fetchedAt,labels=new Map()){
+ const {slug,id,version}=VALS_BENCHMARKS[sourceKey],benchmarkVersion='v'+version;
+ const sourceUrl='https://www.vals.ai/benchmarks/'+slug,legacy=sourceKey==='proofbench';
  const meta=payload?.metadata;
- if(meta?.slug!=='proof_bench'||meta.version!=='1.1'||meta.archived!==false||!payload.tasks?.overall||!Array.isArray(meta.models))throw new Error('Unsupported ProofBench release');
+ if(meta?.slug!==slug||meta.version!==version||meta.archived!==false||!payload.tasks?.overall||!Array.isArray(meta.models)||
+  (!legacy&&(meta.benchmark_id!==id||meta.use_cost_per_test!==true)))throw new Error('Unsupported Vals release: '+slug);
  const records=Object.entries(payload.tasks.overall).map(([modelId,row])=>{
-  if(!meta.models.includes(modelId)||!finite(row.accuracy)||row.accuracy<0||row.accuracy>100)throw new Error('Invalid ProofBench result');
-  return {systemId:'proofbench:v1.1:'+modelId,modelId,label:modelId,provider:text(row.provider)??modelId.split('/')[0],benchmarkSlug:'proofbench',benchmarkVersion:'v1.1',metric:'Accuracy',unit:'percent',score:row.accuracy,higherIsBetter:true,
-   conditions:{reasoningEffort:text(row.reasoning_effort)??text(row.compute_effort),harness:text(row.harness),temperature:finite(row.temperature)?row.temperature:null,maxOutputTokens:Number.isSafeInteger(row.max_output_tokens)?row.max_output_tokens:null},
-   stderr:finite(row.stderr)?row.stderr:null,evaluatedAt:null,sourceUrl:'https://www.vals.ai/benchmarks/proof_bench'};
+  const label=legacy?modelId:labels.get(modelId);
+  if(!meta.models.includes(modelId)||!text(label)||!finite(row.accuracy)||row.accuracy<0||row.accuracy>100)throw new Error('Invalid Vals result: '+modelId);
+  const conditions={reasoningEffort:text(row.reasoning_effort)??text(row.compute_effort),harness:text(row.harness),temperature:finite(row.temperature)?row.temperature:null,maxOutputTokens:Number.isSafeInteger(row.max_output_tokens)?row.max_output_tokens:null};
+  const record={systemId:[sourceKey,benchmarkVersion,modelId].join(':'),modelId,label,provider:text(row.provider)??modelId.split('/')[0],benchmarkSlug:sourceKey,benchmarkVersion,metric:'Accuracy',unit:'percent',score:row.accuracy,higherIsBetter:true,conditions};
+  // Vals publishes cost_per_test only on boards that set use_cost_per_test.
+  if(legacy)return {...record,costUsdPerTask:meta.use_cost_per_test===true&&finite(row.cost_per_test)?row.cost_per_test:undefined,
+   stderr:finite(row.stderr)?row.stderr:null,evaluatedAt:null,sourceUrl};
+  if(!finite(row.stderr)||row.stderr<0||row.cost_per_test!=null&&(!finite(row.cost_per_test)||row.cost_per_test<0))throw new Error('Invalid Vals measurement: '+modelId);
+  const extras={};
+  if(finite(row.latency))extras.durationSecondsPerTask=row.latency;
+  if(Number.isSafeInteger(row.token_tasks_measured)&&row.token_tasks_measured>0){
+   extras.tokenTasksMeasured=row.token_tasks_measured;
+   const totals=row.token_totals;
+   if(finite(totals?.input_tokens)&&finite(totals.output_tokens))extras.tokensPerTask=(totals.input_tokens+totals.output_tokens)/row.token_tasks_measured;
+  }
+  return {...record,uncertainty:{kind:'stderr',halfWidth:row.stderr},costUsdPerTask:row.cost_per_test??undefined,extras,evaluatedAt:null,sourceUrl};
  });
- if(records.length!==meta.total_models||records.length!==meta.models.length)throw new Error('Incomplete ProofBench result set');
- return {schemaVersion:1,sourceKey:'proofbench',fetchedAt:timestamp(fetchedAt),observedAt:null,benchmarkVersion:'v1.1',sourceUrl:'https://www.vals.ai/benchmarks/proof_bench',publisherUpdatedDate:meta.updated,records:nonempty(records)};
+ if(records.length!==meta.total_models||records.length!==meta.models.length)throw new Error('Incomplete Vals result set: '+slug);
+ return {schemaVersion:1,sourceKey,fetchedAt:timestamp(fetchedAt),observedAt:legacy?null:timestamp(meta.updated+'T00:00:00Z'),
+  benchmarkVersion,sourceUrl,publisherUpdatedDate:meta.updated,records:nonempty(records)};
 }
 
 const htmlText=value=>value.replace(/<!--[\s\S]*?-->/g,'').replace(/<[^>]*>/g,' ').replace(/&(?:amp|quot|apos|lt|gt|nbsp);|&#(?:\d+|x[a-f0-9]+);/gi,entity=>{
@@ -284,15 +368,16 @@ export function normalizeGdpPdf(html,fetchedAt){
  return {schemaVersion:1,sourceKey:'gdp-pdf',fetchedAt:timestamp(fetchedAt),observedAt:null,benchmarkVersion:'unversioned',sourceUrl:'https://surgehq.ai/benchmarks/gdp-pdf',records:nonempty(records)};
 }
 
-const TERMINAL_BOARD='4-0-0';
-const TERMINAL_VERSION='4.0.0';
-const TERMINAL_BOARD_ID='9f966760-00f1-424e-90f5-c964fb6f6091';
-export const TERMINAL_BENCH_URL='https://hub.harborframework.com/orgs/terminal-bench/datasets/terminal-bench/4?leaderboard='+TERMINAL_BOARD+'&tab=leaderboard';
+const TERMINAL_DATASET_REF='5';
+const TERMINAL_BOARD='4-1-0';
+const TERMINAL_VERSION='4.1.0';
+const TERMINAL_BOARD_ID='947c0b13-1d0f-43e0-bd7b-7e5d8c16187a';
+export const TERMINAL_BENCH_URL='https://hub.harborframework.com/orgs/terminal-bench/datasets/terminal-bench/'+TERMINAL_DATASET_REF+'?leaderboard='+TERMINAL_BOARD+'&tab=leaderboard';
 
 export function normalizeTerminalBench(view,fetchedAt){
  if(view?.org!=='terminal-bench'||view.name!=='terminal-bench'||view.canSeeHidden!==false||
     !Array.isArray(view.boards)||!Array.isArray(view.rows)||!view.rows.length)throw new Error('Terminal-Bench public page schema changed');
- if(view.datasetRef!=='4'||view.board!==TERMINAL_BOARD||view.defaultBoard!==TERMINAL_BOARD||
+ if(view.datasetRef!==TERMINAL_DATASET_REF||view.board!==TERMINAL_BOARD||view.defaultBoard!==TERMINAL_BOARD||
     view.boards.length!==1||view.boards[0]?.name!==TERMINAL_BOARD)throw new Error('Terminal-Bench version changed; review before updating');
 
  const rowIds=new Set();
@@ -314,9 +399,188 @@ export function normalizeTerminalBench(view,fetchedAt){
    conditions:{agent:meta.agent_display.label,reasoningEffort:meta.reasoning_effort,trials:metrics.n_trials},
    confidence95HalfWidth:finite(metrics.accuracy_ci95_half_width)?metrics.accuracy_ci95_half_width:null,
    totalTokens:finite(metrics.total_tokens)?metrics.total_tokens:null,totalCostUsd:finite(metrics.total_cost_usd)?metrics.total_cost_usd:null,
+   modelReleasedAt:publisherDate(meta.date),
+   submittedAt:typeof row.created_at==='string'&&Number.isFinite(Date.parse(row.created_at.replace(/^\$D/,'')))?timestamp(row.created_at.replace(/^\$D/,'')):undefined,
    publisherRowId:row.id,evaluatedAt:null,sourceUrl:TERMINAL_BENCH_URL};
  });
  const dates=displayed.map(row=>typeof row.updated_at==='string'?Date.parse(row.updated_at.replace(/^\$D/,'')):NaN).filter(Number.isFinite);
  return {schemaVersion:1,sourceKey:'terminal-bench',fetchedAt:timestamp(fetchedAt),observedAt:dates.length?new Date(Math.max(...dates)).toISOString():null,
   benchmarkVersion:TERMINAL_VERSION,refreshMode:'automatic',sourceUrl:TERMINAL_BENCH_URL,records:nonempty(records)};
+}
+
+export const GOBENCH_URL='https://raw.githubusercontent.com/RolandGao/gobench/main/log/summary/benchmark.json';
+const GOBENCH_SITE='https://rolandgao.com/blog/gobench/';
+/** Track 1 only, with the publisher's own cut: 14 or more scored games. Engine and opening-book tracks rate model-written programs, not the model. */
+export function normalizeGoBench(payload,fetchedAt){
+ const track=Array.isArray(payload?.tracks)?payload.tracks.find(row=>row?.id===1):null;
+ if(payload?.metric?.name!=='Elo'||payload.metric.higher_is_better!==true||!Array.isArray(track?.results))throw new Error('Unsupported GoBench source schema');
+ const observed=timestamp(payload.ratings_as_of),fetched=timestamp(fetchedAt);
+ const records=track.results.filter(row=>Number.isSafeInteger(row?.games_scored)&&row.games_scored>=14).map(row=>{
+  if(!text(row.player)||!text(row.model)||!finite(row.elo)||!finite(row.ci95_low)||!finite(row.ci95_high))throw new Error('Invalid GoBench result');
+  return {systemId:'gobench:track-1:'+row.player,modelId:text(row.api_model_id)??row.model,label:row.model,
+   provider:text(row.api)?.split('_')[0],benchmarkSlug:'gobench',benchmarkVersion:'track-1',metric:'Elo',unit:'elo',score:row.elo,higherIsBetter:true,
+   conditions:{reasoningEffort:text(row.reasoning_setting),ci95Low:row.ci95_low,ci95High:row.ci95_high,games:row.games_scored,
+    costUsdPerMove:finite(row.cost_usd_per_move)?row.cost_usd_per_move:null},
+   evaluatedAt:text(row.run_finished_at)?timestamp(row.run_finished_at):null,sourceUrl:GOBENCH_SITE};
+ });
+ return {schemaVersion:1,sourceKey:'gobench',fetchedAt:fetched,observedAt:observed,benchmarkVersion:'track-1',sourceUrl:GOBENCH_URL,records:nonempty(records)};
+}
+
+const csvNumber=value=>{
+ const number=Number(value);
+ return text(value)&&Number.isFinite(number)?number:null;
+};
+
+export const BULLSHITBENCH_CSV='https://raw.githubusercontent.com/petergpt/bullshit-benchmark/main/data/v2/latest/leaderboard.csv';
+export const BULLSHITBENCH_MANIFEST='https://raw.githubusercontent.com/petergpt/bullshit-benchmark/main/data/v2/latest/manifest.json';
+/** v2 average score, 0 to 2. One pass over 100 questions with three judges, so no interval. */
+export function normalizeBullshitBench(csv,manifest,fetchedAt){
+ const observed=timestamp(manifest?.generated_at_utc),fetched=timestamp(fetchedAt);
+ const records=parseBenchmarkCsv(csv).map(row=>{
+  const [modelId,setting]=(text(row.model)??'').split('@reasoning='),score=Number(row.avg_score);
+  if(!text(modelId?.split('/').pop())||!text(row.avg_score)||!Number.isFinite(score)||score<0||score>2)throw new Error('Invalid BullshitBench result');
+  return {systemId:'bullshitbench:v2:'+row.model,modelId,label:modelId.split('/').pop(),provider:text(row.org)??undefined,
+   benchmarkSlug:'bullshitbench',benchmarkVersion:'v2',metric:'Average score (0 to 2)',unit:'points',score,higherIsBetter:true,
+   conditions:{reasoningEffort:text(row.reasoning)??text(setting),greenRate:csvNumber(row.green_rate),answered:csvNumber(row.answered_count)},
+   evaluatedAt:null,sourceUrl:'https://github.com/petergpt/bullshit-benchmark'};
+ });
+ return {schemaVersion:1,sourceKey:'bullshitbench',fetchedAt:fetched,observedAt:observed,benchmarkVersion:'v2',sourceUrl:BULLSHITBENCH_CSV,records:nonempty(records)};
+}
+
+/** Refined Elo with the publisher's 95% margin. Skip local quantized builds. */
+export function normalizeLlmChess(csv,fetchedAt,metadata={models:{},aliases:{}}){
+ const fetched=timestamp(fetchedAt);
+ const records=parseBenchmarkCsv(csv).filter(row=>text(row.Player)&&!/@|(?:^|[-/:])gguf(?:$|[-/:])/i.test(row.Player)&&text(row.elo)).map(row=>{
+  const elo=Number(row.elo),moe=csvNumber(row.elo_moe_95),games=csvNumber(row.total_games);
+  if(!Number.isFinite(elo))throw new Error('Invalid LLM Chess result');
+  const key=Object.hasOwn(metadata.aliases,row.Player)?metadata.aliases[row.Player]:row.Player;
+  const model=Object.hasOwn(metadata.models,key)?metadata.models[key]:null;
+  const modelId=text(model?.mode_family)??row.Player;
+  return {systemId:'llm-chess:refined:'+row.Player,modelId,label:modelId,
+   benchmarkSlug:'llm-chess',benchmarkVersion:'refined',metric:'Elo',unit:'elo',score:elo,higherIsBetter:true,
+   conditions:{reasoningEffort:text(model?.reasoning_level),ci95Low:moe===null?null:elo-moe,ci95High:moe===null?null:elo+moe,games},
+   modelReleasedAt:publisherDate(model?.date_released),firstGameAt:publisherDate(row.min_game_date),
+   evaluatedAt:null,sourceUrl:'https://maxim-saplin.github.io/llm_chess/'};
+ });
+ return {schemaVersion:1,sourceKey:'llm-chess',fetchedAt:fetched,observedAt:null,benchmarkVersion:'refined',
+  sourceUrl:'https://raw.githubusercontent.com/maxim-saplin/llm_chess/main/data/elo_refined.csv',records:nonempty(records)};
+}
+
+export const VECTARA_README='https://raw.githubusercontent.com/vectara/hallucination-leaderboard/main/README.md';
+export function normalizeVectara(readme,fetchedAt){
+ const sourceKey='vectara-hallucination',benchmarkVersion='HHEM-2.3';
+ const sourceUrl='https://github.com/vectara/hallucination-leaderboard';
+ const judge=readme.match(/^This leaderboard uses (HHEM-[\w.-]+),/m)?.[1];
+ if(judge!==benchmarkVersion)throw new Error('Vectara leaderboard judge changed; review before updating');
+ const board=readme.match(/<!-- LEADERBOARD_START -->([\s\S]+?)<!-- LEADERBOARD_END -->/)?.[1];
+ const updated=board?.match(/^Last updated on ([A-Za-z]+ \d{1,2}, \d{4})\s*$/m)?.[1];
+ const [header,divider,...rows]=board?.split(/\r?\n/).map(line=>line.trim()).filter(line=>line.includes('|'))??[];
+ if(!updated||header!=='|Model|Hallucination Rate|Factual Consistency Rate|Answer Rate|Average Summary Length (Words)|'||
+  !/^\|(?:-+:?\|){5}$/.test(divider??''))throw new Error('Vectara leaderboard schema changed');
+ const observedAt=timestamp(new Date(updated+' UTC').toISOString());
+ const records=rows.map(row=>{
+  const match=row.match(/^\|([^|]+)\|([\d.]+)\s*%\|([\d.]+)\s*%\|([\d.]+)\s*%\|([\d.]+)\|$/);
+  if(!match)throw new Error('Invalid Vectara result');
+  const [,modelId,...values]=match;
+  const measurements=values.map(Number);
+  const [score,factualConsistencyRatePercent,answerRatePercent,averageSummaryLengthWords]=measurements;
+  if(!measurements.every(finite)||Math.max(score,factualConsistencyRatePercent,answerRatePercent)>100)throw new Error('Invalid Vectara measurement');
+  return {systemId:[sourceKey,benchmarkVersion,modelId].join(':'),modelId,label:modelId,provider:modelId.split('/')[0],
+   benchmarkSlug:sourceKey,benchmarkVersion,metric:'Hallucination rate',unit:'percent',score,higherIsBetter:false,
+   conditions:{},extras:{factualConsistencyRatePercent,answerRatePercent,averageSummaryLengthWords},evaluatedAt:null,sourceUrl};
+ });
+ return {schemaVersion:1,sourceKey,fetchedAt:timestamp(fetchedAt),observedAt,benchmarkVersion,sourceUrl,records:nonempty(records)};
+}
+
+const PARENTHESIZED_EFFORT=/\s*\((minimal|low|medium|high|xhigh|max|ultra)(?:,\s*([^)]+))?\)$/i;
+
+export const MATHARENA_SITE='https://matharena.ai/';
+export const MATHARENA_BOARDS={'matharena-arxivmath':'overall--arxivmath','matharena-brokenarxiv':'overall--brokenarxiv'};
+
+export function normalizeMathArena(payload,sourceKey,fetchedAt){
+ const benchmarkVersion='overall',board=MATHARENA_BOARDS[sourceKey],sourceUrl=MATHARENA_SITE+'?comp='+board;
+ const table=payload?.table;
+ if(!board||typeof table!=='string')throw new Error('Invalid MathArena leaderboard');
+ const headers=[...table.matchAll(/<th\b([^>]*)>([\s\S]*?)<\/th>/g)];
+ const expected=['Rank','Model Name','Provider','Accuracy (± 95% CI)','Cost','Output Tokens','Input Tokens','Average Retries','Average Time','Open','Parameters','Active Parameters'];
+ if(headers.map(match=>htmlText(match[2])).join('|')!==expected.join('|')||
+  !headers[4][1].includes('Cost in USD for one model run on one problem.'))throw new Error('MathArena leaderboard columns or cost unit changed');
+ const records=[];let parsed=0;
+ for(const match of table.matchAll(/<tr class="model-row"\s+data-config="([^"]+)"[^>]*>([\s\S]*?)<\/tr>/g)){
+  const [,modelId,row]=match;parsed++;
+  const cells=[...row.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/g)];
+  const [,displayName,provider,accuracy,cost,output,input,retries,time,,parameters,activeParameters]=cells.map(cell=>htmlText(cell[1]));
+  if(cells.length!==expected.length||!displayName||!provider)throw new Error('Invalid MathArena result');
+  if(accuracy==='N/A')continue;
+  const scored=accuracy.match(/^([\d.]+)%(?:\s*±\s*([\d.]+)%)?$/);
+  if(!scored)throw new Error('Invalid MathArena accuracy');
+  const score=Number(scored[1]),halfWidth=Number(scored[2]);
+  if(!finite(score)||score>100||scored[2]&&!finite(halfWidth))throw new Error('Invalid MathArena measurement');
+  const name=displayName.replace(/\s*⚠️?/gu,'').trim();
+  const effort=name.match(PARENTHESIZED_EFFORT);
+  const label=effort?name.slice(0,effort.index)+(effort[2]?' ('+effort[2]+')':''):name;
+  const conditions={};
+  if(effort)conditions.reasoningEffort=effort[1].toLowerCase();
+  if(/⚠|&#(?:9888|x26a0);/iu.test(cells[1][1]))conditions.possibleContamination=true;
+  const extras={};
+  const duration=time.match(/^(?:(\d+)h\s*)?(?:(\d+)m\s*)?(\d+)s$/);
+  if(duration)extras.averageTimeSeconds=Number(duration[1]??0)*3600+Number(duration[2]??0)*60+Number(duration[3]);
+  for(const [key,value] of Object.entries({averageOutputTokens:output,averageInputTokens:input,averageRetries:retries,parametersBillions:parameters,activeParametersBillions:activeParameters})){
+   if(/^\d+(?:\.\d+)?$/.test(value))extras[key]=Number(value);
+  }
+  const costUsdPerTask=/^\$\d+(?:\.\d+)?$/.test(cost)?Number(cost.slice(1)):undefined;
+  if(costUsdPerTask===undefined&&!['N/A','—'].includes(cost))throw new Error('Invalid MathArena cost');
+  records.push({systemId:[sourceKey,benchmarkVersion,modelId].join(':'),modelId,label,provider,
+   benchmarkSlug:sourceKey,benchmarkVersion,metric:'Accuracy',unit:'percent',score,higherIsBetter:true,conditions,
+   uncertainty:scored[2]?{kind:'ci95',halfWidth}:undefined,costUsdPerTask,extras,evaluatedAt:null,sourceUrl});
+ }
+ if(parsed!==(table.match(/<tr\b[^>]*\bmodel-row\b/g)??[]).length)throw new Error('MathArena row markup changed');
+ return {schemaVersion:1,sourceKey,fetchedAt:timestamp(fetchedAt),observedAt:null,benchmarkVersion,sourceUrl,records:nonempty(records)};
+}
+
+export const DEEPSWE_SITE='https://deepswe.datacurve.ai/';
+export const DEEPSWE_VERSION='v1.1';
+
+export function normalizeDeepSwe(payload,fetchedAt){
+ const sourceKey='deepswe',benchmarkVersion=DEEPSWE_VERSION;
+ if(!Array.isArray(payload?.rows)||!Number.isSafeInteger(payload.n_tasks_in_set)||payload.n_tasks_in_set<=0)throw new Error('DeepSWE leaderboard schema changed');
+ const records=payload.rows.map(row=>{
+  const {config,model,provider,harness,reasoning_effort:reasoningEffort,pass_at_1:score,pass_at_4:passAt4,ci_lo:low,ci_hi:high,n_runs:count,mean_cost_usd:costUsdPerTask}=row;
+  if(!text(config)||!text(model)||!text(harness)||![score,passAt4,low,high].every(value=>finite(value)&&value>=0&&value<=1)||
+   low>score||high<score||!Number.isSafeInteger(count)||count<=0||!finite(costUsdPerTask)||costUsdPerTask<0)throw new Error('Invalid DeepSWE result');
+  const extras={passAt4Percent:passAt4*100};
+  for(const [key,value] of Object.entries({meanOutputTokens:row.mean_output_tokens,meanAgentSteps:row.mean_agent_steps,
+   meanDurationSeconds:row.mean_duration_seconds,attempts:row.n_attempted,tasksAttempted:row.n_tasks_attempted})){
+   if(finite(value))extras[key]=value;
+  }
+  return {systemId:[sourceKey,benchmarkVersion,config].join(':'),modelId:model,label:model,provider:text(provider)??undefined,
+   benchmarkSlug:sourceKey,benchmarkVersion,metric:'Pass@1',unit:'fraction',score,higherIsBetter:true,
+   conditions:{harness,reasoningEffort:text(reasoningEffort)},uncertainty:{kind:'ci95',low,high},
+   samples:{count,unit:'runs'},costUsdPerTask,extras,evaluatedAt:null,sourceUrl:DEEPSWE_SITE};
+ });
+ return {schemaVersion:1,sourceKey,fetchedAt:timestamp(fetchedAt),observedAt:timestamp(payload.generated_at),benchmarkVersion,sourceUrl:DEEPSWE_SITE,records:nonempty(records)};
+}
+
+export const ARENA_BOARDS={
+ 'lmarena-text':{config:'text_style_control',path:'chat/text'},
+ 'lmarena-vision':{config:'vision_style_control',path:'chat/vision'},
+};
+
+export function normalizeArena(rows,sourceKey,fetchedAt){
+ const benchmarkVersion='style-controlled',sourceUrl='https://arena.ai/leaderboard/'+ARENA_BOARDS[sourceKey].path;
+ const dates=new Set(rows.map(row=>row.leaderboard_publish_date));
+ if(dates.size!==1)throw new Error('Arena rows span different publication dates');
+ const observedAt=timestamp([...dates][0]+'T00:00:00Z');
+ const records=rows.map(row=>{
+  const {model_name:modelId,category,rating:score,rating_lower:low,rating_upper:high,vote_count:count}=row;
+  if(category!=='overall'||!text(modelId)||![score,low,high].every(finite)||low>score||high<score||
+   !Number.isSafeInteger(count)||count<=0)throw new Error('Invalid Arena result');
+  const effort=modelId.match(PARENTHESIZED_EFFORT);
+  const label=effort?modelId.slice(0,effort.index)+(effort[2]?' ('+effort[2]+')':''):modelId;
+  return {systemId:[sourceKey,benchmarkVersion,modelId].join(':'),modelId,label,provider:text(row.organization)??undefined,
+   benchmarkSlug:sourceKey,benchmarkVersion,metric:'Arena rating',unit:'elo',score,higherIsBetter:true,
+   conditions:effort?{reasoningEffort:effort[1].toLowerCase()}:{},uncertainty:{kind:'ci95',low,high},samples:{count,unit:'votes'},
+   extras:finite(row.variance)?{ratingVariance:row.variance}:undefined,evaluatedAt:null,sourceUrl};
+ });
+ return {schemaVersion:1,sourceKey,fetchedAt:timestamp(fetchedAt),observedAt,benchmarkVersion,sourceUrl,records:nonempty(records)};
 }

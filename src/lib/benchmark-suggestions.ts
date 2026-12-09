@@ -1,4 +1,4 @@
-import type {EpochObservation} from './epoch-observations';
+import {epochConditionKey,type EpochObservation} from './epoch-observations';
 
 type CatalogRecord = {
   id: string;
@@ -42,9 +42,8 @@ export function rankedBenchmarkModels(
     .map(({model}) => model.id);
 }
 
-export function benchmarkConditionKey(row: Pick<EpochObservation, 'conditions'>): string {
-  return row.conditions === null ? 'unknown' :
-    JSON.stringify(Object.entries(row.conditions).sort(([a], [b]) => a.localeCompare(b)));
+export function benchmarkConditionKey(row: Pick<EpochObservation, 'conditions' | 'sourceKey'>): string {
+  return epochConditionKey(row.conditions, row.sourceKey);
 }
 
 /** Choose the best-covered represented setting; never rank across incompatible harnesses. */

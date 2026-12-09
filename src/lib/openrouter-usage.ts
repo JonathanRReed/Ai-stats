@@ -10,11 +10,17 @@ export function usageModels(snapshot:UsageSnapshot){
  for(const row of snapshot.rows)if(row.modelPermaslug!=='other')totals.set(row.modelPermaslug,(totals.get(row.modelPermaslug)??0n)+BigInt(row.totalTokens));
  return [...totals].sort((a,b)=>a[1]===b[1]?a[0].localeCompare(b[0]):a[1]>b[1]?-1:1).map(([key])=>key);
 }
-export function buildUsageSeries(snapshot:UsageSnapshot,windowDays:number,selectedModels:string[],mode:string){
- if(![7,30,90].includes(windowDays)||!['share','volume'].includes(mode))throw new Error('Unsupported usage view');
+/** The window ends on the snapshot's last day and never starts before the snapshot does. */
+function usageWindow(snapshot:UsageSnapshot,windowDays:number){
  const end=Date.parse(snapshot.endDate+'T00:00:00Z');
  const start=Math.max(Date.parse(snapshot.startDate+'T00:00:00Z'),end-(windowDays-1)*DAY);
  if(!Number.isFinite(start)||!Number.isFinite(end)||start>end)throw new Error('Invalid usage window');
+ return {start,end};
+}
+const isoDay=(ms:number)=>new Date(ms).toISOString().slice(0,10);
+export function buildUsageSeries(snapshot:UsageSnapshot,windowDays:number,selectedModels:string[],mode:string){
+ if(![7,30,90].includes(windowDays)||!['share','volume'].includes(mode))throw new Error('Unsupported usage view');
+ const {start,end}=usageWindow(snapshot,windowDays);
  const known=new Set(usageModels(snapshot));
  const selected=[...new Set(selectedModels)].filter(key=>known.has(key)).slice(0,8);
  const byDay=new Map<string,Map<string,bigint>>();
@@ -25,7 +31,7 @@ export function buildUsageSeries(snapshot:UsageSnapshot,windowDays:number,select
  }
  const days:UsageDay[]=[];
  for(let value=start;value<=end;value+=DAY){
-  const date=new Date(value).toISOString().slice(0,10),rows=byDay.get(date);
+  const date=isoDay(value),rows=byDay.get(date);
   if(!rows){days.push({date,available:false,totalTokens:null,parts:[]});continue;}
   const total=[...rows.values()].reduce((sum,tokens)=>sum+tokens,0n);
   const part=(key:string,tokens:bigint|null):UsagePart=>({key,tokens:tokens===null?null:tokens.toString(),
@@ -48,4 +54,56 @@ export function usageKeyboardIndex(key:string,index:number,count:number):number|
  if(key==='ArrowLeft')return Math.max(0,index-1);
  if(key==='ArrowRight')return Math.min(count-1,index+1);
  return null;
+}
+
+export type UsageRankedRow={key:string;averageShare:number;daysRanked:number;firstShare:number|null;lastShare:number|null;
+ /** Last day minus first day, in percentage points. Null when the model was outside the top 50 on either end day. */
+ changePp:number|null;
+ /** The end days (UTC dates) on which the model was outside the top 50. */
+ notRankedOn:string[]};
+export type UsageSummary={requestedDays:number;/** Calendar days in the window, which can be fewer than requested. */days:number;daysWithData:number;
+ windowStart:string;windowEnd:string;firstDataDay:string|null;lastDataDay:string|null;snapshotStart:string;
+ tokens:bigint;/** Share of the window's tokens in the Other bucket, or null with no traffic. */outsideShare:number|null;modelsSeen:number;rows:UsageRankedRow[]};
+/**
+ * Ranked averages for the window. Every ranked model is included whatever the model picker holds.
+ * A model outside a day's top 50 has unknown traffic that day, so that day is left out, never counted as zero.
+ */
+export function buildUsageSummary(snapshot:UsageSnapshot,windowDays:number,limit=10):UsageSummary{
+ if(![7,30,90].includes(windowDays))throw new Error('Unsupported usage view');
+ const {start,end}=usageWindow(snapshot,windowDays);
+ const byDay=new Map<string,Map<string,bigint>>();
+ for(const row of snapshot.rows){
+  const day=byDay.get(row.date)??new Map<string,bigint>();
+  if(day.has(row.modelPermaslug))throw new Error('Duplicate usage bucket');
+  day.set(row.modelPermaslug,BigInt(row.totalTokens));byDay.set(row.date,day);
+ }
+ const dataDays:string[]=[];
+ let days=0,tokens=0n,other=0n;
+ const perModel=new Map<string,Map<string,number|null>>();
+ for(let value=start;value<=end;value+=DAY){
+  days++;
+  const date=isoDay(value),rows=byDay.get(date);
+  if(!rows)continue;
+  dataDays.push(date);
+  const total=[...rows.values()].reduce((sum,amount)=>sum+amount,0n);
+  tokens+=total;other+=rows.get('other')??0n;
+  for(const [key,amount] of rows){
+   if(key==='other')continue;
+   const shares=perModel.get(key)??new Map<string,number|null>();
+   shares.set(date,share(amount,total));perModel.set(key,shares);
+  }
+ }
+ const firstDataDay=dataDays[0]??null,lastDataDay=dataDays.at(-1)??null;
+ const rows:UsageRankedRow[]=[...perModel].map(([key,shares])=>{
+  const values=[...shares.values()].filter((value):value is number=>value!==null);
+  const firstShare=firstDataDay===null?null:shares.get(firstDataDay)??null;
+  const lastShare=lastDataDay===null?null:shares.get(lastDataDay)??null;
+  const ends=firstDataDay!==null&&lastDataDay!==null&&firstDataDay!==lastDataDay;
+  const notRankedOn=ends?[firstShare===null?firstDataDay:null,lastShare===null?lastDataDay:null].filter((day):day is string=>day!==null):[];
+  return {key,averageShare:values.reduce((sum,value)=>sum+value,0)/Math.max(1,values.length),daysRanked:values.length,firstShare,lastShare,
+   changePp:ends&&firstShare!==null&&lastShare!==null?lastShare-firstShare:null,notRankedOn};
+ // Share summed over the window sets the order, so one strong day cannot outrank a model ranked every day.
+ }).sort((a,b)=>b.averageShare*b.daysRanked-a.averageShare*a.daysRanked||a.key.localeCompare(b.key)).slice(0,limit);
+ return {requestedDays:windowDays,days,daysWithData:dataDays.length,windowStart:isoDay(start),windowEnd:isoDay(end),firstDataDay,lastDataDay,
+  snapshotStart:snapshot.startDate,tokens,outsideShare:tokens===0n?null:share(other,tokens),modelsSeen:perModel.size,rows};
 }

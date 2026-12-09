@@ -4,6 +4,8 @@ import {compactCatalog,expandCatalog} from './compare-delivery';
 import {compareFamilyKey} from './compare-families';
 import type {ExplorerModel} from './compare-series';
 import type {EpochObservation} from './epoch-observations';
+import {benchmarkStartingSelection} from './compare-state';
+import {fromEpochRuns} from './compare-evidence';
 
 const aa=(id:string,family:string,extra:Partial<ExplorerModel>={}):ExplorerModel=>({id,name:family,family,provider:'Lab',source:'aa',sourceModelId:id,current:true,indexVersion:'4.3',...extra});
 const epoch=(id:string,family:string,extra:Partial<ExplorerModel>={}):ExplorerModel=>({id:'epoch:'+id,name:family,family,provider:'Lab',source:'epoch',sourceModelId:id,current:true,...extra});
@@ -44,6 +46,22 @@ test('Epoch ranking uses the loaded benchmark asset, its score direction and one
  const lowerBetter=rank('benchmark','epoch_btf3_external',{observations:observations.map(row=>({...row,benchmarkSlug:'btf3_external'})),scoreMetricKey:'["accuracy","percent","v1"]',conditionKey:'[["shots",0]]'});
  expect(families(catalog,lowerBetter.keys)).toEqual(['Epoch Low','Epoch High']);
  expect(lowerBetter.basis).toContain('lower is better');
+});
+
+test('Vectara ranks the lowest hallucination rate first in Browse and Compare',()=>{
+ const slug='publisher_vectara_hallucination_hhem_2_3';
+ const models=[
+  epoch('phi','Phi-4',{id:'publisher:phi',source:'publisher'}),
+  epoch('finix','Finix S1',{id:'publisher:finix',source:'publisher'}),
+ ];
+ const observations=fromEpochRuns([{id:'phi',score:3.7},{id:'finix',score:1.8}].map(row=>({
+  ...row,release_date:null,organization:null,country:null,stderr:null,model_version:row.id,benchmark_id:slug,benchmark_slug:slug,benchmark_version:'HHEM-2.3',
+  score_metric:'Hallucination rate',score_unit:'percent',higher_is_better:false,source_key:'vectara-hallucination',
+ })));
+ const ranked=browseRankingFor({models,chart:'benchmark',metricId:'epoch_'+slug,observations});
+ expect(families(models,ranked.keys)).toEqual(['Finix S1','Phi-4']);
+ expect(ranked.basis).toContain('lower is better');
+ expect(benchmarkStartingSelection(models,observations).modelIds).toEqual(['publisher:finix','publisher:phi']);
 });
 
 test('Epoch runs with different test settings are not ranked together',()=>{

@@ -1,4 +1,5 @@
 ---
+import { aaAdditionalMetricEntries } from "../lib/aa-metrics";
 import {
   formatScore,
   formatIndex,
@@ -113,6 +114,9 @@ const aaIndexes = [
   ["Coding", model.aa_coding_index],
   ["Math", model.aa_math_index],
 ].filter(([, value]) => hasFiniteMetricValue(value));
+// The card keeps the headline scores. The other Artificial Analysis indexes and evaluations are in the details.
+const moreAaCount = [...aaAdditionalMetricEntries(model, "points"), ...aaAdditionalMetricEntries(model, "fraction")]
+  .filter(([, value]) => hasFiniteMetricValue(value)).length;
 
 const openRouterParameters = Array.isArray(model.openrouter_supported_parameters)
   ? model.openrouter_supported_parameters
@@ -396,7 +400,7 @@ const formatCompactNumber = (value: number | null | undefined): string => {
     class="mcp2"
   >
     <div class="mcap">
-      Benchmarks
+      Artificial Analysis benchmarks
     </div>
     <div class="mdl3">
       {
@@ -410,7 +414,7 @@ const formatCompactNumber = (value: number | null | undefined): string => {
         ))
       }
     </div>
-  </section> : <p class="mcp2 tsub">No benchmark measurements available.</p>}
+  </section> : moreAaCount === 0 && <p class="mcp2 tsub">No benchmark measurements available.</p>}
 
   <!-- AA Indexes -->
   {aaIndexes.length > 0 && <section
@@ -436,6 +440,7 @@ const formatCompactNumber = (value: number | null | undefined): string => {
       }
     </div>
   </section>}
+  {moreAaCount > 0 && <p class="tsub px-1 pt-1">{moreAaCount} more Artificial Analysis {moreAaCount === 1 ? "score" : "scores"} in details</p>}
 </div>
 
 <style is:global>

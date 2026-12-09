@@ -63,7 +63,7 @@ const DAY_LEAD = 10;
 
     <header class="changes-hero">
       <h1>What changed</h1>
-      <p class="changes-lede">The last {CHANGE_WINDOW_DAYS} days, {formatDate(log.window.start)} to {formatDate(log.window.end)}, newest first. Every entry comes from a recorded date: a release date, the day AI Stats first observed a model, or two dated snapshots of a benchmark source. Revised scores show both values and both retrieval times.</p>
+      <p class="changes-lede">The last {CHANGE_WINDOW_DAYS} days, {formatDate(log.window.start)} to {formatDate(log.window.end)}, newest first.</p>
       <dl class="changes-readouts">
         {readouts.map((item) => <div><dt>{item.label}</dt><dd>{item.value}</dd></div>)}
       </dl>
@@ -76,7 +76,7 @@ const DAY_LEAD = 10;
 
     <section class="changes-log" aria-labelledby="log-heading">
       <h2 id="log-heading">Changes by day</h2>
-      <p class="changes-kinds-note">Entries by type. One entry can cover several scores from the same benchmark and day, so these counts are lower than the totals above.</p>
+      <p class="changes-kinds-note">One entry can cover several scores, so these counts are lower than the totals above.</p>
       <ul class="changes-kinds" aria-label="Entry types in this window">
         {kinds.map((item) => <li><span class="changes-kind-label">{item.label}</span> <span class="changes-kind-count">{item.count}</span></li>)}
       </ul>
@@ -124,14 +124,14 @@ const DAY_LEAD = 10;
     <section class="changes-method" id="method" aria-labelledby="method-heading">
       <h2 id="method-heading">How this log is built</h2>
       <ul class="changes-method-list">
-        <li><strong>Model released.</strong> The release date Artificial Analysis records for a model. Models outside the current Artificial Analysis cohort are listed too, without a link, because AI Stats has no page for them.</li>
+        <li><strong>Model released.</strong> The release date Artificial Analysis records. Models outside the current cohort are listed without a link.</li>
         <li><strong>Model added.</strong> A model released before this window, or with no release date, that AI Stats first observed inside it. AI Stats began observing the Artificial Analysis feed on {formatDate(log.observationStart)}; models first seen that day are not listed as added.</li>
-        <li><strong>New results recorded.</strong> A model with its first result on a benchmark in a committed snapshot, absent from every earlier committed snapshot of that source. The date is when the snapshot was retrieved, not when the evaluation ran.</li>
-        <li><strong>Scores revised.</strong> The stored score changed between two consecutive committed snapshots, for the same benchmark, model, version, metric, unit and conditions. A change of unit or conditions is a different measurement and is not listed as a revision.</li>
+        <li><strong>New results recorded.</strong> A model with its first result on a benchmark in a snapshot, absent from every earlier snapshot of that source. The date is when the snapshot was retrieved, not when the evaluation ran.</li>
+        <li><strong>Scores revised.</strong> The stored score changed between two consecutive snapshots. An Epoch result is matched on benchmark, model, version, metric, unit and conditions, so a change of unit or conditions is a different measurement, not a revision. A publisher result is matched on the publisher's own system ID and benchmark version. Revised scores show both values and both retrieval times.</li>
         <li><strong>Result evaluated.</strong> A result whose source records an evaluation date inside the window. {log.evaluatedTotal} results in the current data carry an evaluation date at all.</li>
         <li><strong>Sources retrieved.</strong> Snapshot retrievals per day, from committed snapshots and from each other source's latest receipt.</li>
       </ul>
-      <p class="changes-note"><strong>Price changes are not listed.</strong> AI Stats stores only the current price for each model and route, so there is no recorded before and after to compare. Benchmark scores can be compared because the refresh job commits a dated snapshot of each benchmark source.</p>
+      <p class="changes-note"><strong>Price changes are not listed.</strong> AI Stats stores only current prices.</p>
       <div class="changes-table-scroll"><table class="changes-history">
         <caption>Committed snapshot history read for this build</caption>
         <thead><tr><th scope="col">Source</th><th scope="col" class="num">Versions read</th><th scope="col">Comparison base</th><th scope="col">Latest</th><th scope="col" class="num">Revisions</th><th scope="col" class="num">New results</th></tr></thead>

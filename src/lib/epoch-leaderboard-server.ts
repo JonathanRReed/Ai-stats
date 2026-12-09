@@ -1,6 +1,25 @@
 import {getModelCatalogData} from './model-catalog-data';
-import {getEpochBenchmarkLabel,getEpochBenchmarksWithRuns,preferPublisherBenchmarks} from './benchmark-catalog';
+import {getEpochBenchmarkLabel,getEpochBenchmarksWithRuns,getFeaturedEpochBenchmarkSlugs,preferPublisherBenchmarks} from './benchmark-catalog';
 import {withEpochRankingRevision} from './epoch-ranking-revision';
+import {EXPERIMENTAL_SOURCES} from './publisher-evidence';
+
+export function buildEpochLeaderboardSource(catalog:Pick<Awaited<ReturnType<typeof getModelCatalogData>>,'benchmarks'|'publishers'>){
+ const {epochBenchmarks,epochRuns,epochModels,fetchedAt}=catalog.benchmarks;
+ const benchmarks=epochBenchmarks.filter(benchmark=>!EXPERIMENTAL_SOURCES.has(benchmark.metadata?.source_key??''));
+ const runs=epochRuns.filter(run=>!EXPERIMENTAL_SOURCES.has(run.source_key??''));
+ const featuredSlugs=getFeaturedEpochBenchmarkSlugs(benchmarks,runs,fetchedAt);
+ return withEpochRankingRevision({
+  featuredSlugs,
+  benchmarks:preferPublisherBenchmarks(getEpochBenchmarksWithRuns(benchmarks,runs,featuredSlugs)),
+  runs,
+  labels:Object.fromEntries(benchmarks.map(benchmark=>[benchmark.slug,getEpochBenchmarkLabel(benchmark)])),
+  modelNames:Object.fromEntries([
+   ...epochModels.flatMap(model=>{const name=model.display_name?.trim()||model.model_name?.trim();return name?[[model.model_version,name] as const]:[];}),
+   ...catalog.publishers.snapshots.filter(snapshot=>!EXPERIMENTAL_SOURCES.has(snapshot.sourceKey))
+    .flatMap(snapshot=>snapshot.records.map(row=>[row.systemId,row.label] as const)),
+  ]),
+ });
+}
 
 /**
  * One leaderboard source for the rendered top rows and the on-demand full ranking. Its revision
@@ -8,15 +27,5 @@ import {withEpochRankingRevision} from './epoch-ranking-revision';
  * /api/epoch-ranking/<revision>.json always agree and any ranked change gets a new URL.
  */
 export async function getEpochLeaderboardSource(){
- const catalog=await getModelCatalogData();
- const {epochBenchmarks,epochRuns,epochModels}=catalog.benchmarks;
- return withEpochRankingRevision({
-  benchmarks:preferPublisherBenchmarks(getEpochBenchmarksWithRuns(epochBenchmarks,epochRuns)),
-  runs:epochRuns,
-  labels:Object.fromEntries(epochBenchmarks.map(benchmark=>[benchmark.slug,getEpochBenchmarkLabel(benchmark)])),
-  modelNames:Object.fromEntries([
-   ...epochModels.flatMap(model=>{const name=model.display_name?.trim()||model.model_name?.trim();return name?[[model.model_version,name] as const]:[];}),
-   ...catalog.publishers.snapshots.flatMap(snapshot=>snapshot.records.map(row=>[row.systemId,row.label] as const)),
-  ]),
- });
+ return buildEpochLeaderboardSource(await getModelCatalogData());
 }

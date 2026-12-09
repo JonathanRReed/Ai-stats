@@ -1,4 +1,5 @@
 import type { AaModel } from './supabase';
+import { AA_ADDITIONAL_METRIC_IDS, aaEvaluationKey, isAaAdditionalMetricValue } from './aa-metrics';
 
 export const AA_EVALUATION_KEYS = {
   aa_intelligence_index: 'artificial_analysis_intelligence_index',
@@ -9,12 +10,21 @@ export const AA_EVALUATION_KEYS = {
   livecodebench: 'livecodebench', scicode: 'scicode', math_500: 'math_500', aime: 'aime',
 } as const;
 
+export function readAaAdditionalMetrics(evaluations: AaModel['evaluations']) {
+  return Object.fromEntries(AA_ADDITIONAL_METRIC_IDS.map(id => {
+    const value = evaluations?.[aaEvaluationKey(id)];
+    return [id, isAaAdditionalMetricValue(id, value) ? value : null];
+  }));
+}
+
 /** Retained database columns are historical, not observations from a new API response. */
 export function normalizeAaEvidence(model: AaModel): AaModel {
-  if (!model.source_metadata?.endpoint?.startsWith('language/')) return model;
+  const additional = readAaAdditionalMetrics(model.evaluations);
+  if (!model.source_metadata?.endpoint?.startsWith('language/')) return { ...model, ...additional };
   const evaluations = model.evaluations ?? {};
   return {
     ...model,
+    ...additional,
     ...Object.fromEntries(Object.entries(AA_EVALUATION_KEYS).map(([column, key]) => [
       column, typeof evaluations[key] === 'number' && Number.isFinite(evaluations[key])
         ? evaluations[key] : null,
@@ -30,5 +40,5 @@ export function aaEvidenceNote(metadata: AaModel['source_metadata']): string {
     : prompt === 'long' ? 'Speed and latency use the AA API default, 10,000 input tokens.'
     : prompt === 'medium' || prompt === '1000' ? 'Speed and latency use 1,000 input tokens.'
       : 'Speed-test prompt conditions not recorded.';
-  return `${index} ${performance} Compare scores within the same index version and timings under the same conditions.`;
+  return `${index} ${performance} Compare scores only within one index version.`;
 }

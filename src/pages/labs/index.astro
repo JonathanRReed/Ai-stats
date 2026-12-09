@@ -62,7 +62,7 @@ const jsonLd = JSON.stringify({
       <h1>Labs</h1>
       <p class="data-summary">
         {labs.length
-          ? "Every lab with a model in the current Artificial Analysis list, ordered by number of models. The Index range covers models with a recorded AA Intelligence Index."
+          ? "Every lab in the current Artificial Analysis list, by number of models."
           : "Lab data is temporarily unavailable."}
       </p>
       {labs.length ? (
@@ -100,7 +100,7 @@ const jsonLd = JSON.stringify({
       </section>
     ) : null}
 
-    <p class="data-foot">Lab names are as Artificial Analysis records them. This list describes the data; it does not rank labs. <a href="/models">Every model</a> · <a href="/about">How the data is gathered</a>.</p>
+    <p class="data-foot">Lab names are as Artificial Analysis records them. <a href="/models">Every model</a> · <a href="/about">How the data is gathered</a>.</p>
   </main>
 
   <Footer />
