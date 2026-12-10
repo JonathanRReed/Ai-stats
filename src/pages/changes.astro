@@ -30,7 +30,6 @@ const readouts = [
   { label: "Scores revised", value: revisedScores },
   { label: "New benchmark results", value: log.summaries.reduce((sum, item) => sum + item.firstRecorded, 0) },
 ];
-const kinds = (Object.keys(CHANGE_KIND_LABELS) as ChangeKind[]).map((kind) => ({ kind, label: CHANGE_KIND_LABELS[kind], count: count(kind).length }));
 const unavailable = log.summaries.filter((item) => !item.available);
 
 const title = "What changed: new models and revised benchmark scores | AI Stats";
@@ -56,14 +55,10 @@ const DAY_LEAD = 10;
   </Fragment>
   <Header currentPage="changes" />
 
-  <main id="main-content" class="eco-container changes-page">
-    <nav class="changes-crumbs" aria-label="Breadcrumb">
-      <ol><li><a href="/">AI Stats</a></li><li aria-current="page">What changed</li></ol>
-    </nav>
-
-    <header class="changes-hero">
+  <main id="main-content" class="eco-container page-main changes-page">
+    <header class="page-head changes-hero">
       <h1>What changed</h1>
-      <p class="changes-lede">The last {CHANGE_WINDOW_DAYS} days, {formatDate(log.window.start)} to {formatDate(log.window.end)}, newest first.</p>
+      <p class="page-lede">{formatDate(log.window.start)} to {formatDate(log.window.end)}, newest first.</p>
       <dl class="changes-readouts">
         {readouts.map((item) => <div><dt>{item.label}</dt><dd>{item.value}</dd></div>)}
       </dl>
@@ -76,10 +71,6 @@ const DAY_LEAD = 10;
 
     <section class="changes-log" aria-labelledby="log-heading">
       <h2 id="log-heading">Changes by day</h2>
-      <p class="changes-kinds-note">One entry can cover several scores, so these counts are lower than the totals above.</p>
-      <ul class="changes-kinds" aria-label="Entry types in this window">
-        {kinds.map((item) => <li><span class="changes-kind-label">{item.label}</span> <span class="changes-kind-count">{item.count}</span></li>)}
-      </ul>
       {log.days.length ? log.days.map((group, dayIndex) => {
         // A quarter of a year of entries is far too long to read as one page: the latest week is open,
         // older days open on request, and a busy day shows its first entries with the rest one step away.
@@ -88,7 +79,12 @@ const DAY_LEAD = 10;
                 <span class={`changes-tag kind-${entry.kind}`}>{CHANGE_KIND_LABELS[entry.kind]}</span>
                 <div class="changes-entry-body">
                   <p class="changes-entry-title">{entry.href ? <a href={entry.href}>{entry.title}</a> : entry.title}</p>
-                  <p class="changes-entry-summary">{entry.summary}</p>
+                  {entry.kind === "source-refresh" ? (
+                    <details class="changes-revisions">
+                      <summary>Which sources</summary>
+                      <p class="changes-entry-summary">{entry.summary}</p>
+                    </details>
+                  ) : <p class="changes-entry-summary">{entry.summary}</p>}
                   {entry.items?.length ? (
                     <details class="changes-revisions">
                       <summary>Before and after ({entry.items.length})</summary>
@@ -121,8 +117,8 @@ const DAY_LEAD = 10;
       }      ) : <p class="changes-empty">No recorded change falls inside this window.</p>}
     </section>
 
-    <section class="changes-method" id="method" aria-labelledby="method-heading">
-      <h2 id="method-heading">How this log is built</h2>
+    <details class="changes-method" id="method">
+      <summary><h2>How this log is built</h2></summary>
       <ul class="changes-method-list">
         <li><strong>Model released.</strong> The release date Artificial Analysis records. Models outside the current cohort are listed without a link.</li>
         <li><strong>Model added.</strong> A model released before this window, or with no release date, that AI Stats first observed inside it. AI Stats began observing the Artificial Analysis feed on {formatDate(log.observationStart)}; models first seen that day are not listed as added.</li>
@@ -142,8 +138,21 @@ const DAY_LEAD = 10;
           <td class="num">{item.revisions}</td><td class="num">{item.firstRecorded}</td>
         </tr>)}</tbody>
       </table></div>
-    </section>
+    </details>
   </main>
+
+  <script>
+    // The method sits in a closed disclosure, so a link to it has to open it.
+    const openMethod = () => {
+      const method = document.getElementById("method");
+      if (location.hash === "#method" && method instanceof HTMLDetailsElement) {
+        method.open = true;
+        method.scrollIntoView({ block: "start" });
+      }
+    };
+    window.addEventListener("hashchange", openMethod);
+    openMethod();
+  </script>
 
   <Footer />
   <ScrollToTop />

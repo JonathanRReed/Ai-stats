@@ -73,7 +73,7 @@ export default function MarketScatter({ points, xLabel, yLabel, logX, logY, labe
 
   return <div className="market-scatter compare-explorer">
     <div className="market-scatter-plot" ref={frame}>
-      <svg viewBox={`0 0 ${width} ${height}`} style={{ height }} role="group" aria-label={label} data-inspecting={active ? 'true' : undefined}>
+      <svg viewBox={`0 0 ${width} ${height}`} role="group" aria-label={`${label}. Enter pins a point, arrow keys move between points.`} data-inspecting={active ? 'true' : undefined}>
         <title>{label}</title>
         <text className="plot-label" x={8} y={14}>{yLabel}{logY ? ' · log scale' : ''}</text>
         {yScale.ticks.map((tick) => {
@@ -123,9 +123,9 @@ export default function MarketScatter({ points, xLabel, yLabel, logX, logY, labe
           <a href={active.path}>Model page</a>
           <a href={active.sourceUrl} rel="noopener noreferrer">{active.source}</a>
         </p>
-      </section> : <p className="market-point-hint">Hover or focus a point to read it. Enter pins it; arrow keys move between points.</p>}
+      </section> : <p className="market-point-hint">Hover or tap a point.</p>}
       <details className="market-family-key">
-        <summary>Colour key ({families.length} families)</summary>
+        <summary>Colour key ({families.length})</summary>
         <ul>{families.map(([family, count]) => <li key={family}><i style={{ background: labFamilyColor(family, providerOf.get(family)) }} aria-hidden="true" />{family} <span>{count}</span></li>)}</ul>
       </details>
     </aside>

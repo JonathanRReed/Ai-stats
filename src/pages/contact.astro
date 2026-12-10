@@ -12,9 +12,10 @@ const description =
 
 <Layout title={title} description={description}>
   <Header currentPage="contact" />
-  <main id="main-content" class="eco-container static-page">
-    <header class="static-hero">
-      <h1>Send AI Stats feedback, data corrections, or source questions.</h1>
+  <main id="main-content" class="eco-container page-main static-page">
+    <header class="page-head static-hero">
+      <h1>Contact</h1>
+      <p class="page-lede">Send feedback, data corrections or source questions.</p>
     </header>
 
     <div class="static-sections">
@@ -22,7 +23,7 @@ const description =
         <h2 id="contact-project-heading">Project contact</h2>
         <div class="static-prose">
           <p>
-            AI Stats is maintained by Jonathan R. Reed. Report bugs and data corrections on GitHub, or visit my portfolio for other contact options.
+            I maintain AI Stats. Report bugs and data corrections on GitHub, or use my portfolio for other ways to reach me.
           </p>
           <div class="static-actions">
             <a class="eco-btn eco-btn-primary" href="https://github.com/JonathanRReed/Ai-stats/issues" target="_blank" rel="noopener noreferrer">Report an issue</a>
@@ -35,22 +36,19 @@ const description =
         <h2 id="contact-include-heading">What to include</h2>
         <div class="static-prose">
           <p>
-            Include the affected model name, provider, source URL, expected value, and the page where the issue appears. This keeps pricing and benchmark updates auditable.
+            For a data correction, send the model name, provider, source URL, the value you expected and the page where you saw it.
           </p>
           <p>
-            For product feedback, say what comparison you were trying to make and which metric felt unclear. If it came down to cost, speed, context length, or benchmark quality, say which one. That tells me which part of the dashboard to fix first.
+            For product feedback, say what you were trying to compare and what got in the way.
           </p>
         </div>
       </section>
 
       <section class="static-section" aria-labelledby="contact-types-heading">
-        <h2 id="contact-types-heading">Common request types</h2>
+        <h2 id="contact-types-heading">What to leave out</h2>
         <div class="static-prose">
           <p>
-            The most useful reports: a missing model, stale provider pricing, wrong OpenRouter route metadata, a benchmark naming mismatch, an accessibility problem, or a broken link.
-          </p>
-          <p>
-            Please avoid sending private API keys, account credentials, unpublished benchmark data, or confidential provider terms. Public links and reproducible examples are enough for most corrections.
+            Don't send API keys, account credentials, unpublished benchmark data or confidential provider terms. A public link is usually enough.
           </p>
         </div>
       </section>

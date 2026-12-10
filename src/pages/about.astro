@@ -12,31 +12,29 @@ const description =
 
 <Layout title={title} description={description} ogType="profile" image="/jonathan.avif">
 	<Header currentPage="about" />
-	<main id="main-content" class="eco-container static-page">
-		<header class="static-hero about-hero">
+	<main id="main-content" class="eco-container page-main static-page">
+		<header class="page-head static-hero about-hero">
+			<h1>About AI Stats</h1>
+			<p class="page-lede">Model prices, speed and benchmark results in one place, by Jonathan R. Reed.</p>
 			<img class="about-portrait" src="/jonathan.avif" alt="Jonathan R. Reed" width="1024" height="768" />
-			<div class="about-intro">
-				<h1>AI Stats, by Jonathan R. Reed</h1>
-				<p class="static-lede">Compare model prices, speed and benchmark results.</p>
-				<p class="sr-only">
-					AI Stats documents public model pricing, benchmark coverage, provider
-					availability, usage signals, context windows, latency metrics, and
-					practical comparison notes for people evaluating large language models.
-				</p>
-				<div class="static-actions">
-					<a href="https://github.com/jonathanRReed/" target="_blank" rel="noopener noreferrer" class="eco-btn eco-btn-secondary">
-						<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"></path><path d="M9 18c-4.51 2-5-2-7-2"></path></svg>
-						GitHub
-					</a>
-					<a href="https://jonathanrreed.com/" target="_blank" rel="noopener noreferrer" class="eco-btn eco-btn-secondary">
-						<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path><path d="M2 12h20"></path></svg>
-						Jonathan R. Reed
-					</a>
-					<a href="https://jonathanrreed.com/projects/" target="_blank" rel="noopener noreferrer" class="eco-btn eco-btn-secondary">
-						<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
-						All Projects
-					</a>
-				</div>
+			<p class="sr-only">
+				AI Stats documents public model pricing, benchmark coverage, provider
+				availability, usage signals, context windows, latency metrics, and
+				practical comparison notes for people evaluating large language models.
+			</p>
+			<div class="static-actions">
+				<a href="https://github.com/jonathanRReed/" target="_blank" rel="noopener noreferrer" class="eco-btn eco-btn-secondary">
+					<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"></path><path d="M9 18c-4.51 2-5-2-7-2"></path></svg>
+					GitHub
+				</a>
+				<a href="https://jonathanrreed.com/" target="_blank" rel="noopener noreferrer" class="eco-btn eco-btn-secondary">
+					<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path><path d="M2 12h20"></path></svg>
+					Jonathan R. Reed
+				</a>
+				<a href="https://jonathanrreed.com/projects/" target="_blank" rel="noopener noreferrer" class="eco-btn eco-btn-secondary">
+					<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
+					All projects
+				</a>
 			</div>
 		</header>
 
@@ -45,46 +43,43 @@ const description =
 				<h2 id="about-project-heading">About this project</h2>
 				<div class="static-prose">
 					<p>
-						AI Stats brings model prices, speed and benchmark results into one place. Inspired by <a
+						AI Stats is public and noncommercial. I use it to learn, compare model tradeoffs, and keep my
+						own model choices honest. It was inspired by <a
 							href="https://model-prices.vercel.app/"
 							target="_blank"
 							rel="noopener noreferrer">Theo Browne's model prices dashboard</a>.
 					</p>
-					<p>
-						Pricing, Artificial Analysis benchmark scores, speed, and latency metrics are sourced from
-						<a href="https://artificialanalysis.ai/" target="_blank" rel="noopener noreferrer">Artificial Analysis</a>
-						via their free API.
-					</p>
-					<p>
-						Epoch benchmark runs are sourced from Epoch AI's AI Benchmarking Hub and are used under Creative
-						Commons Attribution licensing, with Apache 2.0 licensing for Aider Polyglot and Terminal Bench
-						derived subsets.
-					</p>
-					<p>
-						GoBench, BullshitBench, and LLM Chess publish the experimental benchmark scores.
-						AI Stats excludes them from its dashboard rankings.
-					</p>
-					<p>
-						Model availability, routing metadata, provider directory data, usage totals, embedding models,
-						modalities, context length, and route pricing are also sourced from
-						<a href="https://openrouter.ai/" target="_blank" rel="noopener noreferrer">OpenRouter</a>
-						public catalog data, with additional public catalog signals from
-						<a href="https://huggingface.co/models" target="_blank" rel="noopener noreferrer">Hugging Face</a>
-						and
-						<a href="https://github.com/BerriAI/litellm" target="_blank" rel="noopener noreferrer">LiteLLM</a>
-						for popularity, tags, pricing, context, and capability checks. Public catalog usage totals and
-						route metadata are treated as routing or availability signals, not benchmark scores.
-					</p>
-					<p>
-						Cost per million tokens, speed, and benchmark scores for reasoning, coding, math, and knowledge
-						all sit next to each other, so the tradeoff is visible while you are still deciding. Sources sit
-						next to the data, so you can check any number yourself.
-					</p>
-					<p class="static-note">
-						AI Stats is public and noncommercial. I use it to learn, compare model tradeoffs, and keep my
-						own model choices honest.
-					</p>
 				</div>
+			</section>
+
+			<section class="static-section" aria-labelledby="about-sources-heading">
+				<h2 id="about-sources-heading">Sources</h2>
+				<dl class="about-sources">
+					<div>
+						<dt><a href="https://artificialanalysis.ai/" target="_blank" rel="noopener noreferrer">Artificial Analysis</a></dt>
+						<dd>Prices, AA indexes and benchmark scores, speed and latency, from its free API.</dd>
+					</div>
+					<div>
+						<dt><a href="https://epoch.ai/benchmarks" target="_blank" rel="noopener noreferrer">Epoch AI</a></dt>
+						<dd>Benchmarking Hub runs, under Creative Commons Attribution. Aider Polyglot and Terminal Bench subsets are Apache 2.0.</dd>
+					</div>
+					<div>
+						<dt><a href="https://openrouter.ai/" target="_blank" rel="noopener noreferrer">OpenRouter</a></dt>
+						<dd>Model catalog, routes and route prices, context length, modalities and usage totals.</dd>
+					</div>
+					<div>
+						<dt><a href="https://huggingface.co/models" target="_blank" rel="noopener noreferrer">Hugging Face</a></dt>
+						<dd>Public model activity and tags.</dd>
+					</div>
+					<div>
+						<dt><a href="https://github.com/BerriAI/litellm" target="_blank" rel="noopener noreferrer">LiteLLM</a></dt>
+						<dd>Catalog prices, context and capabilities.</dd>
+					</div>
+					<div>
+						<dt>GoBench, BullshitBench, LLM Chess</dt>
+						<dd>Experimental scores. They stay out of the dashboard rankings.</dd>
+					</div>
+				</dl>
 			</section>
 
 			<section class="static-section" id="how-measured" aria-labelledby="how-measured-heading">
@@ -96,22 +91,23 @@ const description =
 					</p>
 					<p>
 						<strong>Cost per task.</strong> Artificial Analysis's weighted average cost across its Intelligence
-						Index tasks, including input, cache, reasoning and answer tokens. It is a benchmark measure, not a
-						real-world task price, and it does not come from token price. Blended price weights input and output
-						tokens 3:1.
+						Index tasks, counting input, cache, reasoning and answer tokens. It isn't what a real task costs.
+						Blended price weights input and output tokens 3:1.
 					</p>
 					<p id="usage-share">
-						<strong>OpenRouter usage.</strong> A model's daily share is its tokens divided by all reported tokens
-						that day, including the tokens outside the top 50. Each day lists only its top 50 models, so a model
-						missing from a day has unknown traffic, not zero. Average share is the mean over the days a model was
-						ranked, and the table orders models by that share summed over the window. Change compares the first and last ranked day, in percentage points. Providers count tokens
-						differently.
+						<strong>OpenRouter usage.</strong> Daily share is a model's tokens divided by all tokens reported that
+						day. Only the top 50 models are listed, so a missing day means unknown traffic. Average share covers
+						the days a model was ranked, and the table orders models by share summed over the window. Change is
+						last ranked day minus first, in percentage points. Providers count tokens differently.
 					</p>
 					<p id="benchmark-method">
-						<strong>Benchmark pages.</strong> Each benchmark keeps its own scale and is never combined with another.
-						Runs recorded under different conditions share one ranking, and each row names its conditions. A
-						best-score line needs at least six dated runs across three dates, with two record-setting runs. Dates
-						are release dates unless a row says evaluated.
+						<strong>Benchmark pages.</strong> Each benchmark keeps its own scale. Runs under different conditions
+						share one ranking, and each row names its conditions. A best-score line needs six dated runs across
+						three dates and two record-setting runs. Dates are release dates unless a row says evaluated.
+					</p>
+					<p>
+						<strong>Catalog signals.</strong> Usage totals and route details show where a model is available.
+						They aren't benchmark scores.
 					</p>
 				</div>
 			</section>
@@ -123,13 +119,19 @@ const description =
 
 <style>
 	.about-hero {
-		grid-template-columns: auto minmax(0, 1fr);
-		align-items: start;
-		gap: var(--space-5);
-		max-width: none;
+		grid-template-columns: minmax(0, 1fr) auto;
+		max-width: 44rem;
+		column-gap: var(--space-5);
+	}
+
+	.about-hero h1,
+	.about-hero .page-lede {
+		grid-column: 1;
 	}
 
 	.about-portrait {
+		grid-column: 2;
+		grid-row: 1 / span 3;
 		width: 96px;
 		height: 96px;
 		object-fit: cover;
@@ -138,20 +140,54 @@ const description =
 		background: var(--surface-1);
 	}
 
-	.about-intro {
+	.about-hero .static-actions {
+		grid-column: 1 / -1;
+	}
+
+	.about-sources {
 		display: grid;
 		gap: var(--space-3);
+		margin: 0;
+		font-size: var(--text-sm);
+		line-height: var(--leading-normal);
+	}
+
+	.about-sources div {
+		display: grid;
+		grid-template-columns: 11rem minmax(0, 1fr);
+		gap: var(--space-1) var(--space-4);
+	}
+
+	.about-sources dt {
+		color: var(--ink-0);
+		font-weight: 600;
+	}
+
+	.about-sources a {
+		color: var(--signal-text);
+		text-underline-offset: 3px;
+	}
+
+	.about-sources dd {
+		margin: 0;
+		color: var(--ink-1);
 	}
 
 	@media (max-width: 640px) {
-		.about-hero {
-			grid-template-columns: minmax(0, 1fr);
-			gap: var(--space-4);
+		.about-portrait {
+			grid-row: 1 / span 2;
+			width: 64px;
+			height: 64px;
 		}
 
-		.about-portrait {
-			width: 72px;
-			height: 72px;
+		.about-sources div {
+			grid-template-columns: minmax(0, 1fr);
+		}
+
+		.about-sources a {
+			display: inline-block;
+			padding-block: 12px;
+			margin-block: -12px;
 		}
 	}
 </style>

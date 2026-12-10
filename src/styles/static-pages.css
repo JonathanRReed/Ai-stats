@@ -4,40 +4,11 @@
 
 .static-page {
   display: grid;
-  gap: var(--space-6);
-  padding-block: var(--space-6) var(--space-8);
+  gap: var(--page-gap);
 }
 
 .static-hero {
-  display: grid;
-  gap: var(--space-3);
   max-width: 64rem;
-}
-
-.static-hero h1 {
-  max-width: 34ch;
-  margin: 0;
-  color: var(--ink-0);
-  font-size: clamp(1.75rem, 3vw, 2.25rem);
-  font-weight: 700;
-  letter-spacing: -0.025em;
-  line-height: var(--leading-tight);
-}
-
-.static-lede {
-  max-width: 60ch;
-  margin: 0;
-  color: var(--ink-1);
-  font-size: var(--text-base);
-  line-height: var(--leading-normal);
-}
-
-.static-meta {
-  margin: 0;
-  color: var(--ink-2);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  font-variant-numeric: tabular-nums;
 }
 
 .static-actions {
@@ -154,11 +125,6 @@
 }
 
 @media (max-width: 760px) {
-  .static-page {
-    gap: var(--space-5);
-    padding-top: var(--space-5);
-  }
-
   .static-section {
     grid-template-columns: minmax(0, 1fr);
     padding-block: var(--space-4) var(--space-5);
@@ -168,7 +134,3 @@
     flex: 1 1 auto;
   }
 }
-
-/* Links inside a lede sentence must read as links, not as more copy. */
-.static-lede a { color: var(--signal-text); text-decoration: underline; text-underline-offset: 3px; }
-.static-lede a:hover { color: var(--signal-hover); }

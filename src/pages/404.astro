@@ -15,14 +15,11 @@ const sectionLinks = SECTION_NAV.filter((link) => link.key !== "dashboard" && li
 
 <Layout title={title} description={description} image="/logo.png" noindex={true}>
   <Header currentPage="not-found" />
-  <main id="main-content" class="eco-container static-page">
-    <header class="static-hero">
-      <h1>This page is not in the dataset.</h1>
-      <p class="static-meta">404 &middot; Page not found</p>
-      <p class="static-lede">
-        The address may have changed. The dashboard and Compare still have the data.
-      </p>
-      <p class="static-lede" id="retired-matchup" hidden>
+  <main id="main-content" class="eco-container page-main static-page">
+    <header class="page-head static-hero">
+      <h1>Page not found</h1>
+      <p class="page-lede">The address may have changed.</p>
+      <p class="page-lede" id="retired-matchup" hidden>
         This matchup does not have its own page in the current data. <a id="retired-matchup-link" href="/matchups">Browse every matchup</a>.
       </p>
       <div class="static-actions">
@@ -33,7 +30,7 @@ const sectionLinks = SECTION_NAV.filter((link) => link.key !== "dashboard" && li
 
     <div class="static-sections">
       <section class="static-section" aria-labelledby="recovery-heading">
-        <h2 id="recovery-heading">Find the right route.</h2>
+        <h2 id="recovery-heading">Other pages</h2>
         <nav aria-labelledby="recovery-heading">
           <ul class="static-link-list">
             {sectionLinks.map((link) => (
