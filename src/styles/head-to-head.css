@@ -177,13 +177,10 @@ html.light .h2h-plot image.h2h-mark.is-mono { filter: none; }
 
 /* Matchups index ---------------------------------------------------------- */
 .matchups-hero { gap: var(--space-4); }
-.matchups-facts { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-7); margin: 0; padding: var(--space-3) 0; border-block: 1px solid var(--line-0); }
-.matchups-facts div { display: flex; align-items: baseline; gap: var(--space-2); }
-.matchups-facts dt { font-size: var(--text-xs); color: var(--ink-2); }
-.matchups-facts dd { margin: 0; font-family: var(--font-mono); font-size: var(--text-xs); color: var(--ink-1); font-variant-numeric: tabular-nums; }
 
 .matchups-pick { display: grid; gap: var(--space-3); }
-.matchups-pick-form { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; align-items: end; gap: var(--space-3); max-width: 60rem; }
+/* Fixed outer columns: the dropdowns keep their place while the page loads and when the button label changes. */
+.matchups-pick-form { display: grid; grid-template-columns: minmax(0, 1fr) 1rem minmax(0, 1fr) 11rem; align-items: end; gap: var(--space-3); max-width: 60rem; }
 .matchups-field { display: grid; gap: var(--space-1); min-width: 0; }
 .matchups-field span { font-size: var(--text-xs); color: var(--ink-2); }
 .matchups-field select, .matchups-field input {
@@ -233,7 +230,9 @@ html.light .h2h-plot image.h2h-mark.is-mono { filter: none; }
 .matchups-list a:hover { border-color: var(--line-1); color: var(--ink-0); background: var(--surface-1); }
 .matchups-list a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .matchups-list a span { color: var(--ink-2); margin-right: 0.35em; }
-.matchups-empty { margin: 0; color: var(--ink-1); font-size: var(--text-sm); }
+.matchups-empty { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin: 0; color: var(--ink-1); font-size: var(--text-sm); }
+.matchups-empty[hidden] { display: none; }
+@media (max-width: 640px) { .matchups-empty :is(a, button) { display: inline-flex; align-items: center; min-height: 44px; } }
 @media (max-width: 900px) {
   .matchups-list a { min-height: 44px; }
 }

@@ -6,6 +6,7 @@ import Header from "../../components/Header.astro";
 import Footer from "../../components/Footer.astro";
 import ScrollToTop from "../../components/ScrollToTop.astro";
 import { getLabPageData } from "../../lib/lab-pages-data";
+import { formatIsoDay } from "../../lib/data-freshness";
 import { providerIcon } from "../../lib/provider-icons";
 import { SITE_ORIGIN } from "../../lib/model-pages";
 import { AUTHOR_REF } from "../../lib/author";
@@ -61,17 +62,9 @@ const jsonLd = JSON.stringify({
       <h1>Labs</h1>
       <p class="page-lede">
         {labs.length
-          ? "Every lab in the current Artificial Analysis list, by number of models."
+          ? `${labs.length} labs and ${modelCount.toLocaleString("en-US")} models in the current Artificial Analysis list${versions.length === 1 ? `, AA Index v${versions[0]}` : ""}.`
           : "Lab data is temporarily unavailable."}
       </p>
-      {labs.length ? (
-        <dl class="data-readouts">
-          <div><dt>Labs</dt><dd>{labs.length}</dd></div>
-          <div><dt>Models</dt><dd>{modelCount}</dd></div>
-          <div><dt>With an AA Index</dt><dd>{labs.reduce((sum, lab) => sum + lab.models.filter((model) => model.index !== null).length, 0)}</dd></div>
-          {versions.length === 1 ? <div><dt>Index version</dt><dd>v{versions[0]}</dd></div> : null}
-        </dl>
-      ) : null}
     </header>
     <CohortNotice />
 
@@ -89,9 +82,9 @@ const jsonLd = JSON.stringify({
                     ? <img class:list={["lab-index-mark", { "is-mono": mark.mono }]} src={mark.src} alt="" width="20" height="20" loading="lazy" decoding="async" />
                     : <span class="lab-index-mark-empty" aria-hidden="true">{lab.provider.charAt(0)}</span>}
                   <span class="lab-index-name">{lab.provider}</span>
-                  <span class="lab-index-count">{lab.models.length} {lab.models.length === 1 ? "model" : "models"}</span>
+                  <span class="lab-index-count">{lab.models.length}<span class="lab-index-unit"> {lab.models.length === 1 ? "model" : "models"}</span></span>
                   <span class="lab-index-range">{indexRange ? <><span class="sr-only">AA Index </span>{indexRange}</> : <span class="data-missing">No Index recorded</span>}</span>
-                  <span class="lab-index-date">{lab.newestRelease ? <><span class="sr-only">newest release </span>{lab.newestRelease}</> : <span class="data-missing">No date</span>}</span>
+                  <span class="lab-index-date">{lab.newestRelease ? <><span class="sr-only">newest release </span>{formatIsoDay(lab.newestRelease)}</> : <span class="data-missing">No date</span>}</span>
                 </a>
               </li>
             );

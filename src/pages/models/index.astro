@@ -9,7 +9,7 @@ import Header from "../../components/Header.astro";
 import Footer from "../../components/Footer.astro";
 import ScrollToTop from "../../components/ScrollToTop.astro";
 import { getModelPageRecords } from "../../lib/model-pages-data";
-import { getDataFreshness, toIsoDate, formatDataDate } from "../../lib/data-freshness";
+import { getDataFreshness, toIsoDate, formatDataDate, formatIsoDay } from "../../lib/data-freshness";
 import { AUTHOR_REF } from "../../lib/author";
 import { SITE_ORIGIN, type ModelPageRecord } from "../../lib/model-pages";
 
@@ -47,9 +47,11 @@ const providers = [...byProvider.entries()]
   })
   .sort((a, b) => b.models.length - a.models.length || a.provider.localeCompare(b.provider));
 const hasRecords = records.length > 0;
+// A column no record can fill is left out. It returns on its own once a source supplies it.
+const hasContext = records.some((record) => record.context.some((m) => m.key === "openrouter_context_length" && m.value !== null));
 
 const title = "AI model prices, speed and benchmarks | AI Stats";
-const description = `${records.length} AI models from ${providers.length} providers: price per 1M tokens, output speed, context length and benchmark scores, with sources and dates.`;
+const description = `${records.length} AI models from ${providers.length} providers: price per 1M tokens, output speed and benchmark scores, with sources and dates.`;
 
 const get = (group: { key: string; value: number | null }[], key: string) => group.find((m) => m.key === key)?.value ?? null;
 const money = (value: number | null): string => (value === null ? "n/a" : `$${value.toFixed(value < 0.01 ? 4 : 2)}`);
@@ -116,7 +118,7 @@ import { providerIcon } from "../../lib/provider-icons";
       <h1>Models</h1>
       <p class="page-lede">
         {hasRecords
-          ? "Prices, speed and benchmark results, ordered by AA Index within each lab."
+          ? `${records.length} models from ${providers.length} labs, refreshed ${refreshed}.`
           : "Model data is temporarily unavailable."}
       </p>
       {hasRecords ? (
@@ -143,15 +145,6 @@ import { providerIcon } from "../../lib/provider-icons";
         <p class="models-search-status" id="models-search-status" role="status"></p>
       </div>
       ) : null}
-      {hasRecords ? (
-      <dl class="models-facts eco-joined">
-        <div><dt>Data refreshed</dt><dd>{refreshed}</dd></div>
-        <div><dt>Models</dt><dd>{records.length}</dd></div>
-        <div><dt>Labs</dt><dd>{providers.length}</dd></div>
-        <div><dt>Machine-readable</dt><dd><a href="/api/models.json" rel="nofollow" download>models.json</a> · <a href="/llms-full.txt" rel="nofollow">llms-full.txt</a></dd></div>
-      </dl>
-      ) : null}
-      <CatalogCoverage />
     </header>
     <CohortNotice />
 
@@ -189,7 +182,7 @@ import { providerIcon } from "../../lib/provider-icons";
                 <th scope="col" class="num">Input $/1M</th>
                 <th scope="col" class="num">Output $/1M</th>
                 <th scope="col" class="num">Tokens/s</th>
-                <th scope="col" class="num">Context</th>
+                {hasContext ? <th scope="col" class="num">Context</th> : null}
                 <th scope="col">Last observed</th>
               </tr>
             </thead>
@@ -207,8 +200,8 @@ import { providerIcon } from "../../lib/provider-icons";
                   <td class="num">{money(get(record.pricing, "price_1m_input_tokens"))}</td>
                   <td class="num">{money(get(record.pricing, "price_1m_output_tokens"))}</td>
                   <td class="num">{tps(get(record.speed, "median_output_tokens_per_second"))}</td>
-                  <td class="num">{ctx(get(record.context, "openrouter_context_length"))}</td>
-                  <td>{record.lastSeenDate ?? "n/a"}</td>
+                  {hasContext ? <td class="num">{ctx(get(record.context, "openrouter_context_length"))}</td> : null}
+                  <td>{formatIsoDay(record.lastSeenDate) ?? "n/a"}</td>
                 </tr>
               ))}
             </tbody>
@@ -232,7 +225,7 @@ import { providerIcon } from "../../lib/provider-icons";
                 <th scope="col" class="num" data-sort="input"><button type="button">Input $/1M</button></th>
                 <th scope="col" class="num" data-sort="output"><button type="button">Output $/1M</button></th>
                 <th scope="col" class="num" data-sort="speed"><button type="button">Tokens/s</button></th>
-                <th scope="col" class="num" data-sort="context"><button type="button">Context</button></th>
+                {hasContext ? <th scope="col" class="num" data-sort="context"><button type="button">Context</button></th> : null}
                 <th scope="col">Last observed</th>
               </tr>
             </thead>
@@ -241,6 +234,8 @@ import { providerIcon } from "../../lib/provider-icons";
         </div>
       </section>
     ) : null}
+
+    <CatalogCoverage />
   </main>
 
   <script>
@@ -341,6 +336,12 @@ import { providerIcon } from "../../lib/provider-icons";
           button.addEventListener("click", () => { input.value = family; input.dispatchEvent(new Event("input")); input.focus(); });
           status.append(" ", button);
         }
+        const clear = document.createElement("button");
+        clear.type = "button";
+        clear.className = "models-suggest";
+        clear.textContent = "Clear search";
+        clear.addEventListener("click", () => { input.value = ""; input.dispatchEvent(new Event("input")); input.focus(); });
+        status.append(" ", clear);
       };
 
       const apply = (raw: string) => {
@@ -453,11 +454,6 @@ import { providerIcon } from "../../lib/provider-icons";
 
 <style is:global>
   .models-index { display: grid; gap: var(--page-gap); }
-  .models-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); margin: var(--space-2) 0 0; }
-  .models-facts div { padding: var(--space-3) var(--space-4); display: grid; gap: var(--space-1); }
-  .models-facts dt { font-size: var(--text-xs); color: var(--ink-2); }
-  .models-facts dd { margin: 0; font-family: var(--font-mono); font-size: var(--text-sm); color: var(--ink-0); }
-  .models-facts a { color: var(--signal-text); }
   .models-find { display: grid; gap: var(--space-3); grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
   .models-search { display: grid; gap: var(--space-1); }
   .models-search input {
@@ -526,9 +522,6 @@ import { providerIcon } from "../../lib/provider-icons";
   /* Polish layer: a quieter header and one joined provider list instead of separate panels. */
   .models-hero { gap: var(--space-4); }
   .models-hero .page-lede { margin-top: calc(var(--space-1) * -1); }
-  .models-facts.eco-joined { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-7); margin: 0; padding: var(--space-4) 0; border: 0; border-block: 1px solid var(--line-0); border-radius: 0; background: none; }
-  .models-facts.eco-joined div { padding: 0; border: 0; background: none; }
-  .models-hero .catalog-coverage { margin: 0; padding: 0; border: 0; }
   .models-find { max-width: 56rem; }
   .models-search input { border-radius: var(--radius-md); }
   .models-search input::placeholder { color: var(--ink-2); }
@@ -595,8 +588,6 @@ import { providerIcon } from "../../lib/provider-icons";
   @media (prefers-reduced-motion: reduce) { .models-group > summary { transition: none; } }
   @media (scripting: none) { .models-find { display: none; } }
   @media (max-width: 640px) {
-    .models-facts.eco-joined { gap: var(--space-3) var(--space-6); }
-    .models-facts a { display: inline-flex; align-items: center; min-height: 44px; }
     .models-view button, .models-find-actions > button { flex: 1; }
     .models-view { flex: 1 1 100%; }
     .models-find-actions > button { flex: 1 1 40%; }
@@ -612,8 +603,6 @@ import { providerIcon } from "../../lib/provider-icons";
     .models-flat-table tr > :first-child { position: sticky; left: 0; z-index: 1; background: var(--surface-0); }
     .models-flat-table tbody th { min-width: 9rem; max-width: 11rem; }
     .models-suggest { min-height: 44px; }
-    /* While searching, the page facts step aside so the results sit under the box. */
-    .models-hero:has(#models-search-input:not(:placeholder-shown)) :is(.models-facts, .catalog-coverage) { display: none; }
   }
   .models-suggest { display: inline-flex; align-items: center; padding: 0 var(--space-3); min-height: 32px; border: 1px solid var(--line-1); border-radius: var(--radius-md); background: none; color: var(--ink-0); font: inherit; cursor: pointer; }
   .models-suggest:hover { border-color: var(--ink-2); }

@@ -1,4 +1,5 @@
 ---
+import { formatIsoDay } from "../../lib/data-freshness";
 import { scriptSafeJson } from "../../lib/script-json";
 import type { GetStaticPaths } from "astro";
 import Layout from "../../components/Layout.astro";
@@ -54,7 +55,7 @@ const plural = (count: number, one: string, many = `${one}s`) => `${count} ${cou
 const readouts = [
   { label: "Runs", value: String(page.runCount), unit: "" },
   { label: "Models", value: String(page.modelCount), unit: "" },
-  page.firstDate && page.lastDate ? { label: "Date range", value: page.firstDate === page.lastDate ? page.firstDate : `${page.firstDate} to ${page.lastDate}`, unit: "" } : null,
+  page.firstDate && page.lastDate ? { label: "Date range", value: page.firstDate === page.lastDate ? formatIsoDay(page.firstDate) : `${formatIsoDay(page.firstDate)} to ${formatIsoDay(page.lastDate)}`, unit: "" } : null,
   spread ? { label: "Uncertainty", value: spreadValue, unit: "", text: true } : null,
 ].filter((item): item is { label: string; value: string; unit: string; text?: boolean } => item !== null);
 const cohortTitle = (cohort: BenchmarkCohort) =>
@@ -99,7 +100,7 @@ const fetched = page.fetchedAt ? page.fetchedAt.slice(0, 10) : null;
       {page.facts.length ? (
         <dl class="data-facts">
           {page.facts.map((fact) => <div><dt>{fact.label}</dt><dd>{fact.value}</dd></div>)}
-          {fetched ? <div><dt>Retrieved</dt><dd>{fetched}</dd></div> : null}
+          {fetched ? <div><dt>Retrieved</dt><dd>{formatIsoDay(fetched)}</dd></div> : null}
         </dl>
       ) : null}
       <div class="data-actions">

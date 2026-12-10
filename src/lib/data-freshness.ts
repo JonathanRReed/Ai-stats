@@ -406,6 +406,13 @@ const dataDateFormatter = new Intl.DateTimeFormat('en-US', {
 export const formatDataDate = (value: Date | null): string | null =>
   value ? dataDateFormatter.format(value) : null;
 
+/** The same reading format for a stored YYYY-MM-DD string; anything unparseable is shown as stored. */
+export const formatIsoDay = (value: string | null | undefined): string | null => {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : dataDateFormatter.format(date);
+};
+
 export function publisherSourceFreshness(snapshot:PublisherSnapshot|null,sourceKey:string,now=new Date()):SourceFreshness{
  return resolveSourceFreshness({sourceKey,displayName:PUBLISHER_NAMES[sourceKey]??sourceKey,
   ...(snapshot?{fetchedAt:snapshot.fetchedAt,lastSuccessfulRunAt:snapshot.fetchedAt,lastObservedAt:snapshot.observedAt,

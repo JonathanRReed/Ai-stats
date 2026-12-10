@@ -162,6 +162,9 @@ th[aria-sort] .bench-sort { color: var(--ink-0); }
 .data-find input:hover { border-color: var(--ink-3); }
 .data-find input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-color: var(--signal); }
 .data-find p { min-height: 1.4em; margin: 0; color: var(--ink-2); font-size: var(--text-xs); }
+.data-find-clear { justify-self: start; }
+.data-find-clear[hidden] { display: none; }
+@media (max-width: 640px) { .data-find-clear { min-height: 44px; } }
 @media (scripting: none) { .data-find { display: none; } }
 .bench-index-group { display: grid; gap: var(--space-3); min-width: 0; }
 .bench-index-group > header { display: grid; gap: var(--space-1); }
@@ -185,6 +188,12 @@ th[aria-sort] .bench-sort { color: var(--ink-0); }
 .bench-index-dates { color: var(--ink-2); }
 .bench-index-head { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 6rem 12rem; gap: var(--space-3); padding: 0 var(--space-2) var(--space-2) 0; font-size: var(--text-xs); color: var(--ink-2); }
 .bench-index-head span:nth-child(3) { text-align: right; }
+/* The Artificial Analysis heading already names the source, so its column is dropped. */
+@media (min-width: 641px) {
+  .bench-index-group.is-unsourced :is(.bench-index-head, .bench-index-list a) { grid-template-columns: minmax(0, 1fr) 6rem 12rem; }
+  .bench-index-group.is-unsourced :is(.bench-index-source, .bench-index-head span:nth-child(2)) { display: none; }
+  .bench-index-group.is-unsourced .bench-index-head span:nth-child(3) { text-align: right; }
+}
 
 /* Responsive ----------------------------------------------------------------- */
 @media (max-width: 900px) {

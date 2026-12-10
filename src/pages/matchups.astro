@@ -107,14 +107,8 @@ const mark = (provider: string, family?: string) => providerIcon(provider, famil
     <header class="page-head matchups-hero">
       <h1>Matchups</h1>
       <p class="page-lede" title={`A page exists for every pair among the top ${MATCHUP_TOP_FAMILIES} families by AA Intelligence Index, and for same-lab pairs among the top ${MATCHUP_LAB_POOL}.`}>
-        Two model families side by side, level by level. Any other pair opens in Compare.
+        {matchups.length} head-to-head pages across {inMatchups.size} model families, from Artificial Analysis data observed {dateLabel}. Any other pair opens in Compare.
       </p>
-      <dl class="matchups-facts">
-        <div><dt>Matchups</dt><dd>{matchups.length}</dd></div>
-        <div><dt>Families</dt><dd>{inMatchups.size}</dd></div>
-        <div><dt>Data observed</dt><dd>{dateLabel}</dd></div>
-        <div><dt>Source</dt><dd>Artificial Analysis</dd></div>
-      </dl>
     </header>
     <CohortNotice />
 
@@ -205,7 +199,7 @@ const mark = (provider: string, family?: string) => providerIcon(provider, famil
               </div>
             </section>
           ) : null}
-          <p class="matchups-empty" id="matchups-none" hidden>No matchup matches that search. <a href="/compare">Build any comparison in Compare</a>.</p>
+          <p class="matchups-empty" id="matchups-none" hidden><button type="button" class="eco-btn eco-btn-secondary eco-btn-sm" id="matchups-search-clear">Clear search</button> <a href="/compare">Build any comparison in Compare</a></p>
         </div>
       </>
     ) : (
@@ -278,8 +272,13 @@ const mark = (provider: string, family?: string) => providerIcon(provider, famil
         for (const cluster of clusters) cluster.hidden = !cluster.querySelector("li:not([hidden])");
         for (const group of groups) group.hidden = !group.querySelector("[data-cluster]:not([hidden])");
         if (none) none.hidden = shown > 0;
-        status.textContent = terms.length ? `${shown} of ${total} matchups.` : "";
+        status.textContent = !terms.length ? "" : shown ? `${shown} of ${total} matchups.` : `No matchup matches “${input.value.trim()}”.`;
       };
+      document.getElementById("matchups-search-clear")?.addEventListener("click", () => {
+        input.value = "";
+        apply();
+        input.focus();
+      });
       input.addEventListener("input", () => {
         window.cancelAnimationFrame(frame);
         frame = window.requestAnimationFrame(apply);

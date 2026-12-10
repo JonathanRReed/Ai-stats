@@ -1,4 +1,5 @@
 ---
+import { formatIsoDay } from "../../lib/data-freshness";
 import CohortNotice from "../../components/CohortNotice.astro";
 import { scriptSafeJson } from "../../lib/script-json";
 import type { GetStaticPaths } from "astro";
@@ -42,7 +43,7 @@ const readouts = [
   { label: "Models", value: String(page.models.length), unit: "" },
   { label: "Families", value: String(page.families.length), unit: "" },
   page.indexRange ? { label: "AA Intelligence Index", value: page.indexRange.min === page.indexRange.max ? page.indexRange.min.toFixed(1) : `${page.indexRange.min.toFixed(1)} to ${page.indexRange.max.toFixed(1)}`, unit: version ? `points, ${version}` : "points" } : null,
-  page.newestRelease ? { label: "Newest release", value: page.newestRelease, unit: "" } : null,
+  page.newestRelease ? { label: "Newest release", value: formatIsoDay(page.newestRelease), unit: "" } : null,
 ].filter((item): item is { label: string; value: string; unit: string } => item !== null);
 const indexed = page.models.filter((model) => model.index !== null);
 const compareHref = indexed.length
