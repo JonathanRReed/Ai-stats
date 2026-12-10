@@ -644,8 +644,14 @@ html[data-play-hash="month"] .play-root:not([data-ready]) .play-modes button[dat
   .play-modes .play-blocks i { width: 4px; height: 6px; }
   .play-modes button { padding-inline: var(--space-1); }
 }
+/* Ten squares and "Pair 10 of 10" leave less room for the chip's held width. */
+@media (max-width: 380px) {
+  .play-hl.is-daily .play-hl-hud .play-tag { min-width: 3.25rem; }
+}
 /* The narrowest phones: five cells need smaller words, and Endless drops its second line. */
 @media (max-width: 340px) {
+  .play-progress { gap: var(--space-2); }
+  .play-progress p { min-width: 0; }
   .play-mode-name, .play-mode-state { font-size: 0.6875rem; }
   .play-modes button { padding-inline: 2px; }
   .play-modes .is-endless .play-mode-state { display: none; }
