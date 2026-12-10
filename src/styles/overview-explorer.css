@@ -64,4 +64,7 @@
  .overview-chart-controls>label:not(.overview-check){flex:1 1 calc(50% - 1rem)}
  .overview-summary{grid-template-columns:1fr 1fr;gap:.75rem 1rem}
 }
-@media(pointer:coarse){.overview-open-compare{min-height:44px}}
+@media(pointer:coarse){
+ .overview-open-compare{min-height:44px}
+ .compare-explorer .overview-exact-data tbody th button,.overview-exact-data .overview-compare-link,.overview-exact-data td a{display:inline-flex;align-items:center;min-width:44px;min-height:44px}
+}
