@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { axisScale } from '../../lib/market-axis';
 import { labFamilyColor } from '../../lib/family-color';
 
 import '../../styles/compare-explorer.css';
 import '../../styles/market.css';
+import { useChartWidth } from '../../lib/use-chart-width';
 
 export type MarketPoint = {
   id: string; label: string; family: string; provider: string; x: number; y: number;
@@ -29,13 +30,7 @@ const round = (value: number) => Math.round(value * 100) / 100;
 /** Scatter with an independent log or linear scale per axis. Hover previews, click or Enter pins, the panel links to the model page. */
 export default function MarketScatter({ points, xLabel, yLabel, logX, logY, label }: Props) {
   const frame = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(900);
-  useEffect(() => {
-    if (!frame.current) return;
-    const observer = new ResizeObserver(([entry]) => setWidth(Math.max(300, Math.round(entry.contentRect.width))));
-    observer.observe(frame.current);
-    return () => observer.disconnect();
-  }, []);
+  const [width, measured] = useChartWidth(frame, 900, 300);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [pinned, setPinned] = useState<string | null>(null);
   const currentId = pinned ?? activeId;
@@ -85,7 +80,7 @@ export default function MarketScatter({ points, xLabel, yLabel, logX, logY, labe
   const labelAnchor = labelX > width * 0.65 ? 'end' : 'start';
 
   return <div className="market-scatter compare-explorer">
-    <div className="market-scatter-plot" ref={frame}>
+    <div className="market-scatter-plot" ref={frame} data-chart-frame data-measured={measured || undefined}>
       <svg viewBox={`0 0 ${width} ${height}`} role="group" aria-label={`${label}. Enter pins a point, arrow keys move between points.`} data-inspecting={active ? 'true' : undefined} onClick={pickNearest}>
         <title>{label}</title>
         <text className="plot-label" x={8} y={14}>{yLabel}{logY ? ' · log scale' : ''}</text>

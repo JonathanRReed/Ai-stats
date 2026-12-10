@@ -1,9 +1,10 @@
-import {useEffect,useMemo,useRef,useState} from 'react';
+import {useMemo,useRef,useState} from 'react';
 import {buildUsageSeries,buildUsageSummary,unpackUsageSnapshot,usageModels,usageKeyboardIndex,type UsageRow,type UsageRankedRow,type UsageSummary} from '../lib/openrouter-usage';
 import {usageLabColors} from '../lib/usage-colors';
 import {labFromOpenRouterSlug,providerIcon} from '../lib/provider-icons';
 import '../styles/compare-explorer.css';
 import {usePageData} from '../lib/use-page-data';
+import {useChartWidth} from '../lib/use-chart-width';
 type Props={packed:string|null;models?:string[];historyUrl?:string;receipt?:{fetchedAt:string;publishedAt:string;status:string}|null};
 const label=(key:string)=>key==='other'?'Other (outside daily top 50)':key==='unselected'?'Unselected ranked models':key;
 const compact=(value:number|bigint)=>new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:1}).format(value);
@@ -37,12 +38,8 @@ export default function OpenRouterUsage({packed,models:initialModels,historyUrl,
  };
  const [selected,setSelected]=useState(()=>models.slice(0,4)),[search,setSearch]=useState('');
  const [activeDate,setActiveDate]=useState(snapshot?.endDate??'');
- const chartFrame=useRef<HTMLDivElement|null>(null),[chartWidth,setChartWidth]=useState(1000);
- useEffect(()=>{
-  if(!chartFrame.current)return;
-  const observer=new ResizeObserver(([entry])=>setChartWidth(Math.max(320,entry.contentRect.width)));
-  observer.observe(chartFrame.current);return()=>observer.disconnect();
- },[snapshot]);
+ const chartFrame=useRef<HTMLDivElement|null>(null);
+ const [chartWidth,chartMeasured]=useChartWidth(chartFrame,1000,320,[snapshot]);
  const dayRefs=useRef<Array<SVGGElement|null>>([]);
  const summary=useMemo(()=>snapshot?buildUsageSummary(snapshot,windowDays):null,[snapshot,windowDays]);
  const series=useMemo(()=>snapshot?buildUsageSeries(snapshot,windowDays,selected,mode,models):null,[snapshot,windowDays,selected,mode,models]);
@@ -90,7 +87,7 @@ export default function OpenRouterUsage({packed,models:initialModels,historyUrl,
    <div><dt>Outside daily top 50</dt><dd>{summary.outsideShare===null?'No traffic':percent(summary.outsideShare)}</dd></div>
   </dl>:null}
   <div className="usage-visualization">
-  <div className="usage-chart-scroll" ref={chartFrame}>
+  <div className="usage-chart-scroll" ref={chartFrame} data-chart-frame data-measured={chartMeasured||undefined}>
    <svg viewBox={`0 0 ${chartWidth} 362`} role="group" aria-label={mode==='share'?'Share of all reported OpenRouter traffic by day':'OpenRouter token volume by day'}>
     <title>OpenRouter daily token usage</title>
     {[0,.25,.5,.75,1].map(ratio=><g key={ratio}><line x1={left} x2={right} y1={bottom-ratio*(bottom-top)} y2={bottom-ratio*(bottom-top)} className="usage-grid"/>

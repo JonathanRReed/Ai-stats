@@ -1,9 +1,10 @@
-import {useEffect,useMemo,useRef,useState,type KeyboardEvent,type RefObject} from 'react';
+import {useMemo,useRef,type KeyboardEvent,type RefObject} from 'react';
 import {plotGeometry} from '../../lib/compare-geometry';
 import {labFamilyColor} from '../../lib/family-color';
 import {providerIcon} from '../../lib/provider-icons';
 import {buildRangeRows,hasRange,type RangeLevel,type RangeRow} from '../../lib/range-rows';
 import {plottableSeriesPoints,type CompareSeries} from '../../lib/compare-series';
+import {useChartWidth} from '../../lib/use-chart-width';
 
 type Props={series:CompareSeries;scale:'linear'|'log';activeId:string|null;onPreview:(id:string|null)=>void;onPin:(id:string)=>void;svgRef:RefObject<SVGSVGElement|null>;onShowLinear?:()=>void};
 
@@ -20,19 +21,17 @@ const clip=(text:string,limit:number)=>text.length>limit?text.slice(0,Math.max(1
  */
 export default function RangeBars({series,scale,activeId,onPreview,onPin,svgRef,onShowLinear}:Props){
  const frame=useRef<HTMLDivElement>(null);
- const [width,setWidth]=useState(1000);
- useEffect(()=>{if(!frame.current)return;const observer=new ResizeObserver(([entry])=>setWidth(Math.max(300,Math.round(entry.contentRect.width))));
-  observer.observe(frame.current);return()=>observer.disconnect();},[]);
+ const [width,measured]=useChartWidth(frame,1000,300);
  const points=useMemo(()=>plottableSeriesPoints({...series,scale}),[series,scale]);
  const rows=useMemo(()=>buildRangeRows(points),[points]);
  const note='Each bar runs from a model’s cheapest to its dearest reasoning level.';
 
- if(!series.available)return <div className="comparison-plot range-bars" ref={frame}><div className="plot-empty"><h2>Awaiting data access</h2><p>{series.unavailableReason}</p></div></div>;
- if(!points.length)return <div className="comparison-plot range-bars" ref={frame}><div className="plot-empty">{series.points.length&&scale==='log'?<>
+ if(!series.available)return <div className="comparison-plot range-bars" ref={frame} data-chart-frame data-measured={measured||undefined}><div className="plot-empty"><h2>Awaiting data access</h2><p>{series.unavailableReason}</p></div></div>;
+ if(!points.length)return <div className="comparison-plot range-bars" ref={frame} data-chart-frame data-measured={measured||undefined}><div className="plot-empty">{series.points.length&&scale==='log'?<>
   <h2>Nothing to plot on Log</h2><p>Every selected measurement ({series.points.length}) is zero or negative on this axis, so none can sit on a log scale.</p>
   {onShowLinear?<button type="button" className="scale-notice-action" onClick={onShowLinear}>Show all on Linear</button>:null}</>:
   <><h2>No comparable measurements selected</h2><p>Choose models with measurements for this view.</p></>}</div></div>;
- if(!hasRange(rows))return <div className="comparison-plot range-bars" ref={frame}><div className="plot-empty"><h2>No range to draw</h2>
+ if(!hasRange(rows))return <div className="comparison-plot range-bars" ref={frame} data-chart-frame data-measured={measured||undefined}><div className="plot-empty"><h2>No range to draw</h2>
   <p>No selected family has two measured reasoning levels. Choose one with several.</p></div></div>;
 
  const narrow=width<520;
@@ -107,7 +106,7 @@ export default function RangeBars({series,scale,activeId,onPreview,onPin,svgRef,
   </g>;
  };
 
- return <div className="comparison-plot range-bars" ref={frame}>
+ return <div className="comparison-plot range-bars" ref={frame} data-chart-frame data-measured={measured||undefined}>
   <p className="range-view-note">{note}</p>
   <svg ref={svgRef} viewBox={`0 0 ${width} ${height}`} style={{height}} role="group" aria-label={series.xLabel+' range by reasoning level'}>
    <title>{series.xLabel+' range by reasoning level'}</title>

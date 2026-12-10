@@ -1,5 +1,5 @@
 import HorizontalBars from './HorizontalBars';
-import {useEffect,useId,useRef,useState,type PointerEvent as ReactPointerEvent,type RefObject} from 'react';
+import {useId,useRef,useState,type PointerEvent as ReactPointerEvent,type RefObject} from 'react';
 import {plotGeometry,formatChartNumber,type PlotZoom} from '../../lib/compare-geometry';
 import {compatibleVariantLines,frontierSegments,plottableSeriesPoints,EXPLORER_SOURCE_LABELS,type CompareSeries,type SeriesPoint} from '../../lib/compare-series';
 import {familyColor,labFamilyColor} from '../../lib/family-color';
@@ -8,6 +8,7 @@ import {providerIcon} from '../../lib/provider-icons';
 import {reasoningRank} from '../../lib/compare-family-lines';
 import {compactLegendStartY} from '../../lib/chart-legend-layout';
 import {bestUnderBudget,dominators,isoValueLevels,isRecentRelease,sizeScale,stalenessTier} from '../../lib/chart-overlays';
+import {useChartWidth} from '../../lib/use-chart-width';
 export {familyColor,labFamilyColor};
 
 /** Optional layers. Each one explains the measurements; none of them moves a point. */
@@ -44,16 +45,14 @@ const familyKey=chartFamilyKey;
 const clip=(text:string,limit:number)=>text.length>limit?text.slice(0,limit-1)+'…':text;
 
 export default function ComparisonChart({series,referenceFrontier,scale,labels,endpointLane=false,showFamilyLegend=false,compact=false,activeId,onPreview,onPin,svgRef,onShowLinear,overlays={}}:Props){
-  const frame=useRef<HTMLDivElement>(null);const [width,setWidth]=useState(1000);
+  const frame=useRef<HTMLDivElement>(null);const [width,measured]=useChartWidth(frame,1000,300);
   const clipId=useId();
   const [brush,setBrush]=useState<{x0:number;y0:number;x1:number;y1:number}|null>(null);
   const draggingBudget=useRef(false);
-  useEffect(()=>{if(!frame.current)return;const observer=new ResizeObserver(([entry])=>setWidth(Math.max(300,Math.round(entry.contentRect.width))));
-    observer.observe(frame.current);return()=>observer.disconnect();},[]);
   const height=width<600?420:Math.round(Math.min(compact?500:640,Math.max(compact?440:500,width*.5)));
   const chartScale=scale??series.scale;
   const selectedPlottable=plottableSeriesPoints({...series,scale:chartScale});
-  if(series.kind==='bars'&&series.available&&selectedPlottable.length)return <div className="comparison-plot horizontal-bars" ref={frame}>
+  if(series.kind==='bars'&&series.available&&selectedPlottable.length)return <div className="comparison-plot horizontal-bars" ref={frame} data-chart-frame data-measured={measured||undefined}>
     {selectedPlottable.every(point=>point.y===0)?<p className="zero-price-note">Every selected value is 0. Zero values are shown without a bar.</p>:null}
     <HorizontalBars series={series} points={selectedPlottable} width={width} scale={chartScale} activeId={activeId} onPreview={onPreview} onPin={onPin} svgRef={svgRef}/>
   </div>;
@@ -167,7 +166,7 @@ export default function ComparisonChart({series,referenceFrontier,scale,labels,e
   const xTitle=series.xLabel+(series.kind==='scatter'?series.higherXIsBetter?' · higher is better':' · lower is better':'')+(chartScale==='log'?' · log scale':'');
   const budgetText=budget!==null?(budgetLabel?.(budget)??formatChartNumber(budget)):'';
 
-  return <div className="comparison-plot" ref={frame} style={{minHeight:height}}>
+  return <div className={'comparison-plot is-scatter'+(compact?' is-compact':'')} ref={frame} style={{minHeight:height}} data-chart-frame data-measured={measured||undefined}>
     {!series.available?<div className="plot-empty"><h2>Awaiting data access</h2><p>{series.unavailableReason}</p></div>:
     !selectedPlottable.length&&!currentFrontierIds.size?<div className="plot-empty">{series.points.length&&chartScale==='log'?<>
       <h2>Nothing to plot on Log</h2><p>Every selected measurement ({series.points.length}) is zero or negative on this axis, so none can sit on a log scale.</p>

@@ -492,3 +492,11 @@ html[data-embed] .compare-page{padding:12px 14px}
 
 .compare-cohort-notice:not(:empty){margin-bottom:16px}
 html[data-embed] .compare-cohort-notice{display:none}
+/* Until the browser has measured it, the scatter takes the height ComparisonChart will give it, read
+   from the frame's own width, so the chart arriving moves nothing below it. Keep in step with
+   `height` in ComparisonChart.tsx. */
+.comparison-plot.is-scatter{container-type:inline-size}
+.comparison-plot.is-scatter:not([data-measured]){min-height:0!important}
+.comparison-plot.is-scatter:not([data-measured])>svg{height:clamp(500px,50cqw,640px)!important}
+.comparison-plot.is-scatter.is-compact:not([data-measured])>svg{height:clamp(440px,50cqw,500px)!important}
+@container (max-width:599.98px){:is(.comparison-plot.is-scatter,.comparison-plot.is-scatter.is-compact):not([data-measured])>svg{height:420px!important}}
