@@ -28,10 +28,10 @@
   },
   "dependencies": {
     "@astrojs/check": "0.9.12",
-    "@astrojs/react": "7.1.9",
+    "@astrojs/react": "7.1.10",
     "@supabase/supabase-js": "2.120.0",
     "ajv": "^8.20.0",
-    "astro": "7.4.14",
+    "astro": "7.5.0",
     "chart.js": "^4.6.3",
     "chartjs-plugin-datalabels": "^2.2.0",
     "class-variance-authority": "^0.7.1",
