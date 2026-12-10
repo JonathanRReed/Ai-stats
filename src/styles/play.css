@@ -38,6 +38,8 @@ html[data-play-hash="name"] .play-panel[data-frame="name"], html[data-play-hash=
 html[data-play-hash="month"] .play-panel[data-frame="month"], html[data-play-hash="endless"] .play-panel[data-frame="endless"] { display: block; }
 html[data-play-hash="name"] .play-root:has(> [data-frame="name"]) > [data-frame="pairs"], html[data-play-hash="place"] .play-root:has(> [data-frame="place"]) > [data-frame="pairs"],
 html[data-play-hash="month"] .play-root:has(> [data-frame="month"]) > [data-frame="pairs"], html[data-play-hash="endless"] .play-root:has(> [data-frame="endless"]) > [data-frame="pairs"] { display: none; }
+/* The browser paints while the HTML is still arriving. Until the last frame is in, show nothing rather than the first daily. */
+html[data-play-hash] .play-root:not([data-ready]):not(:has(> .play-frames-end)) { visibility: hidden; }
 /* A game already under way today: its place is held, empty, until the browser has read it. */
 html[data-play-started] .play-panel[data-frame]:not([data-frame="pairs"]) :is(.play-side, .play-month-main) { visibility: hidden; }
 

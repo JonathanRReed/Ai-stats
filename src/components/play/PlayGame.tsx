@@ -140,6 +140,7 @@ export default function PlayGame({ data, url }: Props) {
           progress={{ marks: Array.from({ length: MONTH_ROUNDS }, () => null), current: 0 }} />
       </div></div> : null}
       <div className="play-panel" data-frame="endless"><HigherLowerGame data={data} url={url} active={false} frame /></div>
+      <div className="play-frames-end" hidden />
     </> : null}
     {daily('name') ? <div className="play-panel" hidden={mode !== 'name'}><GuessGame key={day} data={data} day={day!} archive={archive} url={url} next={nextAfter('name')} end={end} /></div> : null}
     {daily('place') ? <div className="play-panel" hidden={mode !== 'place'}><PlaceGame key={day} data={data} day={day!} archive={archive} url={url} next={nextAfter('place')} end={end} /></div> : null}
