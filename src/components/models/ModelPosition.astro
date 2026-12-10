@@ -21,8 +21,8 @@ const others = position.cohortSize - 1;
     <h2 id="position-heading">Where it sits</h2>
     <p>
       {isTask
-        ? "AA Intelligence Index against cost per task, which Artificial Analysis averages across its index tasks. It is not token price."
-        : "AA Intelligence Index against blended token price. Artificial Analysis has no cost per task for this record."}
+        ? <>AA Intelligence Index against <abbr title="Artificial Analysis's average cost across its Index tasks. It is not token price.">cost per task</abbr>.</>
+        : "AA Intelligence Index against blended token price. There is no cost per task for this record."}
     </p>
   </header>
 
@@ -35,14 +35,14 @@ const others = position.cohortSize - 1;
       <ul class="position-legend" aria-label="Chart key">
         <li><svg width="22" height="10" aria-hidden="true"><circle class="position-target-ring" cx="11" cy="5" r="4" style={`--family:${color}`}></circle></svg>This record: <span class="mono">{position.index.toFixed(1)}</span> points at <span class="mono">{money(position.cost)}</span> {position.unit}</li>
         {position.familyCount > 1 ? <li><svg width="22" height="10" aria-hidden="true"><line x1="1" x2="21" y1="5" y2="5" stroke={color} stroke-width="2"></line></svg>{position.family} at each reasoning level ({position.familyCount})</li> : null}
-        <li><svg width="22" height="10" aria-hidden="true"><line class="frontier-key" x1="1" x2="21" y1="5" y2="5"></line></svg>Pareto line: records no other record matches or beats on both measures</li>
+        <li title="Records that no other record matches or beats on both measures"><svg width="22" height="10" aria-hidden="true"><line class="frontier-key" x1="1" x2="21" y1="5" y2="5"></line></svg><abbr title="Records that no other record matches or beats on both measures">Pareto line</abbr></li>
         <li><svg width="22" height="10" aria-hidden="true"><circle class="position-dot" cx="11" cy="5" r="3"></circle></svg>Other current records ({others})</li>
       </ul>
       <figcaption>
-        Source: <a href="https://artificialanalysis.ai/" rel="noopener noreferrer">Artificial Analysis</a>, current records on Intelligence Index version {position.indexVersion ?? "not recorded"}{dataDate ? <>, observed through <time datetime={position.dataDate ?? undefined}>{dataDate}</time></> : null}.
-        Records with no cost, or a cost of zero, are not drawn.
+        Source: <a href="https://artificialanalysis.ai/" rel="noopener noreferrer">Artificial Analysis</a>, Intelligence Index version {position.indexVersion ?? "not recorded"}{dataDate ? <>, observed through <time datetime={position.dataDate ?? undefined}>{dataDate}</time></> : null}.
       </figcaption>
-      <p class="position-summary" id="position-summary">{position.summary}</p>
+      {/* The charts' text alternative. On screen the plot and the list beside it already say this. */}
+      <p class="sr-only" id="position-summary">{position.summary}</p>
     </figure>
 
     <section class="position-beats" aria-labelledby="beats-heading">

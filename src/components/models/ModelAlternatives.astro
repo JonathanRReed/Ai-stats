@@ -28,7 +28,7 @@ const lists: { id: string; title: string; rule: string; empty: string; items: Co
 <section class="model-alternatives" aria-labelledby="alternatives-heading">
   <header class="model-section-head">
     <h2 id="alternatives-heading">Closest alternatives</h2>
-    <p>Same two measures as the chart.{position.familyCount > 1 ? ` Other reasoning levels of ${position.family} are in the table below.` : ""}</p>
+    {position.familyCount > 1 ? <p>Other reasoning levels of {position.family} are in the table below.</p> : null}
   </header>
   <div class="alternatives-grid">
     {lists.map((list) => (

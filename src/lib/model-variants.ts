@@ -66,15 +66,3 @@ export function buildModelVariantRows(
   }
   return result;
 }
-
-/**
- * The first and last levels that have a value for one column, in ascending reasoning effort.
- * Needs two such rows; one level alone has no range to state.
- */
-export function variantEndpoints(
-  rows: ModelVariantRow[],
-  pick: (row: ModelVariantRow) => number | null,
-): { first: ModelVariantRow; last: ModelVariantRow } | null {
-  const withValue = rows.filter((row) => pick(row) !== null);
-  return withValue.length >= 2 ? { first: withValue[0], last: withValue[withValue.length - 1] } : null;
-}

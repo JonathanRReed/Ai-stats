@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { buildModelVariantRows, variantEndpoints } from "./model-variants";
+import { buildModelVariantRows } from "./model-variants";
 
 const record = (slug: string, name: string, provider: string, index: number | null) => ({
   slug, name, provider, path: `/models/${slug}`,
@@ -48,14 +48,4 @@ test("a zero, missing or unmapped cost stays missing", () => {
   const rows = buildModelVariantRows([low, high], costs).get("a-low");
   expect(rows?.map((row) => [row.slug, row.taskCost, row.evaluationCost])).toEqual([["a-low", null, null], ["a-high", null, null]]);
   expect(buildModelVariantRows([low, high]).get("a-low")?.every((row) => row.taskCost === null)).toBe(true);
-});
-
-test("endpoints are the first and last levels with a value, and need two", () => {
-  const mk = (slug: string, name: string, id: string) => ({ ...record(slug, name, "Lab", 40), id });
-  const a = mk("a-low", "Alpha (Low)", "1"), b = mk("a-med", "Alpha (Medium)", "2"), c = mk("a-max", "Alpha (Max)", "3");
-  const costs = new Map([["1", { taskCost: 0.41, evaluationCost: null }], ["3", { taskCost: 4, evaluationCost: null }]]);
-  const rows = buildModelVariantRows([c, b, a], costs).get("a-low")!;
-  const ends = variantEndpoints(rows, (row) => row.taskCost);
-  expect([ends?.first.slug, ends?.last.slug]).toEqual(["a-low", "a-max"]);
-  expect(variantEndpoints(rows, (row) => row.evaluationCost)).toBeNull();
 });

@@ -2,6 +2,7 @@
 
 .model-section-head h2 { margin: 0; font-size: var(--text-lg); font-weight: 600; color: var(--ink-0); }
 .model-section-head p { margin: var(--space-1) 0 0; max-width: 70ch; color: var(--ink-2); font-size: var(--text-sm); line-height: var(--leading-normal); }
+.model-page abbr[title] { text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
 .model-page .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 
 /* Where it sits ------------------------------------------------------ */
@@ -24,7 +25,6 @@
 .position-figure figcaption { font-size: var(--text-xs); color: var(--ink-2); line-height: var(--leading-relaxed); max-width: 80ch; }
 .position-figure figcaption a { color: var(--ink-1); }
 .position-figure figcaption a:hover { color: var(--signal-text); }
-.position-summary { margin: 0; max-width: 70ch; font-size: var(--text-sm); color: var(--ink-1); line-height: var(--leading-normal); }
 
 .position-beats { display: grid; gap: var(--space-3); align-content: start; min-width: 0; }
 .position-beats h2 { margin: 0; font-size: var(--text-lg); font-weight: 600; color: var(--ink-0); }
