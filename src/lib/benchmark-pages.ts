@@ -334,8 +334,7 @@ export const benchmarkPageTitle = (page: Pick<BenchmarkPage, 'name'>): string =>
 
 export function benchmarkPageDescription(page: BenchmarkPage): string {
   const via = page.attribution.viaName && page.attribution.viaName !== page.attribution.sourceName ? ` via ${page.attribution.viaName}` : '';
-  const span = page.firstDate && page.lastDate ? `, models dated ${page.firstDate} to ${page.lastDate}` : '';
-  return `${page.name}: ${page.runCount} recorded ${page.runCount === 1 ? 'run' : 'runs'} across ${page.modelCount} ${page.modelCount === 1 ? 'model' : 'models'}${span}. Best run per model, standard errors where recorded, and every run with its conditions and source (${page.attribution.sourceName}${via}).`;
+  return `${page.name}: ${page.runCount} recorded ${page.runCount === 1 ? 'run' : 'runs'} across ${page.modelCount} ${page.modelCount === 1 ? 'model' : 'models'}. Best run per model and every run with its conditions, from ${page.attribution.sourceName}${via}.`;
 }
 
 /** Nodes appended to the page graph. The Layout already emits WebSite, WebPage, and the author. */

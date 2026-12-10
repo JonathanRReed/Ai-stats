@@ -519,8 +519,9 @@ export const modelPageDescription = (record: ModelPageRecord): string => {
   }
   if (speed) parts.push(`${speed.toFixed(0)} tokens per second`);
   if (index !== null && index !== undefined) parts.push(`AA Index ${index.toFixed(1)}`);
-  const measured = parts.length ? ` ${parts.join(', ')}.` : '';
-  return `${record.name} by ${record.provider}: price, speed, context, benchmark scores, and catalog identifiers with source and observation dates.${measured}`;
+  return parts.length
+    ? `${record.name} by ${record.provider}: ${parts.join(', ')}. Price, speed, context and benchmark scores, with sources.`
+    : `${record.name} by ${record.provider}: price, speed, context length and benchmark scores, with sources and dates.`;
 };
 
 const propertyValue = (m: ModelPageMetric) => ({

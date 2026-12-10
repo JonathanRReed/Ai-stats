@@ -24,7 +24,7 @@ const range = (lab: (typeof labs)[number]) =>
   !lab.indexRange ? null : lab.indexRange.min === lab.indexRange.max ? lab.indexRange.min.toFixed(1) : `${lab.indexRange.min.toFixed(1)} – ${lab.indexRange.max.toFixed(1)}`;
 
 const title = "AI labs and their models: prices, speed, benchmarks | AI Stats";
-const description = `${labs.length} AI labs with ${modelCount} models in the current Artificial Analysis list. Each lab page shows Index against cost by family, a release timeline, and prices, speed and context with sources.`;
+const description = `${labs.length} AI labs and their ${modelCount} models: AA Index against cost, release timelines, prices, speed and context, with sources.`;
 const jsonLd = JSON.stringify({
   "@context": "https://schema.org",
   "@graph": [

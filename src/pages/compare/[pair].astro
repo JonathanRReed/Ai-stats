@@ -138,10 +138,9 @@ const strongestRows = topA && topB ? [
 
 const indexGapTop = topA && topB ? gapDifference(topA.intelligence, topB.intelligence, names) : null;
 const title = matchupTitle(a.name, b.name);
-const description = [
-  `${a.name} vs ${b.name}: AA Intelligence Index, cost per task, token prices, output speed and latency at each reasoning level, with sources and dates.`,
-  topA && topB ? `Highest Index: ${points(topA.intelligence)} vs ${points(topB.intelligence)}.` : "",
-].filter(Boolean).join(" ");
+const description = topA && topB
+  ? `${a.name} vs ${b.name}: highest AA Index ${points(topA.intelligence)} vs ${points(topB.intelligence)}. Cost per task, token prices, speed and latency at each reasoning level.`
+  : `${a.name} vs ${b.name}: AA Intelligence Index, cost per task, token prices, speed and latency at each reasoning level, with sources.`;
 
 const modelLinks = (family: H2HFamily): PageLink[] =>
   family.records.flatMap((record) => {

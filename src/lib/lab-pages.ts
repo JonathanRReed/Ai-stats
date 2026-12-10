@@ -203,7 +203,7 @@ export function labPageDescription(page: LabPage): string {
     indexText(page.indexRange),
     page.newestRelease ? `newest release ${page.newestRelease}` : null,
   ].filter(Boolean).join(', ');
-  return `${page.provider} models on AI Stats: ${facts}. Index against cost by family, a release timeline, and prices, speed and context with sources.`;
+  return `${page.provider} AI models: ${facts}. Prices, speed, context and a release timeline, with sources.`;
 }
 
 /** Nodes appended to the page graph. The Layout already emits WebSite, WebPage, and the author. */

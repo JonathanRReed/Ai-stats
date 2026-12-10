@@ -33,7 +33,7 @@ const readouts = [
 const unavailable = log.summaries.filter((item) => !item.available);
 
 const title = "What changed: new models and revised benchmark scores | AI Stats";
-const description = `AI Stats change log for the last ${CHANGE_WINDOW_DAYS} days, by day: model releases, models first observed, benchmark results first recorded, and stored scores that changed between dated snapshots, each with its source.`;
+const description = `What changed on AI Stats in the last ${CHANGE_WINDOW_DAYS} days: model releases, new benchmark results and revised scores, by day, with sources.`;
 const pageUrl = `${SITE_ORIGIN}${CHANGES_PATH}`;
 const jsonLd = JSON.stringify({
   "@context": "https://schema.org",

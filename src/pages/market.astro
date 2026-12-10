@@ -64,7 +64,11 @@ const jumps = views.filter((view) => view.has);
 const pending = views.filter((view) => !view.has);
 
 const title = "OpenRouter usage, route prices and latency | AI Stats";
-const description = `Three source-dated views: OpenRouter usage against the AA Intelligence Index (${usageScore.points.length} exact matches), list price against the cheapest OpenRouter route (${routes.rows.length} models), and time to first token against output speed (${latency.points.length} models).`;
+const description = [
+  latency.points.length ? `Time to first token against output speed for ${latency.points.length} AI models, from Artificial Analysis.` : "",
+  routes.rows.length ? `List price against the cheapest OpenRouter route for ${routes.rows.length} models.` : "",
+  usageScore.points.length ? `OpenRouter usage against the AA Intelligence Index for ${usageScore.points.length} models.` : "",
+].filter(Boolean).join(" ") || "AI model latency, OpenRouter route prices and usage, from source-dated data.";
 const pageUrl = `${SITE_ORIGIN}${MARKET_PATH}`;
 const dateModified = isoDay(newest([latencyObserved, routeFetchDate, usageScore.window?.asOf]));
 const jsonLd = JSON.stringify({
