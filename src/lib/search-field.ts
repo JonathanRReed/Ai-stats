@@ -5,6 +5,9 @@
  */
 export const SEARCH_PARAM = 'q';
 
+/** Pre-paint snippet for a list page's head: marks <html> while a ?q= filter is pending. */
+export const FILTERING_FLAG = `try{if(new URLSearchParams(location.search).get("${SEARCH_PARAM}"))document.documentElement.dataset.filtering="1"}catch{}`;
+
 /** The query to restore from a URL, or null. */
 export function queryFromUrl(href: string): string | null {
   const value = new URL(href).searchParams.get(SEARCH_PARAM)?.trim();
@@ -27,6 +30,9 @@ export function urlWithQuery(href: string, query: string): string {
 export function bindSearchField(input: HTMLInputElement, results: ParentNode, links: string): void {
   const restored = queryFromUrl(window.location.href);
   if (restored && !input.value) input.value = restored;
+  // FILTERING_FLAG hid the results before first paint. The page filters synchronously right
+  // after binding, so a microtask shows them already filtered.
+  queueMicrotask(() => { delete document.documentElement.dataset.filtering; });
   let timer = 0;
   input.addEventListener('input', () => {
     window.clearTimeout(timer);

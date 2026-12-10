@@ -123,3 +123,14 @@ details.page-fold > :not(summary) { margin-top: var(--space-4); }
 .page-fold[open] > summary h2::after { transform: rotate(225deg) translate(-2px, -2px); }
 .page-fold > summary:hover h2 { color: var(--signal-text); }
 .page-fold > summary p { margin: 0; color: var(--ink-2); font-size: var(--text-xs); }
+
+/* A list page opened with ?q= holds its results until the search script has filtered them,
+   so the full list never paints and then collapses. If the script never runs, they show
+   after a second and a half anyway. */
+html[data-filtering] :is(.models-groups, #models-flat, .matchups-groups, .bench-index-group) {
+  visibility: hidden;
+  animation: filtering-reveal 0s linear 1.5s forwards;
+}
+@keyframes filtering-reveal {
+  to { visibility: visible; }
+}
