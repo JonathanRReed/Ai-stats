@@ -63,7 +63,8 @@ test('benchmark bar categories distinguish same-family reasoning variants withou
  expect(html).toContain('horizontal-bars');
  for(const model of models){
   const full=`${model.name} · Anthropic · Artificial Analysis`;
-  expect(html).toContain(`<title>${full}</title>`);expect(html).toContain(`aria-label="${full}"`);
+  // The name is HTML so it can wrap, so its full identity is a title attribute rather than an SVG <title>.
+  expect(html).toContain(`title="${full}"`);expect(html).toContain(`aria-label="${full}"`);
  }
  expect(series.points.map(point=>[point.x,point.y])).toEqual(coordinates);
 });

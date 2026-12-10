@@ -153,21 +153,3 @@ html[data-filtering] :is(.models-groups, #models-flat, .matchups-groups, .bench-
   /* The source line sits under a disclosure, so its extra room goes downward. */
   .changes-entry-source a::after { content: ""; position: absolute; inset-inline: 0; top: -6px; height: 44px; }
 }
-
-/* Charts are drawn to their frame's width, which only the browser knows (useChartWidth). The
-   server's drawing, made at a guessed width, stays hidden until the real one replaces it, so a
-   chart never jumps on load. The frame keeps its size throughout. Without scripts, the guessed
-   drawing shows after two seconds. */
-[data-chart-frame]:not([data-measured]) > svg {
-  visibility: hidden;
-  animation: chart-unmeasured 0s linear 2s forwards;
-}
-@keyframes chart-unmeasured {
-  to { visibility: visible; }
-}
-@media (prefers-reduced-motion: no-preference) {
-  [data-chart-frame][data-measured] > svg { animation: chart-measured 160ms var(--ease-out, ease-out); }
-}
-@keyframes chart-measured {
-  from { opacity: 0; }
-}

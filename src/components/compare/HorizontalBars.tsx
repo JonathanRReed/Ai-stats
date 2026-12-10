@@ -1,14 +1,24 @@
-import type {RefObject} from 'react';
+import {Fragment,useId,type CSSProperties,type RefObject} from 'react';
 import {horizontalBarLayout} from '../../lib/horizontal-bar-layout';
 import {formatChartNumber} from '../../lib/compare-geometry';
 import {labFamilyColor} from '../../lib/family-color';
 import {providerIcon} from '../../lib/provider-icons';
 import {EXPLORER_SOURCE_LABELS,type CompareSeries,type SeriesPoint} from '../../lib/compare-series';
-type Props={series:CompareSeries;points:SeriesPoint[];width:number;scale:'linear'|'log';activeId:string|null;onPreview:(id:string|null)=>void;onPin:(id:string)=>void;svgRef:RefObject<SVGSVGElement|null>};
-export default function HorizontalBars({series,points,width,scale,activeId,onPreview,onPin,svgRef}:Props){
- // Marks sit left of the name on wide plots; narrow plots keep the whole column for the label.
- const marks=width>=520,labelX=marks?32:8;
- const layout=horizontalBarLayout(points,width,scale,marks?50:18);
+import {inRun,pct,round3,scopeClass,widthRuns} from '../../lib/chart-responsive';
+type Props={series:CompareSeries;points:SeriesPoint[];scale:'linear'|'log';activeId:string|null;onPreview:(id:string|null)=>void;onPin:(id:string)=>void;svgRef:RefObject<SVGSVGElement|null>};
+
+/** The bar axis starts after the label column and stops 48px short of the right edge. Keep in step with compare-explorer.css. */
+const labelColumn=(width:number)=>Math.min(280,Math.max(125,width*.38));
+const axisWidth=(width:number)=>width-48-labelColumn(width);
+
+/**
+ * One row per model, label on the left and its bars to the right. Rows are HTML so long names wrap to the
+ * column they have; bars are placed in percentages of the axis. Nothing here depends on the frame's width:
+ * the column, the marks and which tick labels fit are all decided in CSS.
+ */
+export default function HorizontalBars({series,points,scale,activeId,onPreview,onPin,svgRef}:Props){
+ const scope=scopeClass(useId());
+ const layout=horizontalBarLayout(points,scale);
  const identity=(point:SeriesPoint)=>[point.label,point.provider,EXPLORER_SOURCE_LABELS[point.source]].filter(Boolean).join(' · ');
  const prices=points.some(p=>p.series==='input'||p.series==='output');
  // One standard error either side of the score. On Log the lower end must stay positive to be drawable.
@@ -16,33 +26,71 @@ export default function HorizontalBars({series,points,width,scale,activeId,onPre
   if(point.stderr===undefined||!(point.stderr>0))return null;
   const low=point.y-point.stderr,high=point.y+point.stderr;
   if(scale==='log'&&low<=0)return null;
-  return {low:Math.max(layout.left,layout.position(low)),high:Math.min(width-4,layout.position(high))};
+  return {low:Math.max(0,layout.position(low)),high:layout.position(high)};
  };
  const errors=points.some(point=>point.stderr!==undefined);
  const inspect=(point:SeriesPoint)=>point.label+(prices?' · '+(point.series==='input'?'Input tokens':'Output tokens'):'')+': '+formatChartNumber(point.y)+' '+point.unit+(point.stderr!==undefined?', standard error '+formatChartNumber(point.stderr):'');
- return <svg ref={svgRef} viewBox={`0 0 ${width} ${layout.height}`} style={{height:layout.height}} role="group" aria-label={series.yLabel+' by model'}>
-  <title>{series.yLabel+' by model'}</title>
-  <text className="plot-label" x={layout.left} y="16">{series.yLabel}{scale==='log'?' · log scale':''}</text>
-  {prices?<text className="plot-legend" x="8" y="33">Input tokens (light) · Output tokens (solid)</text>:null}
-  {errors?<text className="plot-legend" x="8" y="33">Whiskers show one standard error either side, where the publisher records it</text>:null}
-  {layout.ticks.map(tick=><g key={tick.label}><line className="plot-grid" x1={tick.position} x2={tick.position} y1="42" y2={layout.height-35}/><text className="plot-tick" x={tick.position} y={layout.height-15} textAnchor="middle">{tick.label}</text></g>)}
-  <line className="plot-axis" x1={layout.baseline} x2={layout.baseline} y1="42" y2={layout.height-35}/>
-  {layout.rows.map(row=>{const member=row.members[0],mark=marks?providerIcon(member.provider,member.family):null,middle=row.top+(row.bottom-row.top)/2;
-   return <g key={row.x}>
-    {mark?<image className={'lab-mark'+(mark.mono?' is-mono':'')} href={mark.src} x="8" y={middle-11} width="14" height="14"/>:
-     marks?<circle cx="15" cy={middle-4} r="3.5" fill={labFamilyColor(member.family,member.provider)}/>:null}
-    <text className="bar-identity" x={labelX} y={middle-(row.lines.length-1)*7.5} aria-label={identity(member)}>
-     <title>{identity(member)}</title>{row.lines.map((line,index)=><tspan key={index} x={labelX} dy={index?15:0}>{line}</tspan>)}</text>
-   </g>;})}
-  {layout.points.map(point=><g key={point.id} role="button" tabIndex={0} aria-label={inspect(point)} className={'chart-point'+(activeId===point.id?' is-active':'')}
-   onPointerEnter={()=>onPreview(point.id)} onPointerLeave={()=>onPreview(null)} onFocus={()=>onPreview(point.id)} onBlur={()=>onPreview(null)} onClick={()=>onPin(point.id)}
-   onKeyDown={event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();onPin(point.id);}if(['ArrowDown','ArrowUp'].includes(event.key)){event.preventDefault();const nodes=[...event.currentTarget.ownerSVGElement!.querySelectorAll<SVGGElement>('.chart-point')];nodes[Math.max(0,Math.min(nodes.length-1,nodes.indexOf(event.currentTarget)+(event.key==='ArrowDown'?1:-1)))]?.focus();}}}>
-   <title>{inspect(point)}</title><rect x={layout.left-4} y={point.cy-9} width={width-layout.left-10} height="18" fill="transparent"/>
-   <rect className="point-mark" x={Math.min(layout.baseline,point.end)} y={point.cy-6} width={Math.abs(point.end-layout.baseline)} height="12" rx="2" fill={labFamilyColor(point.family,point.provider)} opacity={point.series==='input'?.5:1}/>
-   {whisker(point)?<g className="bar-whisker" aria-hidden="true">
-    <line x1={whisker(point)!.low} x2={whisker(point)!.high} y1={point.cy} y2={point.cy}/>
-    <line x1={whisker(point)!.low} x2={whisker(point)!.low} y1={point.cy-4} y2={point.cy+4}/><line x1={whisker(point)!.high} x2={whisker(point)!.high} y1={point.cy-4} y2={point.cy+4}/></g>:null}
-   <text className="bar-value" x={Math.min(width-8,Math.max(layout.baseline,point.end,whisker(point)?.high??0)+5)} y={point.cy+4}>{formatChartNumber(point.y)}{point.stderr!==undefined?' ± '+formatChartNumber(point.stderr):''}</text>
-  </g>)}
- </svg>;
+ // Tick labels keep 55px apart; on a narrower axis every second or third one steps aside.
+ const tickStep=layout.ticks.length>1?Math.abs(layout.ticks[1].position-layout.ticks[0].position):0;
+ const tickRules=tickStep?widthRuns(240,2000,width=>Math.max(1,Math.ceil(55/Math.max(tickStep*axisWidth(width),1)))).map(run=>{
+  const hidden=layout.ticks.map((_tick,index)=>index).filter(index=>index%run.value!==0);
+  return inRun('bars',run,hidden.map(index=>`.${scope} [data-tick="${index}"]`).join(',')+(hidden.length?'{display:none}':''));
+ }).join(''):'';
+ const move=(event:React.KeyboardEvent<SVGGElement>,id:string)=>{
+  if(event.key==='Enter'||event.key===' '){event.preventDefault();onPin(id);}
+  if(event.key==='ArrowDown'||event.key==='ArrowUp'){
+   event.preventDefault();
+   const nodes=[...(event.currentTarget.closest('[data-chart-canvas]')?.querySelectorAll<SVGGElement>('.chart-point')??[])];
+   nodes[Math.max(0,Math.min(nodes.length-1,nodes.indexOf(event.currentTarget)+(event.key==='ArrowDown'?1:-1)))]?.focus();
+  }
+ };
+ return <div className={'hbars '+scope} data-chart-canvas>
+  {tickRules?<style dangerouslySetInnerHTML={{__html:tickRules}}/>:null}
+  <svg ref={svgRef} className="hbars-frame-layer" role="group" aria-label={series.yLabel+' by model'}>
+   <title>{series.yLabel+' by model'}</title>
+   <text className="plot-label hbars-title" y="16">{series.yLabel}{scale==='log'?' · log scale':''}</text>
+   {prices?<text className="plot-legend" x="8" y="33">Input tokens (light) · Output tokens (solid)</text>:null}
+   {errors?<text className="plot-legend" x="8" y="33">Whiskers show one standard error either side, where the publisher records it</text>:null}
+  </svg>
+  <div className="hbars-axis">
+   <svg aria-hidden="true">
+    {layout.ticks.map((tick,index)=><g key={tick.label} data-tick={index}><line className="plot-grid" x1={pct(tick.position)} x2={pct(tick.position)} y1="0" y2="100%"/>
+     <text className="plot-tick" x={pct(tick.position)} y="100%" dy="20" textAnchor="middle">{tick.label}</text></g>)}
+    <line className="plot-axis" x1={pct(layout.baseline)} x2={pct(layout.baseline)} y1="0" y2="100%"/>
+   </svg>
+  </div>
+  <div className="hbars-rows">
+   {layout.rows.map(row=>{const member=row.members[0],mark=providerIcon(member.provider,member.family),color=labFamilyColor(member.family,member.provider);
+    return <div key={row.x} className="hbars-row" style={{minHeight:row.minHeight}}>
+     {mark?<img className={'hbars-mark lab-mark'+(mark.mono?' is-mono':'')} src={mark.src} alt="" width="14" height="14"/>:
+      <svg className="hbars-mark hbars-dot" viewBox="0 0 7 7" width="7" height="7" aria-hidden="true"><circle cx="3.5" cy="3.5" r="3.5" fill={color}/></svg>}
+     <span className="bar-identity" aria-label={identity(member)} title={identity(member)}>{wordsKeptWhole(row.label)}</span>
+     <div className="hbars-plot">
+      <svg>
+       {row.members.map(member=>{const point=layout.points.find(item=>item.id===member.id)!,span=whisker(point),
+        reach=Math.max(layout.baseline,point.end,span?.high??0);
+        return <g key={point.id} role="button" tabIndex={0} aria-label={inspect(point)} className={'chart-point'+(activeId===point.id?' is-active':'')}
+         onPointerEnter={()=>onPreview(point.id)} onPointerLeave={()=>onPreview(null)} onFocus={()=>onPreview(point.id)} onBlur={()=>onPreview(null)} onClick={()=>onPin(point.id)}
+         onKeyDown={event=>move(event,point.id)}>
+         <title>{inspect(point)}</title>
+         <svg y="50%" overflow="visible">
+          <rect className="hbars-hit" x="-4" y={point.offset-9} height="18" fill="transparent"/>
+          <rect className="point-mark" x={pct(Math.min(layout.baseline,point.end))} y={point.offset-6} width={pct(Math.abs(point.end-layout.baseline))} height="12" rx="2"
+           fill={labFamilyColor(point.family,point.provider)} opacity={point.series==='input'?.5:1}/>
+          {span?<g className="bar-whisker" aria-hidden="true" style={{'--low':round3(span.low),'--high':round3(span.high)} as CSSProperties}>
+           <rect className="bar-whisker-span" y={point.offset-.625} height="1.25"/>
+           <rect className="bar-whisker-cap is-low" y={point.offset-4} width="1.25" height="8"/><rect className="bar-whisker-cap is-high" y={point.offset-4} width="1.25" height="8"/></g>:null}
+          <text className="bar-value" y={point.offset+4} style={{'--reach':round3(reach)} as CSSProperties}>{formatChartNumber(point.y)}{point.stderr!==undefined?' ± '+formatChartNumber(point.stderr):''}</text>
+         </svg>
+        </g>;})}
+      </svg>
+     </div>
+    </div>;})}
+  </div>
+ </div>;
+}
+
+// Names wrap only between words, as the SVG labels did: "Non-reasoning" never splits at its hyphen.
+function wordsKeptWhole(label:string){
+ return label.split(' ').map((word,index)=><Fragment key={index}>{index?' ':''}<span className="bar-word">{word}</span></Fragment>);
 }

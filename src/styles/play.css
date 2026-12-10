@@ -190,10 +190,34 @@ html[data-play-hash] .play-root:not([data-ready]) .play-hl { visibility: hidden;
 .play-side h3 { margin: 0 0 var(--space-2); font-size: var(--text-sm); font-weight: 600; color: var(--ink-0); }
 
 /* Chart ------------------------------------------------------------------- */
-.play-chart { position: relative; width: 100%; min-width: 0; height: var(--chart-h, 24rem); }
-.play-chart svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; touch-action: manipulation; }
-.play-chart svg.is-unmeasured { opacity: 0; }
-.play-chart svg.is-pickable { cursor: crosshair; }
+/* The box comes from --chart-h and the margins from here; the drawing inside is placed in percentages and
+   container units, so it is right before any script runs. Keep in step with frame() in GameChart.tsx:
+   narrower margins and smaller background dots below 560px wide, a shorter axis area below 300px tall.
+   A container query cannot restyle the container itself, so the narrow margins are set on its children. */
+.play-chart { position: relative; width: 100%; min-width: 0; height: var(--chart-h, 24rem); container: play / size; touch-action: manipulation;
+  --gl: 56px; --gr: 24px; --gt: 16px; --gb: 66px; --cw: 7px; }
+.play-chart.is-pickable { cursor: crosshair; -webkit-user-select: none; user-select: none; }
+.play-frame-layer { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; display: block; }
+.play-plot { position: absolute; left: var(--gl); right: var(--gr); top: var(--gt); bottom: var(--gb); container: playplot / size; }
+.play-plot > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; display: block; }
+.play-x-title { transform: translate(calc((100cqw + var(--gl) - var(--gr)) / 2), calc(100cqh - 10px)); }
+.play-y-title { transform: translate(12px, calc((var(--gt) + 100cqh - var(--gb)) / 2)) rotate(-90deg); }
+.play-y-title-short, .play-label-short { display: none; }
+.play-dot { r: 3.5px; }
+.play-flag { --fw: min(100cqw, calc(var(--flag-chars) * var(--cw) + 16px)); }
+.play-flag rect { width: var(--fw); }
+.play-flag text { transform: translateX(calc(var(--fw) / 2)); }
+@container play (max-width: 559.98px) {
+  .play-chart > * { --gl: 40px; --gr: 14px; --cw: 6.4px; }
+  .play-dot { r: 3px; }
+  .play-label-long { display: none; }
+  .play-label-short { display: inline; }
+}
+@container play (max-height: 299.98px) {
+  .play-chart > * { --gt: 10px; --gb: 46px; }
+  .play-y-title-long, .play-tick-odd { display: none; }
+  .play-y-title-short { display: inline; }
+}
 .play-grid { stroke: var(--line-0); stroke-width: 1; stroke-dasharray: 1 4; }
 .play-axis { stroke: var(--line-1); stroke-width: 1; }
 .play-tick { fill: var(--ink-2); font-family: var(--font-mono); font-size: 11px; font-variant-numeric: tabular-nums; }
@@ -371,7 +395,7 @@ html[data-play-hash] .play-root:not([data-ready]) .play-hl { visibility: hidden;
 .play-slider button:active { transform: scale(0.95); }
 .play-place-controls input[type="range"] { width: 100%; min-height: max(var(--control-h), 2.75rem); accent-color: var(--signal); cursor: pointer; }
 /* Dragging on the chart places the pick, so a finger there must not scroll the page. */
-.play-chart svg.is-pickable { touch-action: none; }
+.play-chart.is-pickable { touch-action: none; }
 .play-lock { min-width: 10rem; font-variant-numeric: tabular-nums; }
 .play-hint-text { margin: 0; font-size: var(--text-xs); color: var(--ink-2); }
 .play-place-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }

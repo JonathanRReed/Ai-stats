@@ -33,7 +33,7 @@ export function chartExportCaption(points:CsvPoint[],metricName:string,context:{
 export function canvasPngBlob(canvas:Pick<HTMLCanvasElement,'toBlob'>):Promise<Blob>{
  return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('Image encoding failed')),'image/png'));
 }
-const EXPORT_STYLE_PROPERTIES=['fill','stroke','stroke-width','stroke-dasharray','stroke-linecap','stroke-linejoin','paint-order','font-family','font-size','font-weight','font-style','font-variant-numeric','letter-spacing','text-anchor','dominant-baseline','opacity','filter'];
+const EXPORT_STYLE_PROPERTIES=['fill','fill-opacity','stroke','stroke-width','stroke-opacity','stroke-dasharray','stroke-dashoffset','stroke-linecap','stroke-linejoin','paint-order','font-family','font-size','font-weight','font-style','font-variant-numeric','letter-spacing','text-anchor','dominant-baseline','opacity','filter','visibility'];
 // The three faces the chart sets text in. Embedding them keeps an exported chart looking like the page.
 const EXPORT_FONTS:Array<[family:string,url:string,weight:string]>=[
   ['Nebula Sans','/fonts/nebula-sans/NebulaSans-Medium.woff2','500'],
@@ -63,20 +63,125 @@ export function wrapCaption(caption:string,width:number,characterWidth=6.6):stri
   if(line)lines.push(line);
   return lines;
 }
+const SVG_NS='http://www.w3.org/2000/svg';
+// Geometry that CSS may set on these elements (container units, calc()); written back as plain attributes.
+const GEOMETRY_PROPERTIES=['x','y','width','height','cx','cy','r','rx','ry'];
+/** Copies an SVG subtree with every computed style, transform and CSS-set geometry written out, and hidden parts dropped. */
+function inlineSvg(original:SVGElement):SVGElement{
+  const clone=original.cloneNode(true) as SVGElement;
+  const originals=[original,...Array.from(original.querySelectorAll('*'))];
+  const copies=[clone,...Array.from(clone.querySelectorAll('*'))] as SVGElement[];
+  const hidden:Element[]=[];
+  originals.forEach((node,index)=>{
+    const copy=copies[index],styles=getComputedStyle(node);
+    if(styles.display==='none'){hidden.push(copy);return;}
+    copy.removeAttribute('style');
+    EXPORT_STYLE_PROPERTIES.forEach(property=>{const value=styles.getPropertyValue(property);if(value)copy.style.setProperty(property,value);});
+    if(node!==original&&/^(rect|circle|ellipse|image)$/.test(node.localName))GEOMETRY_PROPERTIES.forEach(property=>{
+      const value=styles.getPropertyValue(property);
+      if(/^-?[\d.]+(px|%)$/.test(value))copy.setAttribute(property,value.endsWith('px')?value.slice(0,-2):value);
+    });
+    const transform=styles.getPropertyValue('transform');
+    if(node!==original&&transform&&transform!=='none')copy.setAttribute('transform',transform);
+  });
+  hidden.forEach(node=>node.remove());
+  return clone;
+}
+/** The rendered lines of an HTML text node, each with its own position, as SVG text. */
+function htmlText(node:Text,element:HTMLElement,origin:DOMRect):SVGTextElement[]{
+  const styles=getComputedStyle(element);
+  let text=node.textContent??'';
+  // A name cut short with an ellipsis exports as it reads on the page.
+  if(styles.textOverflow==='ellipsis'&&element.scrollWidth>element.clientWidth){
+    const context=document.createElement('canvas').getContext('2d');
+    if(context){
+      context.font=`${styles.fontWeight} ${styles.fontSize} ${styles.fontFamily}`;
+      while(text.length>1&&context.measureText(text+'…').width>element.clientWidth)text=text.slice(0,-1);
+      text=text.trimEnd()+'…';
+    }
+  }
+  const lines:Array<{top:number;left:number;height:number;words:string[]}>=[];
+  const range=document.createRange();
+  let offset=0;
+  for(const word of (node.textContent??'').split(/(\s+)/)){
+    if(word.trim()){
+      range.setStart(node,offset);range.setEnd(node,offset+word.length);
+      const box=range.getClientRects()[0];
+      if(box){
+        const line=lines.find(item=>Math.abs(item.top-box.top)<box.height/2);
+        if(line)line.words.push(word);else lines.push({top:box.top,left:box.left,height:box.height,words:[word]});
+      }
+    }
+    offset+=word.length;
+  }
+  // The cut name is one line; it replaces whatever the full text measured as.
+  if(text!==node.textContent&&lines.length)lines.splice(0,lines.length,{...lines[0],words:[text]});
+  return lines.map(line=>{
+    const out=document.createElementNS(SVG_NS,'text');
+    out.setAttribute('x',String(Math.round((line.left-origin.left)*100)/100));
+    // The alphabetic baseline sits about 78% of the way down a line's glyph box.
+    out.setAttribute('y',String(Math.round((line.top-origin.top+line.height*.78)*100)/100));
+    out.setAttribute('fill',styles.color);
+    ['font-family','font-size','font-weight','font-style','letter-spacing','font-variant-numeric'].forEach(property=>out.style.setProperty(property,styles.getPropertyValue(property)));
+    out.textContent=line.words.join(' ');
+    return out;
+  });
+}
+/**
+ * One SVG for a chart whose frame is HTML: each layer's SVG nested at the place the browser laid it out,
+ * and HTML names and lab marks drawn as SVG text and images, so the file shows the whole chart.
+ */
+function composeCanvas(canvas:HTMLElement):{root:SVGSVGElement;width:number;height:number}{
+  const origin=canvas.getBoundingClientRect();
+  const width=Math.round(origin.width),height=Math.round(origin.height);
+  const root=document.createElementNS(SVG_NS,'svg');
+  const opacityOf=(element:Element)=>{let value=1;for(let node:Element|null=element;node&&node!==canvas.parentElement;node=node.parentElement)value*=Number(getComputedStyle(node).opacity)||0;return value;};
+  const place=(element:Element,out:Element)=>{const opacity=opacityOf(element);if(opacity<1)out.setAttribute('opacity',String(Math.round(opacity*1000)/1000));return out;};
+  const walk=(parent:Element)=>{
+    for(const child of Array.from(parent.children)){
+      const styles=getComputedStyle(child);
+      if(styles.display==='none'||child.localName==='style'||child.localName==='title')continue;
+      if(child instanceof SVGSVGElement){
+        const box=child.getBoundingClientRect(),nested=document.createElementNS(SVG_NS,'svg'),copy=inlineSvg(child);
+        [['x',box.left-origin.left],['y',box.top-origin.top],['width',box.width],['height',box.height]].forEach(([name,value])=>nested.setAttribute(String(name),String(Math.round(Number(value)*100)/100)));
+        nested.setAttribute('overflow','visible');
+        for(const name of ['viewBox','preserveAspectRatio']){const value=child.getAttribute(name);if(value)nested.setAttribute(name,value);}
+        nested.setAttribute('style',copy.getAttribute('style')??'');
+        while(copy.firstChild)nested.appendChild(copy.firstChild);
+        root.appendChild(place(child,nested));
+        continue;
+      }
+      if(styles.visibility==='hidden')continue;
+      if(child instanceof HTMLImageElement){
+        const box=child.getBoundingClientRect(),image=document.createElementNS(SVG_NS,'image');
+        image.setAttribute('href',child.getAttribute('src')??'');
+        [['x',box.left-origin.left],['y',box.top-origin.top],['width',box.width],['height',box.height]].forEach(([name,value])=>image.setAttribute(String(name),String(Math.round(Number(value)*100)/100)));
+        if(styles.filter&&styles.filter!=='none')image.style.setProperty('filter',styles.filter);
+        root.appendChild(place(child,image));
+        continue;
+      }
+      for(const node of Array.from(child.childNodes))if(node.nodeType===Node.TEXT_NODE&&node.textContent?.trim())
+        htmlText(node as Text,child as HTMLElement,origin).forEach(text=>root.appendChild(place(child,text)));
+      walk(child);
+    }
+  };
+  walk(canvas);
+  return {root,width,height};
+}
 /**
  * A self-contained copy of the chart: computed styles written inline, lab marks and (optionally) fonts
  * embedded, a background, and the source line underneath. It renders the same with no stylesheet.
+ * A chart whose frame is HTML ([data-chart-canvas]) is composed from all of its layers, not just this SVG.
  */
 export async function standaloneChartSvg(svg:SVGSVGElement,caption:string,options:{fonts?:boolean}={}):Promise<{text:string;width:number;height:number}>{
-  const clone=svg.cloneNode(true) as SVGSVGElement;
-  const original=[svg,...Array.from(svg.querySelectorAll('*'))];
-  const copied=[clone,...Array.from(clone.querySelectorAll('*'))];
-  original.forEach((node,index)=>{
-    const styles=getComputedStyle(node);
-    EXPORT_STYLE_PROPERTIES.forEach(property=>{const value=styles.getPropertyValue(property);if(value)(copied[index] as SVGElement).style.setProperty(property,value);});
-  });
-  const box=svg.viewBox.baseVal;
-  const width=Math.round(box?.width||svg.getBoundingClientRect().width),chartHeight=Math.round(box?.height||svg.getBoundingClientRect().height);
+  const canvas=svg.closest<HTMLElement>('[data-chart-canvas]');
+  let clone:SVGSVGElement,width:number,chartHeight:number;
+  if(canvas)({root:clone,width,height:chartHeight}=composeCanvas(canvas));
+  else{
+    clone=inlineSvg(svg) as SVGSVGElement;
+    const box=svg.viewBox.baseVal;
+    width=Math.round(box?.width||svg.getBoundingClientRect().width);chartHeight=Math.round(box?.height||svg.getBoundingClientRect().height);
+  }
   await Promise.all(Array.from(clone.querySelectorAll('image')).map(async image=>{
     const href=image.getAttribute('href');
     if(!href||!href.startsWith('/')){image.remove();return;}
@@ -86,7 +191,7 @@ export async function standaloneChartSvg(svg:SVGSVGElement,caption:string,option
   const surface=root.getPropertyValue('--surface-0').trim()||'#090b0d',ink=root.getPropertyValue('--ink-1').trim()||'#c5cbc8';
   const lines=wrapCaption(caption,width);
   const height=chartHeight+28+lines.length*18;
-  const namespace='http://www.w3.org/2000/svg';
+  const namespace=SVG_NS;
   clone.setAttribute('xmlns',namespace);clone.setAttribute('viewBox',`0 0 ${width} ${height}`);
   clone.setAttribute('width',String(width));clone.setAttribute('height',String(height));
   clone.removeAttribute('style');clone.style.setProperty('font-family',"'Nebula Sans', 'Helvetica Neue', Arial, sans-serif");

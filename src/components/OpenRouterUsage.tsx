@@ -4,7 +4,7 @@ import {usageLabColors} from '../lib/usage-colors';
 import {labFromOpenRouterSlug,providerIcon} from '../lib/provider-icons';
 import '../styles/compare-explorer.css';
 import {usePageData} from '../lib/use-page-data';
-import {useChartWidth} from '../lib/use-chart-width';
+import {pct} from '../lib/chart-responsive';
 type Props={packed:string|null;models?:string[];historyUrl?:string;receipt?:{fetchedAt:string;publishedAt:string;status:string}|null};
 const label=(key:string)=>key==='other'?'Other (outside daily top 50)':key==='unselected'?'Unselected ranked models':key;
 const compact=(value:number|bigint)=>new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:1}).format(value);
@@ -38,8 +38,6 @@ export default function OpenRouterUsage({packed,models:initialModels,historyUrl,
  };
  const [selected,setSelected]=useState(()=>models.slice(0,4)),[search,setSearch]=useState('');
  const [activeDate,setActiveDate]=useState(snapshot?.endDate??'');
- const chartFrame=useRef<HTMLDivElement|null>(null);
- const [chartWidth,chartMeasured]=useChartWidth(chartFrame,1000,320,[snapshot]);
  const dayRefs=useRef<Array<SVGGElement|null>>([]);
  const summary=useMemo(()=>snapshot?buildUsageSummary(snapshot,windowDays):null,[snapshot,windowDays]);
  const series=useMemo(()=>snapshot?buildUsageSeries(snapshot,windowDays,selected,mode,models):null,[snapshot,windowDays,selected,mode,models]);
@@ -59,7 +57,8 @@ export default function OpenRouterUsage({packed,models:initialModels,historyUrl,
  });
  const inspectorParts=active?.available?rankedParts:keys.map(key=>({key,tokens:null,value:null}));
  const ceiling=mode==='share'?100:Math.max(1,...series.days.map(day=>Number(day.totalTokens??0)));
- const left=72,right=chartWidth-26,top=24,bottom=314,width=(right-left)/Math.max(1,series.days.length);
+ // Days are equal columns of the plot box (openrouter-usage.css), placed in percentages so the drawing holds at any width.
+ const columns=Math.max(1,series.days.length),column=(index:number)=>pct(index/columns);
  const filtered=models.filter(key=>key.toLowerCase().includes(search.toLowerCase())).slice(0,30);
  const inspect=(index:number)=>{setActiveDate(series.days[index].date);dayRefs.current[index]?.focus();};
  const toggle=(key:string)=>setSelected(current=>current.includes(key)?current.filter(value=>value!==key):current.length<8?[...current,key]:current);
@@ -87,27 +86,31 @@ export default function OpenRouterUsage({packed,models:initialModels,historyUrl,
    <div><dt>Outside daily top 50</dt><dd>{summary.outsideShare===null?'No traffic':percent(summary.outsideShare)}</dd></div>
   </dl>:null}
   <div className="usage-visualization">
-  <div className="usage-chart-scroll" ref={chartFrame} data-chart-frame data-measured={chartMeasured||undefined}>
-   <svg viewBox={`0 0 ${chartWidth} 362`} role="group" aria-label={mode==='share'?'Share of all reported OpenRouter traffic by day':'OpenRouter token volume by day'}>
+  <div className="usage-chart-scroll" data-chart-frame>
+   <div className="usage-canvas" data-chart-canvas><div className="usage-plot">
+   <svg role="group" aria-label={mode==='share'?'Share of all reported OpenRouter traffic by day':'OpenRouter token volume by day'}>
     <title>OpenRouter daily token usage</title>
-    {[0,.25,.5,.75,1].map(ratio=><g key={ratio}><line x1={left} x2={right} y1={bottom-ratio*(bottom-top)} y2={bottom-ratio*(bottom-top)} className="usage-grid"/>
-     <text x={left-10} y={bottom-ratio*(bottom-top)+4} textAnchor="end">{mode==='share'?ratio*100+'%':compact(ceiling*ratio)}</text></g>)}
+    {[0,.25,.5,.75,1].map(ratio=><g key={ratio}><line x1="0" x2="100%" y1={pct(1-ratio)} y2={pct(1-ratio)} className="usage-grid"/>
+     <text x="0" dx="-10" y={pct(1-ratio)} dy="4" textAnchor="end">{mode==='share'?ratio*100+'%':compact(ceiling*ratio)}</text></g>)}
     {series.days.map((day,index)=>{
-     let stack=bottom;const x=left+index*width+1;
+     let stack=1;
      return <g key={day.date} ref={node=>{dayRefs.current[index]=node;}} role="button" tabIndex={0}
       aria-label={day.date+': '+(day.available?day.totalTokens+' total tokens':'No data')}
       onFocus={()=>setActiveDate(day.date)} onPointerEnter={()=>setActiveDate(day.date)} onClick={()=>setActiveDate(day.date)}
       onKeyDown={event=>{const target=usageKeyboardIndex(event.key,index,series.days.length);
        if(target!==null){event.preventDefault();inspect(target);}}}>
       <title>{day.date+': '+(day.available?day.totalTokens+' tokens':'No data')}</title>
-      <rect x={x} y={top} width={Math.max(1,width-2)} height={bottom-top} className={active?.date===day.date?'usage-day-hit active':'usage-day-hit'} />
-      {day.available?day.parts.map(part=>{const h=part.value===null?0:Math.max(0,part.value/ceiling*(bottom-top));stack-=h;
-       return <rect key={part.key} x={x} y={stack} width={Math.max(1,width-2)} height={h} style={{fill:color(part.key)}} pointerEvents="none"/>;}):
-       <line x1={x+width/2} x2={x+width/2} y1={top} y2={bottom} className="usage-gap" />}
+      <svg x={column(index)} width={pct(1/columns)} overflow="visible">
+       <rect x="1" y="0" height="100%" className={active?.date===day.date?'usage-day-hit usage-day active':'usage-day-hit usage-day'} />
+       {day.available?day.parts.map(part=>{const h=part.value===null?0:Math.max(0,part.value/ceiling);stack-=h;
+        return <rect key={part.key} className="usage-day" x="1" y={pct(stack)} height={pct(h)} style={{fill:color(part.key)}} pointerEvents="none"/>;}):
+        <line x1="50%" x2="50%" y1="0" y2="100%" transform="translate(1 0)" className="usage-gap" />}
+      </svg>
      </g>;
     })}
-    {[0,Math.floor((series.days.length-1)/2),series.days.length-1].filter((value,index,array)=>array.indexOf(value)===index).map(index=><text key={index} x={left+(index+.5)*width} y={340} textAnchor="middle">{series.days[index]?.date.slice(5)}</text>)}
+    {[0,Math.floor((series.days.length-1)/2),series.days.length-1].filter((value,index,array)=>array.indexOf(value)===index).map(index=><text key={index} x={pct((index+.5)/columns)} y="100%" dy="26" textAnchor="middle">{series.days[index]?.date.slice(5)}</text>)}
    </svg>
+   </div></div>
   </div>
   <aside className="usage-inspector" aria-label="Usage on selected day" aria-live="polite">
    <header><time dateTime={active?.date}>{active?.date}</time><span title={active?.totalTokens??undefined}>{active?.available?compact(BigInt(active.totalTokens!))+' total tokens':'No data for this UTC day'}</span></header>
