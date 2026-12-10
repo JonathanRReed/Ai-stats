@@ -81,7 +81,7 @@ export default function ComparisonChart({series,referenceFrontier,scale,labels,e
   const laneAllowed=endpointLane&&labels&&series.kind==='scatter';
   // Embedded charts list every family beside the plot, so they skip the capped in-plot key.
   // On a narrow frame the lane gives way to this key; CSS decides which one shows.
-  const familyKeyItems=showFamilyLegend||endpointLane&&!compact?families.slice(0,6):[];
+  const familyKeyItems=showFamilyLegend||endpointLane?families.slice(0,6):[];
   const legendOverflow=familyKeyItems.length?Math.max(0,families.length-familyKeyItems.length):0;
   const legendRows=(columns:number)=>Math.ceil(familyKeyItems.length/columns)+(legendOverflow?1:0);
   const legendStartY=compactLegendStartY(false,true)+8;
