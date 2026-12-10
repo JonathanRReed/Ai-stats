@@ -108,7 +108,7 @@ test("clues go from vague to specific and skip facts that are not recorded", () 
   expect(priceBand(12)).toContain("$10 or more");
   expect(revealedClueCount(3, 2)).toBe(2);
   expect(indexRange(36.5)).toBe("35 to 40");
-  expect(costRange(0.411)).toBe("$0.2 to $0.5");
+  expect(costRange(0.411)).toBe("$0.20 to $0.50");
   expect(costRange(10.03)).toBe("$10 to $20");
   expect(costRange(1)).toBe("$1 to $2");
   expect(costRange(0)).toBeNull();
@@ -123,6 +123,9 @@ test("search ranks exact and prefix matches first and hides guessed families", (
   expect(searchCandidates(list, "sol", ["gpt-6-sol"]).map((item) => item.key)).toEqual(["gpt-6-1-sol"]);
   expect(searchCandidates(list, "anthro").map((item) => item.key)).toEqual(["claude-opus-5"]);
   expect(searchCandidates(list, "  ")).toEqual([]);
+  expect(searchCandidates(list, "cluade").map((item) => item.key)).toEqual(["claude-opus-5"]);
+  expect(searchCandidates(list, "gemni carbon").map((item) => item.key)).toEqual(["gemini-4"]);
+  expect(searchCandidates(list, "zzzz")).toEqual([]);
   expect(exactCandidate(list, "gpt-6 SOL")?.key).toBe("gpt-6-sol");
   expect(exactCandidate(list, "gpt")).toBeNull();
 });

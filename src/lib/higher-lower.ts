@@ -54,7 +54,8 @@ const TIERS: Array<{ until: number; index: [number, number]; cost: [number, numb
   { until: 6, index: [9, 18], cost: [5, 20] },
   { until: 10, index: [5, 10], cost: [3, 8] },
   { until: 15, index: [3, 6], cost: [1.8, 4] },
-  { until: Infinity, index: [1, 3], cost: [1.05, 2] },
+  // Never closer than two Index points or a quarter on cost: one point apart is a coin flip.
+  { until: Infinity, index: [2, 3], cost: [1.25, 2] },
 ];
 export const tierFor = (round: number): number => TIERS.findIndex((tier) => round <= tier.until);
 export const gapBand = (question: Question, round: number): [number, number] => TIERS[tierFor(round)][question];
@@ -131,12 +132,15 @@ export function streakResultText(streak: number, url: string, hints = 0): string
 }
 
 /* A run is decided by its seed, so a link that carries one deals a friend the same pairs. */
-export const challengeLink = (url: string, seed: number): string => `${url}#endless-${seed}`;
+export const challengeLink = (url: string, seed: number, score = 0): string => `${url}#endless-${seed}${score > 0 ? `-${score}` : ''}`;
+const CHALLENGE = /^#?endless-(\d{1,10})(?:-(\d{1,4}))?$/;
 export function challengeSeed(hash: string): number | null {
-  const match = /^#?endless-(\d{1,10})$/.exec(hash);
+  const match = CHALLENGE.exec(hash);
   const seed = match ? Number(match[1]) : NaN;
   return Number.isInteger(seed) && seed < 0x7fffffff ? seed : null;
 }
+/** The run the sender made on this seed, to beat. 0 when the link carries none. */
+export const challengeTarget = (hash: string): number => (challengeSeed(hash) === null ? 0 : Number(CHALLENGE.exec(hash)![2] ?? 0));
 
 /** Reads the stored best streak; anything malformed counts as none. */
 export function parseBest(raw: string | null): number {

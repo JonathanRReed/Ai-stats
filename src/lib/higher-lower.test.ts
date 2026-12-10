@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import {
   FIRST_COST_ROUND, correctAnswer, firstRound, gapBand, gapBetween, nextRound, parseBest, questionFor, shownCost,
-  shownValue, streakResultText, tierFor, challengeLink, challengeSeed, type PairModel, type Round,
+  shownValue, streakResultText, tierFor, challengeLink, challengeSeed, challengeTarget, type PairModel, type Round,
 } from "./higher-lower";
 
 /** A spread like the real pool: 60 families, Index 17 to 65 with repeats, cost from cents to dollars. */
@@ -57,7 +57,7 @@ test("early pairs are far apart and later pairs close in", () => {
   expect(tierFor(1)).toBe(0);
   expect(tierFor(4)).toBe(1);
   expect(tierFor(99)).toBe(4);
-  expect(gapBand("index", 20)).toEqual([1, 3]);
+  expect(gapBand("index", 20)).toEqual([2, 3]);
 });
 
 test("the first three rounds ask about the Index, round four asks about cost, and cost never repeats back to back", () => {
@@ -115,10 +115,16 @@ test("a stored best streak is read defensively", () => {
   expect(parseBest('{"best":-2}')).toBe(0);
 });
 
-test("a challenge link carries the seed and nothing else", () => {
+test("a challenge link carries the seed and the run to beat", () => {
   const link = challengeLink("https://example.test/play", 12345);
   expect(link).toBe("https://example.test/play#endless-12345");
   expect(challengeSeed(new URL(link).hash)).toBe(12345);
   expect(run(challengeSeed(new URL(link).hash)!, 8)).toEqual(run(12345, 8));
-  for (const bad of ["", "#endless", "#endless-", "#endless-abc", "#endless-99999999999", "#name"]) expect(challengeSeed(bad)).toBeNull();
+  for (const bad of ["", "#endless", "#endless-", "#endless-abc", "#endless-99999999999", "#endless-5-", "#endless-5-x", "#name"]) expect(challengeSeed(bad)).toBeNull();
+  const scored = new URL(challengeLink("https://example.test/play", 12345, 7)).hash;
+  expect(scored).toBe("#endless-12345-7");
+  expect(challengeSeed(scored)).toBe(12345);
+  expect(challengeTarget(scored)).toBe(7);
+  // Links made without a score still deal the same run.
+  expect(challengeTarget("#endless-12345")).toBe(0);
 });

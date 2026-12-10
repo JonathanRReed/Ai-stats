@@ -4,6 +4,7 @@
  * puzzle" and of every piece of feedback. Nothing here reads the clock,
  * storage or the network; callers pass dates and values in.
  */
+import { withinOneEdit } from './model-search-match';
 
 /** Puzzle #1 is this UTC day. Changing it renumbers every puzzle. */
 export const GAME_EPOCH = '2026-11-01';
@@ -217,7 +218,7 @@ export function costRange(value: number): string | null {
   const power = 10 ** Math.floor(Math.log10(value));
   const index = steps.findIndex((step, position) => value >= step * power && value < steps[position + 1] * power);
   const low = steps[Math.max(0, index)] * power, high = steps[Math.max(0, index) + 1] * power;
-  const format = (amount: number) => '$' + (amount < 1 ? amount.toPrecision(1) : String(amount));
+  const format = (amount: number) => '$' + (amount >= 1 ? String(amount) : amount >= 0.1 ? amount.toFixed(2) : amount.toPrecision(1));
   return `${format(low)} to ${format(high)}`;
 }
 /** After `misses` wrong guesses, this many clues are visible. */
@@ -240,7 +241,19 @@ export function searchCandidates<T extends Pick<GameCandidate, 'key' | 'family' 
       lab.startsWith(q) ? 4 : -1;
     if (score >= 0) scored.push([score, candidate]);
   }
+  // Typos are the fallback for a search that found nothing as typed.
+  if (!scored.length) {
+    for (const candidate of candidates) {
+      if (!skip.has(candidate.key) && typoMatch(q, fold(`${candidate.family} ${candidate.provider}`))) scored.push([5, candidate]);
+    }
+  }
   return scored.sort((a, b) => a[0] - b[0] || a[1].family.localeCompare(b[1].family)).slice(0, limit).map(([, candidate]) => candidate);
+}
+/** Every typed word starts some word of the name or lab; from four letters it may carry one typo. */
+function typoMatch(query: string, text: string): boolean {
+  const words = text.split(' ');
+  return query.split(' ').every((token) => words.some((word) => word.startsWith(token) ||
+    (token.length >= 4 && [token.length - 1, token.length, token.length + 1].some((length) => withinOneEdit(token, word, Math.min(length, word.length))))));
 }
 /** Resolves typed text to a candidate only on an exact (case- and punctuation-insensitive) family match. */
 export function exactCandidate<T extends Pick<GameCandidate, 'family'>>(candidates: T[], query: string): T | null {
