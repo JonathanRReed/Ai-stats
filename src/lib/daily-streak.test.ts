@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { daysToFreeze, emptyStreak, parseStreak, recordDay, seedStreak, settleStreak, type SetStreak } from "./daily-streak";
+import { daysToFreeze, emptyStreak, parseStreak, recordDay, seedStreak, settleStreak, type SetStreak, streakLine } from "./daily-streak";
 
 const playDays = (from: number, to: number, start: SetStreak = emptyStreak()) => {
   let streak = start;
@@ -63,4 +63,13 @@ test("a stored streak is read defensively", () => {
   expect(parseStreak(null)).toBeNull();
   expect(parseStreak("{bad")).toBeNull();
   expect(parseStreak(JSON.stringify({ current: 3, best: -1, lastDay: 9, freezes: 9, frozen: { days: ["x"], on: 1 } }))).toEqual({ current: 3, best: 0, lastDay: 9, freezes: 2, frozen: null });
+});
+
+test("the finishing line looks forward, and says when a freeze is near or earned", () => {
+  const streak = (current: number, freezes = 0) => ({ ...emptyStreak(), current, freezes });
+  expect(streakLine(streak(1), false)).toBe("Today counts. Streak 1, tomorrow makes 2.");
+  expect(streakLine(streak(5), true)).toBe("Set done. Streak 5, tomorrow makes 6. A freeze in 2 days.");
+  expect(streakLine(streak(7, 1), true)).toBe("Set done. 7 days in a row earned a freeze.");
+  // Both slots full: no countdown to a freeze that cannot arrive.
+  expect(streakLine(streak(19, 2), false)).toBe("Today counts. Streak 19, tomorrow makes 20.");
 });

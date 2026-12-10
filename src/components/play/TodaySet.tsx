@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { dayDate, formatCountdown, MAX_GUESSES, msUntilNextUtcDay, puzzleNumber } from '../../lib/daily-game';
 import { archiveDays, DAILY_IDS, DAILY_NAMES, PAIR_COUNT, PLACE_ROUNDS, type DailyId, type DailyStatus } from '../../lib/daily-set';
 import { daysToFreeze, FREEZE_MAX, type SetStreak } from '../../lib/daily-streak';
 import Blocks from './Blocks';
 import { CopyResult } from './ResultActions';
+import { feel } from './juice';
 import { formatShortDay } from './play-utils';
 
 export type Mode = DailyId | 'endless';
@@ -55,6 +56,14 @@ export default function TodaySet({ modes, mode, onMode, today, day, onDay, statu
   const done = dailies.filter((id) => statuses[id]?.state === 'done').length;
   const allDone = done === dailies.length;
   const next = streak ? daysToFreeze(streak) : null;
+  // The streak number answers the moment a day is counted, never on a plain page load.
+  const count = useRef<HTMLElement>(null);
+  const counted = useRef<number | null>(null);
+  useEffect(() => {
+    if (!streak) return;
+    if (counted.current !== null && streak.current > counted.current) feel('medium', count.current);
+    counted.current = streak.current;
+  }, [streak]);
 
   const line = today === null ? ' '
     : archive ? 'Archive, no stats'
@@ -78,7 +87,7 @@ export default function TodaySet({ modes, mode, onMode, today, day, onDay, statu
         <p className={`play-today-line${streak?.frozen && !archive && !allDone ? ' is-frozen' : ''}`}>{line}</p>
       </div>
       <div className="play-streak" title={next === null ? 'Both freezes held' : `Next freeze in ${next} ${next === 1 ? 'day' : 'days'}`}>
-        <p><span>Streak</span><b>{streak?.current ?? 0}</b><span className="play-streak-best">best {streak?.best ?? 0}</span></p>
+        <p><span>Streak</span><b ref={count}>{streak?.current ?? 0}</b><span className="play-streak-best">best {streak?.best ?? 0}</span></p>
         <p className="play-freezes">
           <span aria-hidden="true">Freezes</span>
           <span aria-hidden="true" className="play-freeze-slots">{Array.from({ length: FREEZE_MAX }, (_, index) => <i key={index} className={index < (streak?.freezes ?? 0) ? 'is-held' : undefined} />)}</span>
@@ -88,7 +97,7 @@ export default function TodaySet({ modes, mode, onMode, today, day, onDay, statu
       <div className="play-today-act">
         {archive ? <button type="button" className="eco-btn eco-btn-secondary" onClick={() => onDay(today)}>Back to today</button>
           : newDay !== null ? <button type="button" className="eco-btn eco-btn-primary" onClick={onLoadNewDay}>Load #{puzzleNumber(newDay)}</button>
-          : share ? <CopyResult result={share} label="Copy today" /> : null}
+          : share ? <CopyResult result={share} label="Copy today" className={`eco-btn ${allDone ? 'eco-btn-primary' : 'eco-btn-secondary'}`} /> : null}
       </div>
     </div>
 

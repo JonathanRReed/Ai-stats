@@ -114,7 +114,12 @@ html[data-play-hash] .play-root:not([data-ready]) .play-hl { visibility: hidden;
 .play-hl-hud dd.is-new { color: var(--signal-text); }
 .play-progress { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
 .play-progress p { margin: 0; font-size: var(--text-xs); color: var(--ink-1); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.play-hl-question { grid-area: question; margin: 0; min-height: 2.6em; display: flex; align-items: center; font-size: clamp(1.05rem, 0.95rem + 0.45vw, 1.3rem); font-weight: 600; line-height: 1.3; color: var(--ink-0); text-wrap: balance; }
+.play-hl-question { grid-area: question; margin: 0; min-height: 2.6em; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; font-size: clamp(1.05rem, 0.95rem + 0.45vw, 1.3rem); font-weight: 600; line-height: 1.3; color: var(--ink-0); text-wrap: balance; }
+.play-hl-question small, .play-set-line { font-size: var(--text-sm); font-weight: 500; color: var(--ok); }
+.play-set-line { margin: 0; line-height: var(--leading-snug); }
+/* A count that just went up. */
+.play-bump { display: inline-block; animation: play-bump 220ms var(--play-ease-out); }
+@keyframes play-bump { 40% { transform: scale(1.35); color: var(--ok); } }
 
 .play-cards { grid-area: cards; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1px; background: var(--line-0); border: 1px solid var(--line-0); border-radius: var(--radius-md); }
 .play-card { display: grid; justify-items: start; align-content: start; gap: 2px; min-width: 0; padding: var(--space-3); background: var(--surface-1); }

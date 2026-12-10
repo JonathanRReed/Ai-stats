@@ -42,6 +42,19 @@ export function recordDay(streak: SetStreak, day: number): SetStreak {
 export const daysToFreeze = (streak: SetStreak): number | null =>
   streak.freezes >= FREEZE_MAX ? null : FREEZE_EVERY - (streak.current % FREEZE_EVERY);
 
+/**
+ * What finishing a daily just did, in one line. Looks forward to tomorrow and never warns of a loss.
+ * `setDone` is true once every daily of the day is finished.
+ */
+export function streakLine(streak: SetStreak, setDone: boolean): string {
+  const { current } = streak;
+  const lead = setDone ? 'Set done.' : 'Today counts.';
+  if (current > 0 && current % FREEZE_EVERY === 0 && streak.freezes > 0) return `${lead} ${current} days in a row earned a freeze.`;
+  const toFreeze = daysToFreeze(streak);
+  const tail = toFreeze !== null && toFreeze <= 3 ? ` A freeze in ${toFreeze} ${toFreeze === 1 ? 'day' : 'days'}.` : '';
+  return `${lead} Streak ${current}, tomorrow makes ${current + 1}.${tail}`;
+}
+
 type Earlier = { currentStreak: number; maxStreak: number; lastDay: number | null };
 /**
  * Builds the first set streak from what the browser already holds: the days a daily was finished

@@ -7,17 +7,17 @@ import { practiceTarget } from '../../lib/practice-game';
 import Blocks from './Blocks';
 import FactLine from './FactLine';
 import PlaceRound, { PlaceChart } from './PlaceRound';
-import ResultActions, { type NextDaily } from './ResultActions';
+import ResultActions, { type NextDaily, type SetEnd } from './ResultActions';
 import { candidatesByKey, loadPlace, placePool } from './day-state';
 import { announceStore, daySlot, formatIndex, readDay, readJson, readStore, writeStore } from './play-utils';
 import { feel } from './juice';
 import { prefersReducedMotion, REVEAL_MS, showRound } from './use-play';
 
 type Practice = { number: number; target: GameCandidate; pick: number | null; hinted: boolean };
-type Props = { data: GameData; day: number; archive: boolean; url: string; next: NextDaily };
+type Props = { data: GameData; day: number; archive: boolean; url: string; next: NextDaily; end: SetEnd };
 
 /** The day's five releases, then as many practice releases as the player wants. */
-export default function PlaceGame({ data, day, archive, url, next }: Props) {
+export default function PlaceGame({ data, day, archive, url, next, end }: Props) {
   const pool = useMemo(() => placePool(data), [data]);
   const byKey = useMemo(() => candidatesByKey(data), [data]);
   // This component only renders in the browser once the day is known, so storage is safe to read here.
@@ -129,9 +129,10 @@ export default function PlaceGame({ data, day, archive, url, next }: Props) {
         </div>
         <section className="play-brief">
           <h3 ref={total} tabIndex={-1} className="play-total"><span className="play-num">{status.score}</span> <small>of {formatScore(PLACE_MAX * play.keys.length)}</small></h3>
+          {end ? <p className="play-set-line">{end.line}</p> : null}
         </section>
-        <ResultActions result={archive ? null : dailyResultText('place', day, status, url)} next={next}>
-          <button type="button" className={`eco-btn ${next ? 'eco-btn-secondary' : 'eco-btn-primary'}`} onClick={another}>Practice</button>
+        <ResultActions result={archive ? null : dailyResultText('place', day, status, url)} next={next} end={end}>
+          <button type="button" className={`eco-btn ${next || end?.share ? 'eco-btn-secondary' : 'eco-btn-primary'}`} onClick={another}>Practice</button>
         </ResultActions>
         <ol className="play-rounds" aria-label="Your five releases">
           {rows.map(({ model, position }) => <li key={model.key}>

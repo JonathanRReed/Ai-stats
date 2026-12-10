@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { utcDayIndex, type GameData } from '../../lib/daily-game';
 import { DAILY_IDS, DAILY_NAMES, todayShareText, type DailyId } from '../../lib/daily-set';
-import type { SetStreak } from '../../lib/daily-streak';
+import { streakLine, type SetStreak } from '../../lib/daily-streak';
 import { parseBest } from '../../lib/higher-lower';
 import DailyPairsGame from './DailyPairsGame';
 import GuessGame from './GuessGame';
 import HigherLowerGame from './HigherLowerGame';
 import PlaceGame from './PlaceGame';
 import TodaySet, { type Mode } from './TodaySet';
-import type { NextDaily } from './ResultActions';
+import type { NextDaily, SetEnd } from './ResultActions';
 import { countDay, loadStreak, readStatuses, type DayStatuses } from './day-state';
 import { readStore, STORE_EVENT, writeStore } from './play-utils';
 
@@ -106,6 +106,9 @@ export default function PlayGame({ data, url }: Props) {
 
   const daily = (id: DailyId) => day !== null && opened.includes(id);
   const share = today !== null && !archive && statuses ? todayShareText(today, statuses, url) : null;
+  const dailies = DAILY_IDS.filter((id) => modes.includes(id));
+  const setDone = Boolean(statuses) && dailies.every((id) => statuses![id].state === 'done');
+  const end: SetEnd = streak?.current && !archive && share ? { line: streakLine(streak, setDone), share: setDone ? share : null } : null;
 
   return <div className="play-root" data-ready={today !== null || undefined}>
     <TodaySet modes={modes} mode={mode} onMode={choose} today={today} day={day} onDay={showDay} statuses={statuses ?? {}} streak={streak}
@@ -113,10 +116,10 @@ export default function PlayGame({ data, url }: Props) {
 
     {/* The first daily is in the server HTML, so its boxes are reserved before the browser deals it. */}
     <div className="play-panel" hidden={mode !== 'pairs'}>
-      <DailyPairsGame key={past ?? `today-${loads}`} data={data} day={day} archive={archive} url={url} active={mode === 'pairs'} next={nextAfter('pairs')} onEndless={() => choose('endless')} />
+      <DailyPairsGame key={past ?? `today-${loads}`} data={data} day={day} archive={archive} url={url} active={mode === 'pairs'} next={nextAfter('pairs')} end={end} onEndless={() => choose('endless')} />
     </div>
-    {daily('name') ? <div className="play-panel" hidden={mode !== 'name'}><GuessGame key={day} data={data} day={day!} archive={archive} url={url} next={nextAfter('name')} /></div> : null}
-    {daily('place') ? <div className="play-panel" hidden={mode !== 'place'}><PlaceGame key={day} data={data} day={day!} archive={archive} url={url} next={nextAfter('place')} /></div> : null}
+    {daily('name') ? <div className="play-panel" hidden={mode !== 'name'}><GuessGame key={day} data={data} day={day!} archive={archive} url={url} next={nextAfter('name')} end={end} /></div> : null}
+    {daily('place') ? <div className="play-panel" hidden={mode !== 'place'}><PlaceGame key={day} data={data} day={day!} archive={archive} url={url} next={nextAfter('place')} end={end} /></div> : null}
     {opened.includes('endless') ? <div className="play-panel" hidden={mode !== 'endless'}><HigherLowerGame data={data} url={url} active={mode === 'endless'} /></div> : null}
   </div>;
 }

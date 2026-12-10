@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type GameCandidate, type GameData } from '../../lib/daily-game';
 import {
-  challengeLink, challengeSeed, correctAnswer, firstRound, nextRound, parseBest, streakResultText, tierFor,
+  challengeLink, challengeSeed, challengeTarget, correctAnswer, firstRound, nextRound, parseBest, streakResultText, tierFor,
   type Answer, type Question, type Round,
 } from '../../lib/higher-lower';
 import { HINTS_AT_START, HINT_EVERY, hintsEarned, pairHint } from '../../lib/play-hints';
@@ -27,12 +27,14 @@ type Run = {
   bestBefore: number;
   /** Dealt from a friend's link. */
   challenge?: boolean;
+  /** The friend's run on the same pairs, when the link says. */
+  target?: number;
 };
 
-const newRun = (pool: GameCandidate[], bestBefore: number, from: number | null = null): Run | null => {
+const newRun = (pool: GameCandidate[], bestBefore: number, from: number | null = null, target = 0): Run | null => {
   const seed = from ?? Math.floor(Math.random() * 0x7fffffff);
   const round = firstRound(pool, seed);
-  return round ? { seed, round, phase: 'ask', pick: null, streak: 0, hints: HINTS_AT_START, hintsUsed: 0, hint: null, bestBefore, challenge: from !== null } : null;
+  return round ? { seed, round, phase: 'ask', pick: null, streak: 0, hints: HINTS_AT_START, hintsUsed: 0, hint: null, bestBefore, challenge: from !== null, target } : null;
 };
 
 /** A run in progress, kept for this tab only so a reload or a Back from a model page resumes it. */
@@ -73,7 +75,7 @@ export default function HigherLowerGame({ data, url, active }: Props) {
       // A run already under way is kept, unless the link asks for a different one.
       const kept = savedRun(byKey);
       const saved = seed === null || kept?.seed === seed ? kept : null;
-      setRun(saved ?? newRun(data.candidates, stored, seed));
+      setRun(saved ?? newRun(data.candidates, stored, seed, challengeTarget(window.location.hash)));
       setTaught(saved && saved.round.number > 1 ? saved.round.left : null);
       setBest(stored);
     };
@@ -130,7 +132,7 @@ export default function HigherLowerGame({ data, url, active }: Props) {
         if (streak > best) { setBest(streak); writeStore(BEST_KEY, JSON.stringify({ best: streak })); }
         setRun({ ...run, phase: 'right', streak, hints: hintsEarned(run.hints, streak) });
         setMessage(`Right. ${fact} ${streak} in a row.`);
-        const broke = run.bestBefore > 0 && streak === run.bestBefore + 1;
+        const broke = (run.bestBefore > 0 && streak === run.bestBefore + 1) || (Boolean(run.target) && streak === run.target! + 1);
         feel(broke ? 'medium' : 'small', root.current?.querySelector(broke ? '.play-hl-hud dl div:last-child' : '.play-card.is-asked'));
       }, prefersReducedMotion() ? 0 : REVEAL_MS);
       return () => window.clearTimeout(timer);
@@ -175,22 +177,25 @@ export default function HigherLowerGame({ data, url, active }: Props) {
 
   const streak = run?.streak ?? 0;
   const newBest = Boolean(run && run.bestBefore > 0 && streak > run.bestBefore);
-  const shareText = streakResultText(streak, run ? challengeLink(url, run.seed) : url, run?.hintsUsed ?? 0);
+  const shareText = streakResultText(streak, run ? challengeLink(url, run.seed, streak) : url, run?.hintsUsed ?? 0);
+  const rival = run?.target ?? 0;
   const heading = !right ? 'Dealing the first pair…'
     : phase === 'over' ? (streak ? `Out at ${streak} in a row` : 'Out on the first pair')
     : pairQuestion(left!, right, question);
 
   // Your own best is the target: say how close the run came, and mark the moment it falls.
   const brokeBest = Boolean(run && run.bestBefore > 0 && streak === run.bestBefore + 1);
-  const target = (() => {
+  const standing = (() => {
+    if (rival) return streak > rival ? ` You beat their ${rival}.` : streak === rival ? ` That ties their ${rival}.` : ` Their run was ${rival}.`;
     if (!run || run.bestBefore < 1) return '';
     if (newBest) return ' New best.';
     return streak === run.bestBefore ? ' That ties your best.' : ` Your best is ${run.bestBefore}.`;
   })();
 
   const note = (() => {
-    if (phase === 'over') return left && right ? gapLine(left, right, question) + target : '';
+    if (phase === 'over') return left && right ? gapLine(left, right, question) + standing : '';
     if (phase === 'right') {
+      if (rival && streak === rival + 1) return `Right. You beat their ${rival}.`;
       if (brokeBest) return 'Right. New best.';
       if (streak % HINT_EVERY === 0) return `Right. You earned a hint.`;
       return tierFor(streak + 1) > tierFor(streak) ? 'Right. The next pairs are closer.' : 'Right.';
@@ -204,8 +209,9 @@ export default function HigherLowerGame({ data, url, active }: Props) {
     <div className="play-hl-hud">
       <p className="play-tag">{!run ? 'Endless' : phase === 'over' ? 'Game over' : `${run.challenge ? 'Challenge, ' : ''}${question === 'index' ? 'Index' : 'Cost'}`}</p>
       <dl>
-        <div><dt>Streak</dt><dd>{streak}</dd></div>
-        <div><dt>{newBest ? 'New best' : 'Best'}</dt><dd className={newBest ? 'is-new' : undefined}>{best}</dd></div>
+        <div><dt>Streak</dt><dd><span key={streak} className={streak ? 'play-bump' : undefined}>{streak}</span></dd></div>
+        {rival ? <div><dt>{streak > rival ? 'Beat' : 'To beat'}</dt><dd className={streak > rival ? 'is-new' : undefined}>{rival}</dd></div>
+          : <div><dt>{newBest ? 'New best' : 'Best'}</dt><dd className={newBest ? 'is-new' : undefined}>{best}</dd></div>}
       </dl>
     </div>
     <h2 className="play-hl-question"><span>{heading}</span></h2>
@@ -215,14 +221,15 @@ export default function HigherLowerGame({ data, url, active }: Props) {
 
     <div className="play-hl-controls" ref={controls}>
       {phase === 'over' ? <>
-        <button key="again" type="button" className="play-answer is-primary" aria-keyshortcuts="Enter" onClick={restart}>Play again<kbd aria-hidden="true">Enter</kbd></button>
-        <CopyResult key="copy" result={shareText} className="play-answer" label="Challenge a friend" />
+        <button key="again" type="button" className={`play-answer is-primary${streak ? '' : ' is-wide'}`} aria-keyshortcuts="Enter" onClick={restart}>Play again<kbd aria-hidden="true">Enter</kbd></button>
+        {/* A run of nothing is nothing to send anyone. */}
+        {streak ? <CopyResult key="copy" result={shareText} className="play-answer" label="Challenge a friend" /> : null}
       </> : <AnswerButtons pick={run?.pick ?? null} disabled={!run || phase === 'reveal'} onPick={pickOrMoveOn} />}
     </div>
 
     <div className="play-hl-note">
       {note !== null ? <p className={run?.hint && phase === 'ask' ? 'is-hint' : undefined}>{note}
-        {phase === 'over' ? <span className="play-share-row" aria-hidden="true">{shareText.split('\n')[1]}</span> : null}</p>
+        {phase === 'over' && streak ? <span className="play-share-row" aria-hidden="true">{shareText.split('\n')[1]}</span> : null}</p>
         : <button type="button" className="play-hint-button" disabled={!run || run.hints < 1} aria-keyshortcuts="I" onClick={takeHint}>
           {run && run.hints < 1 ? `No hints left. You get one every ${HINT_EVERY} right.` : <>Hint ({run?.hints ?? HINTS_AT_START} left)<kbd aria-hidden="true">I</kbd></>}
         </button>}

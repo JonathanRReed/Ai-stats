@@ -9,7 +9,7 @@ import { CHOICE_TRIES, choiceSet, practiceTarget } from '../../lib/practice-game
 import GameChart, { type ChartMark } from './GameChart';
 import FamilySearch from './FamilySearch';
 import FactLine from './FactLine';
-import ResultActions, { type NextDaily } from './ResultActions';
+import ResultActions, { type NextDaily, type SetEnd } from './ResultActions';
 import { candidatesByKey, loadGuesses } from './day-state';
 import { daySlot, formatDay, formatIndex, formatMoney, pinnedAnswer, readDay, readStore, recalledAnswer, writeStore } from './play-utils';
 import { feel } from './juice';
@@ -54,10 +54,10 @@ function winLine(count: number, input: Input): string {
   return count <= 3 ? `Got it in ${count}. You know where these models sit.` : `Got it in ${count}.`;
 }
 
-type TabProps = { data: GameData; day: number; archive: boolean; url: string; next: NextDaily };
+type TabProps = { data: GameData; day: number; archive: boolean; url: string; next: NextDaily; end: SetEnd };
 
 /** The day's puzzle, then as many practice rounds as the player wants. */
-export default function GuessGame({ data, day, archive, url, next }: TabProps) {
+export default function GuessGame({ data, day, archive, url, next, end }: TabProps) {
   const [practice, setPractice] = useState<Practice | null>(null);
   const [input, setInput] = useState<Input>('choices');
   const [tally, setTally] = useState({ played: 0, solved: 0 });
@@ -75,7 +75,7 @@ export default function GuessGame({ data, day, archive, url, next }: TabProps) {
   };
 
   return <div ref={root} className="play-anchor">
-    <GuessRound key={practice ? `practice-${practice.number}` : 'daily'} data={data} day={day} archive={archive} url={url} next={next} practice={practice}
+    <GuessRound key={practice ? `practice-${practice.number}` : 'daily'} data={data} day={day} archive={archive} url={url} next={next} end={end} practice={practice}
       input={practice ? input : 'type'} onInput={setInput} tally={tally} onAnother={another} onDaily={() => setPractice(null)}
       onFinish={(won) => setTally((current) => ({ played: current.played + 1, solved: current.solved + (won ? 1 : 0) }))} />
   </div>;
@@ -91,7 +91,7 @@ type RoundProps = TabProps & {
   onFinish: (won: boolean) => void;
 };
 
-function GuessRound({ data, day, archive, url, next, practice, input, onInput, tally, onAnother, onDaily, onFinish }: RoundProps) {
+function GuessRound({ data, day, archive, url, next, end, practice, input, onInput, tally, onAnother, onDaily, onFinish }: RoundProps) {
   const byKey = useMemo(() => candidatesByKey(data), [data]);
   // This component only renders in the browser once the day is known, so storage is safe to read here.
   const daily = practice === null;
@@ -229,7 +229,7 @@ function GuessRound({ data, day, archive, url, next, practice, input, onInput, t
       </div> : null}
       <p className="sr-only" aria-live="polite" role="status">{message}</p>
 
-      {over ? <Reveal data={data} focus={fresh !== null} mystery={mystery} won={won} line={won ? winLine(guesses.length, input) : 'Out of guesses.'}
+      {over ? <Reveal data={data} focus={fresh !== null} end={daily ? end : null} mystery={mystery} won={won} line={won ? winLine(guesses.length, input) : 'Out of guesses.'}
         axisUnit={axis.unit} result={daily && !archive ? guessResultText(puzzleNumber(day), outcomes, url, hints) : null}
         stats={daily && !archive ? stats : null} count={guesses.length} tally={daily ? null : tally} onAnother={onAnother} daily={daily} next={daily ? next : null} /> : null}
 
@@ -273,10 +273,10 @@ function GuessRound({ data, day, archive, url, next, practice, input, onInput, t
 
 type RevealProps = {
   data: GameData; next: NextDaily; focus: boolean; mystery: GameCandidate; won: boolean; line: string; axisUnit: string; result: string | null;
-  stats: GameStats | null; count: number; tally: { played: number; solved: number } | null; onAnother: () => void; daily: boolean;
+  stats: GameStats | null; count: number; tally: { played: number; solved: number } | null; onAnother: () => void; daily: boolean; end: SetEnd;
 };
 
-function Reveal({ data, next, focus, mystery, won, line, axisUnit, result, stats, count, tally, onAnother, daily }: RevealProps) {
+function Reveal({ data, next, end, focus, mystery, won, line, axisUnit, result, stats, count, tally, onAnother, daily }: RevealProps) {
   const heading = useRef<HTMLHeadingElement>(null);
   // Keyboard users land on the answer when the game ends (the control they were on is gone).
   useEffect(() => {
@@ -297,8 +297,9 @@ function Reveal({ data, next, focus, mystery, won, line, axisUnit, result, stats
       {mystery.speed !== null ? <div><dt>Speed</dt><dd>{mystery.speed.toFixed(0)} <span>tokens/s</span></dd></div> : null}
       {released ? <div><dt>Released</dt><dd>{released}</dd></div> : null}
     </dl>
-    <ResultActions result={result} next={next}>
-      <button type="button" className={`eco-btn ${next ? 'eco-btn-secondary' : 'eco-btn-primary'}`} onClick={onAnother}>{daily ? 'Practice' : 'Next round'}</button>
+    {end ? <p className="play-set-line">{end.line}</p> : null}
+    <ResultActions result={result} next={next} end={end}>
+      <button type="button" className={`eco-btn ${next || end?.share ? 'eco-btn-secondary' : 'eco-btn-primary'}`} onClick={onAnother}>{daily ? 'Practice' : 'Next round'}</button>
     </ResultActions>
     <FactLine data={data} model={mystery} />
     {tally && tally.played ? <p className="play-tally">You’ve solved {tally.solved} of {tally.played} practice {tally.played === 1 ? 'round' : 'rounds'} this visit. Daily stats don’t change.</p> : null}

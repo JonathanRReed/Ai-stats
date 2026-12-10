@@ -1,13 +1,30 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { copyText } from './play-utils';
 
-/** "Copy result", with a text box to copy by hand when the clipboard is blocked. */
+/** A phone's share sheet beats the clipboard; a desktop's does not. Known only in the browser. */
+function useShareSheet(): boolean {
+  const [sheet, setSheet] = useState(false);
+  useEffect(() => { setSheet(typeof navigator.share === 'function' && window.matchMedia('(pointer: coarse)').matches); }, []);
+  return sheet;
+}
+
+/**
+ * Shares a result: through the phone's share sheet, or onto the clipboard, with a text box to copy
+ * by hand when both are blocked. `label` is the whole name of the button on a desktop.
+ */
 export function CopyResult({ result, className = 'eco-btn eco-btn-secondary', label = 'Copy result' }: { result: string; className?: string; label?: string }) {
   const [copy, setCopy] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const sheet = useShareSheet();
   useEffect(() => { setCopy('idle'); }, [result]);
-  const onCopy = async () => setCopy((await copyText(result)) ? 'copied' : 'failed');
+  const onCopy = async () => {
+    if (sheet) {
+      // Closing the sheet is a choice, not a failure.
+      try { await navigator.share({ text: result }); return; } catch (error) { if ((error as Error).name === 'AbortError') return; }
+    }
+    setCopy((await copyText(result)) ? 'copied' : 'failed');
+  };
   return <>
-    <button type="button" className={className} onClick={onCopy}>{copy === 'copied' ? 'Copied' : label}</button>
+    <button type="button" className={className} onClick={onCopy}>{copy === 'copied' ? <><span aria-hidden="true">✓ </span>Copied</> : sheet ? label.replace(/^Copy/, 'Share') : label}</button>
     <span className="sr-only" role="status" aria-live="polite">{copy === 'copied' ? 'Result copied to the clipboard.' : copy === 'failed' ? 'Copy did not work. The result text is shown to copy by hand.' : ''}</span>
     {copy === 'failed' ? <textarea className="play-result-text" readOnly value={result} rows={4} aria-label="Result text" onFocus={(event) => event.currentTarget.select()} /> : null}
   </>;
@@ -15,12 +32,15 @@ export function CopyResult({ result, className = 'eco-btn eco-btn-secondary', la
 
 /** The next daily still open, offered the moment one ends. */
 export type NextDaily = { label: string; go: () => void } | null;
+/** Where today stands once a daily is finished: the streak line, and the whole set's text when all are done. */
+export type SetEnd = { line: string; share: string | null } | null;
 
-/** What follows a finished game: the next daily first, then another round and the share text. */
-export default function ResultActions({ result, next, children }: { result: string | null; next?: NextDaily; children?: ReactNode }) {
+/** What follows a finished game: the next daily first, or the whole set to share, then another round. */
+export default function ResultActions({ result, next, end, children }: { result: string | null; next?: NextDaily; end?: SetEnd; children?: ReactNode }) {
   return <div className="play-result-actions">
-    {next ? <button type="button" className="eco-btn eco-btn-primary" onClick={next.go}>Next: {next.label}</button> : null}
+    {end?.share ? <CopyResult result={end.share} className="eco-btn eco-btn-primary" label="Copy today" />
+      : next ? <button type="button" className="eco-btn eco-btn-primary" onClick={next.go}>Next: {next.label}</button> : null}
     {children}
-    {result ? <CopyResult result={result} /> : null}
+    {result && !end?.share ? <CopyResult result={result} /> : null}
   </div>;
 }
