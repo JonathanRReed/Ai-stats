@@ -21,7 +21,12 @@ const sectionLinks = SECTION_NAV.filter((link) => link.key !== "dashboard" && li
       <p class="page-lede" id="not-found-lede">The address may have changed.</p>
       {/* An old matchup address says it is being checked before first paint, so the answer moves nothing. */}
       <script is:inline>
-        if (/^\/compare\/.+-vs-.+/.test(location.pathname)) document.getElementById("not-found-lede").textContent = "Checking where this pair went.";
+        if (/^\/compare\/.+-vs-.+/.test(location.pathname)) {
+          const lede = document.getElementById("not-found-lede");
+          lede.textContent = "Checking where this pair went.";
+          // The answer runs to two lines on a phone; hold the second line now so nothing below moves.
+          if (matchMedia("(max-width: 640px)").matches) lede.style.minHeight = "2lh";
+        }
       </script>
       <div class="static-actions">
         <button type="button" class="eco-btn eco-btn-primary" data-model-search-open>Find a model</button>
