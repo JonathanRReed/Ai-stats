@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import {
-  GAME_EPOCH, MAX_GUESSES, costRange, indexRange, compareGuess, cluesFor, dailyPick, emptyStats, exactCandidate, formatCountdown,
+  GAME_EPOCH, MAX_GUESSES, closeness, costRange, indexRange, compareGuess, cluesFor, dailyPick, emptyStats, exactCandidate, formatCountdown,
   guessResultText, msUntilNextUtcDay, parseStats, placeResultText, placeablePool, placementBlocks, placementError,
   pointsBefore, repeatWindow, priceBand, puzzleNumber, recordResult, releaseQuarter, revealedClueCount, searchCandidates, utcDayIndex,
   type GameCandidate, type GamePoint,
@@ -85,6 +85,12 @@ test("feedback is withheld when either side is not recorded", () => {
   expect(compareGuess(candidate("g", { release: "not a date" }), candidate("m")).release).toBeNull();
 });
 
+test("a miss counts as close within 3 Index points or 1.5 times the cost", () => {
+  const mystery = candidate("m", { index: 50, cost: 3 });
+  expect(closeness(candidate("g", { index: 47, cost: 2 }), mystery)).toEqual({ index: true, cost: true });
+  expect(closeness(candidate("g", { index: 46.9, cost: 5 }), mystery)).toEqual({ index: false, cost: false });
+});
+
 test("index differences below the displayed precision count as the same", () => {
   expect(compareGuess(candidate("g", { index: 40.04 }), candidate("m", { index: 40.01 })).index).toBe("same");
 });
@@ -159,9 +165,11 @@ test("stored stats are parsed defensively", () => {
 });
 
 test("result text has the puzzle number, a block row and the URL, and never the answer", () => {
-  const text = guessResultText(18, [false, false, true], "https://example.test/play");
-  expect(text).toBe("AI Stats daily #18 · Guess the model · 3/6\n□□■\nhttps://example.test/play");
-  expect(guessResultText(18, Array(6).fill(false), "u").split("\n")[0]).toEndWith("X/6");
+  const text = guessResultText(18, ["miss", "near", "hit"], "https://example.test/play");
+  expect(text).toBe("AI Stats daily #18 · Name the dot · 3/6\n□▣■\nhttps://example.test/play");
+  expect(guessResultText(18, Array(6).fill("miss"), "u").split("\n")[0]).toEndWith("X/6");
+  expect(guessResultText(18, ["hit"], "u", 1).split("\n")[0]).toEndWith("1/6 · 1 hint");
+  expect(placeResultText(4, 2, "u", 2).split("\n")[0]).toEndWith("off · 2 hints");
   expect(placeResultText(4, 2.25, "u")).toBe("AI Stats daily #4 · Place the release · 2.3 Index points off\n■■■■□\nu");
   // No emoji anywhere.
   expect(/\p{Extended_Pictographic}/u.test(text)).toBe(false);

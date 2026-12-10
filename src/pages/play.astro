@@ -7,7 +7,7 @@ import { getModelCatalogData } from "../lib/model-catalog-data";
 import { getModelPageRecords } from "../lib/model-pages-data";
 import { SITE_ORIGIN } from "../lib/model-pages";
 import { buildGameData } from "../lib/daily-game-data";
-import { AXIS_LABELS, MAX_GUESSES } from "../lib/daily-game";
+import { MAX_GUESSES } from "../lib/daily-game";
 import { PLAY_PATH } from "../lib/site-routes";
 
 export const prerender = true;
@@ -18,21 +18,19 @@ const url = SITE_ORIGIN + PLAY_PATH;
 const dataDate = data.dataDate
   ? new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(data.dataDate + "T00:00:00Z"))
   : null;
-const axis = AXIS_LABELS[data.axis];
 ---
 
 <Layout
-  title="Name the Dot: a daily AI model guessing game | AI Stats"
-  description="A daily puzzle on the real cost and Intelligence chart: name the mystery model in six guesses, or place a release on the chart."
+  title="AI model games: higher or lower and a daily puzzle | AI Stats"
+  description="Guess which AI model scores higher or costs more, then name the daily mystery dot on the real cost and Intelligence chart."
   dateModified={data.dataDate ?? undefined}>
   <Header currentPage="play" />
+  {/* Before first paint, so a link to a daily game does not flash the endless one. */}
+  <script is:inline>if (/^#(name|place)$/.test(location.hash)) document.documentElement.dataset.playHash = location.hash.slice(1);</script>
   <main id="main-content" class="eco-container play-page">
     <header class="play-hero">
-      <h1>Name the dot</h1>
-      <p>
-        Find the copper dot on the real cost and Intelligence chart. You get {MAX_GUESSES} guesses, and each miss gives a clue. A new puzzle starts at 00:00 UTC.
-        {data.placeable.length ? " Or place today's release in one shot." : ""}
-      </p>
+      <h1>Play the model chart</h1>
+      <p>How well do you know AI models?</p>
     </header>
 
     {data.candidates.length ? (
@@ -40,23 +38,22 @@ const axis = AXIS_LABELS[data.axis];
     ) : (
       <p class="play-empty">No puzzle could be built: no current Artificial Analysis records with an Intelligence Index and a cost were loaded.</p>
     )}
-    <noscript><p class="play-empty">The game needs JavaScript. The chart data itself is on the <a href="/compare">Compare</a> page.</p></noscript>
+    <noscript><p class="play-empty">The games need JavaScript. The chart data itself is on the <a href="/compare">Compare</a> page.</p></noscript>
 
-    <section class="play-how" aria-labelledby="play-how-heading">
-      <h2 id="play-how-heading">How it works</h2>
-      <ol>
-        <li><strong>Guess the model.</strong> The copper dot is one model family at its highest-scoring setting. Type a family name and pick it from the list.</li>
-        <li>Each miss appears on the chart and says how the mystery compares on score, cost, speed, lab and release date. A comparison is left out when a value is missing.</li>
-        <li>Each miss also reveals a clue: release quarter, price band, speed band, reasoning settings, then the lab.</li>
-        {data.placeable.length ? <li><strong>Place the release.</strong> You see the chart as it stood before a model came out, plus its name and {axis.short}. Click where you think it landed on the Index. Your score is how many Index points you missed by.</li> : null}
-        <li>Your streak and stats stay in this browser only. Nothing is sent anywhere.</li>
-      </ol>
-      <p class="play-source">
-        The pool is the {data.candidates.length} highest-scoring paid model families on the current Artificial Analysis Intelligence Index{data.indexVersion ? ` (v${data.indexVersion})` : ""}.
-        All numbers are Artificial Analysis measurements{dataDate ? <> as of <time datetime={data.dataDate}>{dataDate}</time></> : null}.
-        Answers ship with the page, so a determined player can find them. <a href="/compare">See the full chart with labels</a>.
+    <details class="play-about">
+      <summary>How to play, and where the numbers come from</summary>
+      <ul>
+        <li><strong>Higher or lower.</strong> Call the hidden value. One miss ends the run, and you earn a hint every 5 right.</li>
+        <li><strong>Name the dot.</strong> Find the model behind the copper dot in {MAX_GUESSES} guesses. Each miss opens a clue.</li>
+        {data.placeable.length ? <li><strong>Place the release.</strong> One shot at where a release landed on the Index.</li> : null}
+        <li>Daily puzzles change at 00:00 UTC. Practice rounds don't count toward your stats, which stay in this browser.</li>
+      </ul>
+      <p>
+        The numbers are Artificial Analysis measurements{data.indexVersion ? ` on Intelligence Index v${data.indexVersion}` : ""}{dataDate ? <>, as of <time datetime={data.dataDate}>{dataDate}</time></> : null},
+        for the {data.candidates.length} highest scoring paid model families. Answers ship with the page, so a determined player can find them.
+        <a href="/compare">See the full chart with labels</a>.
       </p>
-    </section>
+    </details>
   </main>
   <Footer />
 </Layout>

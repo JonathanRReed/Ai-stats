@@ -162,6 +162,15 @@ export function compareGuess(guess: GameCandidate, mystery: GameCandidate): Gues
   };
 }
 
+/** A miss that landed near the answer: within 3 Index points, or within 1.5 times the cost. */
+export function closeness(guess: Pick<GameCandidate, 'index' | 'cost'>, mystery: Pick<GameCandidate, 'index' | 'cost'>): { index: boolean; cost: boolean } {
+  return {
+    index: Math.abs(guess.index - mystery.index) <= 3,
+    cost: known(guess.cost) && known(mystery.cost) && guess.cost > 0 && mystery.cost > 0 &&
+      Math.max(guess.cost, mystery.cost) / Math.min(guess.cost, mystery.cost) <= 1.5,
+  };
+}
+
 export function releaseQuarter(date: string | null | undefined): string | null {
   const value = validDate(date);
   if (!value) return null;
@@ -301,15 +310,21 @@ export function parseStats(raw: string | null): GameStats {
 export const FILLED = '■';
 export const EMPTY = '□';
 
-/** Plain-text summary for "Copy result": no answer, no emoji. */
-export function guessResultText(puzzle: number, outcomes: boolean[], url: string): string {
-  const won = outcomes.includes(true);
-  const used = won ? outcomes.indexOf(true) + 1 : outcomes.length;
-  const row = outcomes.slice(0, used).map((hit) => (hit ? FILLED : EMPTY)).join('');
-  return [`AI Stats daily #${puzzle} · Guess the model · ${won ? used : 'X'}/${MAX_GUESSES}`, row, url].join('\n');
+export const NEAR = '▣';
+const hintNote = (hints: number) => (hints > 0 ? ` · ${hints} ${hints === 1 ? 'hint' : 'hints'}` : '');
+
+/**
+ * Plain-text summary for "Copy result": no answer, no emoji. One block per guess: filled for the
+ * hit, half-marked for a miss that landed close, empty for the rest.
+ */
+export function guessResultText(puzzle: number, outcomes: Array<'hit' | 'near' | 'miss'>, url: string, hints = 0): string {
+  const hit = outcomes.indexOf('hit');
+  const used = hit >= 0 ? hit + 1 : outcomes.length;
+  const row = outcomes.slice(0, used).map((outcome) => (outcome === 'hit' ? FILLED : outcome === 'near' ? NEAR : EMPTY)).join('');
+  return [`AI Stats daily #${puzzle} · Name the dot · ${hit >= 0 ? used : 'X'}/${MAX_GUESSES}${hintNote(hints)}`, row, url].join('\n');
 }
-export function placeResultText(puzzle: number, error: number, url: string): string {
+export function placeResultText(puzzle: number, error: number, url: string, hints = 0): string {
   const filled = placementBlocks(error);
-  return [`AI Stats daily #${puzzle} · Place the release · ${error.toFixed(1)} Index points off`,
+  return [`AI Stats daily #${puzzle} · Place the release · ${error.toFixed(1)} Index points off${hintNote(hints)}`,
     FILLED.repeat(filled) + EMPTY.repeat(5 - filled), url].join('\n');
 }

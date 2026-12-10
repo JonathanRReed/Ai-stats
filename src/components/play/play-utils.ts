@@ -1,4 +1,6 @@
 /** Browser-only helpers for the /play island. Every storage access survives blocked or missing storage. */
+import { shownCost } from '../../lib/higher-lower';
+
 export const STORE_PREFIX = 'aistats-play:v1:';
 
 export function readStore(key: string): string | null {
@@ -54,5 +56,5 @@ export async function copyText(text: string): Promise<boolean> {
 
 const dateFormat = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 export const formatDay = (value: string | null): string | null => (value && Number.isFinite(Date.parse(value)) ? dateFormat.format(new Date(value.slice(0, 10) + 'T00:00:00Z')) : null);
-export const formatMoney = (value: number): string => '$' + (value < 0.01 ? value.toFixed(4) : value < 0.1 ? value.toFixed(3) : value.toFixed(2));
+export const formatMoney = shownCost;
 export const formatIndex = (value: number): string => value.toFixed(1);
