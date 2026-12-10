@@ -1,7 +1,6 @@
 /* Homepage cost and Intelligence Index chart. Shares controls and plot styles with compare-explorer.css. */
 .overview-explorer{min-width:0}
 .overview-chart-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px 24px;flex-wrap:wrap;margin-bottom:8px}
-.overview-axis-definition{margin:4px 0 0;color:var(--ink-2);font-size:13px;line-height:1.5}
 .overview-metric-switch{padding:0;margin:0;border:0;min-width:0}
 .overview-metric-switch legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .overview-chart-wrap{min-width:0;container-type:inline-size}
@@ -35,7 +34,7 @@
 .overview-model-picker>p{margin:.25rem 0 .8rem;color:var(--ink-2);font-size:12px;line-height:1.5}
 .overview-methodology p,.overview-methodology-note{max-width:75ch;color:var(--ink-2);font-size:13px;line-height:1.6;margin:0 0 .75rem}
 .overview-methodology-note{border-top:1px solid var(--line-0);padding-top:.75rem;margin-bottom:0}
-.overview-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 1.5rem;border-top:1px solid var(--line-0);margin:0;padding:.85rem 0}
+.overview-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 1.5rem;border-top:1px solid var(--line-0);margin:0;padding:.85rem 0}
 .overview-summary>div{min-width:0}
 .overview-summary dt{color:var(--ink-2);font-size:12px}
 .overview-summary dd{margin:.2rem 0 0;color:var(--ink-0);font:500 var(--text-sm) var(--font-mono);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
@@ -65,3 +64,4 @@
  .overview-chart-controls>label:not(.overview-check){flex:1 1 calc(50% - 1rem)}
  .overview-summary{grid-template-columns:1fr 1fr;gap:.75rem 1rem}
 }
+@media(pointer:coarse){.overview-open-compare{min-height:44px}}

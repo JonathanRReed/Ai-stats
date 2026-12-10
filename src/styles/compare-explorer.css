@@ -1,5 +1,6 @@
 /* Compare explorer: page frame, chart, toolbar, model rail, exact data. */
-.compare-page{max-width:1680px;margin:0 auto;padding:24px 28px 56px}
+/* Same box as .eco-container, so the title lines up with the header logo like every other page. */
+.compare-page{box-sizing:border-box;width:100%;max-width:var(--container);margin:0 auto;padding:var(--page-top) var(--gutter) 56px}
 .compare-explorer{color:var(--ink-0);font-family:var(--font-sans)}
 /* The lab hues are shared by the usage chart, so one lab has one colour on every page. */
 .compare-explorer,.usage-module{
@@ -37,8 +38,8 @@
 .compare-explorer ::selection{background:var(--signal-soft);color:var(--ink-0)}
 
 /* Title and view tabs ----------------------------------------------- */
-.explorer-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:16px}
-.explorer-title h1{font-size:24px;line-height:1.25;letter-spacing:-.02em;margin:0;font-weight:650}
+.explorer-title{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:10px;gap:16px}
+.explorer-title h1{font-size:clamp(1.75rem,3vw,2.25rem);line-height:1.15;letter-spacing:-.025em;margin:0;font-weight:700;color:var(--ink-0)}
 .chart-tabs{display:flex;gap:26px;border-bottom:1px solid var(--line-0);margin-bottom:20px;overflow-x: auto;scrollbar-width:none}
 .chart-tabs::-webkit-scrollbar{display:none}
 .chart-tabs button{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;min-height:0;padding:10px 0 12px;white-space:nowrap;font-size:14px;color:var(--ink-2)}
@@ -162,8 +163,7 @@ svg[data-inspecting] .frontier-line,svg[data-inspecting] .current-frontier-line{
 .axis-menu-file input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}
 .axis-menu-result p{margin:8px 0}
 .chart-notes{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:3px;font-size:12.5px;line-height:1.5;color:var(--ink-1)}
-.chart-hint{margin:8px 0 0;font-size:12px;color:var(--ink-2)}
-@media (hover:none){.chart-hint{display:none}}
+@media (hover:none){.zoom-hint{display:none}}
 .timeline-bar{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:6px 14px;margin:0 0 8px;padding:10px 0;border-block:1px solid var(--line-0)}
 .timeline-bar label{display:block;min-width:0}
 .timeline-bar output{min-width:9.5em;text-align:right;font:500 13px var(--font-mono);color:var(--ink-0)}
@@ -228,7 +228,7 @@ svg[data-inspecting] .frontier-line,svg[data-inspecting] .current-frontier-line{
 /* Embedded, chart-only view ------------------------------------------ */
 html[data-embed] :is(.eco-header,.eco-footer,.eco-skip,.compare-noscript){display:none}
 html[data-embed] .compare-page{padding:12px 14px}
-.compare-explorer[data-embed] :is(.explorer-title,.chart-tabs,.mobile-chart-row,.mobile-chart-choice,.desktop-family-rail,.explorer-methodology,.explorer-data,.export-menu,.chart-hint){display:none}
+.compare-explorer[data-embed] :is(.explorer-title,.chart-tabs,.mobile-chart-row,.mobile-chart-choice,.desktop-family-rail,.explorer-methodology,.explorer-data,.export-menu,.zoom-hint){display:none}
 .compare-explorer[data-embed] .explorer-workspace{grid-template-columns:1fr}
 .embed-credit{margin:10px 0 0;font-size:12px;color:var(--ink-2)}
 .embed-credit a{color:var(--signal-text);font-weight:600;text-decoration:none}
@@ -423,7 +423,7 @@ html[data-embed] .compare-page{padding:12px 14px}
 
 @media(min-width:901px){.explorer-workspace{grid-template-columns:minmax(0,1fr)304px}}
 @media (max-width: 900px){
-  .compare-page{padding:18px 14px 36px}
+  .compare-page{padding-bottom:36px}
   .explorer-workspace{grid-template-columns: 1fr}
   .desktop-family-rail{display:none}
   .add-models-button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 14px;color:var(--ink-0)}
@@ -438,7 +438,6 @@ html[data-embed] .compare-page{padding:12px 14px}
   .model-filter-dialog::before{content:"";position:absolute;top:7px;left:50%;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:var(--line-1)}
   .model-filter-dialog[open]{animation:picker-rise var(--dur-base) var(--ease-out)}
   .explorer-title{flex-wrap:wrap;gap:10px}
-  .explorer-title h1{font-size:22px}
   .chart-toolbar{gap:12px}
   .chart-heading{flex-basis:100%}
   .chart-controls{justify-content:flex-start;width:100%}
@@ -461,16 +460,11 @@ html[data-embed] .compare-page{padding:12px 14px}
   .observation-heading button{min-width:44px}
 }
 @media (max-width: 600px){
-  .compare-page{padding-left:12px;padding-right:12px}
-  /* Keep the plot near the top of a phone: one swipeable row per control group and no intro copy. */
+  /* No intro copy on a phone, so the plot starts higher. Controls wrap rather than scroll out of sight. */
   .chart-heading p{display:none}
-  .chart-controls,.chart-layers{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-12px;padding-right:12px}
-  .chart-controls::-webkit-scrollbar,.chart-layers::-webkit-scrollbar{display:none}
-  .chart-controls>*,.chart-layers>*{flex:none}
-  .chart-controls>label{width:auto;min-width:240px}
   .chart-layers{margin-bottom:4px}
   .axis-menu{position:static}
-  .axis-menu-panel{left:12px;right:12px;top:auto;width:auto;margin-top:6px}
+  .axis-menu-panel{left:0;right:0;top:auto;width:auto;margin-top:6px}
   .chart-notes{font-size:12px}
   .model-filter-dialog .browse-order-basis{display:none}
   .model-filter-dialog .reasoning-filters{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}

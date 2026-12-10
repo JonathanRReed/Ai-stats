@@ -1,8 +1,7 @@
 /* Homepage shell: page heading, section nav, stats sections and disclosures. */
 
-.stats-page-heading{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding-top:1.5rem}
-.stats-page-heading h1{font-size:clamp(1.9rem,4vw,2.75rem);line-height:1.12;letter-spacing:-.035em;margin:0}
-.stats-page-heading p{margin:.5rem 0 0;color:var(--ink-2);font-size:var(--text-base)}
+.page-head.stats-page-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:1rem}
+.stats-page-heading>div{display:grid;gap:var(--space-3)}
 .stats-nav{display:flex;gap:.35rem;border-bottom:1px solid var(--line-1);padding-bottom:.6rem;flex-wrap:wrap}
 .stats-nav a{display:flex;align-items:center;min-height:44px;padding:.45rem 1rem;color:var(--ink-1);border-radius:var(--radius-sm);text-decoration:none;font-weight:600}
 .stats-nav a:hover,.stats-nav a:focus-visible{background:var(--surface-2);color:var(--signal-text)}
@@ -12,7 +11,7 @@
 .stats-disclosure[open]>summary{border-bottom:1px solid var(--line-1)}
 .stats-disclosure-content{padding:1rem;display:grid;gap:1.25rem;min-width:0}
 #stats-sources .openrouter-panel,#stats-models #model-browser{margin:0}
-@media(max-width:600px){.stats-page-heading{align-items:flex-start;flex-direction:column}.stats-page-heading .eco-btn{min-height:44px}.stats-nav{gap:0}.stats-nav a{padding:.4rem .7rem;font-size:.875rem}.stats-disclosure-content{padding:.75rem}.stats-section{gap:1rem}}
+@media(max-width:600px){.page-head.stats-page-heading{flex-direction:column}.stats-page-heading .eco-btn{min-height:44px}.stats-nav{gap:0}.stats-nav a{padding:.4rem .7rem;font-size:.875rem}.stats-disclosure-content{padding:.75rem}.stats-section{gap:1rem}}
 
 .site-shell {
   position: relative;

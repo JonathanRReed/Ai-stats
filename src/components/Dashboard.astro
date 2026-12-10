@@ -172,10 +172,10 @@ for (const [cohortKey, attributionKey] of Object.entries(leaderboard.cohortAttri
 
   <main
     id="main-content"
-    class="telemetry-main eco-container flex flex-col gap-8 pb-20 pt-2"
+    class="telemetry-main eco-container page-main flex flex-col gap-8"
   >
-    <header class="stats-page-heading">
-      <div><h1>AI model stats</h1><p>Intelligence scores, prices, speed and OpenRouter usage for current models, each with its source and date.</p></div>
+    <header class="page-head stats-page-heading">
+      <div><h1>AI model stats</h1><p class="page-lede">Scores, prices, speed and usage for current models, with sources and dates.</p></div>
       <a href="/compare" class="eco-btn eco-btn-primary">Compare models</a>
     </header>
     <nav class="stats-nav" aria-label="Stats sections">
@@ -200,7 +200,7 @@ for (const [cohortKey, attributionKey] of Object.entries(leaderboard.cohortAttri
       <div class="stats-disclosure-content"><TaskWorkbench models={workbenchModels} reasoningHighlights={buildReasoningHighlights(epochRuns, epochModels)} /></div>
     </details>
     <details class="stats-disclosure" id="stats-profiles">
-      <summary><span>Political profiles · PoliBench</span><small>Where models land on political questions, and how stable that is</small></summary>
+      <summary><span>PoliBench political profiles</span><small>Where models land on political questions, and how stable that is</small></summary>
       <div class="stats-disclosure-content"><PoliBenchLab snapshot={publicPoliBenchSnapshot} /></div>
     </details>
     <details class="stats-disclosure" id="stats-models">

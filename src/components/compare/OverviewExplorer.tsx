@@ -65,8 +65,7 @@ export default function OverviewExplorer({ models,suggestions }: Props) {
   const chooseMetric=(next:OverviewMetric)=>{setMetric(next);if(!customSelection.current)setSelectedIds(suggestionIds(next,cohort));setActiveId(null);setPinned(null);};
   return <section className="overview-explorer compare-explorer" aria-label="AA Intelligence Index cost comparison">
     <header className="overview-chart-heading">
-      <div className="chart-heading"><h2>Cost and Intelligence Index</h2>
-        <p className="overview-axis-definition">X: {series.xLabel} · Y: AA Intelligence Index</p></div>
+      <div className="chart-heading"><h2>Cost and Intelligence Index</h2></div>
       <div className="chart-controls" aria-label="Overview chart controls">
         <fieldset className="overview-metric-switch scale-buttons"><legend>Horizontal axis</legend>
           <button type="button" aria-pressed={metric==='task-cost'} disabled={!costAvailable} onClick={()=>chooseMetric('task-cost')}>Cost per task</button>
@@ -95,7 +94,7 @@ export default function OverviewExplorer({ models,suggestions }: Props) {
       <ObservationDetails series={series} point={active} pinned={Boolean(pinned)} onPin={()=>setPinned(pinned?null:active?.id??null)} onClose={()=>{setPinned(null);setActiveId(null);}}/>
     </div>
     <div className="overview-footer">
-      <p className="overview-plot-status" aria-live="polite">{visiblePoints.length} of {plottable.length} plotted points · {cohortRows.length} records in this version.{omitted.length?` ${omitted.length} measured ${omitted.length===1?'record is':'records are'} not plotted on Log.`:''}</p>
+      <p className="overview-plot-status" aria-live="polite">{visiblePoints.length} of {plottable.length} plotted points.{omitted.length?` ${omitted.length} measured ${omitted.length===1?'record is':'records are'} not plotted on Log.`:''}</p>
       <a className="overview-open-compare" href={`/compare?${new URLSearchParams({chart:metric}).toString()}`} rel="nofollow">Open in Compare</a>
     </div>
     <div className="overview-chart-controls" aria-label="Overview chart filters">
@@ -119,7 +118,6 @@ export default function OverviewExplorer({ models,suggestions }: Props) {
       <p>A weighted average across AA’s Intelligence Index tasks, including input, cache, reasoning and answer tokens. It is a benchmark measure, not a prediction of what a real prompt costs.</p>
     </details>:<p className="overview-methodology-note">Blended price weights input and output 3:1.</p>}
     <dl className="overview-summary" aria-label="Selected cohort summary">
-      <div><dt>AA records in cohort</dt><dd>{cohortRows.length.toLocaleString('en-US')}</dd></div>
       <div><dt>{metric==='task-cost'?'With a cost per task':'With a token price'}</dt><dd>{withMeasure.toLocaleString('en-US')} of {cohortRows.length.toLocaleString('en-US')}</dd></div>
       <div><dt>Plotted for these axes</dt><dd>{plottable.length.toLocaleString('en-US')}</dd></div>
       <div><dt>Latest source observation</dt><dd>{dateLabel(overviewObservationDate(cohortRows,cohort))}</dd></div>

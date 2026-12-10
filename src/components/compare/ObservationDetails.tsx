@@ -14,15 +14,17 @@ type Props={point:SeriesPoint|null;series:CompareSeries;pinned:boolean;onPin:()=
  /** Records shown that beat this one on both axes. Omit to leave the section out entirely. */
  beatenBy?:SeriesPoint[];onInspect?:(id:string)=>void;
  /** Arms the next point selection as the second half of a side-by-side comparison. */
- onCompare?:()=>void;comparing?:boolean};
+ onCompare?:()=>void;comparing?:boolean;
+ /** The chart behind this can be drag-zoomed, so the idle hint says how. */
+ zoomable?:boolean};
 const midpoint=(values:number[],log:boolean)=>{
  const finite=values.filter(value=>Number.isFinite(value)&&(!log||value>0));
  if(!finite.length)return 0;
  const min=Math.min(...finite),max=Math.max(...finite);
  return log?10**((Math.log10(min)+Math.log10(max))/2):(min+max)/2;
 };
-export default function ObservationDetails({point,series,pinned,onPin,onClose,floating=false,beatenBy,onInspect,onCompare,comparing=false}:Props){
-  if(!point)return <p className="inspect-hint">Select a point or bar for details.</p>;
+export default function ObservationDetails({point,series,pinned,onPin,onClose,floating=false,beatenBy,onInspect,onCompare,comparing=false,zoomable=false}:Props){
+  if(!point)return <p className="inspect-hint">Select a point or bar for details.{zoomable?<span className="zoom-hint"> Drag to zoom, double-click to reset.</span>:null}</p>;
   const receipt=point.receipt;
   const horizontalValue=series.kind==='bars'?point.y:point.x;
   const anchorX=horizontalValue>midpoint(series.points.map(row=>series.kind==='bars'?row.y:row.x),series.scale==='log')?'left':'right';
