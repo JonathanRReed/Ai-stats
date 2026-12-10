@@ -14,13 +14,13 @@ const STANDOUT = 0.85;
 
 /** One sentence about `model`, the most striking one its numbers support. */
 export function factFor(pool: GameCandidate[], model: GameCandidate, axis: GameAxis): string {
-  const unit = axis === 'task-cost' ? 'a task' : 'per 1M tokens';
+  const unit = axis === 'task-cost' ? 'per task' : 'per 1M tokens';
   const others = pool.filter((item) => item.key !== model.key);
   const asGood = others.filter((item) => item.index >= model.index && item.cost > 0).sort((a, b) => a.cost - b.cost || b.index - a.index);
   const cheapest = asGood[0];
   const rank = 1 + others.filter((item) => item.index > model.index).length;
   if (rank === 1) return `${model.family} has the highest Index of the ${pool.length} models here.`;
-  if (!cheapest || cheapest.cost >= model.cost) return `Nothing here scores as high as ${model.family} for less ${unit}.`;
+  if (!cheapest || cheapest.cost >= model.cost) return `Nothing here scores as high as ${model.family} for less.`;
   if (model.cost / cheapest.cost >= 2) return `${cheapest.family} scores as high as ${model.family} and costs ${times(model.cost / cheapest.cost)} times less ${unit}.`;
 
   const timed = others.filter((item) => item.speed !== null);

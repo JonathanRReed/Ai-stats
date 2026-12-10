@@ -13,9 +13,9 @@ test("the fact is the most striking comparison the pool supports", () => {
   const floor = model("Floor", { index: 20, cost: 0.1 });
   const pool = [top, value, pricey, floor];
   expect(factFor(pool, top, "task-cost")).toBe("Top has the highest Index of the 4 models here.");
-  expect(factFor(pool, pricey, "task-cost")).toBe("Value scores as high as Pricey and costs 6 times less a task.");
-  expect(factFor(pool, value, "task-cost")).toBe("Nothing here scores as high as Value for less a task.");
-  expect(factFor(pool, floor, "blended-price")).toBe("Nothing here scores as high as Floor for less per 1M tokens.");
+  expect(factFor(pool, pricey, "task-cost")).toBe("Value scores as high as Pricey and costs 6 times less per task.");
+  expect(factFor(pool, value, "task-cost")).toBe("Nothing here scores as high as Value for less.");
+  expect(factFor(pool, floor, "blended-price")).toBe("Nothing here scores as high as Floor for less.");
 });
 
 test("with no cheaper rival to name, speed, then lab, then rank", () => {

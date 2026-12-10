@@ -6,7 +6,6 @@
   --play-reveal-ms: 400ms;
   display: grid; gap: var(--space-4); align-content: start;
 }
-.page-main.play-page { padding-top: var(--space-5); }
 .play-empty { margin: 0; color: var(--ink-2); font-size: var(--text-sm); }
 .play-empty a { color: var(--signal-text); }
 .play-num, .play-guess-values, .play-guess-number { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
@@ -23,7 +22,7 @@ html[data-play-hash] .play-root:not([data-ready]) .play-hl { visibility: hidden;
 /* One joined unit: where today stands, then a cell per game. The squares in each cell are the share row. */
 .play-today { display: grid; gap: var(--space-3); }
 .play-today-top { display: grid; grid-template-columns: minmax(0, 1fr) 12.5rem 8.5rem 8.5rem; align-items: center; column-gap: var(--space-4); min-height: var(--control-h); }
-.play-today h1 { margin: 0; color: var(--ink-0); font-size: clamp(1.75rem, 3vw, 2.25rem); font-weight: 700; letter-spacing: -0.025em; line-height: 1.15; }
+.play-today h1 { align-self: start; margin: 0; color: var(--ink-0); font-size: clamp(1.75rem, 3vw, 2.25rem); font-weight: 700; letter-spacing: -0.025em; line-height: 1.15; }
 .play-today-day { position: relative; display: grid; align-content: center; height: max(var(--control-h), 2.75rem); min-width: 0; padding: 0 var(--space-2); border: 1px solid var(--line-1); border-radius: var(--radius-md); }
 .play-today-day p, .play-streak p { margin: 0; white-space: nowrap; }
 .play-day-name { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); font-size: var(--text-sm); font-weight: 600; line-height: 1.25; color: var(--ink-0); }
