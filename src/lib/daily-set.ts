@@ -3,6 +3,7 @@
  * the one share text for the day. Pure and seeded, like the rest of the game rules.
  */
 import { blockRow, dailyPick, hashString, placementError, placementScore, PLACE_MAX, puzzleNumber, scoreMark, scoreTier, type BlockMark } from './daily-game';
+import { MONTH_ROUNDS } from './daily-month';
 import { gapBand, lowestHash, pickRight, questionFor, type Answer, type PairModel, type Question } from './higher-lower';
 
 export const PAIR_COUNT = 10;
@@ -115,12 +116,22 @@ export function isPlacePlay(value: unknown): value is PlacePlay {
     numbers(picks) && numbers(scores) && numbers(hinted) && picks.length === scores.length && picks.length <= keys.length;
 }
 
+/** `picks` are months as one number (see monthOf), so a longer timeline never moves a stored guess. */
+export type MonthPlay = { keys: string[]; picks: number[]; scores: number[] };
+export function isMonthPlay(value: unknown): value is MonthPlay {
+  if (!isRecord(value)) return false;
+  const { keys, picks, scores } = value as Partial<MonthPlay>;
+  const numbers = (list: unknown): list is number[] => Array.isArray(list) && list.every((item) => typeof item === 'number' && Number.isFinite(item));
+  return Array.isArray(keys) && keys.length > 0 && keys.length <= MONTH_ROUNDS && keys.every((key) => typeof key === 'string') &&
+    numbers(picks) && numbers(scores) && picks.length === scores.length && picks.length <= keys.length;
+}
+
 export const totalScore = (scores: number[]): number => scores.reduce((sum, score) => sum + score, 0);
 export const formatScore = (score: number): string => score.toLocaleString('en-US');
 
-export type DailyId = 'pairs' | 'name' | 'place';
-export const DAILY_IDS: DailyId[] = ['pairs', 'name', 'place'];
-export const DAILY_NAMES: Record<DailyId, string> = { pairs: 'Higher or lower', name: 'Name the dot', place: 'Place the release' };
+export type DailyId = 'pairs' | 'name' | 'place' | 'month';
+export const DAILY_IDS: DailyId[] = ['pairs', 'name', 'place', 'month'];
+export const DAILY_NAMES: Record<DailyId, string> = { pairs: 'Higher or lower', name: 'Name the dot', place: 'Place the release', month: 'Guess the month' };
 
 export type DailyStatus = {
   state: 'new' | 'playing' | 'done';
@@ -155,8 +166,17 @@ export function placeStatus(play: PlacePlay | null): DailyStatus {
   };
 }
 
+export function monthStatus(play: MonthPlay | null): DailyStatus {
+  const scores = play?.scores ?? [], total = play?.keys.length ?? MONTH_ROUNDS;
+  const state = !scores.length ? 'new' : scores.length >= total ? 'done' : 'playing';
+  return {
+    state, score: state === 'done' ? formatScore(totalScore(scores)) : state === 'playing' ? `${scores.length} of ${total}` : '',
+    marks: padded(scores.map(scoreMark), total), hints: 0,
+  };
+}
+
 const shareRow = (status: DailyStatus): string => blockRow(status.marks.filter((mark): mark is BlockMark => mark !== null));
-const shareScore = (id: DailyId, status: DailyStatus): string => (id === 'place' ? `${status.score}/${formatScore(PLACE_MAX * status.marks.length)}` : status.score);
+const shareScore = (id: DailyId, status: DailyStatus): string => (id === 'place' || id === 'month' ? `${status.score}/${formatScore(PLACE_MAX * status.marks.length)}` : status.score);
 const hints = (count: number) => (count ? ` (${count} ${count === 1 ? 'hint' : 'hints'})` : '');
 
 /** One game's share text: its score and squares, never an answer. */

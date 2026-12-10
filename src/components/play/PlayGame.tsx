@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
 import { utcDayIndex, type GameData } from '../../lib/daily-game';
+import { MONTH_ROUNDS } from '../../lib/daily-month';
 import { DAILY_IDS, DAILY_NAMES, todayShareText, type DailyId } from '../../lib/daily-set';
 import { streakLine, type SetStreak } from '../../lib/daily-streak';
 import { parseBest } from '../../lib/higher-lower';
 import DailyPairsGame from './DailyPairsGame';
 import GuessGame from './GuessGame';
 import HigherLowerGame from './HigherLowerGame';
+import MonthGame from './MonthGame';
 import PlaceGame from './PlaceGame';
 import TodaySet, { type Mode } from './TodaySet';
 import type { NextDaily, SetEnd } from './ResultActions';
-import { countDay, loadStreak, readStatuses, type DayStatuses } from './day-state';
+import { countDay, loadStreak, readStatuses, releasePool, type DayStatuses } from './day-state';
 import { readStore, STORE_EVENT, writeStore } from './play-utils';
 
 import '../../styles/play.css';
@@ -18,8 +20,8 @@ type Props = { data: GameData; url: string };
 
 /** Stored as `mode`. "higher" is what the endless game was called when it was the only Higher or lower. */
 const modeFrom = (value: string | null): Mode | null =>
-  value === 'higher' || value === 'endless' || value?.startsWith('endless-') ? 'endless' : value === 'name' || value === 'place' || value === 'pairs' ? value : null;
-const HASH: Record<Mode, string> = { pairs: '', name: '#name', place: '#place', endless: '#endless' };
+  value === 'higher' || value === 'endless' || value?.startsWith('endless-') ? 'endless' : value === 'name' || value === 'place' || value === 'month' || value === 'pairs' ? value : null;
+const HASH: Record<Mode, string> = { pairs: '', name: '#name', place: '#place', month: '#month', endless: '#endless' };
 
 /** The /play island. Everything random or dated renders only after mount, so server HTML never disagrees with the client. */
 export default function PlayGame({ data, url }: Props) {
@@ -36,15 +38,17 @@ export default function PlayGame({ data, url }: Props) {
   const [streak, setStreak] = useState<SetStreak | null>(null);
   const [endlessBest, setEndlessBest] = useState(0);
   const placeAvailable = data.placeable.length > 0;
-  const modes: Mode[] = placeAvailable ? ['pairs', 'name', 'place', 'endless'] : ['pairs', 'name', 'endless'];
+  const monthAvailable = releasePool(data).length >= MONTH_ROUNDS;
+  const open: Record<Mode, boolean> = { pairs: true, name: true, place: placeAvailable, month: monthAvailable, endless: true };
+  const modes: Mode[] = [...DAILY_IDS, 'endless' as const].filter((id) => open[id]);
   const day = past ?? today;
   const archive = past !== null;
 
   const show = useCallback((next: Mode) => {
-    const usable = next === 'place' && !placeAvailable ? 'pairs' : next;
+    const usable = (next === 'place' && !placeAvailable) || (next === 'month' && !monthAvailable) ? 'pairs' : next;
     setMode(usable);
     setOpened((current) => (current.includes(usable) ? current : [...current, usable]));
-  }, [placeAvailable]);
+  }, [placeAvailable, monthAvailable]);
 
   useEffect(() => {
     setToday(utcDayIndex(new Date()));
@@ -87,7 +91,7 @@ export default function PlayGame({ data, url }: Props) {
   };
   const nextAfter = (id: DailyId): NextDaily => {
     const next = DAILY_IDS.find((other) => other !== id && modes.includes(other) && statuses?.[other].state !== 'done');
-    return next ? { label: DAILY_NAMES[next], go: () => { choose(next); window.scrollTo({ top: 0 }); } } : null;
+    return next ? { id: next, label: DAILY_NAMES[next], go: () => { choose(next); window.scrollTo({ top: 0 }); } } : null;
   };
   const showDay = (value: number) => {
     setStatuses(null);
@@ -120,6 +124,7 @@ export default function PlayGame({ data, url }: Props) {
     </div>
     {daily('name') ? <div className="play-panel" hidden={mode !== 'name'}><GuessGame key={day} data={data} day={day!} archive={archive} url={url} next={nextAfter('name')} end={end} /></div> : null}
     {daily('place') ? <div className="play-panel" hidden={mode !== 'place'}><PlaceGame key={day} data={data} day={day!} archive={archive} url={url} next={nextAfter('place')} end={end} /></div> : null}
+    {daily('month') ? <div className="play-panel" hidden={mode !== 'month'}><MonthGame key={day} data={data} day={day!} archive={archive} url={url} next={nextAfter('month')} end={end} /></div> : null}
     {opened.includes('endless') ? <div className="play-panel" hidden={mode !== 'endless'}><HigherLowerGame data={data} url={url} active={mode === 'endless'} /></div> : null}
   </div>;
 }

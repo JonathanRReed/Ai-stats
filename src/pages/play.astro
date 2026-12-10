@@ -9,24 +9,26 @@ import { SITE_ORIGIN } from "../lib/model-pages";
 import { buildGameData } from "../lib/daily-game-data";
 import { MAX_GUESSES, PLACE_FALLOFF, placementScore } from "../lib/daily-game";
 import { PLAY_PATH } from "../lib/site-routes";
+import { MONTH_FALLOFF, MONTH_LABS, monthScore, unpackReleases } from "../lib/daily-month";
 
 export const prerender = true;
 
 const [catalog, pages] = await Promise.all([getModelCatalogData(), getModelPageRecords()]);
 const data = buildGameData(catalog.records, catalog.aaModels, new Map(pages.map((page) => [page.id, page.path])));
 const url = SITE_ORIGIN + PLAY_PATH;
+const releases = unpackReleases(data.releases ?? "").length;
 const dataDate = data.dataDate
   ? new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(data.dataDate + "T00:00:00Z"))
   : null;
 ---
 
 <Layout
-  title="AI model games: higher or lower and a daily puzzle | AI Stats"
-  description="Three daily puzzles on real AI model data: ten higher or lower pairs, a mystery dot to name and five releases to place."
+  title="AI model games: higher or lower and daily puzzles | AI Stats"
+  description="Four daily puzzles on real AI model data: higher or lower, a mystery dot to name, releases to place and release months to guess."
   dateModified={data.dataDate ?? undefined}>
   <Header currentPage="play" />
   {/* Before first paint, so a link to another game, or the game played last, does not flash the first daily. */}
-  <script is:inline>(() => { let h = location.hash.slice(1); if (!h) { try { h = localStorage.getItem("aistats-play:v1:mode") || ""; } catch { h = ""; } } if (h === "name" || h === "place" || h === "higher" || h.startsWith("endless")) document.documentElement.dataset.playHash = h; })();</script>
+  <script is:inline>(() => { let h = location.hash.slice(1); if (!h) { try { h = localStorage.getItem("aistats-play:v1:mode") || ""; } catch { h = ""; } } if (h === "name" || h === "place" || h === "month" || h === "higher" || h.startsWith("endless")) document.documentElement.dataset.playHash = h; })();</script>
   <main id="main-content" class="eco-container page-main play-page">
     {data.candidates.length ? (
       <PlayGame client:load data={data} url={url} />
@@ -46,13 +48,16 @@ const dataDate = data.dataDate
         <li><strong>Higher or lower.</strong> Call ten hidden values. Everyone gets the same pairs, and they get closer as you go.</li>
         <li><strong>Name the dot.</strong> Find the model behind the copper dot in {MAX_GUESSES} guesses. Hot, warm, cool and cold say how near each guess sits on the chart.</li>
         {data.placeable.length ? <li><strong>Place the release.</strong> Pick where five releases landed on the Index. A release scores 1,000 within one point, then 1,000 × e<sup>−(miss − 1) ÷ {PLACE_FALLOFF}</sup>, so 3 points off is {placementScore(3)} and 10 off is {placementScore(10)}.</li> : null}
+        {releases ? <li><strong>Guess the month.</strong> Date five releases, spread from the oldest to the newest. A guess scores 1,000 within a month, then 1,000 × e<sup>−(months off − 1) ÷ {MONTH_FALLOFF}</sup>, so 3 months off is {monthScore(3)} and a year off is {monthScore(12)}.</li> : null}
         <li><strong>Shared results.</strong> ◆ is a bullseye, ■ right or close, ▣ near and □ a miss. They never name a model.</li>
         <li><strong>Endless.</strong> Higher or lower until your first miss, with a hint every 5 right. "Challenge a friend" sends a link with your pairs and your score to beat.</li>
         <li>You can replay the last 14 days from the day menu. Archive and practice rounds don't count, and your stats stay in this browser.</li>
       </ul>
       <p>
         The numbers are Artificial Analysis measurements{data.indexVersion ? ` on Intelligence Index v${data.indexVersion}` : ""}{dataDate ? <>, as of <time datetime={data.dataDate}>{dataDate}</time></> : null},
-        for the {data.candidates.length} highest scoring paid model families. Answers ship with the page, so a determined player can find them.
+        for the {data.candidates.length} highest scoring paid model families.
+        {releases ? ` Guess the month reaches further back: ${releases} releases from ${MONTH_LABS.length} labs, dated by the first day Artificial Analysis records for each name, with prices and speeds as it lists them now.` : ""}
+        Answers ship with the page, so a determined player can find them.
         <a href="/compare">See the full chart with labels</a>.
       </p>
     </details>

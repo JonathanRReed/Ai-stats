@@ -1,8 +1,9 @@
 /** What each daily of one day holds in this browser, and the set streak. The rules live in src/lib. */
 import { chartSpan, dailyPick, guessMark, MAX_GUESSES, parseStats, type GameCandidate, type GameData } from '../../lib/daily-game';
+import { monthTargets, unpackReleases, type Release } from '../../lib/daily-month';
 import {
-  dailyPairs, easiestFirst, fromSingleShot, isPairsPlay, isPlacePlay, nameStatus, pairsStatus, placeStatus, placeTargets,
-  type DailyId, type DailyStatus, type PairsPlay, type PlacePlay,
+  dailyPairs, easiestFirst, fromSingleShot, isMonthPlay, isPairsPlay, isPlacePlay, monthStatus, nameStatus, pairsStatus, placeStatus, placeTargets,
+  type DailyId, type DailyStatus, type MonthPlay, type PairsPlay, type PlacePlay,
 } from '../../lib/daily-set';
 import { parseStreak, recordDay, seedStreak, settleStreak, type SetStreak } from '../../lib/daily-streak';
 import { parseJson, readDay, readStore, STORE_PREFIX, writeStore } from './play-utils';
@@ -15,8 +16,16 @@ export const placePool = (data: GameData): GameCandidate[] => {
   return data.candidates.filter((candidate) => keys.has(candidate.key));
 };
 
+const releaseCache = new WeakMap<GameData, Release[]>();
+/** The "Guess the month" pool, unpacked once. */
+export function releasePool(data: GameData): Release[] {
+  let pool = releaseCache.get(data);
+  if (!pool) releaseCache.set(data, pool = unpackReleases(data.releases ?? ''));
+  return pool;
+}
+
 type DayDeal = { name: GameCandidate | null; places: string[] };
-/** The day's mystery dot and five releases. The pairs are dealt around both. */
+/** The day's mystery dot and five releases to place. The pairs are dealt around both. */
 function dayDeal(data: GameData, day: number): DayDeal {
   const name = dailyPick(data.candidates, day, 'guess');
   const places = easiestFirst(placeTargets(placePool(data), day, name ? [name.key] : []), data.candidates);
@@ -53,6 +62,17 @@ export function loadPlace(data: GameData, day: number, archive: boolean): PlaceP
   return { keys: places, picks: [], scores: [], hinted: [] };
 }
 
+export function loadMonth(data: GameData, day: number, archive: boolean): MonthPlay {
+  const known = new Set(releasePool(data).map((item) => item.key));
+  const stored = parseJson<MonthPlay | null>(readDay('month', day, archive), null, isMonthPlay);
+  if (stored && (stored.scores.length >= stored.keys.length || stored.keys.every((key) => known.has(key)))) return stored;
+  // Another daily prints these dates outright, so they are not asked here.
+  const { name, places } = dayDeal(data, day);
+  const byKey = candidatesByKey(data);
+  const shown = [name, ...places.map((key) => byKey.get(key))].flatMap((item) => (item ? [item.family] : []));
+  return { keys: monthTargets(releasePool(data), day, shown).map((item) => item.key), picks: [], scores: [] };
+}
+
 export type DayStatuses = Record<DailyId, DailyStatus>;
 export function readStatuses(data: GameData, day: number, archive: boolean): DayStatuses {
   const byKey = candidatesByKey(data);
@@ -63,6 +83,7 @@ export function readStatuses(data: GameData, day: number, archive: boolean): Day
     pairs: pairsStatus(loadPairs(data, day, archive)),
     name: nameStatus(marks, MAX_GUESSES, Math.max(0, (Number(readDay('hints:guess', day, archive) ?? 0) || 0) - (readDay('hintfree:guess', day, archive) === '1' ? 1 : 0))),
     place: placeStatus(loadPlace(data, day, archive)),
+    month: monthStatus(loadMonth(data, day, archive)),
   };
 }
 
@@ -75,7 +96,7 @@ function finishedDays(): number[] {
   try {
     for (let index = 0; index < window.localStorage.length; index++) {
       const key = window.localStorage.key(index);
-      const match = key?.startsWith(STORE_PREFIX) ? /^(guess|place|place5|pairs):(\d+)$/.exec(key.slice(STORE_PREFIX.length)) : null;
+      const match = key?.startsWith(STORE_PREFIX) ? /^(guess|place|place5|pairs|month):(\d+)$/.exec(key.slice(STORE_PREFIX.length)) : null;
       if (!match) continue;
       const [, game, number] = match;
       const raw = readStore(`${game}:${number}`);
@@ -85,7 +106,9 @@ function finishedDays(): number[] {
         const guesses = parseJson(raw, [], isKeyList);
         if (guesses.length >= MAX_GUESSES || guesses.includes(readStore(`answer:guess:${day}`) ?? '')) days.push(day);
       } else {
-        const status = game === 'pairs' ? pairsStatus(parseJson<PairsPlay | null>(raw, null, isPairsPlay)) : placeStatus(parseJson<PlacePlay | null>(raw, null, isPlacePlay));
+        const status = game === 'pairs' ? pairsStatus(parseJson<PairsPlay | null>(raw, null, isPairsPlay))
+          : game === 'month' ? monthStatus(parseJson<MonthPlay | null>(raw, null, isMonthPlay))
+          : placeStatus(parseJson<PlacePlay | null>(raw, null, isPlacePlay));
         if (status.state === 'done') days.push(day);
       }
     }

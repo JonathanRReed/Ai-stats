@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { dayDate, formatCountdown, MAX_GUESSES, msUntilNextUtcDay, puzzleNumber } from '../../lib/daily-game';
+import { MONTH_ROUNDS } from '../../lib/daily-month';
 import { archiveDays, DAILY_IDS, DAILY_NAMES, PAIR_COUNT, PLACE_ROUNDS, type DailyId, type DailyStatus } from '../../lib/daily-set';
 import { daysToFreeze, FREEZE_MAX, type SetStreak } from '../../lib/daily-streak';
 import Blocks from './Blocks';
@@ -14,6 +15,7 @@ const LENGTH: Record<DailyId, { text: string; steps: number }> = {
   pairs: { text: `${PAIR_COUNT} pairs`, steps: PAIR_COUNT },
   name: { text: `${MAX_GUESSES} guesses`, steps: MAX_GUESSES },
   place: { text: `${PLACE_ROUNDS} releases`, steps: PLACE_ROUNDS },
+  month: { text: `${MONTH_ROUNDS} dates`, steps: MONTH_ROUNDS },
 };
 
 function Countdown() {
@@ -88,7 +90,7 @@ export default function TodaySet({ modes, mode, onMode, today, day, onDay, statu
         <p className={`play-today-line${streak?.frozen && !archive && !allDone ? ' is-frozen' : ''}`}>{line}</p>
       </div>
       <div className="play-streak" title={next === null ? 'Both freezes held' : `Next freeze in ${next} ${next === 1 ? 'day' : 'days'}`}>
-        <p><span>Streak</span><b ref={count}>{streak?.current ?? 0}</b><span className="play-streak-best">best {streak?.best ?? 0}</span></p>
+        <p><span>Streak</span><b ref={count} className={streak?.current ? 'is-on' : undefined}>{streak?.current ?? 0}</b><span className="play-streak-best">best {streak?.best ?? 0}</span></p>
         <p className="play-freezes">
           <span aria-hidden="true">Freezes</span>
           <span aria-hidden="true" className="play-freeze-slots">{Array.from({ length: FREEZE_MAX }, (_, index) => <i key={index} className={index < (streak?.freezes ?? 0) ? 'is-held' : undefined} />)}</span>
@@ -114,7 +116,7 @@ export default function TodaySet({ modes, mode, onMode, today, day, onDay, statu
         const state = status?.state ?? 'new';
         // A finished game that never hit gets no tick.
         const lost = id === 'name' && state === 'done' && !status!.marks.includes('hit');
-        return <button key={id} type="button" className={`is-${state}${lost ? ' is-lost' : ''}`} aria-pressed={mode === id} onClick={() => onMode(id)}>
+        return <button key={id} type="button" data-game={id} className={`is-${state}${lost ? ' is-lost' : ''}`} aria-pressed={mode === id} onClick={() => onMode(id)}>
           <span className="play-mode-name">{DAILY_NAMES[id]}</span>
           <span className="play-mode-state">
             {state === 'done' ? <>{lost ? null : <span aria-hidden="true">✓ </span>}<span className="sr-only">, done, </span>{status!.score}</> : state === 'playing' ? <><span className="sr-only">, in progress, </span>{status!.score}</> : LENGTH[id].text}

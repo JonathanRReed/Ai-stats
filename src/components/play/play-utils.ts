@@ -1,4 +1,6 @@
 /** Browser-only helpers for the /play island. Every storage access survives blocked or missing storage. */
+import type { CSSProperties } from 'react';
+import { labFamilyColor } from '../../lib/family-color';
 import { shownCost } from '../../lib/higher-lower';
 
 export const STORE_PREFIX = 'aistats-play:v1:';
@@ -75,3 +77,6 @@ export const formatMoney = shownCost;
 export const formatIndex = (value: number): string => value.toFixed(1);
 const shortDay = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 export const formatShortDay = (value: string): string => shortDay.format(new Date(value + 'T00:00:00Z'));
+
+/** A lab's hue, the same one it has on Compare. Set it where the model is named; play.css decides what takes it. */
+export const labStyle = (family: string, lab: string): CSSProperties => ({ '--lab': labFamilyColor(family, lab) }) as CSSProperties;
