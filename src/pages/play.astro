@@ -54,7 +54,7 @@ const dataDate = data.dataDate
         <p class="play-empty">No puzzle could be built: no current Artificial Analysis records with an Intelligence Index and a cost were loaded.</p>
       </>
     )}
-    <noscript><p class="play-empty">The games need JavaScript. The chart data itself is on the <a href="/compare">Compare</a> page.</p></noscript>
+    <noscript><p class="play-empty">The games need JavaScript. The chart itself is on the <a href="/explore">Explore</a> page.</p></noscript>
 
     <details class="play-about">
       <summary>How to play, and where the numbers come from</summary>
@@ -74,7 +74,7 @@ const dataDate = data.dataDate
         for the {data.candidates.length} highest scoring paid model families.
         {releases ? ` Guess the month reaches further back: ${releases} releases from ${MONTH_LABS.length} labs, dated by the first day Artificial Analysis records for each name, with prices and speeds as it lists them now.` : ""}
         Answers ship with the page, so a determined player can find them.
-        <a href="/compare">See the full chart with labels</a>.
+        <a href="/explore">See the full chart with labels</a>.
       </p>
     </details>
   </main>
