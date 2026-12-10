@@ -119,9 +119,9 @@ function GuessRound({ data, day, archive, url, next, end, practice, input, onInp
   const misses = guesses.filter((guess) => guess.key !== mystery?.key).length;
   const over = won || guesses.length >= tries;
   const clues = mystery ? cluesFor(mystery) : [];
-  // A first-ever puzzle opens its first clue, so a new player has somewhere to start.
+  // A first-ever puzzle opens one clue for free, so a new player has somewhere to start.
   const [first] = useState(() => daily && !archive && !stats?.played);
-  const unlocked = over ? clues.length : Math.max(revealedClueCount(misses, clues.length), first ? 1 : 0);
+  const unlocked = over ? clues.length : revealedClueCount(misses + (first ? 1 : 0), clues.length);
 
   useEffect(() => {
     if (!daily || archive || !over) return;
@@ -146,7 +146,7 @@ function GuessRound({ data, day, archive, url, next, end, practice, input, onInp
     const heat = heatFor(candidate, mystery, span);
     // A near miss feels like progress; the rest get the small "no".
     feel(heat === 'hot' || heat === 'warm' ? 'small' : 'miss', entry.current);
-    const clue = input === 'type' && !(first && played.length === 1) ? clues[played.length - 1] : undefined;
+    const clue = input === 'type' ? clues[played.length - (first ? 0 : 1)] : undefined;
     setMessage(`${HEAT_WORDS[heat]}. ${sentence(candidate, compareGuess(candidate, mystery))}${ended ? ` Out of guesses. It was ${mystery.family}.` : clue ? ` New clue. ${clue.label}: ${clue.value}.` : ''}`);
   };
 

@@ -482,6 +482,8 @@ html[data-play-hash] .play-root:not([data-ready]) .play-hl { visibility: hidden;
   .play-hl-chart { --chart-h: 9rem; }
   .play-hl .play-card-value { height: 2.25rem; }
   .play-card-lab { display: none; }
+  .play-game.is-place .play-chart { --chart-h: 9rem; }
+  .play-game.is-place .play-hint-text { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
