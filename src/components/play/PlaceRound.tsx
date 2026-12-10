@@ -14,8 +14,10 @@ import { useCountUp } from './use-play';
 const GUARD_MS = 350;
 
 /** The chart of one release: what was out before it, the pick, and where it landed. */
-export function PlaceChart({ data, target, locked, value, hinted, fresh, onPick, onScale }: {
+export function PlaceChart({ data, target, locked, value, hinted, fresh, others, onPick, onScale }: {
   data: GameData; target: GameCandidate; locked: number | null; value?: number | null; hinted?: boolean; fresh?: boolean;
+  /** The day's other releases, once all five are placed: where each was put and where it landed. */
+  others?: Array<{ target: GameCandidate; pick: number }>;
   onPick?: (value: number) => void; onScale?: (scale: { yMax: number }) => void;
 }) {
   const earlier = useMemo(() => pointsBefore(data.points, target), [data.points, target]);
@@ -23,15 +25,23 @@ export function PlaceChart({ data, target, locked, value, hinted, fresh, onPick,
   const axis = AXIS_LABELS[data.axis];
   // The hint puts the lab's earlier releases on the chart; only the strongest few are named.
   const lab: ChartMark[] = mates.map((item, index) => ({ id: item.key, x: item.cost, y: item.index, label: index < 2 ? `${item.family} ${formatIndex(item.index)}` : undefined, tone: 'known' }));
+  const rest = (others ?? []).flatMap(({ target: model, pick }): ChartMark[] => [
+    { id: `pick-${model.key}`, x: model.cost, y: pick, tone: 'ghost-pick' },
+    { id: `ghost-${model.key}`, x: model.cost, y: model.index, tone: 'ghost-answer' },
+  ]);
   const marks: ChartMark[] = locked === null
     ? [...lab, ...(value === null || value === undefined ? [] : [{ id: 'pending', x: target.cost, y: value, label: `Your pick ${formatIndex(value)}`, tone: 'pending' as const }])]
-    : [...lab, { id: 'pending', x: target.cost, y: locked, label: `Your pick ${formatIndex(locked)}`, tone: 'pending' },
+    : [...rest, ...lab, { id: 'pending', x: target.cost, y: locked, label: `Your pick ${formatIndex(locked)}`, tone: 'pending' },
       { id: 'answer', x: target.cost, y: target.index, label: `${target.family} ${formatIndex(target.index)}`, tone: 'answer', from: fresh ? { y: locked } : undefined }];
   const marked = new Set(mates.map((item) => item.pointId));
   const label = `${earlier.length} models released before ${formatDay(target.release) ?? 'this one'}, plotted by ${axis.short} and AA Intelligence Index. A dashed line marks ${target.family}'s ${axis.short}, ${formatMoney(target.cost)}.` +
     (locked === null ? '' : ` Your pick: Index ${formatIndex(locked)}. Actual: ${formatIndex(target.index)}.`);
   return <GameChart domain={data.points} background={earlier.filter((point) => !marked.has(point.id))} marks={marks} axis={data.axis} indexVersion={data.indexVersion}
-    label={label} guideX={target.cost} onPickY={onPick} onScale={onScale} links={locked === null ? undefined : [{ x1: target.cost, y1: locked, x2: target.cost, y2: target.index }]} />;
+    label={label} guideX={target.cost} unknown={locked === null && (value === null || value === undefined) ? `${target.family} ?` : null} onPickY={onPick} onScale={onScale}
+    links={locked === null ? undefined : [
+      ...(others ?? []).map(({ target: model, pick }) => ({ x1: model.cost, y1: pick, x2: model.cost, y2: model.index, faint: true })),
+      { x1: target.cost, y1: locked, x2: target.cost, y2: target.index, draw: fresh },
+    ]} />;
 }
 
 type Props = {
@@ -112,16 +122,20 @@ export default function PlaceRound({ data, target, title, progress, aside, locke
       </section>
 
       {locked === null ? <div className="play-place-controls">
-        <label htmlFor="play-place-range">Your pick <strong className="play-num">{value === null ? 'not placed' : formatIndex(value)}</strong></label>
+        <label htmlFor="play-place-range">Your pick <strong className={`play-num${value === null ? ' play-unknown' : ''}`}>{value === null ? <><span aria-hidden="true">?</span><span className="sr-only">not placed</span></> : formatIndex(value)}</strong></label>
+        <div className="play-slider">
+        <button type="button" aria-label="Half a point lower" onClick={() => choose((value ?? Math.round(yMax / 2)) - 0.5)}>−</button>
         <input ref={slider} id="play-place-range" type="range" min={0} max={yMax} step={0.5} value={value ?? Math.round(yMax / 2)}
           aria-valuetext={value === null ? 'Not placed yet' : `Index ${formatIndex(value)}`}
           onChange={(event) => choose(Number(event.target.value))}
           // A tap on the resting thumb changes nothing, but it is still a pick.
           onPointerUp={(event) => choose(Number(event.currentTarget.value))}
           onKeyDown={(event) => { if (event.key === 'Enter' && !event.repeat) { event.preventDefault(); lock(); } }} />
-        <p className="play-hint-text">Click the chart or drag. Enter locks it.</p>
+        <button type="button" aria-label="Half a point higher" onClick={() => choose((value ?? Math.round(yMax / 2)) + 0.5)}>+</button>
+        </div>
+        <p className="play-hint-text">Drag on the chart or the slider.<span className="play-key-hint"> Enter locks it.</span></p>
         <div className="play-place-actions">
-          <button type="button" className="eco-btn eco-btn-primary" disabled={value === null} onClick={lock}>Lock it in</button>
+          <button type="button" className="eco-btn eco-btn-primary play-lock" disabled={value === null} onClick={lock}>{value === null ? 'Lock it in' : `Lock in ${formatIndex(value)}`}</button>
           {!mates.length ? null : hinted
             ? <span className="play-hint-done">{target.provider}’s earlier models are marked</span>
             : <button type="button" className="play-hint-button" onClick={takeHint}>Hint: mark {target.provider}’s models</button>}
@@ -130,7 +144,7 @@ export default function PlaceRound({ data, target, title, progress, aside, locke
       <p className="sr-only" role="status" aria-live="polite">{message}</p>
 
       {locked !== null && error !== null ? <section ref={reveal} className={`play-reveal${scoreTier(score) !== 'far' ? ' is-won' : ''}${fresh ? ' is-fresh' : ''}`} aria-label="Your score">
-        <h3 className="play-points"><span className="play-num">{formatScore(Math.round(points))}</span> <em>{TIER_WORDS[scoreTier(score)]}</em></h3>
+        <h3 className={`play-points is-${scoreTier(score)}`}><span className="play-num">{formatScore(Math.round(points))}</span> <em>{TIER_WORDS[scoreTier(score)]}</em></h3>
         <dl className="play-readouts">
           <div><dt>Your pick</dt><dd>{formatIndex(locked)}</dd></div>
           <div><dt>Actual</dt><dd>{formatIndex(actual)}</dd></div>

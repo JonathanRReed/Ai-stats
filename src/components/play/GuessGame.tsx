@@ -29,6 +29,9 @@ const CELLS = {
   release: { label: 'Released', earlier: 'earlier', later: 'later', same: 'same day' },
 } as const;
 type CellKey = keyof typeof CELLS;
+
+/** A clue as a chip: the label names the unit's subject, so the value can be short. */
+const chip = (value: string): string => value.replace(' per 1M tokens (blended 3:1)', ' per 1M').replace(' output tokens per second', ' tokens/s').replace(/^Measured at (\d+).*$/, 'measured at $1');
 const CELL_KEYS = Object.keys(CELLS) as CellKey[];
 
 function cell(feedback: GuessFeedback, key: CellKey, near: boolean) {
@@ -141,8 +144,8 @@ function GuessRound({ data, day, archive, url, next, end, practice, input, onInp
     else if (ended) onFinish(hit);
     if (hit) { setMessage(`Correct. It is ${mystery.family}. ${winLine(played.length, input)}`); return; }
     const heat = heatFor(candidate, mystery, span);
-    // A hot miss feels like progress; the rest get the small "no".
-    feel(heat === 'hot' ? 'small' : 'miss', entry.current);
+    // A near miss feels like progress; the rest get the small "no".
+    feel(heat === 'hot' || heat === 'warm' ? 'small' : 'miss', entry.current);
     const clue = input === 'type' && !(first && played.length === 1) ? clues[played.length - 1] : undefined;
     setMessage(`${HEAT_WORDS[heat]}. ${sentence(candidate, compareGuess(candidate, mystery))}${ended ? ` Out of guesses. It was ${mystery.family}.` : clue ? ` New clue. ${clue.label}: ${clue.value}.` : ''}`);
   };
@@ -176,24 +179,25 @@ function GuessRound({ data, day, archive, url, next, end, practice, input, onInp
     ? `${data.points.length} models plotted by ${axis.short} and AA Intelligence Index. The answer, ${mystery.family}, is highlighted at Index ${formatIndex(mystery.index)} and ${formatMoney(mystery.cost)} ${axis.unit}.`
     : `${data.points.length} models plotted by ${axis.short} and AA Intelligence Index, all unlabelled. The mystery model is the copper point: ${where}.${wrong.length ? ` Your guesses are labelled: ${wrong.map((item) => item.family).join(', ')}.` : ''}`;
   const outcomes = guesses.map((item) => guessMark(item, mystery, span));
-  // At the reveal a line runs from the nearest wrong guess to the answer.
+  // The gap is drawn from the latest guess while playing, and from the nearest one at the reveal.
   const closest = [...wrong].sort((a, b) => chartDistance(a, mystery, span) - chartDistance(b, mystery, span))[0];
+  const from = over ? closest : wrong.at(-1);
   const yesterday = daily && !archive && day >= 1 ? recalledAnswer(`answer:guess:${day - 1}`, dailyPick(data.candidates, day - 1, 'guess'), byKey) : null;
   const shortlist = !over && input === 'type' ? nameShortlist(data.candidates, mystery, hints, `${day}:${mystery.key}`, keys) : [];
 
   return <div className="play-game">
     <div className="play-stage">
       <GameChart domain={data.points} background={background} marks={marks} axis={data.axis} indexVersion={data.indexVersion} label={chartLabel}
-        links={over && closest ? [{ x1: closest.cost, y1: closest.index, x2: mystery.cost, y2: mystery.index }] : undefined} />
+        links={from ? [{ x1: from.cost, y1: from.index, x2: mystery.cost, y2: mystery.index, draw: from.key === fresh }] : undefined} />
       <p className="play-chart-note">{over ? <>The copper dot is <strong>{mystery.family}</strong>.</> : <>The copper dot sits at Index {indexRange(mystery.index)} and {costRange(mystery.cost)} {axis.unit}.</>}</p>
-      {yesterday ? <p className="play-yesterday">Yesterday was {yesterday.path ? <a href={yesterday.path}>{yesterday.family}</a> : <strong>{yesterday.family}</strong>}, Index {formatIndex(yesterday.index)}.</p> : null}
     </div>
 
     <div className="play-side">
-      <div className="play-round-head">
-        <h2>{daily ? `${archive ? 'Archive' : 'Daily'} puzzle #${puzzleNumber(day)}` : `Practice round ${practice.number}`}</h2>
+      {/* Once the daily is answered the question is gone, and the answer takes its place. */}
+      {over && daily ? <h2 className="sr-only">Name the dot, finished</h2> : <div className="play-round-head">
+        <h2>{daily ? 'Which model is the copper dot?' : `Practice round ${practice.number}`}</h2>
         {daily ? null : <button type="button" className="play-text-button" onClick={onDaily}>Back to the daily</button>}
-      </div>
+      </div>}
 
       {!daily && !keys.length && !hints ? <div className="play-segment" role="group" aria-label="How to answer">
         <button type="button" aria-pressed={input === 'choices'} onClick={() => onInput('choices')}>Pick from four</button>
@@ -229,12 +233,21 @@ function GuessRound({ data, day, archive, url, next, end, practice, input, onInp
       </div> : null}
       <p className="sr-only" aria-live="polite" role="status">{message}</p>
 
+      {/* A clue opens on each miss, right under the box the guess came from. */}
+      {input === 'type' && !over ? <section className="play-clues" aria-label="Clues">
+        <ul>
+          {clues.map((clue, index) => index < unlocked || (clue.id === 'lab' && hints > 0)
+            ? <li key={clue.id} className="is-open"><span>{clue.id === 'price' ? 'Price' : clue.id === 'reasoning' ? 'Reasoning' : clue.label}</span><strong>{chip(clue.value)}</strong></li> : null)}
+          {unlocked < clues.length ? <li className="is-locked">{unlocked ? 'Another clue on your next miss' : 'Each miss opens a clue'}</li> : null}
+        </ul>
+      </section> : null}
+
       {over ? <Reveal data={data} focus={fresh !== null} end={daily ? end : null} mystery={mystery} won={won} line={won ? winLine(guesses.length, input) : 'Out of guesses.'}
         axisUnit={axis.unit} result={daily && !archive ? guessResultText(puzzleNumber(day), outcomes, url, hints) : null}
         stats={daily && !archive ? stats : null} count={guesses.length} tally={daily ? null : tally} onAnother={onAnother} daily={daily} next={daily ? next : null} /> : null}
 
       {guesses.length ? <section className="play-guesses" aria-labelledby="play-guesses-heading">
-        <h3 id="play-guesses-heading">{won && guesses.length === 1 ? 'Your guess' : 'Compared with each guess, the mystery is'}</h3>
+        <h3 id="play-guesses-heading">{won && guesses.length === 1 ? 'Your guess' : 'The dot, next to each guess'}</h3>
         <ol reversed>
           {guesses.map((item, index) => ({ item, index })).reverse().map(({ item, index }) => {
             const feedback = compareGuess(item, mystery);
@@ -259,14 +272,7 @@ function GuessRound({ data, day, archive, url, next, end, practice, input, onInp
         </ol>
       </section> : null}
 
-      {input === 'type' ? <section className="play-clues" aria-labelledby="play-clues-heading">
-        <h3 id="play-clues-heading">Clues</h3>
-        <ol>
-          {clues.map((clue, index) => index < unlocked || (clue.id === 'lab' && hints > 0)
-            ? <li key={clue.id} className="is-open"><span>{clue.label}</span><strong>{clue.value}</strong></li>
-            : <li key={clue.id} className="is-locked"><span>Clue {index + 1}</span><em>Opens after miss {index + 1}</em></li>)}
-        </ol>
-      </section> : null}
+      {yesterday ? <p className="play-yesterday">Yesterday was {yesterday.path ? <a href={yesterday.path}>{yesterday.family}</a> : <strong>{yesterday.family}</strong>}, Index {formatIndex(yesterday.index)}.</p> : null}
     </div>
   </div>;
 }
@@ -303,21 +309,22 @@ function Reveal({ data, next, end, focus, mystery, won, line, axisUnit, result, 
     </ResultActions>
     <FactLine data={data} model={mystery} />
     {tally && tally.played ? <p className="play-tally">You’ve solved {tally.solved} of {tally.played} practice {tally.played === 1 ? 'round' : 'rounds'} this visit. Daily stats don’t change.</p> : null}
-    {stats && stats.played ? <div className="play-stats">
+    {/* One lost puzzle is not a record worth charting. */}
+    {stats && (stats.wins || stats.played > 1) ? <div className="play-stats">
       <dl>
         <div><dt>Played</dt><dd>{stats.played}</dd></div>
         <div><dt>Won</dt><dd>{Math.round((stats.wins / stats.played) * 100)}%</dd></div>
         <div><dt>Win streak</dt><dd>{stats.currentStreak}</dd></div>
         <div><dt>Best</dt><dd>{stats.maxStreak}</dd></div>
       </dl>
-      <table className="play-distribution">
+      {stats.wins ? <table className="play-distribution">
         <caption>Wins by guess number</caption>
         <tbody>{stats.distribution.map((value, index) => <tr key={index} className={won && index === count - 1 ? 'is-today' : undefined}>
           <th scope="row">{index + 1}</th>
           <td><span style={{ width: `${(value / best) * 100}%` }} /></td>
           <td className="num">{value}</td>
         </tr>)}</tbody>
-      </table>
+      </table> : null}
     </div> : null}
   </section>;
 }

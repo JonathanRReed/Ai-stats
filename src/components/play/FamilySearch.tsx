@@ -32,8 +32,11 @@ export default function FamilySearch({ candidates, exclude, disabled, onGuess, o
     setQuery('');
     setOpen(false);
     setActive(-1);
-    input.current?.focus();
+    // On a phone the keyboard would cover the answer, so it closes. A keyboard player keeps their place.
+    if (window.matchMedia('(pointer: coarse)').matches) input.current?.blur();
+    else input.current?.focus();
   };
+  const expanded = open && options.length > 0 && !disabled;
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'ArrowDown') {
       event.preventDefault();
@@ -47,10 +50,10 @@ export default function FamilySearch({ candidates, exclude, disabled, onGuess, o
       event.preventDefault();
       submit(null);
     } else if (event.key === 'Escape') {
-      if (open) { event.preventDefault(); setOpen(false); setActive(-1); }
+      event.preventDefault();
+      if (expanded) { setOpen(false); setActive(-1); } else setQuery('');
     }
   };
-  const expanded = open && options.length > 0 && !disabled;
 
   return <form className="play-search" onSubmit={(event) => { event.preventDefault(); submit(null); }}>
     <label htmlFor={`${id}-input`}>Your guess</label>

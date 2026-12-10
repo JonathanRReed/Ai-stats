@@ -11,10 +11,16 @@ import ResultActions, { type NextDaily, type SetEnd } from './ResultActions';
 import { candidatesByKey, loadPlace, placePool } from './day-state';
 import { announceStore, daySlot, formatIndex, readDay, readJson, readStore, writeStore } from './play-utils';
 import { feel } from './juice';
-import { prefersReducedMotion, REVEAL_MS, showRound } from './use-play';
+import { prefersReducedMotion, REVEAL_MS, showRound, useCountUp } from './use-play';
 
 type Practice = { number: number; target: GameCandidate; pick: number | null; hinted: boolean };
 type Props = { data: GameData; day: number; archive: boolean; url: string; next: NextDaily; end: SetEnd };
+
+/** The day's total, counted up once when the fifth release is behind you. */
+function Total({ score, fresh }: { score: number; fresh: boolean }) {
+  const shown = useCountUp(score, fresh);
+  return <span className="play-num">{formatScore(Math.round(shown))}</span>;
+}
 
 /** The day's five releases, then as many practice releases as the player wants. */
 export default function PlaceGame({ data, day, archive, url, next, end }: Props) {
@@ -67,8 +73,11 @@ export default function PlaceGame({ data, day, archive, url, next, end }: Props)
   };
 
   const finishedNow = useRef(false);
+  /** True when the fifth release was placed on this visit, so the total counts up. */
+  const [finishedHere, setFinishedHere] = useState(false);
   const moveOn = () => {
     finishedNow.current = (showing ?? -1) + 1 >= play.keys.length;
+    if (finishedNow.current) setFinishedHere(true);
     setShowing(null);
     setMoved(true);
     showRound(root.current);
@@ -119,8 +128,9 @@ export default function PlaceGame({ data, day, archive, url, next, end }: Props)
   return <div ref={root} className="play-anchor">
     <div className="play-game is-place is-total">
       <div className="play-stage">
-        {selected ? <PlaceChart data={data} target={selected.model} locked={play.picks[selected.position]} /> : null}
-        <p className="play-chart-note">Pick a release below to see it on the chart.</p>
+        {selected ? <PlaceChart data={data} target={selected.model} locked={play.picks[selected.position]}
+          others={rows.filter((row) => row !== selected).map((row) => ({ target: row.model, pick: play.picks[row.position] }))} /> : null}
+        <p className="play-chart-note">Hollow dots are your picks. Copper dots are where they landed.</p>
       </div>
       <div className="play-side">
         <div className="play-round-head">
@@ -128,7 +138,7 @@ export default function PlaceGame({ data, day, archive, url, next, end }: Props)
           <Blocks marks={status.marks} size="lg" />
         </div>
         <section className="play-brief">
-          <h3 ref={total} tabIndex={-1} className="play-total"><span className="play-num">{status.score}</span> <small>of {formatScore(PLACE_MAX * play.keys.length)}</small></h3>
+          <h3 ref={total} tabIndex={-1} className="play-total"><Total score={totalScore(play.scores)} fresh={finishedHere} /> <small>of {formatScore(PLACE_MAX * play.keys.length)}</small></h3>
           {end ? <p className="play-set-line">{end.line}</p> : null}
         </section>
         <ResultActions result={archive ? null : dailyResultText('place', day, status, url)} next={next} end={end}>
@@ -137,6 +147,7 @@ export default function PlaceGame({ data, day, archive, url, next, end }: Props)
         <ol className="play-rounds" aria-label="Your five releases">
           {rows.map(({ model, position }) => <li key={model.key}>
             <button type="button" aria-pressed={position === selected?.position} onClick={() => setChosen(position)}>
+              <Blocks marks={[status.marks[position]]} />
               <span>{model.family}</span>
               <small>you {formatIndex(play.picks[position])}, was {formatIndex(model.index)}</small>
               <b>{formatScore(play.scores[position])}</b>
