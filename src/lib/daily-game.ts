@@ -284,8 +284,8 @@ export const PLACE_FULL_WITHIN = 1;
 export const PLACE_FALLOFF = 8;
 /**
  * Points for one placement: 1000 × e^(−(miss − 1) / 8), and in full inside one Index point.
- * Three points off scores about 780, six about 540, ten about 320. On the real pool, always
- * guessing the middle of the chart averages about 340 a release.
+ * Three points off scores about 780, six about 540, ten about 320. On the pool of December 2026,
+ * always guessing the middle of the chart averaged about 440 a release over 90 days.
  */
 export function placementScore(error: number): number {
   const over = Math.max(0, error - PLACE_FULL_WITHIN);
