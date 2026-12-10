@@ -107,3 +107,20 @@ export function buildUsageSummary(snapshot:UsageSnapshot,windowDays:number,limit
  return {requestedDays:windowDays,days,daysWithData:dataDays.length,windowStart:isoDay(start),windowEnd:isoDay(end),firstDataDay,lastDataDay,
   snapshotStart:snapshot.startDate,tokens,outsideShare:tokens===0n?null:share(other,tokens),modelsSeen:perModel.size,rows};
 }
+
+/**
+ * Island props are serialized with a type tag around every value, which made the home page carry
+ * about 590 KB of usage rows. Packing the rows into one string (dates and slugs as lookup tables,
+ * then "date.slug.tokens" per row in the original order) cuts that to under a fifth.
+ */
+export function packUsageSnapshot(snapshot:UsageSnapshot):string{
+ const dates:string[]=[],slugs:string[]=[],dateIndex=new Map<string,number>(),slugIndex=new Map<string,number>();
+ const at=(map:Map<string,number>,list:string[],value:string)=>{let index=map.get(value);if(index===undefined){index=list.length;list.push(value);map.set(value,index);}return index;};
+ const cells=snapshot.rows.map(row=>`${at(dateIndex,dates,row.date).toString(36)}.${at(slugIndex,slugs,row.modelPermaslug).toString(36)}.${row.totalTokens}`).join(' ');
+ return JSON.stringify({...snapshot,rows:undefined,dates,slugs,cells});
+}
+export function unpackUsageSnapshot(packed:string):UsageSnapshot{
+ const {dates,slugs,cells,...meta}=JSON.parse(packed) as Omit<UsageSnapshot,'rows'>&{dates:string[];slugs:string[];cells:string};
+ const rows=cells?cells.split(' ').map(cell=>{const [d,s,tokens]=cell.split('.');return {date:dates[parseInt(d,36)],modelPermaslug:slugs[parseInt(s,36)],totalTokens:tokens};}):[];
+ return {...meta,rows};
+}

@@ -1,9 +1,9 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
-import {buildUsageSeries,buildUsageSummary,usageModels,usageKeyboardIndex,type UsageRankedRow,type UsageSnapshot,type UsageSummary} from '../lib/openrouter-usage';
+import {buildUsageSeries,buildUsageSummary,unpackUsageSnapshot,usageModels,usageKeyboardIndex,type UsageRankedRow,type UsageSummary} from '../lib/openrouter-usage';
 import {usageLabColors} from '../lib/usage-colors';
 import {labFromOpenRouterSlug,providerIcon} from '../lib/provider-icons';
 import '../styles/compare-explorer.css';
-type Props={snapshot:UsageSnapshot|null;receipt?:{fetchedAt:string;publishedAt:string;status:string}|null};
+type Props={packed:string|null;receipt?:{fetchedAt:string;publishedAt:string;status:string}|null};
 const label=(key:string)=>key==='other'?'Other (outside daily top 50)':key==='unselected'?'Unselected ranked models':key;
 const compact=(value:number|bigint)=>new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:1}).format(value);
 const monthDay=(iso:string)=>new Date(iso+'T00:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
@@ -19,7 +19,8 @@ const changeCell=(row:UsageRankedRow)=>{
  if(row.changePp!==null){const rounded=Math.round(row.changePp*10)/10;return (rounded>0?'+':'')+rounded.toFixed(1)+' pp';}
  return row.notRankedOn.length?'Not ranked on '+row.notRankedOn.map(monthDay).join(' and '):'One day of data';
 };
-export default function OpenRouterUsage({snapshot,receipt}:Props){
+export default function OpenRouterUsage({packed,receipt}:Props){
+ const snapshot=useMemo(()=>packed?unpackUsageSnapshot(packed):null,[packed]);
  const models=useMemo(()=>snapshot?usageModels(snapshot):[],[snapshot]);
  const [windowDays,setWindowDays]=useState(30),[mode,setMode]=useState('share');
  const [selected,setSelected]=useState(()=>models.slice(0,4)),[search,setSearch]=useState('');

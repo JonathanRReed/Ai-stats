@@ -84,3 +84,9 @@ test('a single day of data has no first-to-last change',()=>{
  const one=view.buildUsageSummary({...week,rows:week.rows.filter(row=>row.date==='2026-10-02')},30);
  expect(one.rows.every(item=>item.changePp===null&&item.notRankedOn.length===0)).toBe(true);
 });
+test('packed snapshot round-trips rows in order, including huge totals',()=>{
+ const huge={...snapshot,rows:[...snapshot.rows,{date:'2026-10-01',modelPermaslug:'lab/a',totalTokens:'9007199254740993'}]};
+ expect(view.unpackUsageSnapshot(view.packUsageSnapshot(huge))).toEqual(huge);
+ const empty={...snapshot,rows:[]};
+ expect(view.unpackUsageSnapshot(view.packUsageSnapshot(empty))).toEqual(empty);
+});

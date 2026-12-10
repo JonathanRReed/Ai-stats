@@ -4,6 +4,7 @@ import {assertInitialEpochLeaderboardBudget,buildInitialEpochLeaderboardData} fr
 import {getEpochLeaderboardSource} from '../lib/epoch-leaderboard-server';
 import {modelDisplayFacets} from '../lib/compare-catalog';
 import OpenRouterUsage from './OpenRouterUsage';
+import { packUsageSnapshot } from '../lib/openrouter-usage';
 import {getOpenRouterUsageSnapshot} from '../lib/openrouter-usage-server';
 import '../styles/openrouter-usage.css';
 import {
@@ -192,7 +193,7 @@ for (const [cohortKey, attributionKey] of Object.entries(leaderboard.cohortAttri
       <LeaderboardSection leaderboard={leaderboard} benchmarkAttributions={benchmarkAttributions} catalogRecords={catalog.records} />
     </section>
     <section id="stats-usage" class="stats-section" aria-label="Usage">
-      <OpenRouterUsage snapshot={dailyUsage?.snapshot ?? null} receipt={dailyUsage?.receipt ?? null} client:visible />
+      <OpenRouterUsage packed={dailyUsage?.snapshot ? packUsageSnapshot(dailyUsage.snapshot) : null} receipt={dailyUsage?.receipt ?? null} client:visible />
     </section>
     <details class="stats-disclosure" id="stats-tasks">
       <summary><span>Compare by task</span><small>Shortlist models for a task and a budget</small></summary>
