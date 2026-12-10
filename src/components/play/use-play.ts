@@ -26,12 +26,6 @@ export function useCountUp(to: number, run: boolean, from = 0): number {
   return value ?? to;
 }
 
-/** A small side-to-side "no". Nothing under reduced motion. */
-export function shake(element: Element | null): void {
-  if (!element || prefersReducedMotion() || typeof element.animate !== 'function') return;
-  element.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-7px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(-4px)' }, { transform: 'translateX(0)' }], { duration: 260, easing: 'ease-out' });
-}
-
 /** After "Play another", bring the new round's chart back into view if the player had scrolled past it. */
 export function showRound(element: HTMLElement | null): void {
   if (element && element.getBoundingClientRect().top < 0) element.scrollIntoView({ block: 'start', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });

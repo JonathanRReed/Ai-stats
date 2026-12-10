@@ -69,6 +69,8 @@ export function utcDayIndex(date: Date): number {
   return Math.round((midnight - epochMs) / DAY_MS);
 }
 export const puzzleNumber = (day: number): number => day + 1;
+/** The UTC date of a puzzle day, as YYYY-MM-DD. */
+export const dayDate = (day: number): string => new Date(epochMs + day * DAY_MS).toISOString().slice(0, 10);
 /** Milliseconds from `now` to the next UTC midnight. */
 export function msUntilNextUtcDay(now: Date): number {
   const next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
@@ -260,10 +262,50 @@ export function pointsBefore(points: GamePoint[], target: Pick<GameCandidate, 'k
   });
 }
 export const placementError = (guess: number, actual: number): number => Math.abs(Number((guess - actual).toFixed(1)));
-/** 0 to 5 filled blocks for the result text: within 1, 3, 6, 10, 15 Index points. */
-export function placementBlocks(error: number): number {
-  return [1, 3, 6, 10, 15].filter((limit) => error <= limit).length;
+
+/** The most one placement can score. */
+export const PLACE_MAX = 1000;
+/** A miss this small, in Index points, still scores in full. */
+export const PLACE_FULL_WITHIN = 1;
+/** How many points of miss it takes to cut the score to about a third. Printed under How to play. */
+export const PLACE_FALLOFF = 8;
+/**
+ * Points for one placement: 1000 × e^(−(miss − 1) / 8), and in full inside one Index point.
+ * Three points off scores about 780, six about 540, ten about 320. On the real pool, always
+ * guessing the middle of the chart averages about 340 a release.
+ */
+export function placementScore(error: number): number {
+  const over = Math.max(0, error - PLACE_FULL_WITHIN);
+  return Math.round(PLACE_MAX * Math.exp(-over / PLACE_FALLOFF));
 }
+
+export type ScoreTier = 'bullseye' | 'close' | 'near' | 'far';
+/** Within 1 Index point, about 3, about 8, and further out. */
+export const scoreTier = (score: number): ScoreTier => (score >= PLACE_MAX ? 'bullseye' : score >= 750 ? 'close' : score >= 400 ? 'near' : 'far');
+export const TIER_WORDS: Record<ScoreTier, string> = { bullseye: 'Bullseye', close: 'Close', near: 'Some way off', far: 'Way off' };
+
+export type Heat = 'hot' | 'warm' | 'cool' | 'cold';
+export type ChartSpan = { logCost: number; index: number };
+/** The width of the chart in the two units a guess is judged in. */
+export function chartSpan(points: Array<Pick<GamePoint, 'x' | 'y'>>): ChartSpan {
+  const costs = points.map((point) => point.x).filter((value) => value > 0), scores = points.map((point) => point.y);
+  const logCost = costs.length ? Math.log10(Math.max(...costs) / Math.min(...costs)) : 0;
+  const index = scores.length ? Math.max(...scores) - Math.min(...scores) : 0;
+  return { logCost: logCost || 1, index: index || 1 };
+}
+/** How far apart two dots are on the chart, as a share of its width and height. Cost is compared on the log axis. */
+export function chartDistance(a: Pick<GameCandidate, 'index' | 'cost'>, b: Pick<GameCandidate, 'index' | 'cost'>, span: ChartSpan): number {
+  const x = a.cost > 0 && b.cost > 0 ? Math.log10(a.cost / b.cost) / span.logCost : 1;
+  return Math.hypot(x, (a.index - b.index) / span.index);
+}
+const HEAT_LIMITS: Array<[number, Heat]> = [[0.1, 'hot'], [0.2, 'warm'], [0.35, 'cool']];
+export function heatFor(guess: Pick<GameCandidate, 'index' | 'cost'>, mystery: Pick<GameCandidate, 'index' | 'cost'>, span: ChartSpan): Heat {
+  const distance = chartDistance(guess, mystery, span);
+  return HEAT_LIMITS.find(([limit]) => distance <= limit)?.[1] ?? 'cold';
+}
+export const HEAT_WORDS: Record<Heat, string> = { hot: 'Hot', warm: 'Warm', cool: 'Cool', cold: 'Cold' };
+/** A small gauge beside the word, so the heat never rests on colour. */
+export const HEAT_GAUGE: Record<Heat, string> = { hot: '▮▮▮', warm: '▮▮▯', cool: '▮▯▯', cold: '▯▯▯' };
 
 export type GameStats = {
   played: number;
@@ -316,20 +358,24 @@ export const FILLED = '■';
 export const EMPTY = '□';
 
 export const NEAR = '▣';
-const hintNote = (hints: number) => (hints > 0 ? ` · ${hints} ${hints === 1 ? 'hint' : 'hints'}` : '');
+export const BULL = '◆';
+export type BlockMark = 'bull' | 'hit' | 'near' | 'miss';
+const SYMBOLS: Record<BlockMark, string> = { bull: BULL, hit: FILLED, near: NEAR, miss: EMPTY };
+/** The share row: one symbol per step, each band its own shape. */
+export const blockRow = (marks: BlockMark[]): string => marks.map((mark) => SYMBOLS[mark]).join('');
+/** A guess's square: filled for the hit, half-marked for a miss that ran hot or warm. */
+export function guessMark(guess: Pick<GameCandidate, 'key' | 'index' | 'cost'>, mystery: Pick<GameCandidate, 'key' | 'index' | 'cost'>, span: ChartSpan): BlockMark {
+  if (guess.key === mystery.key) return 'hit';
+  const heat = heatFor(guess, mystery, span);
+  return heat === 'hot' || heat === 'warm' ? 'near' : 'miss';
+}
+const TIER_MARKS: Record<ScoreTier, BlockMark> = { bullseye: 'bull', close: 'hit', near: 'near', far: 'miss' };
+export const scoreMark = (score: number): BlockMark => TIER_MARKS[scoreTier(score)];
+export const hintNote = (hints: number) => (hints > 0 ? ` · ${hints} ${hints === 1 ? 'hint' : 'hints'}` : '');
 
-/**
- * Plain-text summary for "Copy result": no answer, no emoji. One block per guess: filled for the
- * hit, half-marked for a miss that landed close, empty for the rest.
- */
-export function guessResultText(puzzle: number, outcomes: Array<'hit' | 'near' | 'miss'>, url: string, hints = 0): string {
+/** Plain-text summary for "Copy result": no answer, no emoji. One block per guess, up to the hit. */
+export function guessResultText(puzzle: number, outcomes: BlockMark[], url: string, hints = 0): string {
   const hit = outcomes.indexOf('hit');
   const used = hit >= 0 ? hit + 1 : outcomes.length;
-  const row = outcomes.slice(0, used).map((outcome) => (outcome === 'hit' ? FILLED : outcome === 'near' ? NEAR : EMPTY)).join('');
-  return [`AI Stats daily #${puzzle} · Name the dot · ${hit >= 0 ? used : 'X'}/${MAX_GUESSES}${hintNote(hints)}`, row, url].join('\n');
-}
-export function placeResultText(puzzle: number, error: number, url: string, hints = 0): string {
-  const filled = placementBlocks(error);
-  return [`AI Stats daily #${puzzle} · Place the release · ${error.toFixed(1)} Index points off${hintNote(hints)}`,
-    FILLED.repeat(filled) + EMPTY.repeat(5 - filled), url].join('\n');
+  return [`AI Stats daily #${puzzle} · Name the dot · ${hit >= 0 ? used : 'X'}/${MAX_GUESSES}${hintNote(hints)}`, blockRow(outcomes.slice(0, used)), url].join('\n');
 }

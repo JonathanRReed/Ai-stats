@@ -1,0 +1,198 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type GameData } from '../../lib/daily-game';
+import { dailyResultText, emptyPairsStats, isPairsStats, PAIR_COUNT, totalMoment, pairsStatus, recordPairsDay, type PairsPlay, type PairsStats } from '../../lib/daily-set';
+import { correctAnswer, type Answer } from '../../lib/higher-lower';
+import Blocks from './Blocks';
+import FactLine from './FactLine';
+import { answerFor, AnswerButtons, enterIsFree, followFocus, gapLine, PairCards, PairChart, pairQuestion, readout, useGameKeys } from './PairBoard';
+import { CopyResult, type NextDaily } from './ResultActions';
+import { candidatesByKey, loadPairs } from './day-state';
+import { announceStore, daySlot, readJson, writeStore } from './play-utils';
+import { feel } from './juice';
+import { prefersReducedMotion, REVEAL_MS } from './use-play';
+
+/** How long a right answer stays up. A miss waits to be read. */
+const HOLD_MS = 900;
+/** A tap meant for "Lower" can arrive after the buttons have turned into "Next pair". */
+const GUARD_MS = 450;
+
+type Props = { data: GameData; day: number | null; archive: boolean; url: string; active: boolean; next: NextDaily; onEndless: () => void };
+
+/** Ten pairs a day, the same for everyone. A miss does not end it. */
+export default function DailyPairsGame({ data, day, archive, url, active, next, onEndless }: Props) {
+  const byKey = useMemo(() => candidatesByKey(data), [data]);
+  // Null on the server and until mount: the day is only known in the browser.
+  const [play, setPlay] = useState<PairsPlay | null>(null);
+  /** The pair whose answer is on screen, until the player moves on. */
+  const [showing, setShowing] = useState<number | null>(null);
+  const [judged, setJudged] = useState(false);
+  /** The pair under review once all ten are answered. */
+  const [chosen, setChosen] = useState<number | null>(null);
+  const [stats, setStats] = useState<PairsStats | null>(null);
+  const [message, setMessage] = useState('');
+  /** True once the player has left the first pair, so only later pairs animate in. */
+  const [moved, setMoved] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const controls = useRef<HTMLDivElement>(null);
+  const judgedAt = useRef(0);
+  const refocus = useRef(false);
+
+  useEffect(() => {
+    if (day === null) return;
+    setPlay(loadPairs(data, day, archive));
+    setStats(readJson('stats:pairs', null, isPairsStats));
+  }, [data, day, archive]);
+
+  const total = play?.pairs.length ?? PAIR_COUNT;
+  const answered = play?.marks.length ?? 0;
+  const done = Boolean(play) && showing === null && answered >= total;
+  const score = play?.marks.filter((mark) => mark === 'hit').length ?? 0;
+  const firstMiss = play?.marks.indexOf('miss') ?? -1;
+  const index = done ? chosen ?? (firstMiss >= 0 ? firstMiss : 0) : showing ?? Math.min(answered, total - 1);
+  const pair = play?.pairs[index];
+  const left = pair ? byKey.get(pair.left) ?? null : null;
+  const right = pair ? byKey.get(pair.right) ?? null : null;
+  const question = pair?.question ?? 'index';
+  const revealed = done || showing !== null;
+  const correct = done || (showing !== null && judged) ? play!.marks[index] === 'hit' : null;
+  const status = pairsStatus(play);
+  // The squares do not turn before the number lands.
+  const marks = showing !== null && !judged ? status.marks.map((mark, step) => (step === showing ? null : mark)) : status.marks;
+
+  const answer = useCallback((pick: Answer) => {
+    if (!play || day === null || showing !== null || play.marks.length >= play.pairs.length) return;
+    const step = play.marks.length;
+    const current = play.pairs[step];
+    const hit = pick === correctAnswer(byKey.get(current.left)!, byKey.get(current.right)!, current.question);
+    const played: PairsPlay = { pairs: play.pairs, marks: [...play.marks, hit ? 'hit' : 'miss'], picks: [...play.picks, pick] };
+    // Saved before the reveal, so a reload cannot take the pick back.
+    writeStore(daySlot('pairs', day, archive), JSON.stringify(played), false);
+    if (!archive && played.marks.length >= played.pairs.length) {
+      const record = recordPairsDay(readJson('stats:pairs', emptyPairsStats(), isPairsStats), day, played.marks.filter((mark) => mark === 'hit').length);
+      writeStore('stats:pairs', JSON.stringify(record), false);
+      setStats(record);
+    }
+    setPlay(played);
+    setShowing(step);
+    setJudged(false);
+  }, [play, day, archive, showing, byKey]);
+
+  const advance = useCallback(() => {
+    if (showing === null || !judged) return;
+    if (play?.marks[showing] === 'miss' && performance.now() - judgedAt.current < GUARD_MS) return;
+    refocus.current = Boolean(root.current?.contains(document.activeElement));
+    setShowing(null);
+    setJudged(false);
+    setMoved(true);
+  }, [showing, judged, play]);
+
+  // The reveal counts up, then the answer is judged.
+  useEffect(() => {
+    if (!play || day === null || showing === null || judged) return;
+    const timer = window.setTimeout(() => {
+      const hit = play.marks[showing] === 'hit';
+      const current = play.pairs[showing];
+      const model = byKey.get(current.right)!;
+      const hits = play.marks.filter((mark) => mark === 'hit').length;
+      judgedAt.current = performance.now();
+      setJudged(true);
+      announceStore();
+      feel(hit ? 'small' : 'miss', root.current?.querySelector(hit ? '.play-card.is-asked' : '.play-cards'));
+      setMessage(`${hit ? 'Right' : 'Miss'}. ${model.family} is ${readout(model, current.question)}. ${hits} of ${play.marks.length} right.`);
+    }, prefersReducedMotion() ? 0 : REVEAL_MS);
+    return () => window.clearTimeout(timer);
+  }, [play, day, showing, judged, byKey]);
+
+  // A right answer moves on by itself.
+  useEffect(() => {
+    if (!play || showing === null || !judged) return;
+    if (play.marks[showing] === 'miss') { followFocus(root.current, controls.current); return; }
+    const timer = window.setTimeout(() => { setShowing(null); setJudged(false); setMoved(true); }, HOLD_MS);
+    return () => window.clearTimeout(timer);
+  }, [play, showing, judged]);
+
+  // A keyboard player who pressed "Next pair" lands back on Higher.
+  useEffect(() => {
+    if (showing !== null || !refocus.current) return;
+    refocus.current = false;
+    controls.current?.querySelector('button')?.focus({ preventScroll: true });
+  }, [showing]);
+
+  const finishedNow = useRef(false);
+  useEffect(() => {
+    if (showing !== null) { finishedNow.current = true; return; }
+    if (!done || !finishedNow.current) return;
+    finishedNow.current = false;
+    feel(totalMoment(score, total), root.current?.querySelector('.play-hl-question span'));
+    setMessage(`Finished. ${score} of ${total} right.`);
+    followFocus(root.current, controls.current);
+  }, [done, showing, score, total]);
+
+  const review = useCallback((step: number) => { setChosen((step + total) % total); setMoved(true); }, [total]);
+
+  const onKey = useCallback((key: string, target: HTMLElement | null) => {
+    if (done) {
+      if (key !== 'arrowleft' && key !== 'arrowright') return false;
+      review(index + (key === 'arrowleft' ? -1 : 1));
+      return true;
+    }
+    const pick = answerFor(key);
+    // While an answer is up, either key moves on rather than being swallowed.
+    if (showing !== null) {
+      if (!pick && !enterIsFree(key, target)) return false;
+      advance();
+      return true;
+    }
+    if (!pick) return false;
+    answer(pick);
+    return true;
+  }, [done, showing, index, review, advance, answer]);
+  useGameKeys({ active, controls, onKey });
+
+  const heading = !right ? 'Dealing today’s pairs…'
+    : done ? (score === total ? `All ${total} right` : `${score} of ${total} right`)
+    : pairQuestion(right, question);
+  const share = done && day !== null && !archive ? dailyResultText('pairs', day, status, url) : null;
+  const missed = showing !== null && judged && play?.marks[showing] === 'miss';
+  /** The fact stays on from the last reveal while the next pair is asked. */
+  const taught = revealed && (done || judged) ? right : play && answered ? byKey.get(play.pairs[answered - 1].right) ?? null : null;
+
+  return <div className={`play-hl is-daily${done ? ' is-over' : ''}`} ref={root} data-question={question}>
+    <div className="play-hl-hud">
+      <p className="play-tag">{archive ? 'Archive' : done ? 'Final' : question === 'index' ? 'Index' : 'Cost'}</p>
+      <div className="play-progress">
+        <Blocks marks={marks} current={done ? undefined : index} size="lg" />
+        <p>{done ? (stats && !archive ? `Average ${(stats.right / stats.played).toFixed(1)}, best ${stats.best}` : `${score}/${total}`) : `Pair ${index + 1} of ${total}`}</p>
+      </div>
+    </div>
+    <h2 className="play-hl-question"><span>{heading}</span></h2>
+
+    <PairCards data={data} left={left} right={right} question={question} revealed={revealed} correct={correct} enter={moved ? 'arrive' : null} linked={done} />
+
+    <div className="play-hl-controls" ref={controls}>
+      {done ? <>
+        {next ? <button type="button" className="play-answer is-primary" onClick={next.go}>Next: {next.label}</button>
+          : <button type="button" className="play-answer is-primary" onClick={onEndless}>Play endless</button>}
+        {share ? <CopyResult result={share} className="play-answer" /> : next ? <button type="button" className="play-answer" onClick={onEndless}>Play endless</button> : null}
+      </> : missed ? <button type="button" className="play-answer is-primary is-wide" aria-keyshortcuts="Enter" onClick={advance}>
+        {answered >= total ? 'See your score' : 'Next pair'}<kbd aria-hidden="true">Enter</kbd>
+      </button> : <AnswerButtons pick={showing === null ? null : play?.picks[showing] ?? null} disabled={!play || showing !== null} onPick={answer} />}
+    </div>
+
+    <div className="play-hl-note">
+      {done ? <ol className="play-review" aria-label="Review the pairs">
+        {play!.pairs.map((item, step) => <li key={step}>
+          <button type="button" className={`is-${play!.marks[step]}`} aria-pressed={step === index} onClick={() => review(step)}>
+            {step + 1}<b aria-hidden="true">{play!.marks[step] === 'hit' ? '✓' : '✗'}</b>
+            <span className="sr-only">, {play!.marks[step] === 'hit' ? 'right' : 'missed'}: {byKey.get(item.right)?.family}</span>
+          </button>
+        </li>)}
+      </ol> : showing !== null && judged && left && right ? <p>{missed ? gapLine(left, right, question) : 'Right.'}</p>
+        : play && !answered ? <p>Everyone gets these ten. A miss doesn’t end it.</p> : null}
+    </div>
+    <div className="play-hl-fact">{taught ? <FactLine data={data} model={taught} /> : null}</div>
+    <p className="sr-only" role="status" aria-live="polite">{message}</p>
+
+    <PairChart data={data} left={left} right={right} question={question} revealed={revealed} />
+  </div>;
+}

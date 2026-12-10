@@ -1,10 +1,11 @@
 import { expect, test } from "bun:test";
 import {
   GAME_EPOCH, MAX_GUESSES, closeness, costRange, indexRange, compareGuess, cluesFor, dailyPick, emptyStats, exactCandidate, formatCountdown,
-  guessResultText, msUntilNextUtcDay, parseStats, placeResultText, placeablePool, placementBlocks, placementError,
+  guessResultText, msUntilNextUtcDay, parseStats, placeablePool, placementError, placementScore, scoreMark, scoreTier, chartSpan, heatFor, guessMark, dayDate, blockRow,
   pointsBefore, repeatWindow, priceBand, puzzleNumber, recordResult, releaseQuarter, revealedClueCount, searchCandidates, utcDayIndex,
   type GameCandidate, type GamePoint,
 } from "./daily-game";
+import { realCandidates, realPoints } from "./play-pool.fixture";
 
 const candidate = (key: string, overrides: Partial<GameCandidate> = {}): GameCandidate => ({
   key, family: key, name: key, provider: "Lab", index: 40, cost: 1, blendedPrice: 2, speed: 100,
@@ -143,7 +144,54 @@ test("placement rounds only show records released before the target", () => {
 test("placement is scored by distance in Index points", () => {
   expect(placementError(42.3, 40)).toBe(2.3);
   expect(placementError(30, 40)).toBe(10);
-  expect([0.5, 2, 5, 9, 14, 30].map(placementBlocks)).toEqual([5, 4, 3, 2, 1, 0]);
+});
+
+test("a placement scores in full within one point, then falls smoothly to nothing", () => {
+  expect(placementScore(0)).toBe(1000);
+  expect(placementScore(1)).toBe(1000);
+  expect(placementScore(1.1)).toBeGreaterThan(985);
+  expect([3, 6, 10, 15, 25].map(placementScore)).toEqual([779, 535, 325, 174, 50]);
+  expect(placementScore(80)).toBe(0);
+  const scores = Array.from({ length: 800 }, (_, step) => placementScore(step / 10));
+  scores.forEach((score, index) => {
+    if (!index) return;
+    expect(score).toBeLessThanOrEqual(scores[index - 1]);
+    // No cliffs: a tenth of a point never costs more than 13.
+    expect(scores[index - 1] - score).toBeLessThanOrEqual(13);
+  });
+  expect([1000, 999, 750, 749, 400, 399].map(scoreTier)).toEqual(["bullseye", "close", "close", "near", "near", "far"]);
+  expect([1000, 750, 749, 399].map(scoreMark)).toEqual(["bull", "hit", "near", "miss"]);
+  expect(blockRow(["bull", "hit", "near", "miss"])).toBe("◆■▣□");
+});
+
+test("on the real pool, guessing the middle scores far below knowing the models", () => {
+  const median = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
+  const pool = placeablePool(realCandidates, realPoints);
+  expect(pool.length).toBeGreaterThan(40);
+  const average = (guess: (target: GameCandidate, position: number) => number) =>
+    pool.reduce((sum, target, position) => sum + placementScore(placementError(guess(target, position), target.index)), 0) / pool.length;
+  // The lazy player puts every release in the middle of what the chart already shows.
+  const lazy = average((target) => median(pointsBefore(realPoints, target).map((point) => point.y)));
+  // The informed player is off by 2 to 6 points either way.
+  const informed = average((target, position) => target.index + (position % 2 ? 1 : -1) * (2 + (position % 5)));
+  expect(lazy).toBeGreaterThan(200);
+  expect(lazy).toBeLessThan(420);
+  expect(informed).toBeGreaterThan(lazy * 1.6);
+});
+
+test("a guess runs hot or cold by how far its dot is from the mystery's", () => {
+  // A chart three decades of cost wide and sixty points tall.
+  const span = chartSpan([{ x: 0.01, y: 0 }, { x: 10, y: 60 }]);
+  expect(span).toEqual({ logCost: 3, index: 60 });
+  const mystery = { index: 30, cost: 1 };
+  expect(heatFor(mystery, mystery, span)).toBe("hot");
+  expect(heatFor({ index: 35, cost: 1 }, mystery, span)).toBe("hot");
+  expect(heatFor({ index: 40, cost: 1 }, mystery, span)).toBe("warm");
+  expect(heatFor({ index: 30, cost: 8 }, mystery, span)).toBe("cool");
+  expect(heatFor({ index: 55, cost: 1 }, mystery, span)).toBe("cold");
+  // Cost counts by its ratio, so ten times dearer and ten times cheaper are as far.
+  expect(heatFor({ index: 30, cost: 10 }, mystery, span)).toBe(heatFor({ index: 30, cost: 0.1 }, mystery, span));
+  expect(chartSpan([])).toEqual({ logCost: 1, index: 1 });
 });
 
 test("streaks grow on consecutive wins, reset on a loss or a gap, and a day counts once", () => {
@@ -169,8 +217,16 @@ test("result text has the puzzle number, a block row and the URL, and never the 
   expect(text).toBe("AI Stats daily #18 · Name the dot · 3/6\n□▣■\nhttps://example.test/play");
   expect(guessResultText(18, Array(6).fill("miss"), "u").split("\n")[0]).toEndWith("X/6");
   expect(guessResultText(18, ["hit"], "u", 1).split("\n")[0]).toEndWith("1/6 · 1 hint");
-  expect(placeResultText(4, 2, "u", 2).split("\n")[0]).toEndWith("off · 2 hints");
-  expect(placeResultText(4, 2.25, "u")).toBe("AI Stats daily #4 · Place the release · 2.3 Index points off\n■■■■□\nu");
   // No emoji anywhere.
   expect(/\p{Extended_Pictographic}/u.test(text)).toBe(false);
+});
+
+test("a guess marks a hit, a near miss when hot or warm, and a plain miss", () => {
+  const span = { logCost: 3, index: 60 };
+  const mystery = { key: "m", index: 30, cost: 1 };
+  expect(guessMark(mystery, mystery, span)).toBe("hit");
+  expect(guessMark({ key: "a", index: 40, cost: 1 }, mystery, span)).toBe("near");
+  expect(guessMark({ key: "b", index: 55, cost: 1 }, mystery, span)).toBe("miss");
+  expect(dayDate(0)).toBe(GAME_EPOCH);
+  expect(dayDate(38)).toBe("2026-12-09");
 });

@@ -1,0 +1,146 @@
+/** One release to place: the chart, the slider and what the pick scored. Both the daily five and practice use it. */
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AXIS_LABELS, placementError, placementScore, pointsBefore, scoreTier, TIER_WORDS, type BlockMark, type GameCandidate, type GameData } from '../../lib/daily-game';
+import { formatScore, placementMoment } from '../../lib/daily-set';
+import { earlierFromLab } from '../../lib/play-hints';
+import Blocks from './Blocks';
+import FactLine from './FactLine';
+import GameChart, { type ChartMark } from './GameChart';
+import { formatDay, formatIndex, formatMoney } from './play-utils';
+import { feel } from './juice';
+import { useCountUp } from './use-play';
+
+/** A held or doubled Enter must not skip the reveal it just asked for. */
+const GUARD_MS = 350;
+
+/** The chart of one release: what was out before it, the pick, and where it landed. */
+export function PlaceChart({ data, target, locked, value, hinted, fresh, onPick, onScale }: {
+  data: GameData; target: GameCandidate; locked: number | null; value?: number | null; hinted?: boolean; fresh?: boolean;
+  onPick?: (value: number) => void; onScale?: (scale: { yMax: number }) => void;
+}) {
+  const earlier = useMemo(() => pointsBefore(data.points, target), [data.points, target]);
+  const mates = useMemo(() => (hinted ? earlierFromLab(data.candidates, target) : []), [hinted, data.candidates, target]);
+  const axis = AXIS_LABELS[data.axis];
+  // The hint puts the lab's earlier releases on the chart; only the strongest few are named.
+  const lab: ChartMark[] = mates.map((item, index) => ({ id: item.key, x: item.cost, y: item.index, label: index < 2 ? `${item.family} ${formatIndex(item.index)}` : undefined, tone: 'known' }));
+  const marks: ChartMark[] = locked === null
+    ? [...lab, ...(value === null || value === undefined ? [] : [{ id: 'pending', x: target.cost, y: value, label: `Your pick ${formatIndex(value)}`, tone: 'pending' as const }])]
+    : [...lab, { id: 'pending', x: target.cost, y: locked, label: `Your pick ${formatIndex(locked)}`, tone: 'pending' },
+      { id: 'answer', x: target.cost, y: target.index, label: `${target.family} ${formatIndex(target.index)}`, tone: 'answer', from: fresh ? { y: locked } : undefined }];
+  const marked = new Set(mates.map((item) => item.pointId));
+  const label = `${earlier.length} models released before ${formatDay(target.release) ?? 'this one'}, plotted by ${axis.short} and AA Intelligence Index. A dashed line marks ${target.family}'s ${axis.short}, ${formatMoney(target.cost)}.` +
+    (locked === null ? '' : ` Your pick: Index ${formatIndex(locked)}. Actual: ${formatIndex(target.index)}.`);
+  return <GameChart domain={data.points} background={earlier.filter((point) => !marked.has(point.id))} marks={marks} axis={data.axis} indexVersion={data.indexVersion}
+    label={label} guideX={target.cost} onPickY={onPick} onScale={onScale} links={locked === null ? undefined : [{ x1: target.cost, y1: locked, x2: target.cost, y2: target.index }]} />;
+}
+
+type Props = {
+  data: GameData;
+  target: GameCandidate;
+  title: string;
+  /** The day's five, with this one outlined. */
+  progress?: { marks: Array<BlockMark | null>; current: number };
+  aside?: ReactNode;
+  locked: number | null;
+  hinted: boolean;
+  /** True when the pick was made on this screen, so the reveal plays. */
+  fresh: boolean;
+  onLock: (value: number) => void;
+  onHint: () => void;
+  /** What moves on after the reveal. */
+  onward: { label: string; go: () => void };
+  /** Focus the slider when the round opens from the one before. */
+  takeFocus: boolean;
+};
+
+export default function PlaceRound({ data, target, title, progress, aside, locked, hinted, fresh, onLock, onHint, onward, takeFocus }: Props) {
+  const [value, setValue] = useState<number | null>(null);
+  const [yMax, setYMax] = useState(70);
+  const [message, setMessage] = useState('');
+  const onScale = useCallback(({ yMax: max }: { yMax: number }) => setYMax(max), []);
+  const reveal = useRef<HTMLElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const slider = useRef<HTMLInputElement>(null);
+  const lockedAt = useRef(0);
+
+  const error = locked === null ? null : placementError(locked, target.index);
+  const score = error === null ? 0 : placementScore(error);
+  const actual = useCountUp(target.index, fresh && locked !== null, locked ?? 0);
+  const points = useCountUp(score, fresh && locked !== null);
+  const mates = earlierFromLab(data.candidates, target);
+  const axis = AXIS_LABELS[data.axis];
+  const released = formatDay(target.release) ?? 'an unrecorded date';
+
+  useEffect(() => { if (takeFocus) slider.current?.focus({ preventScroll: true }); }, [takeFocus]);
+  useEffect(() => {
+    if (!fresh || locked === null) return;
+    button.current?.focus({ preventScroll: true });
+    // The reveal is below the chart on a phone; bring its button into view.
+    button.current?.scrollIntoView({ block: 'nearest' });
+    feel(placementMoment(score), reveal.current?.querySelector('h3'));
+  }, [fresh, locked, score]);
+
+  const choose = (next: number) => { if (locked === null) setValue(Math.min(yMax, Math.max(0, Math.round(next * 10) / 10))); };
+  const lock = () => {
+    if (value === null || locked !== null) return;
+    lockedAt.current = performance.now();
+    const off = placementError(value, target.index);
+    setMessage(`Locked at ${formatIndex(value)}. ${target.family} landed at ${formatIndex(target.index)}, ${off.toFixed(1)} points off. ${formatScore(placementScore(off))} points.`);
+    onLock(value);
+  };
+  const takeHint = () => {
+    if (hinted || !mates.length) return;
+    onHint();
+    setMessage(`Earlier ${target.provider} models: ${mates.slice(0, 3).map((item) => `${item.family} at ${formatIndex(item.index)}`).join(', ')}.`);
+  };
+
+  return <div className="play-game is-place">
+    <div className="play-stage">
+      <PlaceChart data={data} target={target} locked={locked} value={value} hinted={hinted} fresh={fresh} onPick={locked === null ? choose : undefined} onScale={onScale} />
+      <p className="play-chart-note">Grey dots are earlier releases, at today’s measurements.</p>
+    </div>
+
+    <div className="play-side">
+      <div className="play-round-head">
+        <h2>{title}</h2>
+        {progress ? <Blocks marks={progress.marks} current={progress.current} size="lg" /> : null}
+        {aside}
+      </div>
+      <section className="play-brief">
+        <h3>{target.family}</h3>
+        <p>{target.provider}, released {released}, costs <strong className="play-num">{formatMoney(target.cost)}</strong> {axis.unit}. Where did it land on the Index?</p>
+      </section>
+
+      {locked === null ? <div className="play-place-controls">
+        <label htmlFor="play-place-range">Your pick <strong className="play-num">{value === null ? 'not placed' : formatIndex(value)}</strong></label>
+        <input ref={slider} id="play-place-range" type="range" min={0} max={yMax} step={0.5} value={value ?? Math.round(yMax / 2)}
+          aria-valuetext={value === null ? 'Not placed yet' : `Index ${formatIndex(value)}`}
+          onChange={(event) => choose(Number(event.target.value))}
+          // A tap on the resting thumb changes nothing, but it is still a pick.
+          onPointerUp={(event) => choose(Number(event.currentTarget.value))}
+          onKeyDown={(event) => { if (event.key === 'Enter' && !event.repeat) { event.preventDefault(); lock(); } }} />
+        <p className="play-hint-text">Click the chart or drag. Enter locks it.</p>
+        <div className="play-place-actions">
+          <button type="button" className="eco-btn eco-btn-primary" disabled={value === null} onClick={lock}>Lock it in</button>
+          {!mates.length ? null : hinted
+            ? <span className="play-hint-done">{target.provider}’s earlier models are marked</span>
+            : <button type="button" className="play-hint-button" onClick={takeHint}>Hint: mark {target.provider}’s models</button>}
+        </div>
+      </div> : null}
+      <p className="sr-only" role="status" aria-live="polite">{message}</p>
+
+      {locked !== null && error !== null ? <section ref={reveal} className={`play-reveal${scoreTier(score) !== 'far' ? ' is-won' : ''}${fresh ? ' is-fresh' : ''}`} aria-label="Your score">
+        <h3 className="play-points"><span className="play-num">{formatScore(Math.round(points))}</span> <em>{TIER_WORDS[scoreTier(score)]}</em></h3>
+        <dl className="play-readouts">
+          <div><dt>Your pick</dt><dd>{formatIndex(locked)}</dd></div>
+          <div><dt>Actual</dt><dd>{formatIndex(actual)}</dd></div>
+          <div><dt>Off by</dt><dd>{error.toFixed(1)}</dd></div>
+        </dl>
+        <div className="play-result-actions">
+          <button ref={button} type="button" className="eco-btn eco-btn-primary" onClick={() => { if (performance.now() - lockedAt.current >= GUARD_MS) onward.go(); }}>{onward.label}</button>
+        </div>
+        <FactLine data={data} model={target} />
+      </section> : null}
+    </div>
+  </div>;
+}

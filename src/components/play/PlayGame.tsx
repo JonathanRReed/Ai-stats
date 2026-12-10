@@ -1,73 +1,122 @@
-import { useEffect, useState } from 'react';
-import { MAX_GUESSES, utcDayIndex, type GameData } from '../../lib/daily-game';
+import { useCallback, useEffect, useState } from 'react';
+import { utcDayIndex, type GameData } from '../../lib/daily-game';
+import { DAILY_IDS, DAILY_NAMES, todayShareText, type DailyId } from '../../lib/daily-set';
+import type { SetStreak } from '../../lib/daily-streak';
+import { parseBest } from '../../lib/higher-lower';
+import DailyPairsGame from './DailyPairsGame';
 import GuessGame from './GuessGame';
 import HigherLowerGame from './HigherLowerGame';
 import PlaceGame from './PlaceGame';
-import { dailyDone, readStore, STORE_EVENT, writeStore } from './play-utils';
+import TodaySet, { type Mode } from './TodaySet';
+import type { NextDaily } from './ResultActions';
+import { countDay, loadStreak, readStatuses, type DayStatuses } from './day-state';
+import { readStore, STORE_EVENT, writeStore } from './play-utils';
 
 import '../../styles/play.css';
 
-type Mode = 'higher' | 'name' | 'place';
 type Props = { data: GameData; url: string };
 
-const HASH: Record<Mode, string> = { higher: '', name: '#name', place: '#place' };
-const LABEL: Record<Mode, string> = { higher: 'Higher or lower', name: 'Name the dot', place: 'Place the release' };
+/** Stored as `mode`. "higher" is what the endless game was called when it was the only Higher or lower. */
+const modeFrom = (value: string | null): Mode | null =>
+  value === 'higher' || value === 'endless' || value?.startsWith('endless-') ? 'endless' : value === 'name' || value === 'place' || value === 'pairs' ? value : null;
+const HASH: Record<Mode, string> = { pairs: '', name: '#name', place: '#place', endless: '#endless' };
 
 /** The /play island. Everything random or dated renders only after mount, so server HTML never disagrees with the client. */
 export default function PlayGame({ data, url }: Props) {
-  const [day, setDay] = useState<number | null>(null);
-  const [mode, setMode] = useState<Mode>('higher');
-  // A mode stays mounted once opened, so switching tabs keeps a run in progress.
-  const [opened, setOpened] = useState<Mode[]>(['higher']);
-  const [done, setDone] = useState({ name: false, place: false });
+  const [today, setToday] = useState<number | null>(null);
+  /** The archive day on screen; null while today is. */
+  const [past, setPast] = useState<number | null>(null);
+  const [newDay, setNewDay] = useState<number | null>(null);
+  /** Counts days loaded while the page stays open, to deal the games afresh. */
+  const [loads, setLoads] = useState(0);
+  const [mode, setMode] = useState<Mode>('pairs');
+  // A mode stays mounted once opened, so switching keeps a run in progress.
+  const [opened, setOpened] = useState<Mode[]>([]);
+  const [statuses, setStatuses] = useState<DayStatuses | null>(null);
+  const [streak, setStreak] = useState<SetStreak | null>(null);
+  const [endlessBest, setEndlessBest] = useState(0);
   const placeAvailable = data.placeable.length > 0;
-  const modes: Mode[] = placeAvailable ? ['higher', 'name', 'place'] : ['higher', 'name'];
+  const modes: Mode[] = placeAvailable ? ['pairs', 'name', 'place', 'endless'] : ['pairs', 'name', 'endless'];
+  const day = past ?? today;
+  const archive = past !== null;
 
-  const show = (next: Mode) => {
-    setMode(next);
-    setOpened((current) => (current.includes(next) ? current : [...current, next]));
-  };
-
-  useEffect(() => {
-    setDay(utcDayIndex(new Date()));
-    // A link's hash wins; otherwise the game played last opens again.
-    const fromHash = () => {
-      const hash = window.location.hash || (readStore('mode') === 'name' ? '#name' : readStore('mode') === 'place' ? '#place' : '');
-      show(hash === '#name' ? 'name' : hash === '#place' && placeAvailable ? 'place' : 'higher');
-    };
-    fromHash();
-    window.addEventListener('hashchange', fromHash);
-    return () => window.removeEventListener('hashchange', fromHash);
+  const show = useCallback((next: Mode) => {
+    const usable = next === 'place' && !placeAvailable ? 'pairs' : next;
+    setMode(usable);
+    setOpened((current) => (current.includes(usable) ? current : [...current, usable]));
   }, [placeAvailable]);
 
   useEffect(() => {
-    if (day === null) return;
-    const check = () => setDone(dailyDone(day, MAX_GUESSES));
+    setToday(utcDayIndex(new Date()));
+    // A link's hash wins; otherwise the game played last opens again.
+    const fromHash = () => show(modeFrom(window.location.hash.slice(1) || readStore('mode')) ?? 'pairs');
+    fromHash();
+    window.addEventListener('hashchange', fromHash);
+    return () => window.removeEventListener('hashchange', fromHash);
+  }, [show]);
+
+  useEffect(() => {
+    if (today === null || day === null) return;
+    let current = loadStreak(today);
+    const check = () => {
+      const next = readStatuses(data, day, archive);
+      setStatuses(next);
+      setEndlessBest(parseBest(readStore('stats:streak')));
+      // Only a daily finished on today's page counts; an archive play never does.
+      if (!archive && DAILY_IDS.some((id) => next[id].state === 'done')) current = countDay(current, today);
+      setStreak(current);
+    };
     check();
     window.addEventListener(STORE_EVENT, check);
     return () => window.removeEventListener(STORE_EVENT, check);
-  }, [day]);
+  }, [data, today, day, archive]);
+
+  // A page left open past midnight offers the new set; it never swaps a game out from under the player.
+  useEffect(() => {
+    if (today === null) return;
+    const check = () => { const now = utcDayIndex(new Date()); if (now > today) setNewDay(now); };
+    const timer = window.setInterval(check, 15_000);
+    document.addEventListener('visibilitychange', check);
+    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', check); };
+  }, [today]);
 
   const choose = (next: Mode) => {
     show(next);
-    writeStore('mode', next);
+    writeStore('mode', next === 'endless' ? 'higher' : next);
     try { window.history.replaceState(null, '', HASH[next] || window.location.pathname + window.location.search); } catch { /* history unavailable */ }
   };
+  const nextAfter = (id: DailyId): NextDaily => {
+    const next = DAILY_IDS.find((other) => other !== id && modes.includes(other) && statuses?.[other].state !== 'done');
+    return next ? { label: DAILY_NAMES[next], go: () => { choose(next); window.scrollTo({ top: 0 }); } } : null;
+  };
+  const showDay = (value: number) => {
+    setStatuses(null);
+    setPast(value === today ? null : value);
+    // The endless game belongs to no day, so picking one goes to that day's first game.
+    if (mode === 'endless' && value !== today) choose('pairs');
+  };
+  const loadNewDay = () => {
+    if (newDay === null) return;
+    setStatuses(null);
+    setPast(null);
+    setToday(newDay);
+    setNewDay(null);
+    setLoads((count) => count + 1);
+  };
 
-  return <div className="play-root" data-ready={day !== null || undefined}>
-    <div className="play-modes" role="group" aria-label="Game">
-      {modes.map((item) => {
-        const finished = item !== 'higher' && done[item];
-        return <button key={item} type="button" aria-pressed={mode === item} onClick={() => choose(item)}>
-          {LABEL[item]}{finished ? <span className="play-mode-done"><span aria-hidden="true">✓</span><span className="sr-only">, done today</span></span> : null}
-        </button>;
-      })}
-    </div>
+  const daily = (id: DailyId) => day !== null && opened.includes(id);
+  const share = today !== null && !archive && statuses ? todayShareText(today, statuses, url) : null;
 
-    <div className="play-panel" hidden={mode !== 'higher'}>
-      <HigherLowerGame data={data} url={url} active={mode === 'higher'} />
+  return <div className="play-root" data-ready={today !== null || undefined}>
+    <TodaySet modes={modes} mode={mode} onMode={choose} today={today} day={day} onDay={showDay} statuses={statuses ?? {}} streak={streak}
+      endlessBest={endlessBest} share={share} newDay={newDay} onLoadNewDay={loadNewDay} />
+
+    {/* The first daily is in the server HTML, so its boxes are reserved before the browser deals it. */}
+    <div className="play-panel" hidden={mode !== 'pairs'}>
+      <DailyPairsGame key={past ?? `today-${loads}`} data={data} day={day} archive={archive} url={url} active={mode === 'pairs'} next={nextAfter('pairs')} onEndless={() => choose('endless')} />
     </div>
-    {day !== null && opened.includes('name') ? <div className="play-panel" hidden={mode !== 'name'}><GuessGame data={data} day={day} url={url} /></div> : null}
-    {day !== null && opened.includes('place') ? <div className="play-panel" hidden={mode !== 'place'}><PlaceGame data={data} day={day} url={url} /></div> : null}
+    {daily('name') ? <div className="play-panel" hidden={mode !== 'name'}><GuessGame key={day} data={data} day={day!} archive={archive} url={url} next={nextAfter('name')} /></div> : null}
+    {daily('place') ? <div className="play-panel" hidden={mode !== 'place'}><PlaceGame key={day} data={data} day={day!} archive={archive} url={url} next={nextAfter('place')} /></div> : null}
+    {opened.includes('endless') ? <div className="play-panel" hidden={mode !== 'endless'}><HigherLowerGame data={data} url={url} active={mode === 'endless'} /></div> : null}
   </div>;
 }

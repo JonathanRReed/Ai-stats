@@ -7,7 +7,7 @@ import { getModelCatalogData } from "../lib/model-catalog-data";
 import { getModelPageRecords } from "../lib/model-pages-data";
 import { SITE_ORIGIN } from "../lib/model-pages";
 import { buildGameData } from "../lib/daily-game-data";
-import { MAX_GUESSES } from "../lib/daily-game";
+import { MAX_GUESSES, PLACE_FALLOFF, placementScore } from "../lib/daily-game";
 import { PLAY_PATH } from "../lib/site-routes";
 
 export const prerender = true;
@@ -22,31 +22,33 @@ const dataDate = data.dataDate
 
 <Layout
   title="AI model games: higher or lower and a daily puzzle | AI Stats"
-  description="Guess which AI model scores higher or costs more, then name the daily mystery dot on the real cost and Intelligence chart."
+  description="Three daily puzzles on real AI model data: ten higher or lower pairs, a mystery dot to name and five releases to place."
   dateModified={data.dataDate ?? undefined}>
   <Header currentPage="play" />
-  {/* Before first paint, so a link to a daily game, or the daily played last, does not flash the endless one. */}
-  <script is:inline>(() => { let h = location.hash.slice(1); if (!h) { try { h = localStorage.getItem("aistats-play:v1:mode") || ""; } catch { h = ""; } } if (h === "name" || h === "place") document.documentElement.dataset.playHash = h; })();</script>
+  {/* Before first paint, so a link to another game, or the game played last, does not flash the first daily. */}
+  <script is:inline>(() => { let h = location.hash.slice(1); if (!h) { try { h = localStorage.getItem("aistats-play:v1:mode") || ""; } catch { h = ""; } } if (h === "name" || h === "place" || h === "higher" || h.startsWith("endless")) document.documentElement.dataset.playHash = h; })();</script>
   <main id="main-content" class="eco-container page-main play-page">
-    <header class="page-head play-hero">
-      <h1>Play the model chart</h1>
-      <p class="page-lede">How well do you know AI models?</p>
-    </header>
-
     {data.candidates.length ? (
       <PlayGame client:load data={data} url={url} />
     ) : (
-      <p class="play-empty">No puzzle could be built: no current Artificial Analysis records with an Intelligence Index and a cost were loaded.</p>
+      <>
+        <header class="page-head"><h1>Play the model chart</h1></header>
+        <p class="play-empty">No puzzle could be built: no current Artificial Analysis records with an Intelligence Index and a cost were loaded.</p>
+      </>
     )}
     <noscript><p class="play-empty">The games need JavaScript. The chart data itself is on the <a href="/compare">Compare</a> page.</p></noscript>
 
     <details class="play-about">
       <summary>How to play, and where the numbers come from</summary>
       <ul>
-        <li><strong>Higher or lower.</strong> Call the hidden value. One miss ends the run, and you earn a hint every 5 right.</li>
-        <li><strong>Name the dot.</strong> Find the model behind the copper dot in {MAX_GUESSES} guesses. Each miss opens a clue.</li>
-        {data.placeable.length ? <li><strong>Place the release.</strong> One shot at where a release landed on the Index.</li> : null}
-        <li>Daily puzzles change at 00:00 UTC. Practice rounds don't count toward your stats, which stay in this browser.</li>
+        <li><strong>Today.</strong> New puzzles arrive at 00:00 UTC. Finish any one of them and your streak grows.</li>
+        <li><strong>Freezes.</strong> Every 7th day of a streak earns one, and you can hold 2. If you miss a day, a freeze covers it for you.</li>
+        <li><strong>Higher or lower.</strong> Call ten hidden values. Everyone gets the same pairs, and they get closer as you go.</li>
+        <li><strong>Name the dot.</strong> Find the model behind the copper dot in {MAX_GUESSES} guesses. Hot, warm, cool and cold say how near each guess sits on the chart.</li>
+        {data.placeable.length ? <li><strong>Place the release.</strong> Pick where five releases landed on the Index. A release scores 1,000 within one point, then 1,000 × e<sup>−(miss − 1) ÷ {PLACE_FALLOFF}</sup>, so 3 points off is {placementScore(3)} and 10 off is {placementScore(10)}.</li> : null}
+        <li><strong>Shared results.</strong> ◆ is a bullseye, ■ right or close, ▣ near and □ a miss. They never name a model.</li>
+        <li><strong>Endless.</strong> Higher or lower until your first miss, with a hint every 5 right. "Challenge a friend" copies a link that deals them your pairs.</li>
+        <li>You can replay the last 14 days from the day menu. Archive and practice rounds don't count, and your stats stay in this browser.</li>
       </ul>
       <p>
         The numbers are Artificial Analysis measurements{data.indexVersion ? ` on Intelligence Index v${data.indexVersion}` : ""}{dataDate ? <>, as of <time datetime={data.dataDate}>{dataDate}</time></> : null},

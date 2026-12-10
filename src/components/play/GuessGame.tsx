@@ -1,20 +1,23 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AXIS_LABELS, MAX_GUESSES, closeness, cluesFor, compareGuess, costRange, dailyPick, guessResultText, indexRange, parseStats,
+  AXIS_LABELS, MAX_GUESSES, chartDistance, chartSpan, closeness, cluesFor, compareGuess, costRange, dailyPick, guessMark, guessResultText, HEAT_GAUGE, HEAT_WORDS, heatFor, indexRange, parseStats,
   puzzleNumber, recordResult, revealedClueCount, type GameCandidate, type GameData, type GameStats, type GuessFeedback,
 } from '../../lib/daily-game';
+import { dotMoment } from '../../lib/daily-set';
 import { NAME_HINTS, nameShortlist } from '../../lib/play-hints';
 import { CHOICE_TRIES, choiceSet, practiceTarget } from '../../lib/practice-game';
 import GameChart, { type ChartMark } from './GameChart';
 import FamilySearch from './FamilySearch';
-import ResultActions from './ResultActions';
-import { formatDay, formatIndex, formatMoney, pinnedAnswer, readJson, readStore, recalledAnswer, writeStore } from './play-utils';
-import { shake, showRound } from './use-play';
+import FactLine from './FactLine';
+import ResultActions, { type NextDaily } from './ResultActions';
+import { candidatesByKey, loadGuesses } from './day-state';
+import { daySlot, formatDay, formatIndex, formatMoney, pinnedAnswer, readDay, readStore, recalledAnswer, writeStore } from './play-utils';
+import { feel } from './juice';
+import { showRound } from './use-play';
 
 type Input = 'choices' | 'type';
 type Practice = { number: number; seed: number; target: GameCandidate };
 
-const isKeyList = (value: unknown): value is string[] => Array.isArray(value) && value.every((item) => typeof item === 'string');
 const isHintCount = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0 && (value as number) <= NAME_HINTS;
 
 /* Feedback cells: each describes the mystery relative to the guess. Arrows match the chart's axes. */
@@ -51,10 +54,10 @@ function winLine(count: number, input: Input): string {
   return count <= 3 ? `Got it in ${count}. You know where these models sit.` : `Got it in ${count}.`;
 }
 
-type TabProps = { data: GameData; day: number; url: string };
+type TabProps = { data: GameData; day: number; archive: boolean; url: string; next: NextDaily };
 
-/** Today's puzzle, then as many practice rounds as the player wants. */
-export default function GuessGame({ data, day, url }: TabProps) {
+/** The day's puzzle, then as many practice rounds as the player wants. */
+export default function GuessGame({ data, day, archive, url, next }: TabProps) {
   const [practice, setPractice] = useState<Practice | null>(null);
   const [input, setInput] = useState<Input>('choices');
   const [tally, setTally] = useState({ played: 0, solved: 0 });
@@ -63,7 +66,7 @@ export default function GuessGame({ data, day, url }: TabProps) {
 
   const another = () => {
     const seed = Math.floor(Math.random() * 0x7fffffff);
-    const today = readStore(`answer:guess:${day}`) ?? dailyPick(data.candidates, day, 'guess')?.key ?? '';
+    const today = readDay('answer:guess', day, archive) ?? dailyPick(data.candidates, day, 'guess')?.key ?? '';
     const target = practiceTarget(data.candidates, seed, [today, ...recent.current]);
     if (!target) return;
     recent.current = [...recent.current, target.key].slice(-20);
@@ -72,7 +75,7 @@ export default function GuessGame({ data, day, url }: TabProps) {
   };
 
   return <div ref={root} className="play-anchor">
-    <GuessRound key={practice ? `practice-${practice.number}` : 'daily'} data={data} day={day} url={url} practice={practice}
+    <GuessRound key={practice ? `practice-${practice.number}` : 'daily'} data={data} day={day} archive={archive} url={url} next={next} practice={practice}
       input={practice ? input : 'type'} onInput={setInput} tally={tally} onAnother={another} onDaily={() => setPractice(null)}
       onFinish={(won) => setTally((current) => ({ played: current.played + 1, solved: current.solved + (won ? 1 : 0) }))} />
   </div>;
@@ -88,13 +91,17 @@ type RoundProps = TabProps & {
   onFinish: (won: boolean) => void;
 };
 
-function GuessRound({ data, day, url, practice, input, onInput, tally, onAnother, onDaily, onFinish }: RoundProps) {
-  const byKey = useMemo(() => new Map(data.candidates.map((candidate) => [candidate.key, candidate])), [data.candidates]);
+function GuessRound({ data, day, archive, url, next, practice, input, onInput, tally, onAnother, onDaily, onFinish }: RoundProps) {
+  const byKey = useMemo(() => candidatesByKey(data), [data]);
   // This component only renders in the browser once the day is known, so storage is safe to read here.
   const daily = practice === null;
-  const mystery = useMemo(() => practice?.target ?? pinnedAnswer(`answer:guess:${day}`, dailyPick(data.candidates, day, 'guess'), byKey), [practice, data.candidates, day, byKey]);
-  const [keys, setKeys] = useState<string[]>(() => daily ? readJson(`guess:${day}`, [], isKeyList).filter((key) => byKey.has(key)).slice(0, MAX_GUESSES) : []);
-  const [hints, setHints] = useState(() => daily ? readJson(`hints:guess:${day}`, 0, isHintCount) : 0);
+  const mystery = useMemo(() => practice?.target ?? pinnedAnswer('answer:guess', day, archive, dailyPick(data.candidates, day, 'guess'), byKey), [practice, data.candidates, day, archive, byKey]);
+  const span = useMemo(() => chartSpan(data.points), [data.points]);
+  const [keys, setKeys] = useState<string[]>(() => daily ? loadGuesses(data, day, archive) : []);
+  const [hints, setHints] = useState(() => {
+    const stored = daily ? Number(readDay('hints:guess', day, archive) ?? 0) : 0;
+    return isHintCount(stored) ? stored : 0;
+  });
   const [stats, setStats] = useState<GameStats | null>(() => parseStats(readStore('stats:guess')));
   const [message, setMessage] = useState('');
   const [problem, setProblem] = useState('');
@@ -109,38 +116,42 @@ function GuessRound({ data, day, url, practice, input, onInput, tally, onAnother
   const misses = guesses.filter((guess) => guess.key !== mystery?.key).length;
   const over = won || guesses.length >= tries;
   const clues = mystery ? cluesFor(mystery) : [];
-  const unlocked = over ? clues.length : revealedClueCount(misses, clues.length);
+  // A first-ever puzzle opens its first clue, so a new player has somewhere to start.
+  const [first] = useState(() => daily && !archive && !stats?.played);
+  const unlocked = over ? clues.length : Math.max(revealedClueCount(misses, clues.length), first ? 1 : 0);
 
   useEffect(() => {
-    if (!daily || !over) return;
-    const next = recordResult(parseStats(readStore('stats:guess')), day, won, guesses.length);
-    writeStore('stats:guess', JSON.stringify(next));
-    setStats(next);
-  }, [daily, over, won, day, guesses.length]);
+    if (!daily || archive || !over) return;
+    const record = recordResult(parseStats(readStore('stats:guess')), day, won, guesses.length);
+    writeStore('stats:guess', JSON.stringify(record));
+    setStats(record);
+  }, [daily, archive, over, won, day, guesses.length]);
 
   if (!mystery) return <p className="play-empty">No puzzle today: the build had no measured models to choose from.</p>;
 
   const guess = (candidate: GameCandidate) => {
     if (over || keys.includes(candidate.key)) return;
-    const next = [...keys, candidate.key];
+    const played = [...keys, candidate.key];
     const hit = candidate.key === mystery.key;
-    const ended = hit || next.length >= tries;
-    setKeys(next);
+    const ended = hit || played.length >= tries;
+    setKeys(played);
     setFresh(candidate.key);
     setProblem('');
-    if (daily) writeStore(`guess:${day}`, JSON.stringify(next));
+    if (daily) writeStore(daySlot('guess', day, archive), JSON.stringify(played));
     else if (ended) onFinish(hit);
-    if (hit) { setMessage(`Correct. It is ${mystery.family}. ${winLine(next.length, input)}`); return; }
-    shake(entry.current);
-    const clue = input === 'type' ? clues[next.length - 1] : undefined;
-    setMessage(`${sentence(candidate, compareGuess(candidate, mystery))}${ended ? ` Out of guesses. It was ${mystery.family}.` : clue ? ` New clue. ${clue.label}: ${clue.value}.` : ''}`);
+    if (hit) { setMessage(`Correct. It is ${mystery.family}. ${winLine(played.length, input)}`); return; }
+    const heat = heatFor(candidate, mystery, span);
+    // A hot miss feels like progress; the rest get the small "no".
+    feel(heat === 'hot' ? 'small' : 'miss', entry.current);
+    const clue = input === 'type' && !(first && played.length === 1) ? clues[played.length - 1] : undefined;
+    setMessage(`${HEAT_WORDS[heat]}. ${sentence(candidate, compareGuess(candidate, mystery))}${ended ? ` Out of guesses. It was ${mystery.family}.` : clue ? ` New clue. ${clue.label}: ${clue.value}.` : ''}`);
   };
 
   const takeHint = () => {
     if (over || hints >= NAME_HINTS) return;
     const level = hints + 1;
     setHints(level);
-    if (daily) writeStore(`hints:guess:${day}`, JSON.stringify(level));
+    if (daily) writeStore(daySlot('hints:guess', day, archive), JSON.stringify(level));
     const names = nameShortlist(data.candidates, mystery, level, `${day}:${mystery.key}`, keys).map((item) => item.family);
     setMessage(level === 1 ? `It is from ${mystery.provider}: ${names.join(', ')}.` : `It is one of ${names.join(', ')}.`);
   };
@@ -150,7 +161,12 @@ function GuessRound({ data, day, url, practice, input, onInput, tally, onAnother
   // A finished four-name round puts all four on the chart, which is half the fun of it.
   const others = over && input === 'choices' ? choices.filter((item) => item.key !== mystery.key && !keys.includes(item.key)) : [];
   const marks: ChartMark[] = [
-    ...[...wrong, ...others].map((item): ChartMark => ({ id: item.pointId, x: item.cost, y: item.index, label: item.family, tone: 'guess' })),
+    ...wrong.map((item): ChartMark => {
+      const heat = heatFor(item, mystery, span);
+      // On a phone the names would pile up, so the dot carries its number in the guess list.
+      return { id: item.pointId, x: item.cost, y: item.index, label: `${item.family}, ${heat}`, shortLabel: `${keys.indexOf(item.key) + 1} ${heat}`, tone: 'guess', heat };
+    }),
+    ...others.map((item): ChartMark => ({ id: item.pointId, x: item.cost, y: item.index, label: item.family, tone: 'guess' })),
     over ? { id: 'answer', x: mystery.cost, y: mystery.index, label: mystery.family, tone: 'answer' } : { id: 'mystery', x: mystery.cost, y: mystery.index, tone: 'mystery' },
   ];
   const drawn = new Set([mystery.pointId, ...wrong.map((item) => item.pointId), ...others.map((item) => item.pointId)]);
@@ -159,25 +175,24 @@ function GuessRound({ data, day, url, practice, input, onInput, tally, onAnother
   const chartLabel = over
     ? `${data.points.length} models plotted by ${axis.short} and AA Intelligence Index. The answer, ${mystery.family}, is highlighted at Index ${formatIndex(mystery.index)} and ${formatMoney(mystery.cost)} ${axis.unit}.`
     : `${data.points.length} models plotted by ${axis.short} and AA Intelligence Index, all unlabelled. The mystery model is the copper point: ${where}.${wrong.length ? ` Your guesses are labelled: ${wrong.map((item) => item.family).join(', ')}.` : ''}`;
-  const outcomes = guesses.map((item) => {
-    if (item.key === mystery.key) return 'hit' as const;
-    const close = closeness(item, mystery);
-    return close.index || close.cost ? 'near' as const : 'miss' as const;
-  });
-  const yesterday = daily && day >= 1 ? recalledAnswer(`answer:guess:${day - 1}`, dailyPick(data.candidates, day - 1, 'guess'), byKey) : null;
+  const outcomes = guesses.map((item) => guessMark(item, mystery, span));
+  // At the reveal a line runs from the nearest wrong guess to the answer.
+  const closest = [...wrong].sort((a, b) => chartDistance(a, mystery, span) - chartDistance(b, mystery, span))[0];
+  const yesterday = daily && !archive && day >= 1 ? recalledAnswer(`answer:guess:${day - 1}`, dailyPick(data.candidates, day - 1, 'guess'), byKey) : null;
   const shortlist = !over && input === 'type' ? nameShortlist(data.candidates, mystery, hints, `${day}:${mystery.key}`, keys) : [];
 
   return <div className="play-game">
     <div className="play-stage">
-      <GameChart domain={data.points} background={background} marks={marks} axis={data.axis} indexVersion={data.indexVersion} label={chartLabel} />
+      <GameChart domain={data.points} background={background} marks={marks} axis={data.axis} indexVersion={data.indexVersion} label={chartLabel}
+        links={over && closest ? [{ x1: closest.cost, y1: closest.index, x2: mystery.cost, y2: mystery.index }] : undefined} />
       <p className="play-chart-note">{over ? <>The copper dot is <strong>{mystery.family}</strong>.</> : <>The copper dot sits at Index {indexRange(mystery.index)} and {costRange(mystery.cost)} {axis.unit}.</>}</p>
       {yesterday ? <p className="play-yesterday">Yesterday was {yesterday.path ? <a href={yesterday.path}>{yesterday.family}</a> : <strong>{yesterday.family}</strong>}, Index {formatIndex(yesterday.index)}.</p> : null}
     </div>
 
     <div className="play-side">
       <div className="play-round-head">
-        <h2>{daily ? `Daily puzzle #${puzzleNumber(day)}` : `Practice round ${practice.number}`}</h2>
-        {daily ? null : <button type="button" className="play-text-button" onClick={onDaily}>Back to today’s</button>}
+        <h2>{daily ? `${archive ? 'Archive' : 'Daily'} puzzle #${puzzleNumber(day)}` : `Practice round ${practice.number}`}</h2>
+        {daily ? null : <button type="button" className="play-text-button" onClick={onDaily}>Back to the daily</button>}
       </div>
 
       {!daily && !keys.length && !hints ? <div className="play-segment" role="group" aria-label="How to answer">
@@ -214,9 +229,9 @@ function GuessRound({ data, day, url, practice, input, onInput, tally, onAnother
       </div> : null}
       <p className="sr-only" aria-live="polite" role="status">{message}</p>
 
-      {over ? <Reveal focus={fresh !== null} mystery={mystery} won={won} line={won ? winLine(guesses.length, input) : 'Out of guesses.'}
-        axisUnit={axis.unit} result={daily ? guessResultText(puzzleNumber(day), outcomes, url, hints) : null}
-        stats={daily ? stats : null} count={guesses.length} tally={daily ? null : tally} onAnother={onAnother} daily={daily} /> : null}
+      {over ? <Reveal data={data} focus={fresh !== null} mystery={mystery} won={won} line={won ? winLine(guesses.length, input) : 'Out of guesses.'}
+        axisUnit={axis.unit} result={daily && !archive ? guessResultText(puzzleNumber(day), outcomes, url, hints) : null}
+        stats={daily && !archive ? stats : null} count={guesses.length} tally={daily ? null : tally} onAnother={onAnother} daily={daily} next={daily ? next : null} /> : null}
 
       {guesses.length ? <section className="play-guesses" aria-labelledby="play-guesses-heading">
         <h3 id="play-guesses-heading">{won && guesses.length === 1 ? 'Your guess' : 'Compared with each guess, the mystery is'}</h3>
@@ -224,10 +239,12 @@ function GuessRound({ data, day, url, practice, input, onInput, tally, onAnother
           {guesses.map((item, index) => ({ item, index })).reverse().map(({ item, index }) => {
             const feedback = compareGuess(item, mystery);
             const close = closeness(item, mystery);
+            const heat = heatFor(item, mystery, span);
             return <li key={item.key} className={[feedback.correct ? 'is-correct' : '', item.key === fresh ? 'is-fresh' : ''].join(' ').trim() || undefined}>
               <div className="play-guess-head">
                 <span className="play-guess-number">{index + 1}</span>
                 <strong>{item.family}</strong>
+                {feedback.correct ? null : <span className={`play-heat is-${heat}`}><span aria-hidden="true">{HEAT_GAUGE[heat]} </span>{HEAT_WORDS[heat]}</span>}
                 <span className="play-guess-values">{formatIndex(item.index)} at {formatMoney(item.cost)}</span>
               </div>
               {feedback.correct ? <p className="play-guess-correct">That’s the one.</p> :
@@ -255,14 +272,18 @@ function GuessRound({ data, day, url, practice, input, onInput, tally, onAnother
 }
 
 type RevealProps = {
-  focus: boolean; mystery: GameCandidate; won: boolean; line: string; axisUnit: string; result: string | null;
+  data: GameData; next: NextDaily; focus: boolean; mystery: GameCandidate; won: boolean; line: string; axisUnit: string; result: string | null;
   stats: GameStats | null; count: number; tally: { played: number; solved: number } | null; onAnother: () => void; daily: boolean;
 };
 
-function Reveal({ focus, mystery, won, line, axisUnit, result, stats, count, tally, onAnother, daily }: RevealProps) {
+function Reveal({ data, next, focus, mystery, won, line, axisUnit, result, stats, count, tally, onAnother, daily }: RevealProps) {
   const heading = useRef<HTMLHeadingElement>(null);
   // Keyboard users land on the answer when the game ends (the control they were on is gone).
-  useEffect(() => { if (focus) heading.current?.focus(); }, [focus]);
+  useEffect(() => {
+    if (!focus) return;
+    heading.current?.focus();
+    if (won) feel(dotMoment(won, count), heading.current);
+  }, [focus, won, count]);
   const released = formatDay(mystery.release);
   const best = stats ? Math.max(1, ...stats.distribution) : 1;
   return <section className={`play-reveal${won ? ' is-won' : ''}${focus ? ' is-fresh' : ''}`} aria-labelledby="play-reveal-heading">
@@ -276,16 +297,17 @@ function Reveal({ focus, mystery, won, line, axisUnit, result, stats, count, tal
       {mystery.speed !== null ? <div><dt>Speed</dt><dd>{mystery.speed.toFixed(0)} <span>tokens/s</span></dd></div> : null}
       {released ? <div><dt>Released</dt><dd>{released}</dd></div> : null}
     </dl>
-    <ResultActions result={result} modelPath={mystery.path} modelName={mystery.family}>
-      <button type="button" className="eco-btn eco-btn-primary" onClick={onAnother}>{daily ? 'Play another' : 'Next round'}</button>
+    <ResultActions result={result} next={next}>
+      <button type="button" className={`eco-btn ${next ? 'eco-btn-secondary' : 'eco-btn-primary'}`} onClick={onAnother}>{daily ? 'Practice' : 'Next round'}</button>
     </ResultActions>
+    <FactLine data={data} model={mystery} />
     {tally && tally.played ? <p className="play-tally">You’ve solved {tally.solved} of {tally.played} practice {tally.played === 1 ? 'round' : 'rounds'} this visit. Daily stats don’t change.</p> : null}
     {stats && stats.played ? <div className="play-stats">
       <dl>
         <div><dt>Played</dt><dd>{stats.played}</dd></div>
         <div><dt>Won</dt><dd>{Math.round((stats.wins / stats.played) * 100)}%</dd></div>
-        <div><dt>Streak</dt><dd>{stats.currentStreak}</dd></div>
-        <div><dt>Best streak</dt><dd>{stats.maxStreak}</dd></div>
+        <div><dt>Win streak</dt><dd>{stats.currentStreak}</dd></div>
+        <div><dt>Best</dt><dd>{stats.maxStreak}</dd></div>
       </dl>
       <table className="play-distribution">
         <caption>Wins by guess number</caption>
