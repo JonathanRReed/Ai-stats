@@ -1,6 +1,6 @@
 /**
  * Head-to-head matchup pages: two model FAMILIES (every reasoning level of one model) compared
- * on the measurements both of them have. Everything here is pure so the pages, the /matchups
+ * on the measurements both of them have. Everything here is pure so the pages, the /compare
  * index, the palette data and the tests share one definition. Loading lives in
  * head-to-head-data.ts.
  *
@@ -326,11 +326,11 @@ export function sharedBenchmarks(a:ExplorerModel,b:ExplorerModel,names:{a:string
  return rows;
 }
 
-/** The /compare link with every record of both families selected. */
+/** The /explore link with every record of both families selected. */
 export function compareHrefFor(ids:readonly string[],chart:CompareChart='task-cost'):string{
  const params=serializeCompareState({chart,modelIds:[...ids],missingModelIds:[],reasoningEfforts:[],metricId:'aa_intelligence_index',
   scoreMetricKey:null,conditionKey:null,scale:'log',labels:true,frontier:true,includeHistory:false});
- return `/compare?${params.toString()}`;
+ return `/explore?${params.toString()}`;
 }
 
 /** Latest observation date (YYYY-MM-DD) across records, or null. */

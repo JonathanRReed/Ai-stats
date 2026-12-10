@@ -54,12 +54,12 @@ export function compareHrefForFamilies(a:PaletteFamily,b:PaletteFamily):string{
  params.set('metric','aa_intelligence_index');
  params.set('scale','log');
  params.set('labels','1');
- return `/compare?${params.toString()}`;
+ return `/explore?${params.toString()}`;
 }
 
 /**
  * Resolves "x vs y" to two different families (best match per side, ranked families first),
- * then to the matchup page when one exists, otherwise to /compare with both selected.
+ * then to the matchup page when one exists, otherwise to /explore with both selected.
  */
 export function resolveVersusQuery(query:string,index:MatchupSearchIndex|null):VersusResult|null{
  const sides=parseVersusQuery(query);

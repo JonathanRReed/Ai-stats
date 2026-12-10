@@ -67,7 +67,7 @@ export default function OverviewExplorer({initial,catalogUrl}: Props) {
   const suggestedNow = useMemo(()=>remaining?suggestionIds(metric,cohort):initial.selectedIds,[models,metric,cohort,provider,remaining,initial.selectedIds]);
   const atSuggestion = !showAllMeasured && selectedIds.length===suggestedNow.length && suggestedNow.every(id=>selectedIds.includes(id));
   const costAvailable = remaining?cohort !== UNKNOWN_VERSION && buildOverviewSeries(models,'task-cost',cohort).points.length>0:initial.costAvailable;
-  const comparisonUrl = (id:string) => `/compare?${new URLSearchParams({chart:metric,m:id,metric:'aa_intelligence_index',scale:series.scale}).toString()}`;
+  const comparisonUrl = (id:string) => `/explore?${new URLSearchParams({chart:metric,m:id,metric:'aa_intelligence_index',scale:series.scale}).toString()}`;
 
   const chooseMetric=(next:OverviewMetric)=>{setMetric(next);if(!customSelection.current)setSelectedIds(suggestionIds(next,cohort));setActiveId(null);setPinned(null);};
   return <section className="overview-explorer compare-explorer" aria-label="AA Intelligence Index cost comparison">
@@ -102,7 +102,7 @@ export default function OverviewExplorer({initial,catalogUrl}: Props) {
     </div>
     <div className="overview-footer">
       <p className="overview-plot-status" aria-live="polite">{visiblePoints.length} of {plottable.length} plotted points.{omitted.length?` ${omitted.length} measured ${omitted.length===1?'record is':'records are'} not plotted on Log.`:''}</p>
-      <a className="overview-open-compare" href={`/compare?${new URLSearchParams({chart:metric}).toString()}`} rel="nofollow">Open in Compare</a>
+      <a className="overview-open-compare" href={`/explore?${new URLSearchParams({chart:metric}).toString()}`} rel="nofollow">Open in Explore</a>
     </div>
     <div className="overview-chart-controls" aria-label="Overview chart filters">
       <label>AA Index version<select value={cohort} inert={!remaining} onChange={event=>{setCohort(event.target.value);if(!customSelection.current)setSelectedIds(suggestionIds(metric,event.target.value));setActiveId(null);setPinned(null);}}>
@@ -138,7 +138,7 @@ export default function OverviewExplorer({initial,catalogUrl}: Props) {
       <div className="exact-table-scroll"><table><caption>{series.yLabel} against {series.xLabel}. Values and receipt dates are from this record's source payload.</caption>
         <thead><tr><th scope="col">Model record</th><th scope="col">Provider</th><th scope="col">Index version</th><th scope="col">{series.xLabel}</th><th scope="col">Intelligence Index</th><th scope="col">Observed</th><th scope="col">Source</th></tr></thead>
         <tbody>{series.points.map(point=><tr key={point.id} data-active={active?.id===point.id}>
-          <th scope="row"><button type="button" onClick={()=>{setPinned(point.id);setActiveId(point.id);}}>{point.label}</button><a className="overview-compare-link" href={comparisonUrl(point.modelId)} rel="nofollow">Compare</a></th>
+          <th scope="row"><button type="button" onClick={()=>{setPinned(point.id);setActiveId(point.id);}}>{point.label}</button><a className="overview-compare-link" href={comparisonUrl(point.modelId)} rel="nofollow">Chart</a></th>
           <td>{models.find(model=>model.id===point.modelId)?.provider??'Unknown provider'}</td><td>{point.receipt.indexVersion??'Unknown'}</td><td>{String(point.x)}</td><td>{String(point.y)}</td>
           <td>{dateLabel(point.receipt.observedAt)}</td><td>{point.receipt.sourceUrl?<a href={point.receipt.sourceUrl} target="_blank" rel="noreferrer">{point.receipt.source}</a>:point.receipt.source}</td>
         </tr>)}</tbody>

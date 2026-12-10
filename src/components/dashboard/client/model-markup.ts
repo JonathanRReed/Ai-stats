@@ -4,7 +4,7 @@ import { aaAdditionalMetricEntries } from "../../../lib/aa-metrics";
 // Client-rendered model browser cards and shared table markup.
 // The server-rendered first page lives in ModelCard.astro and ModelBrowserSection.astro.
 import {hasFiniteMetricValue,parseFiniteMetricValue} from "../../../lib/metric-values";
-import {escapeHtml,toDisplayName,formatIndex,formatScore,formatPrice,formatCompactNumber,formatTps,formatTtft,getScoreClass} from "./format";
+import {escapeHtml,toDisplayName,formatIndex,formatScore,formatPrice,formatCompactNumber,formatTps,formatTtft,getScoreClass,labKeyMarkup} from "./format";
 
 import {formatContextLength,getModelContextLength} from "../../../lib/dashboard-format";
 import type {modelBrowserTableColumns} from "../../../lib/model-browser";
@@ -134,7 +134,7 @@ export const createCardMarkup = (model) => {
       <header class="flex items-start justify-between gap-2">
         <div class="min-w-0">
           <h3 class="break-words text-sm font-semibold text-text group-hover:text-foam transition-colors" title="${name}">${name}</h3>
-          <p class="mt-0.5 text-xs text-subtle">${company}</p>
+          <p class="mt-0.5 text-xs text-subtle">${labKeyMarkup(model.company_name)}${company}</p>
         </div>
         <div class="source-strip flex-shrink-0" title="Data coverage">
           <span>${dataSourceBadge}</span>
@@ -219,7 +219,7 @@ export const createTableRowMarkup = (model, columns: TableColumns) => `
     data-tps="${parseFiniteMetricValue(model.median_output_tokens_per_second) ?? ''}"
   >
     <td class="px-4 py-3 font-medium text-text">${escapeHtml(toDisplayName(model.name))}</td>
-    <td class="px-4 py-3 text-subtle">${escapeHtml(toDisplayName(model.company_name, "-"))}</td>
+    <td class="px-4 py-3 text-subtle">${model.company_name ? labKeyMarkup(model.company_name) : ""}${escapeHtml(toDisplayName(model.company_name, "-"))}</td>
     <td class="px-4 py-3 text-right font-mono text-text">${formatIndex(model.aa_intelligence_index)}</td>
     ${columns.context ? `<td class="px-4 py-3 text-right font-mono text-text">${formatContextLength(getModelContextLength(model))}</td>` : ""}
     <td class="px-4 py-3 text-right font-mono text-text">${formatPrice(model.price_1m_input_tokens, 3)}</td>

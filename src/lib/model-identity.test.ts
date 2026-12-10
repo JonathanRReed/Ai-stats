@@ -2,8 +2,8 @@ import {expect,test} from 'bun:test';
 import * as identity from './model-identity';
 import {parseCompareState} from './compare-state';
 test('exact links retain UUID and free-route identity',()=>{
- expect(identity.compareRecordHref('uuid')).toBe('/compare?m=uuid');
- expect(identity.compareRecordHref('openrouter:lab/model:free','price')).toBe('/compare?m=openrouter%3Alab%2Fmodel%3Afree&chart=price');
+ expect(identity.compareRecordHref('uuid')).toBe('/explore?m=uuid');
+ expect(identity.compareRecordHref('openrouter:lab/model:free','price')).toBe('/explore?m=openrouter%3Alab%2Fmodel%3Afree&chart=price');
 });
 test('homepage leader links request the AA Intelligence measure explicitly',()=>{
  const url=identity.compareRecordHref('e994a6e0-d36b-4dab-8ae1-c1b469e4d9e2','benchmark',false,'aa_intelligence_index');
@@ -30,8 +30,8 @@ test('unknown source reference never falls back to a similar name',()=>{
 
 test('measured page links select the exact UUID even when source display names collide',async()=>{
  const {buildPassportRoutes}=await import('./model-passport');
- expect(buildPassportRoutes('Same',[],'uuid')).toMatchObject({aiStatsCompare:'/compare?m=uuid'});
+ expect(buildPassportRoutes('Same',[],'uuid')).toMatchObject({aiStatsCompare:'/explore?m=uuid'});
 });
 test('historical search records preserve the explicit history switch',()=>{
- expect(identity.compareRecordHref('old',undefined,true)).toBe('/compare?m=old&history=1');
+ expect(identity.compareRecordHref('old',undefined,true)).toBe('/explore?m=old&history=1');
 });

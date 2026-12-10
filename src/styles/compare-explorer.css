@@ -2,19 +2,12 @@
 /* Same box as .eco-container, so the title lines up with the header logo like every other page. */
 .compare-page{box-sizing:border-box;width:100%;max-width:var(--container);margin:0 auto;padding:var(--page-top) var(--gutter) 56px}
 .compare-explorer{color:var(--ink-0);font-family:var(--font-sans)}
-/* The lab hues are shared by the usage chart, so one lab has one colour on every page. */
-.compare-explorer,.usage-module{
-  --compare-family-0:#8ccab8;--compare-family-1:#e39775;--compare-family-2:#82aee0;
-  --compare-family-3:#b79bdf;--compare-family-4:#dfbf73;--compare-family-5:#80c1d0;
-  --compare-family-6:#d88fb6;--compare-family-7:#c4cb91;--compare-family-8:#b7bfc3;
-  --mark-filter:invert(1);
-}
-:root[data-theme="light"] .compare-explorer,html.light .compare-explorer,:root[data-theme="light"] .usage-module,html.light .usage-module{
-  --compare-family-0:#2d7159;--compare-family-1:#a25032;--compare-family-2:#3e6598;
-  --compare-family-3:#7653a7;--compare-family-4:#7d5e17;--compare-family-5:#246a7b;
-  --compare-family-6:#9b466f;--compare-family-7:#59662a;--compare-family-8:#4e5b61;
-  --mark-filter:none;
-}
+/* The lab hues live in ecosystem.css, so one lab has one colour on every page. */
+.compare-explorer,.usage-module{--mark-filter:invert(1)}
+:root[data-theme="light"] .compare-explorer,html.light .compare-explorer,:root[data-theme="light"] .usage-module,html.light .usage-module{--mark-filter:none}
+
+/* A shared link's view is still on its way: keep the room, draw nothing that would be swapped. */
+html[data-view-pending] .compare-page :is(.chart-tabs,.mobile-chart-row,.explorer-workspace){visibility:hidden}
 
 /* Controls ---------------------------------------------------------- */
 .compare-explorer button,.compare-explorer input,.compare-explorer select,.compare-explorer summary{font:inherit;font-size:13px}
@@ -38,12 +31,16 @@
 .compare-explorer ::selection{background:var(--signal-soft);color:var(--ink-0)}
 
 /* Title and view tabs ----------------------------------------------- */
-.explorer-title{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:10px;gap:16px}
+.explorer-title{display:flex;align-items:baseline;margin-bottom:10px;gap:16px}
 .explorer-title h1{font-size:clamp(1.75rem,3vw,2.25rem);line-height:1.15;letter-spacing:-.025em;margin:0;font-weight:700;color:var(--ink-0)}
 .chart-tabs{display:flex;gap:26px;border-bottom:1px solid var(--line-0);margin-bottom:20px;overflow-x: auto;scrollbar-width:none}
 .chart-tabs::-webkit-scrollbar{display:none}
 .chart-tabs button{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;min-height:0;padding:10px 0 12px;white-space:nowrap;font-size:14px;color:var(--ink-2)}
 .chart-tabs button[aria-pressed="true"]{background:none;border-bottom-color:var(--signal);color:var(--ink-0);font-weight:600}
+/* Each tab is as wide as its bold label, so choosing one does not nudge the others. */
+.chart-tabs button{display:inline-flex;flex-direction:column;align-items:center}
+.chart-tabs button::after{content:attr(data-label);height:0;overflow:hidden;visibility:hidden;font-weight:600}
+.compare-explorer .copy-link{min-width:6rem}
 .chart-tabs button:hover{background:none;color:var(--ink-0)}
 .mobile-chart-choice,.mobile-chart-row .chart-step{display:none}
 
@@ -64,7 +61,7 @@
 .scale-buttons button{border-radius:0;min-width:58px}
 .scale-buttons button:first-child{border-radius:var(--radius-md) 0 0 var(--radius-md)}
 .scale-buttons button:last-child{border-radius:0 var(--radius-md) var(--radius-md) 0;margin-left:-1px}
-.scale-buttons button[aria-pressed="true"]{position:relative;z-index:1}
+.scale-buttons button[aria-pressed="true"]{position:relative;z-index:1;box-shadow:inset 0 -2px 0 var(--signal)}
 .scale-notice-action{margin-left:.35rem;text-decoration:underline;background:none!important;border:0!important;color:inherit;cursor:pointer;font:inherit;min-height:0!important;padding:0!important}
 .compare-explorer .toggle-check{display:inline-flex;align-items:center;gap:8px;border-color:transparent;background:none;padding:0 8px}
 .compare-explorer .toggle-check:hover{background:var(--surface-2);border-color:transparent}
@@ -483,7 +480,9 @@ html[data-embed] .compare-page{padding:12px 14px}
   .model-filter-dialog{inset:auto 0 0 0;margin:0;width:100%;max-width:none;height:min(88dvh,760px);max-height:88dvh;border-width:1px 0 0;border-radius:14px 14px 0 0;padding-top:18px}
   .model-filter-dialog::before{content:"";position:absolute;top:7px;left:50%;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:var(--line-1)}
   .model-filter-dialog[open]{animation:picker-rise var(--dur-base) var(--ease-out)}
-  .explorer-title{flex-wrap:wrap;gap:10px}
+  .explorer-title{flex-wrap:wrap;gap:6px 10px}
+  .explorer-title h1{margin-right:auto}
+  .explorer-title .page-lede{order:1;flex-basis:100%}
   .chart-toolbar{gap:12px}
   .chart-heading{flex-basis:100%}
   .chart-controls{justify-content:flex-start;width:100%}

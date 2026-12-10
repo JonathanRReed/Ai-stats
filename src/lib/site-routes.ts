@@ -18,7 +18,8 @@ export const familySlug = (family: string): string => slugify(family) || 'model'
 
 export const LABS_INDEX_PATH = '/labs';
 export const BENCHMARKS_INDEX_PATH = '/benchmarks';
-export const MATCHUPS_INDEX_PATH = '/matchups';
+export const COMPARE_PATH = '/compare';
+export const EXPLORE_PATH = '/explore';
 export const MARKET_PATH = '/market';
 export const CHANGES_PATH = '/changes';
 export const PLAY_PATH = '/play';

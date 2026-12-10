@@ -10,11 +10,11 @@ import ScrollToTop from "../../components/ScrollToTop.astro";
 import { getModelPageRecords } from "../../lib/model-pages-data";
 import { buildModelSiblingLinks } from "../../lib/model-siblings";
 import { getMatchups, findMatchupFamily } from "../../lib/head-to-head-data";
-import { MATCHUPS_INDEX_PATH } from "../../lib/site-routes";
+import { COMPARE_PATH } from "../../lib/site-routes";
 import { buildModelVariantRows, type ModelVariantRow, type VariantCost } from "../../lib/model-variants";
 import { getModelCatalogData } from "../../lib/model-catalog-data";
 import { modelDisplayFacets } from "../../lib/compare-catalog";
-import { providerIcon } from "../../lib/provider-icons";
+import LabMark from "../../components/LabMark.astro";
 import { receiptLabel, sharedSource } from "../../lib/model-receipt";
 import { AA_ADDITIONAL_METRICS, isAaAdditionalMetric } from "../../lib/aa-metrics";
 import { benchmarkPath, labPath } from "../../lib/site-routes";
@@ -34,6 +34,7 @@ import {
   type ModelPageMetric,
   type ModelPageRecord,
 } from "../../lib/model-pages";
+import LabKey from "../../components/LabKey.astro";
 
 export const prerender = true;
 
@@ -149,7 +150,6 @@ const routePricing = published(
 const allMeasures = [...record.pricing, ...record.speed, ...record.context, ...record.benchmarks, ...record.indexes];
 
 const metricValue = (group: ModelPageMetric[], key: string): number | null => group.find((m) => m.key === key)?.value ?? null;
-const providerMark = providerIcon(record.provider, record.name);
 const contextLength = metricValue(record.context, "openrouter_context_length") ?? metricValue(record.context, "litellm_max_input_tokens");
 // What people come to look up. A reading that was not measured is left out, never shown as zero.
 const readouts = [
@@ -272,7 +272,9 @@ const sourceLinks = [
       <h1>{record.name}</h1>
       <div class="model-ident">
         <p class="model-provider">
-          {providerMark ? <img class:list={["model-provider-mark", { "is-mono": providerMark.mono }]} src={providerMark.src} alt="" width="16" height="16" /> : null}
+          <LabMark class="model-provider-mark" provider={record.provider} family={record.name} size={16}>
+            <LabKey provider={record.provider} />
+          </LabMark>
           <a href={labPath(record.provider)}>{record.provider}</a>
         </p>
         <p class="model-status" data-current={String(record.current)} title="Current records are the ones in the latest Artificial Analysis list. The dashboard and its charts use only those.">{record.current ? "Current" : "Not current"}</p>
@@ -289,7 +291,7 @@ const sourceLinks = [
       <div class="model-actions">
         {unmeasured
           ? <button type="button" class="eco-btn eco-btn-primary" data-model-search-open>Find another model</button>
-          : <a class="eco-btn eco-btn-primary" href={record.routes.aiStatsCompare} rel="nofollow">Open in Compare</a>}
+          : <a class="eco-btn eco-btn-primary" href={record.routes.aiStatsCompare} rel="nofollow">Open in Explore</a>}
         <ul>
           {links.map((link) => <li><a href={link.href} rel={link.external ? "noopener" : "nofollow"} download={link.download}>{link.label}</a></li>)}
         </ul>
@@ -552,7 +554,7 @@ const sourceLinks = [
             {headToHead.map((matchup) => (
               <li><a href={matchup.path}>vs {matchup.name}</a></li>
             ))}
-            <li class="model-siblings-all"><a href={MATCHUPS_INDEX_PATH}>Every matchup</a></li>
+            <li class="model-siblings-all"><a href={COMPARE_PATH}>All comparisons</a></li>
           </ul>
         </details>
       </nav>

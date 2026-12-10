@@ -21,7 +21,7 @@ export const prerender = true;
 const EXTRA_PAGE_LISTS: { heading: string; load: () => Promise<{ path: string; title: string }[]> }[] = [
   { heading: 'Benchmark pages', load: async () => (await getBenchmarkPages()).map((page) => ({ path: page.path, title: page.name })) },
   { heading: 'Lab pages', load: async () => (await getLabPages()).map((page) => ({ path: page.path, title: page.provider })) },
-  { heading: 'Head-to-head matchups', load: async () => (await getMatchups()).map((matchup) => ({ path: matchup.path, title: `${matchup.a.name} vs ${matchup.b.name}` })) },
+  { heading: 'Head to head comparisons', load: async () => (await getMatchups()).map((matchup) => ({ path: matchup.path, title: `${matchup.a.name} vs ${matchup.b.name}` })) },
 ];
 
 /**
@@ -59,7 +59,8 @@ export const GET: APIRoute = async () => {
     `Site: ${SITE_ORIGIN}/`,
     `Short guide: ${SITE_ORIGIN}/llms.txt`,
     `Model index: ${SITE_ORIGIN}/models`,
-    `Compare tool: ${SITE_ORIGIN}/compare`,
+    `Chart explorer: ${SITE_ORIGIN}/explore`,
+    `Compare two models: ${SITE_ORIGIN}/compare`,
     `Methodology: ${SITE_ORIGIN}/about`,
     '',
     'Site sections:',

@@ -1,0 +1,32 @@
+---
+import { EXPLORE_HOLD } from "../lib/explore-link";
+import CohortNotice from "../components/CohortNotice.astro";
+import Layout from "../components/Layout.astro";
+import Header from "../components/Header.astro";
+import Footer from "../components/Footer.astro";
+import CompareLive from "../components/compare/CompareLive";
+import {getComparePageData} from "../lib/page-data-server";
+
+
+import "../styles/compare-explorer.css";
+
+export const prerender = true;
+const {initial:manifest,picker,catalogAsset}=await getComparePageData();
+const unavailableSources=manifest.sources.filter(source=>!source.available).map(source=>source.sourceKey);
+const dateModified=manifest.generatedAt;
+---
+<Layout title="Explore AI models by cost, intelligence and speed | AI Stats"
+  description="A chart of every AI model by cost, intelligence and speed. Filter models, check the test settings and share what you find."
+  dateModified={dateModified}>
+  <Header currentPage="explore" />
+  <!-- Chart-only view (?embed=1): hide the site chrome before first paint. -->
+  <script is:inline>if(new URLSearchParams(location.search).get("embed")==="1")document.documentElement.dataset.embed="1";</script>
+  <script is:inline set:html={EXPLORE_HOLD} />
+  <main id="main-content" class="compare-page">
+    {unavailableSources.length?<p role="status">Partial catalog. Could not load: {unavailableSources.join(', ')}.</p>:null}
+    <div class="compare-cohort-notice"><CohortNotice /></div>
+    <CompareLive client:load initial={manifest} picker={picker} catalogUrl={catalogAsset.url} />
+    <noscript><p class="compare-noscript">This is the default selection. Filters need JavaScript.</p></noscript>
+  </main>
+  <Footer />
+</Layout>

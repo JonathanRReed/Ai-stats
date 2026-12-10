@@ -134,3 +134,6 @@
     flex: 1 1 auto;
   }
 }
+
+/* The 404 page while it checks whether a pair address has a page under another order. */
+html[data-checking-pair] :is(.static-actions, .static-sections) { visibility: hidden; }

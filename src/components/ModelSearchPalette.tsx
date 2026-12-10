@@ -1,4 +1,5 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { labFamilyColor } from '../lib/family-color';
 import { Command as CommandPrimitive } from 'cmdk';
 import { Command, CommandDialog, CommandGroup, CommandInput, CommandList } from '@/components/ui/command';
 import { readModelSearchIndex, type ModelSearchEntry } from '@/lib/model-search-index';
@@ -16,6 +17,8 @@ type SearchRequest = { query: string };
 type SearchWindow = Window & { __aiStatsSearchRequest?: SearchRequest };
 
 const score = (value: number | null) => (value === null ? null : value.toFixed(1));
+
+const labKey = (lab: string) => lab ? <span className="lab-key" style={{ '--lab': labFamilyColor('', lab) } as React.CSSProperties} aria-hidden="true" /> : null;
 
 /**
  * Jump to any model from anywhere on the site.
@@ -218,14 +221,14 @@ export default function ModelSearchPalette() {
     const [best] = family.variants;
     if (family.variants.length === 1) {
       return item(best.entry.u, best.entry.u, best.entry.n, 'ms-row ms-family', <>
-        <span className="ms-name">{family.family}{best.tag ? <span className="ms-level">{best.tag}</span> : null}<span className="ms-meta">{meta}</span></span>
+        <span className="ms-name">{family.family}{best.tag ? <span className="ms-level">{best.tag}</span> : null}<span className="ms-meta">{labKey(family.lab)}{meta}</span></span>
         <span className="ms-score">{score(best.entry.i)}</span>
       </>);
     }
     return (
       <div key={family.key} className="ms-family ms-multi" role="group" aria-label={`${family.family}, ${meta}`}>
         {/* A click on the name opens the best level; the keyboard lands on it first anyway. */}
-        <a className="ms-name" href={best.entry.u} tabIndex={-1} aria-hidden="true">{family.family}<span className="ms-meta">{meta}</span></a>
+        <a className="ms-name" href={best.entry.u} tabIndex={-1} aria-hidden="true">{family.family}<span className="ms-meta">{labKey(family.lab)}{meta}</span></a>
         <div className="ms-levels">
           {family.variants.map(({ entry, tag }) => item(entry.u, entry.u, entry.n, 'ms-chip', <>
             <span className="sr-only">{family.family}, </span>
@@ -285,10 +288,10 @@ export default function ModelSearchPalette() {
             </div>
           )}
           {versus && (
-            <CommandGroup heading={heading(versus.kind === 'matchup' ? 'Matchup' : 'Compare')}>
+            <CommandGroup heading={heading(versus.kind === 'matchup' ? 'Compare' : 'Explore')}>
               {item(`versus:${versus.url}`, versus.url, versus.label, 'ms-row', (
                 <span className="ms-name">{versus.label}<span className="ms-meta">
-                  {versus.kind === 'matchup' ? 'Head to head page' : 'No matchup page. Opens Compare with both.'}
+                  {versus.kind === 'matchup' ? 'Head to head page' : 'No head to head page. Opens the chart with both.'}
                 </span></span>
               ))}
             </CommandGroup>
@@ -301,7 +304,7 @@ export default function ModelSearchPalette() {
               </span>
             )}>
               {recentEntries.map((entry) => item(`recent:${entry.u}`, entry.u, entry.n, 'ms-row', <>
-                <span className="ms-name">{entry.n}<span className="ms-meta">{entry.p.split(' · ')[0]}</span></span>
+                <span className="ms-name">{entry.n}<span className="ms-meta">{labKey(entry.p.split(' · ')[0])}{entry.p.split(' · ')[0]}</span></span>
                 <span className="ms-score">{score(entry.i)}</span>
               </>))}
             </CommandGroup>
@@ -318,7 +321,7 @@ export default function ModelSearchPalette() {
           {near.length > 0 && (
             <CommandGroup heading={heading('Closest names', 'AA Index')}>
               {near.map((family) => item(`near:${family.variants[0].entry.u}`, family.variants[0].entry.u, family.variants[0].entry.n, 'ms-row', <>
-                <span className="ms-name">{family.family}<span className="ms-meta">{family.lab}</span></span>
+                <span className="ms-name">{family.family}<span className="ms-meta">{labKey(family.lab)}{family.lab}</span></span>
                 <span className="ms-score">{score(family.best)}</span>
               </>))}
             </CommandGroup>
@@ -329,7 +332,7 @@ export default function ModelSearchPalette() {
             </CommandGroup>
           )}
           {records.length > 0 && (
-            <CommandGroup heading={heading('Other sources, open in Compare')}>
+            <CommandGroup heading={heading('Other sources, open in Explore')}>
               {records.map(familyRow)}
             </CommandGroup>
           )}

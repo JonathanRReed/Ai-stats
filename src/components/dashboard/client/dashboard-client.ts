@@ -4,7 +4,7 @@
 // board and live refresh. Moved from Dashboard.astro; it binds to the ids and
 // data attributes rendered by LeaderboardSection, ModelBrowserSection and
 // PublicCatalogPanel.
-import {escapeHtml,toDisplayName,cleanSourceUrl,cleanSourceName,formatIndex,formatScore,formatPrice,toDrawerModel} from "./format";
+import {escapeHtml,toDisplayName,cleanSourceUrl,cleanSourceName,formatIndex,formatScore,formatPrice,toDrawerModel,labKeyMarkup as labKey} from "./format";
 import {createCardMarkup,createTableHeaderMarkup,createTableRowMarkup} from "./model-markup";
 import {createOpenRouterBoard} from "./openrouter-board";
 import {validateBrowserPayload,selectBrowserModels,browserPage,modelBrowserTableColumns} from "../../../lib/model-browser";
@@ -97,7 +97,7 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
   const familyModeSelect = document.getElementById("leaderboard-family-mode");
   const reasoningFilters = Array.from(document.querySelectorAll("[data-leaderboard-reasoning]"));
   const leaderboardVisibleCounts = new Map();
-  const leaderboardFooter = (key, shown, total) => `<div class="flex items-center justify-between gap-3 px-3 py-2 text-xs text-muted"><span>Showing ${shown} of ${total} ranked results${shown>100?" · Compare opens the first 100": ""}</span><span class="flex items-center gap-3">${shown < total ? `<button type="button" class="underline underline-offset-2" data-leaderboard-more="${escapeHtml(key)}">Show more</button>` : ""}${shown > 5 ? `<button type="button" class="underline underline-offset-2" data-leaderboard-less="${escapeHtml(key)}">Show fewer</button>` : ""}</span></div>`;
+  const leaderboardFooter = (key, shown, total) => `<div class="flex items-center justify-between gap-3 px-3 py-2 text-xs text-muted"><span>Showing ${shown} of ${total} ranked results${shown>100?" · The chart opens the first 100": ""}</span><span class="flex items-center gap-3">${shown < total ? `<button type="button" class="underline underline-offset-2" data-leaderboard-more="${escapeHtml(key)}">Show more</button>` : ""}${shown > 5 ? `<button type="button" class="underline underline-offset-2" data-leaderboard-less="${escapeHtml(key)}">Show fewer</button>` : ""}</span></div>`;
   const openRouterRankSelect = document.getElementById(
     "openrouter-rank-metric",
   );
@@ -560,13 +560,13 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
       const group = groups.find((candidate) => candidate.best.id === model.id);
       const extra = group?.variants.filter((variant) => variant.id !== model.id) ?? [];
       const name = escapeHtml(toDisplayName(model.name));
-      const company = escapeHtml(toDisplayName(model.company_name ?? model.creator_name, "Unknown provider"));
-      const details = extra.length ? `<details class="leaderboard-variants"><summary>+${extra.length} measured variants</summary><ul>${extra.map((variant) => `<li><a href="/compare?${new URLSearchParams({chart:"benchmark",metric:config.key,m:variant.id})}" rel="nofollow">${escapeHtml(toDisplayName(variant.name))}<span>${scoreText(getScore(variant))}</span></a></li>`).join("")}</ul></details>` : "";
+      const company = labKey(model.company_name ?? model.creator_name) + escapeHtml(toDisplayName(model.company_name ?? model.creator_name, "Unknown provider"));
+      const details = extra.length ? `<details class="leaderboard-variants"><summary>+${extra.length} measured variants</summary><ul>${extra.map((variant) => `<li><a href="/explore?${new URLSearchParams({chart:"benchmark",metric:config.key,m:variant.id})}" rel="nofollow">${escapeHtml(toDisplayName(variant.name))}<span>${scoreText(getScore(variant))}</span></a></li>`).join("")}</ul></details>` : "";
       return `<li class="lbi"><button type="button" class="lr" data-lr data-model-id="${escapeHtml(model.id)}"><div class="lbb ${rankColors[index] ?? "lbbx"}" style="--w:${leaderboardBarWidth(score,list.map(getScore),true)}%;--row-index:${index}"></div><div class="lbr"><div class="lrw"><div class="lrn ${index<3?`lrn${index+1}`:"lrnx"}">${index+1}</div></div><div class="lbm"><div class="lbml"><span class="lbn ${index===0?"lbnt":"lbnx"}">${name}</span></div><div class="lbc">${company}</div></div><div class="lbs ${index===0?"score-high":index<3?"lbsp":"lbsx"}">${scoreText(score)}</div></div></button>${details}</li>`;
     }).join("");
     const params = new URLSearchParams({chart:"benchmark",metric:config.key});
     list.slice(0, 100).forEach((model) => params.append("m", model.id));
-    return {rows, compareHref:list.length?`/compare?${params.toString()}`:""};
+    return {rows, compareHref:list.length?`/explore?${params.toString()}`:""};
   };
 
   const renderAaLeaderboardPanels = (models) => {
@@ -675,9 +675,10 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
             const barWidth = leaderboardBarWidth(score,list.map(getScore),model.higher_is_better!==false);
             const scoreText = formatBenchmarkScore(score, model);
             const name = escapeHtml(toDisplayName(model.name));
-            const company = escapeHtml(
-              benchmarkRunSettings(model)||toDisplayName(model.company_name, "Unknown provider"),
-            );
+            const settings = benchmarkRunSettings(model);
+            const company = settings
+              ? escapeHtml(settings)
+              : labKey(model.company_name) + escapeHtml(toDisplayName(model.company_name, "Unknown provider"));
             const rowAction = isEpoch
               ? `data-compare-href="${escapeHtml(benchmarkRecordHref(model,model.metric_key??config.key))}"`
               : `data-model-id="${escapeHtml(model.id)}"`;
@@ -836,7 +837,7 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
   };
 
   const openLeaderboardRow = (row) => {
-    if (row.dataset.compareHref?.startsWith("/compare?")) {window.location.href=row.dataset.compareHref;return;}
+    if (row.dataset.compareHref?.startsWith("/explore?")) {window.location.href=row.dataset.compareHref;return;}
     if (row.dataset.modelId || row.dataset.modelJson) {
       void openModelDrawerFromElement(row);
       return;
@@ -847,7 +848,7 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
       row.querySelector(".truncate")?.textContent?.trim() ||
       "";
     if (metric && modelName) {
-      window.location.href = `/compare?metric=${encodeURIComponent(metric)}&model=${encodeURIComponent(modelName)}`;
+      window.location.href = `/explore?metric=${encodeURIComponent(metric)}&model=${encodeURIComponent(modelName)}`;
     }
   };
 

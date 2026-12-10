@@ -6,7 +6,7 @@ const weekly = { changefreq: 'weekly' as const, priority: '0.6' };
 describe('SITE_PAGES', () => {
   test('lists every section index once', () => {
     const paths = SITE_PAGES.map((page) => page.path);
-    for (const path of ['/', '/compare', '/models', '/benchmarks', '/labs', '/matchups', '/changes', '/play']) {
+    for (const path of ['/', '/explore', '/compare', '/models', '/benchmarks', '/labs', '/changes', '/play']) {
       expect(paths).toContain(path);
     }
     expect(new Set(paths).size).toBe(paths.length);

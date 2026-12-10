@@ -17,13 +17,18 @@ const sectionLinks = SECTION_NAV.filter((link) => link.key !== "dashboard" && li
   <Header currentPage="not-found" />
   <main id="main-content" class="eco-container page-main static-page">
     <header class="page-head static-hero">
-      <h1>Page not found</h1>
+      <h1 id="not-found-title">Page not found</h1>
       <p class="page-lede" id="not-found-lede">The address may have changed.</p>
-      {/* An old matchup address says it is being checked before first paint, so the answer moves nothing. */}
+      {/* A pair address may only be written the other way round, and then it goes straight to its page.
+          Until that is known, say so and hold the rest back, so "Page not found" never flashes by.
+          The held parts keep their space, and come back on their own if the check never runs. */}
       <script is:inline>
         if (/^\/compare\/.+-vs-.+/.test(location.pathname)) {
+          document.documentElement.dataset.checkingPair = "";
+          setTimeout(() => { delete document.documentElement.dataset.checkingPair; }, 6000);
+          document.getElementById("not-found-title").textContent = "Compare";
           const lede = document.getElementById("not-found-lede");
-          lede.textContent = "Checking where this pair went.";
+          lede.textContent = "Looking for this pair.";
           // The answer runs to two lines on a phone; hold the second line now so nothing below moves.
           if (matchMedia("(max-width: 640px)").matches) lede.style.minHeight = "2lh";
         }
@@ -60,12 +65,16 @@ const sectionLinks = SECTION_NAV.filter((link) => link.key !== "dashboard" && li
     import { readMatchupSearchIndex, resolveRetiredMatchup } from "../lib/head-to-head-search";
     if (/^\/compare\/.+-vs-.+/.test(window.location.pathname)) {
       const note = document.getElementById("not-found-lede")!;
-      fetch("/matchups.json")
+      const reveal = () => {
+        delete document.documentElement.dataset.checkingPair;
+        document.getElementById("not-found-title")!.textContent = "Page not found";
+      };
+      fetch("/matchups.json", { signal: AbortSignal.timeout(5000) })
         .then((response) => (response.ok ? response.json() : Promise.reject(new Error("unavailable"))))
         .then((payload) => {
           const link = document.createElement("a");
-          link.href = "/matchups";
-          link.textContent = "Browse every matchup";
+          link.href = "/compare";
+          link.textContent = "See all comparisons";
           const target = resolveRetiredMatchup(window.location.pathname, readMatchupSearchIndex(payload));
           // The pair typed in the other order, or under an old address: go straight to its page.
           // replace() keeps Back pointing at wherever the visitor came from.
@@ -77,9 +86,13 @@ const sectionLinks = SECTION_NAV.filter((link) => link.key !== "dashboard" && li
             link.href = target.url;
             link.textContent = target.label;
           }
-          note.replaceChildren("This pair has no matchup page right now. ", link, ".");
+          note.replaceChildren("This pair has no head to head page right now. ", link, ".");
+          reveal();
         })
-        .catch(() => { note.textContent = "The matchup list didn’t load. Reload to try again."; });
+        .catch(() => {
+          note.textContent = "The comparison list didn’t load. Reload to try again.";
+          reveal();
+        });
     }
   </script>
   <Footer />

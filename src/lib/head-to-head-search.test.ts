@@ -57,17 +57,17 @@ test('the payload reader rejects bad shapes and skips unsafe rows', () => {
  expect(read.matchups.map(m=>m.u)).toEqual(['/compare/ok-vs-two']);
 });
 
-test('a matchup address with no page resolves to the current page or to Compare, and to nothing for unknown families',async()=>{
+test('a matchup address with no page resolves to the current page or to Explore, and to nothing for unknown families',async()=>{
  const {resolveRetiredMatchup}=await import('./head-to-head-search');
  const index={families:[{s:'alpha',n:'Alpha',p:'Lab',r:1,ids:['a1','a2']},{s:'beta-vs-two',n:'Beta vs Two',p:'Lab',r:2,ids:['b1']},{s:'gamma',n:'Gamma',p:'Other',r:3,ids:['g1']}],
   matchups:[{u:'/compare/alpha-vs-gamma',a:'alpha',b:'gamma'}]};
  // Named in the other order, and with a trailing slash or extension: still the current page.
  expect(resolveRetiredMatchup('/compare/gamma-vs-alpha/',index)).toEqual({url:'/compare/alpha-vs-gamma',label:'Gamma vs Alpha'});
  expect(resolveRetiredMatchup('/compare/gamma-vs-alpha.html',index)?.url).toBe('/compare/alpha-vs-gamma');
- // No page any more: both families open in Compare. The slug itself contains "-vs-".
+ // No page any more: both families open in Explore. The slug itself contains "-vs-".
  const retired=resolveRetiredMatchup('/compare/alpha-vs-beta-vs-two',index)!;
  expect(retired.label).toBe('Compare Alpha and Beta vs Two');
- expect(retired.url.startsWith('/compare?')).toBe(true);
+ expect(retired.url.startsWith('/explore?')).toBe(true);
  for(const id of ['a1','a2','b1'])expect(retired.url).toContain('m='+id);
  expect(resolveRetiredMatchup('/compare/alpha-vs-unknown',index)).toBeNull();
  expect(resolveRetiredMatchup('/compare/alpha-vs-alpha',index)).toBeNull();

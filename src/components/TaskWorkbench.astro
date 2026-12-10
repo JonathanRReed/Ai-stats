@@ -136,11 +136,11 @@ const workbenchPayloadJson = JSON.stringify({
               ))}
             </ol>
           ) : <p>No valid results in the current source snapshot.</p>}
-          <a href={`/compare?chart=benchmark&metric=epoch_${benchmark.slug}&auto=1`} rel="nofollow">Compare this benchmark</a>
+          <a href={`/explore?chart=benchmark&metric=epoch_${benchmark.slug}&auto=1`} rel="nofollow">Chart this benchmark</a>
         </article>
       ))}
     </div>
-    <p><a href="https://epoch.ai/benchmarks" target="_blank" rel="noopener noreferrer">Source: Epoch AI Benchmarking Hub</a>. Includes SimpleBench results republished by Epoch. <a href="/compare">Open Compare</a> or view the <a href="/data/epoch-benchmark-snapshot.json" rel="nofollow">data snapshot</a>.</p>
+    <p><a href="https://epoch.ai/benchmarks" target="_blank" rel="noopener noreferrer">Source: Epoch AI Benchmarking Hub</a>. Includes SimpleBench results republished by Epoch. <a href="/explore">Open Explore</a> or view the <a href="/data/epoch-benchmark-snapshot.json" rel="nofollow">data snapshot</a>.</p>
   </section>
 
   <div class="shortlist-frame" data-shortlist-frame aria-busy="false">

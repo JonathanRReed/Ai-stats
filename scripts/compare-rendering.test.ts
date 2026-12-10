@@ -1,9 +1,9 @@
 import {expect,test} from 'bun:test';
 import {existsSync,readFileSync} from 'node:fs';
-const source=readFileSync('src/pages/compare.astro','utf8');
+const source=readFileSync('src/pages/explore.astro','utf8');
 const explorer=readFileSync('src/components/compare/CompareExplorer.tsx','utf8');
 const route='src/pages/api/compare-benchmarks/[slug].json.ts';
-test('Compare is a small chart-first Astro shell over focused explorer components',()=>{
+test('Explore is a small chart-first Astro shell over focused explorer components',()=>{
   expect(source).toContain('<CompareLive');
   expect(source).toContain('client:load');
   expect(source.length).toBeLessThan(6000);

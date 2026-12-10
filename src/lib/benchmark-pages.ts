@@ -231,7 +231,7 @@ export function buildCohorts(runs: BenchmarkRun[], higherIsBetter: (run: Benchma
 
 export function benchmarkCompareHref(source: BenchmarkSource, slug: string): string {
   const metric = source === 'artificial-analysis' ? slug : `epoch_${slug}`;
-  return `/compare?${new URLSearchParams({ chart: 'benchmark', metric }).toString()}`;
+  return `/explore?${new URLSearchParams({ chart: 'benchmark', metric }).toString()}`;
 }
 
 export function dateRange(runs: BenchmarkRun[]): { first: string | null; last: string | null } {

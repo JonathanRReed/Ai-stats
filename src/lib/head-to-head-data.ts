@@ -1,6 +1,6 @@
 /**
  * Build-time loader for head-to-head matchups. One family list and one matchup list per build,
- * shared by /compare/{a}-vs-{b}, /matchups, /matchups.json and (through the lead) the sitemap.
+ * shared by /compare/{a}-vs-{b}, /compare, /matchups.json and (through the lead) the sitemap.
  */
 import {getModelCatalogData} from './model-catalog-data';
 import {buildH2HFamilies,createMatchupLookup,selectMatchups,type H2HFamily,type Matchup} from './head-to-head';

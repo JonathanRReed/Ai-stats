@@ -11,11 +11,12 @@ import LabCostChart from "../../components/labs/LabCostChart.astro";
 import PhoneFold from "../../components/PhoneFold.astro";
 import { getLabPageData } from "../../lib/lab-pages-data";
 import { buildLabJsonLd, groupReleases, labPageDescription, labPageTitle, type LabModel, type LabPage } from "../../lib/lab-pages";
-import { providerIcon } from "../../lib/provider-icons";
+import LabMark from "../../components/LabMark.astro";
 import { LABS_INDEX_PATH } from "../../lib/site-routes";
 import "../../styles/compare-explorer.css";
 import "../../styles/benchmark-pages.css";
 import "../../styles/lab-pages.css";
+import LabKey from "../../components/LabKey.astro";
 
 export const prerender = true;
 
@@ -29,7 +30,6 @@ const { page } = Astro.props;
 const title = labPageTitle(page.provider);
 const description = labPageDescription(page);
 const jsonLd = JSON.stringify({ "@context": "https://schema.org", "@graph": buildLabJsonLd(page) });
-const mark = providerIcon(page.provider);
 const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 const money = (value: number | null) => (value === null ? null : `$${value.toFixed(value < 0.01 ? 4 : 2)}`);
 const ctx = (value: number | null) => {
@@ -47,7 +47,7 @@ const readouts = [
 ].filter((item): item is { label: string; value: string; unit: string } => item !== null);
 const indexed = page.models.filter((model) => model.index !== null);
 const compareHref = indexed.length
-  ? `/compare?${new URLSearchParams([["chart", "cost-intelligence"], ...indexed.slice(0, 100).map((model) => ["m", model.id])]).toString()}`
+  ? `/explore?${new URLSearchParams([["chart", "cost-intelligence"], ...indexed.slice(0, 100).map((model) => ["m", model.id])]).toString()}`
   : null;
 const axisLabel = page.chart?.axis === "task" ? "USD per AA Index task" : "USD per 1M tokens, 3:1 blended";
 const indexTop = Math.max(0, ...indexed.map((model) => model.index ?? 0));
@@ -76,7 +76,9 @@ const plotted = page.chart ? page.chart.lines.reduce((sum, line) => sum + line.p
         </ol>
       </nav>
       <h1 class="lab-title">
-        {mark ? <img class:list={["lab-mark", { "is-mono": mark.mono }]} src={mark.src} alt="" width="28" height="28" /> : null}
+        <LabMark class="lab-mark" provider={page.provider} size={28}>
+          <LabKey provider={page.provider} />
+        </LabMark>
         <span>{page.provider}</span>
       </h1>
       <dl class="data-readouts">
@@ -84,7 +86,7 @@ const plotted = page.chart ? page.chart.lines.reduce((sum, line) => sum + line.p
       </dl>
       {indexed.length < page.models.length ? <p class="data-summary">{page.models.length - indexed.length} of {page.models.length} models have no recorded Index.</p> : null}
       <div class="data-actions">
-        {compareHref ? <a class="eco-btn eco-btn-primary" href={compareHref} rel="nofollow">Compare {plural(Math.min(indexed.length, 100), "indexed model")}</a> : null}
+        {compareHref ? <a class="eco-btn eco-btn-primary" href={compareHref} rel="nofollow">Chart {plural(Math.min(indexed.length, 100), "indexed model")}</a> : null}
         <a class="eco-btn eco-btn-secondary" href={LABS_INDEX_PATH}>Every lab</a>
       </div>
     </header>

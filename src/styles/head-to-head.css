@@ -1,4 +1,4 @@
-/* Head-to-head matchup pages (/compare/{a}-vs-{b}) and the /matchups index. */
+/* Head-to-head matchup pages (/compare/{a}-vs-{b}) and the /compare index. */
 
 .h2h-page,
 .matchups-page {
@@ -58,6 +58,7 @@ html.light .h2h-mark.is-mono { filter: none; }
 }
 .h2h-swatch[data-side="a"] { border-radius: 50%; background: var(--h2h-a, var(--ink-1)); }
 .h2h-swatch[data-side="b"] { border-radius: 1px; background: var(--h2h-b, var(--ink-1)); }
+.h2h-diff .h2h-swatch, .h2h-diff-row td .h2h-swatch { margin-right: 0.4em; }
 
 /* Chart ------------------------------------------------------------------ */
 .h2h-chart { display: grid; gap: var(--space-3); margin: 0; min-width: 0; }
@@ -200,7 +201,7 @@ html.light .h2h-plot image.h2h-mark.is-mono { filter: none; }
 .matchups-field select:disabled, .matchups-field input:disabled { opacity: 0.5; cursor: not-allowed; }
 .matchups-field input::placeholder { color: var(--ink-2); }
 .matchups-pick-vs { align-self: center; padding-top: var(--space-4); color: var(--ink-2); font-size: var(--text-sm); }
-.matchups-pick-status { margin: 0; min-height: 1.4em; color: var(--ink-2); font-size: var(--text-xs); }
+.matchups-pick-status { margin: 0; min-height: 1lh; color: var(--ink-2); font-size: var(--text-xs); }
 .matchups-pick-form .eco-btn { min-height: var(--control-h); }
 .matchups-pick-form .eco-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
@@ -214,6 +215,7 @@ html.light .h2h-plot image.h2h-mark.is-mono { filter: none; }
 .matchups-cluster h3 { display: flex; align-items: center; gap: var(--space-2); margin: 0; padding-top: var(--space-2); font-size: var(--text-sm); font-weight: 600; color: var(--ink-0); }
 .matchups-cluster h3 small { font-family: var(--font-mono); font-size: var(--text-xs); font-weight: 400; color: var(--ink-2); }
 .matchups-cluster .h2h-mark { width: 16px; height: 16px; }
+.matchups-cluster h3 .lab-key { margin: 0; }
 .matchups-list { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); margin: 0; padding: 0; list-style: none; }
 .matchups-list a {
   display: inline-flex;

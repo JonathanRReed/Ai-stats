@@ -1,8 +1,9 @@
 import {
   BENCHMARKS_INDEX_PATH,
   CHANGES_PATH,
+  COMPARE_PATH,
+  EXPLORE_PATH,
   LABS_INDEX_PATH,
-  MATCHUPS_INDEX_PATH,
   PLAY_PATH,
 } from './site-routes';
 
@@ -14,12 +15,12 @@ import {
 /** The `currentPage` keys a page can pass to Header.astro. */
 export type NavKey =
   | 'dashboard'
+  | 'explore'
   | 'compare'
   | 'models'
   | 'benchmarks'
   | 'labs'
   | 'play'
-  | 'matchups'
   | 'market'
   | 'changes'
   | 'about'
@@ -33,7 +34,8 @@ export type NavLink = { href: string; label: string; key: NavKey };
 /** Primary destinations, shown inline in the desktop header. */
 export const PRIMARY_NAV: NavLink[] = [
   { href: '/', label: 'Stats', key: 'dashboard' },
-  { href: '/compare', label: 'Compare', key: 'compare' },
+  { href: EXPLORE_PATH, label: 'Explore', key: 'explore' },
+  { href: COMPARE_PATH, label: 'Compare', key: 'compare' },
   { href: '/models', label: 'Models', key: 'models' },
   { href: BENCHMARKS_INDEX_PATH, label: 'Benchmarks', key: 'benchmarks' },
   { href: LABS_INDEX_PATH, label: 'Labs', key: 'labs' },
@@ -42,7 +44,6 @@ export const PRIMARY_NAV: NavLink[] = [
 
 /** Further data sections, under the header's "More" disclosure. */
 export const SECONDARY_NAV: NavLink[] = [
-  { href: MATCHUPS_INDEX_PATH, label: 'Matchups', key: 'matchups' },
   { href: CHANGES_PATH, label: 'Changes', key: 'changes' },
 ];
 

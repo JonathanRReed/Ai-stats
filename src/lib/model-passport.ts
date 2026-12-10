@@ -86,7 +86,7 @@ export function buildPassportRoutes(
       aliases.some(alias=>alias.sourceKey==='huggingface'||alias.sourceKey==='litellm')?(()=>{
         const alias=aliases.find(alias=>alias.sourceKey==='huggingface'||alias.sourceKey==='litellm')!;
         return sourceRecordHref(alias.sourceKey,alias.sourceModelKey,inventoryId);
-      })():inventoryId?compareRecordHref(inventoryId):route('/compare?model=',displayName),
+      })():inventoryId?compareRecordHref(inventoryId):route('/explore?model=',displayName),
     aiDragRace: `https://ai-dragrace.jonathanrreed.com/?${dragRaceParams.toString()}`,
     aiNewsSearch: route('https://ai-news.helloworldfirm.com/?q=', displayName),
     promptInfo: openRouterKey ? route('https://prompt-info.helloworldfirm.com/?model=', openRouterKey) : null,

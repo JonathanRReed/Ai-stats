@@ -15,7 +15,7 @@ function modelDestination(value: unknown): value is string {
     const url = new URL(value, 'https://model-index.invalid');
     const decoded = decodeURIComponent(url.pathname);
     if (url.origin !== 'https://model-index.invalid' || unsafePathText(decoded)) return false;
-    if (decoded === '/compare') return true;
+    if (decoded === '/explore') return true;
     if (!/^\/models\/[^/]+\/?$/.test(decoded)) return false;
     return !decoded.split('/').some(part => part === '.' || part === '..');
   } catch { return false; }

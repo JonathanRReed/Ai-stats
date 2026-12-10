@@ -11,7 +11,7 @@ test('coverage counts source records without inventing unique model totals',()=>
 });
 test('search preserves measured page URLs and gives other records exact comparison links',()=>{
  const result=catalogIndex([aa,route],[{id:'uuid',name:'Same',provider:'Lab',path:'/models/same',indexes:[]}]);
- expect(result[0].u).toBe('/models/same');expect(result[1].u).toBe('/compare?m=openrouter%3Alab%2Ffree&chart=price');
+ expect(result[0].u).toBe('/models/same');expect(result[1].u).toBe('/explore?m=openrouter%3Alab%2Ffree&chart=price');
  expect(result[1].p).toContain('OpenRouter');expect(result[1].i).toBeNull();
 });
 

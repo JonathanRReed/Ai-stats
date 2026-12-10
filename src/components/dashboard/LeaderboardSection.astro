@@ -5,6 +5,7 @@ import {leaderboardComparisonHref,leaderboardRunCatalogRecord} from "../../lib/l
 import {parseFiniteMetricValue} from "../../lib/metric-values";
 import {epochRunHref,epochRunSettings,formatEpochLeaderboardScore,type DashboardLeaderboard} from "../../lib/dashboard-leaderboard";
 import type {ExplorerModel} from "../../lib/compare-series";
+import LabKey from "../LabKey.astro";
 
 // Render the default panel and AA variants. Other benchmarks load on interaction.
 interface Props {
@@ -21,7 +22,7 @@ const {availableBenchmarkConfigs, defaultBenchmarkKey, topByBenchmark, topBenchm
   <article class="brutalist-card leaderboard-card">
     <header class="leaderboard-head">
       <h2>Benchmarks</h2>
-      <a id="leaderboard-compare-link" href="/compare" class="leaderboard-compare-link">Open compare</a>
+      <a id="leaderboard-compare-link" href="/explore" class="leaderboard-compare-link">Open in Explore</a>
     </header>
     <div class="leaderboard-controls" role="group" aria-label="Leaderboard controls">
       <div class="leaderboard-field">
@@ -88,7 +89,7 @@ const {availableBenchmarkConfigs, defaultBenchmarkKey, topByBenchmark, topBenchm
           return (
             <div
               data-metric={key}
-              data-compare-href={leaderboardComparisonHref(list.map(model=>isEpoch?epochRunHref(model,key):'/compare?'+new URLSearchParams({chart:'benchmark',metric:key,m:model.id}).toString()),isEpoch?list.map(leaderboardRunCatalogRecord):catalogRecords)}
+              data-compare-href={leaderboardComparisonHref(list.map(model=>isEpoch?epochRunHref(model,key):'/explore?'+new URLSearchParams({chart:'benchmark',metric:key,m:model.id}).toString()),isEpoch?list.map(leaderboardRunCatalogRecord):catalogRecords)}
               class="overflow-hidden border border-highlight-low/60"
               hidden={key !== defaultBenchmarkKey}
             >
@@ -153,7 +154,7 @@ const {availableBenchmarkConfigs, defaultBenchmarkKey, topByBenchmark, topBenchm
                               </span>
                             </div>
                             <div class="lbc">
-                              {isEpoch && epochRunSettings(model) ? epochRunSettings(model) : model.company_name ?? "Unknown provider"}
+                              {isEpoch && epochRunSettings(model) ? epochRunSettings(model) : <><LabKey provider={model.company_name} />{model.company_name ?? "Unknown provider"}</>}
                             </div>
                           </div>
 
@@ -167,7 +168,7 @@ const {availableBenchmarkConfigs, defaultBenchmarkKey, topByBenchmark, topBenchm
                           </div>
                         </div>
                       </button>
-                      {family && family.variants.length > 1 && <details class="leaderboard-variants"><summary>{family.variants.length - 1} other measured variants</summary><ul>{family.variants.filter((variant:any)=>variant.id!==model.id).map((variant:any)=><li><a href={'/compare?'+new URLSearchParams({chart:'benchmark',metric:key,m:variant.id}).toString()} rel="nofollow">{variant.name} <span>{key.endsWith('_index')?formatIndex(variant[key]):formatScore(variant[key])}</span></a></li>)}</ul></details>}
+                      {family && family.variants.length > 1 && <details class="leaderboard-variants"><summary>{family.variants.length - 1} other measured variants</summary><ul>{family.variants.filter((variant:any)=>variant.id!==model.id).map((variant:any)=><li><a href={'/explore?'+new URLSearchParams({chart:'benchmark',metric:key,m:variant.id}).toString()} rel="nofollow">{variant.name} <span>{key.endsWith('_index')?formatIndex(variant[key]):formatScore(variant[key])}</span></a></li>)}</ul></details>}
                     </li>
                   );
                 })}

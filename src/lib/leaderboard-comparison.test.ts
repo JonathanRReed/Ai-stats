@@ -22,7 +22,7 @@ test('leaderboard link carries all displayed models from one Epoch score cohort 
 });
 
 test('AA leaderboard link preserves the requested metric and exact model identity',()=>{
- const href=leaderboardComparisonHref(['/compare?'+new URLSearchParams({chart:'benchmark',metric:'aa_coding_index',m:'aa:model'}).toString()],catalog);
+ const href=leaderboardComparisonHref(['/explore?'+new URLSearchParams({chart:'benchmark',metric:'aa_coding_index',m:'aa:model'}).toString()],catalog);
  const params=new URLSearchParams(href.split('?')[1]);
  expect(params.get('metric')).toBe('aa_coding_index');
  expect(params.getAll('m')).toEqual(['aa:model']);
@@ -44,7 +44,7 @@ test('unresolved native records retain a useful source link as fallback',()=>{
 });
 
 test('large expanded leaderboards open only the first hundred displayed records',()=>{
- const many=Array.from({length:120},(_,index)=>`/compare?${new URLSearchParams({chart:'benchmark',metric:'aa_coding_index',m:`aa:${index}`})}`);
+ const many=Array.from({length:120},(_,index)=>`/explore?${new URLSearchParams({chart:'benchmark',metric:'aa_coding_index',m:`aa:${index}`})}`);
  const expandedCatalog=Array.from({length:120},(_,index)=>({id:`aa:${index}`,source:'aa',sourceModelId:`aa:${index}`}));
  const params=new URLSearchParams(leaderboardComparisonHref(many,expandedCatalog).split('?')[1]);
  expect(params.getAll('m')).toHaveLength(100);

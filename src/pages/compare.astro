@@ -1,30 +1,304 @@
 ---
+import { FILTERING_FLAG, PREFILL_SEARCH } from "../lib/search-field";
 import CohortNotice from "../components/CohortNotice.astro";
+import { scriptSafeJson } from "../lib/script-json";
 import Layout from "../components/Layout.astro";
 import Header from "../components/Header.astro";
 import Footer from "../components/Footer.astro";
-import CompareLive from "../components/compare/CompareLive";
-import {getComparePageData} from "../lib/page-data-server";
-
-
-import "../styles/compare-explorer.css";
+import ScrollToTop from "../components/ScrollToTop.astro";
+import { getHeadToHeadData } from "../lib/head-to-head-data";
+import { MATCHUP_LAB_POOL, MATCHUP_TOP_FAMILIES, latestObservation, type H2HFamily, type Matchup } from "../lib/head-to-head";
+import LabMark from "../components/LabMark.astro";
+import { AUTHOR_REF } from "../lib/author";
+import { SITE_ORIGIN } from "../lib/model-pages";
+import { COMPARE_PATH } from "../lib/site-routes";
+import { EXPLORE_FORWARD } from "../lib/explore-link";
+import "../styles/head-to-head.css";
+import LabKey from "../components/LabKey.astro";
 
 export const prerender = true;
-const {initial:manifest,picker,catalogAsset}=await getComparePageData();
-const unavailableSources=manifest.sources.filter(source=>!source.available).map(source=>source.sourceKey);
-const dateModified=manifest.generatedAt;
+
+const { families, matchups, bySlug } = await getHeadToHeadData();
+const ranked = families.filter((family) => family.rank !== null);
+const dataDate = latestObservation(ranked.flatMap((family) => family.records));
+const dateLabel = dataDate
+  ? new Intl.DateTimeFormat("en-US", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(dataDate))
+  : "Not recorded";
+
+const rankOf = (slug: string) => bySlug.get(slug)?.rank ?? Infinity;
+// Each matchup is listed once: same-lab pairs under their lab, the rest under the better-ranked family.
+const sameLab = matchups.filter((m) => m.a.provider === m.b.provider);
+const crossLab = matchups.filter((m) => m.a.provider !== m.b.provider);
+const leadOf = (m: Matchup) => (rankOf(m.a.slug) <= rankOf(m.b.slug) ? m.a : m.b);
+const otherOf = (m: Matchup) => (leadOf(m) === m.a ? m.b : m.a);
+
+type Cluster = { key: string; title: string; provider: string; family?: H2HFamily; items: Array<{ path: string; label: string; prefix?: string; other?: { name: string; provider: string }; search: string }> };
+const crossClusters = new Map<string, Cluster>();
+for (const m of crossLab) {
+  const lead = leadOf(m), other = otherOf(m);
+  const cluster = crossClusters.get(lead.slug) ?? { key: lead.slug, title: lead.name, provider: lead.provider, family: bySlug.get(lead.slug), items: [] };
+  cluster.items.push({ path: m.path, prefix: "vs", label: other.name, other, search: `${lead.name} ${lead.provider} ${other.name} ${other.provider}`.toLowerCase() });
+  crossClusters.set(lead.slug, cluster);
+}
+const labClusters = new Map<string, Cluster>();
+for (const m of sameLab) {
+  const lead = leadOf(m), other = otherOf(m);
+  const cluster = labClusters.get(m.a.provider) ?? { key: m.a.provider, title: m.a.provider, provider: m.a.provider, items: [] };
+  cluster.items.push({ path: m.path, label: `${lead.name} vs ${other.name}`, search: `${lead.name} ${other.name} ${m.a.provider}`.toLowerCase() });
+  labClusters.set(m.a.provider, cluster);
+}
+const byRank = (x: Cluster["items"][number], y: Cluster["items"][number]) => x.label.localeCompare(y.label);
+const crossList = [...crossClusters.values()].sort((x, y) => rankOf(x.key) - rankOf(y.key));
+for (const cluster of crossList) cluster.items.sort((x, y) => {
+  const slugX = matchups.find((m) => m.path === x.path)!, slugY = matchups.find((m) => m.path === y.path)!;
+  return rankOf(otherOf(slugX).slug) - rankOf(otherOf(slugY).slug) || byRank(x, y);
+});
+const labList = [...labClusters.values()].sort((x, y) => y.items.length - x.items.length || x.title.localeCompare(y.title));
+for (const cluster of labList) cluster.items.sort((x, y) => {
+  const mx = matchups.find((m) => m.path === x.path)!, my = matchups.find((m) => m.path === y.path)!;
+  return rankOf(leadOf(mx).slug) - rankOf(leadOf(my).slug) || rankOf(otherOf(mx).slug) - rankOf(otherOf(my).slug);
+});
+
+// Pick-two data: every family with an AA Index, grouped by lab, plus the pages that exist.
+const pickFamilies = [...ranked].sort((x, y) => x.provider.localeCompare(y.provider) || x.name.localeCompare(y.name, "en", { numeric: true }));
+const pickGroups = [...new Set(pickFamilies.map((f) => f.provider))].map((provider) => ({ provider, families: pickFamilies.filter((f) => f.provider === provider) }));
+const pickData = JSON.stringify({
+  families: Object.fromEntries(pickFamilies.map((f) => [f.slug, { s: f.slug, n: f.name, p: f.provider, r: f.rank, ids: f.records.map((r) => r.id) }])),
+  pages: Object.fromEntries(matchups.map((m) => [`${m.a.slug}|${m.b.slug}`, m.path])),
+}).replace(/</g, "\\u003c");
+const defaultA = ranked[0]?.slug, defaultB = ranked[1]?.slug;
+
+const title = "Compare two AI models: price, speed and AA Index | AI Stats";
+const description = `Pick two AI models to see them side by side. ${matchups.length} ready pages cover AA Index, cost per task, token prices, speed and latency.`;
+const jsonLd = JSON.stringify({
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "CollectionPage",
+      "@id": `${SITE_ORIGIN}${COMPARE_PATH}#collection`,
+      name: "AI model comparisons",
+      description,
+      url: `${SITE_ORIGIN}${COMPARE_PATH}`,
+      creator: AUTHOR_REF,
+      isPartOf: { "@id": `${SITE_ORIGIN}/#website` },
+      ...(dataDate ? { dateModified: dataDate } : {}),
+      hasPart: matchups.slice(0, 50).map((m) => ({ "@type": "WebPage", name: `${m.a.name} vs ${m.b.name}`, url: `${SITE_ORIGIN}${m.path}` })),
+      inLanguage: "en-US",
+    },
+    {
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "AI Stats", item: `${SITE_ORIGIN}/` },
+        { "@type": "ListItem", position: 2, name: "Compare", item: `${SITE_ORIGIN}${COMPARE_PATH}` },
+      ],
+    },
+  ],
+});
+const pickedA = bySlug.get(defaultA ?? ""), pickedB = bySlug.get(defaultB ?? "");
 ---
-<Layout title="Compare AI Models: Price, Speed and Benchmarks | AI Stats"
-  description="Compare AI model prices, speed and benchmark results. Filter models, inspect test settings and share your comparison."
-  dateModified={dateModified}>
+
+<Layout title={title} description={description} dateModified={dataDate ?? undefined}>
+  <!-- Old explorer links used this address, so they are sent on before anything paints. -->
+  <script is:inline slot="head" set:html={EXPLORE_FORWARD} />
+  <script is:inline slot="head" set:html={FILTERING_FLAG} />
+  <Fragment slot="head">
+    <script type="application/ld+json" is:inline set:html={scriptSafeJson(jsonLd)} />
+  </Fragment>
   <Header currentPage="compare" />
-  <!-- Chart-only view (?embed=1): hide the site chrome before first paint. -->
-  <script is:inline>if(new URLSearchParams(location.search).get("embed")==="1")document.documentElement.dataset.embed="1";</script>
-  <main id="main-content" class="compare-page">
-    {unavailableSources.length?<p role="status">Partial catalog. Could not load: {unavailableSources.join(', ')}.</p>:null}
-    <div class="compare-cohort-notice"><CohortNotice /></div>
-    <CompareLive client:load initial={manifest} picker={picker} catalogUrl={catalogAsset.url} />
-    <noscript><p class="compare-noscript">This is the default selection. Filters need JavaScript.</p></noscript>
+
+  <main id="main-content" class="eco-container page-main matchups-page">
+    <header class="page-head matchups-hero">
+      <h1>Compare</h1>
+      <p class="page-lede" title={`A page exists for every pair among the top ${MATCHUP_TOP_FAMILIES} families by AA Intelligence Index, and for same-lab pairs among the top ${MATCHUP_LAB_POOL}.`}>
+        Pick two models to see them side by side. Artificial Analysis data from {dateLabel}.
+      </p>
+    </header>
+    <CohortNotice />
+
+    {ranked.length >= 2 ? (
+      <section class="matchups-pick" aria-labelledby="matchups-pick-heading" id="matchups-pick">
+        <h2 id="matchups-pick-heading" class="sr-only">Pick two models</h2>
+        <form class="matchups-pick-form" id="matchups-pick-form">
+          <label class="matchups-field">
+            <span><LabKey id="matchups-key-a" provider={pickedA?.provider} family={pickedA?.name} />First model</span>
+            <select name="a" id="matchups-pick-a">
+              {pickGroups.map((group) => (
+                <optgroup label={group.provider}>
+                  {group.families.map((f) => <option value={f.slug} selected={f.slug === defaultA}>{f.name}</option>)}
+                </optgroup>
+              ))}
+            </select>
+          </label>
+          <span class="matchups-pick-vs" aria-hidden="true">vs</span>
+          <label class="matchups-field">
+            <span><LabKey id="matchups-key-b" provider={pickedB?.provider} family={pickedB?.name} />Second model</span>
+            <select name="b" id="matchups-pick-b">
+              {pickGroups.map((group) => (
+                <optgroup label={group.provider}>
+                  {group.families.map((f) => <option value={f.slug} selected={f.slug === defaultB}>{f.name}</option>)}
+                </optgroup>
+              ))}
+            </select>
+          </label>
+          <button type="submit" class="eco-btn eco-btn-primary" id="matchups-pick-go">Compare them</button>
+        </form>
+        <p class="matchups-pick-status" id="matchups-pick-status" role="status" aria-live="polite"></p>
+        <script is:inline type="application/json" id="matchups-pick-data" set:html={pickData} />
+      </section>
+    ) : null}
+
+    {matchups.length ? (
+      <>
+        <div class="matchups-find" id="matchups-find">
+          <label class="matchups-field">
+            <span>Or find a ready-made pair</span>
+            <input type="search" id="matchups-search" placeholder="Model or lab name" autocomplete="off" spellcheck="false" aria-describedby="matchups-search-status" />
+          </label>
+          <script is:inline set:html={PREFILL_SEARCH} />
+          <p class="matchups-pick-status" id="matchups-search-status" role="status"></p>
+        </div>
+
+        <div class="matchups-groups">
+          <section class="matchups-group" aria-labelledby="matchups-cross-heading" data-group>
+            <h2 id="matchups-cross-heading">Across labs</h2>
+            <p>Grouped under the family with the higher AA Intelligence Index.</p>
+            <div>
+              {crossList.map((cluster) => {
+                return (
+                  <div class="matchups-cluster" data-cluster>
+                    <h3>
+                      <LabMark class="h2h-mark" provider={cluster.provider} family={cluster.title} size={16} lazy>
+                        <LabKey provider={cluster.provider} family={cluster.title} />
+                      </LabMark>
+                      {cluster.title}
+                      {cluster.family?.topIndex != null ? <small>{cluster.family.topIndex.toFixed(1)}</small> : null}
+                    </h3>
+                    <ul class="matchups-list">
+                      {cluster.items.map((item) => <li data-search={item.search}><a href={item.path}><span>vs</span><LabKey provider={item.other?.provider} family={item.other?.name} />{item.label}</a></li>)}
+                    </ul>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          {labList.length ? (
+            <section class="matchups-group" aria-labelledby="matchups-lab-heading" data-group>
+              <h2 id="matchups-lab-heading">Within a lab</h2>
+              <div>
+                {labList.map((cluster) => {
+                  return (
+                    <div class="matchups-cluster" data-cluster>
+                      <h3>
+                        <LabMark class="h2h-mark" provider={cluster.provider} size={16} lazy>
+                          <LabKey provider={cluster.provider} />
+                        </LabMark>
+                        {cluster.title}
+                        <small>{cluster.items.length}</small>
+                      </h3>
+                      <ul class="matchups-list">
+                        {cluster.items.map((item) => <li data-search={item.search}><a href={item.path}>{item.label}</a></li>)}
+                      </ul>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          ) : null}
+          <p class="matchups-empty" id="matchups-none" hidden><button type="button" class="eco-btn eco-btn-secondary eco-btn-sm" id="matchups-search-clear">Clear search</button> <a href="/explore">Chart any models in Explore</a></p>
+        </div>
+      </>
+    ) : (
+      <p class="h2h-empty">The head to head pages are unavailable right now. <a href="/explore">Explore</a> still works.</p>
+    )}
   </main>
+
+  <script>
+    import { bindSearchField } from "../lib/search-field";
+    import { labFamilyColor } from "../lib/family-color";
+    import { compareHrefForFamilies, type PaletteFamily } from "../lib/head-to-head-search";
+
+    // Pick two: open the head to head page when one exists, otherwise Explore with both selected.
+    const pick = document.getElementById("matchups-pick");
+    const form = document.getElementById("matchups-pick-form") as HTMLFormElement | null;
+    const selectA = document.getElementById("matchups-pick-a") as HTMLSelectElement | null;
+    const selectB = document.getElementById("matchups-pick-b") as HTMLSelectElement | null;
+    const go = document.getElementById("matchups-pick-go") as HTMLButtonElement | null;
+    const pickStatus = document.getElementById("matchups-pick-status");
+    const raw = document.getElementById("matchups-pick-data")?.textContent;
+    if (pick && form && selectA && selectB && go && pickStatus && raw) {
+      try {
+        const data = JSON.parse(raw) as { families: Record<string, PaletteFamily>; pages: Record<string, string> };
+        const target = () => {
+          const a = data.families[selectA.value], b = data.families[selectB.value];
+          if (!a || !b || a.s === b.s) return null;
+          const [x, y] = [a.s, b.s].sort((p, q) => p.localeCompare(q));
+          const page = data.pages[`${x}|${y}`];
+          return page ? { url: page, label: "Compare them", note: "" }
+            : { url: compareHrefForFamilies(a, b), label: "Open in Explore", note: "No page for this pair, so it opens on the chart." };
+        };
+        const keys = [[selectA, document.getElementById("matchups-key-a")], [selectB, document.getElementById("matchups-key-b")]] as const;
+        const update = () => {
+          for (const [select, key] of keys) {
+            const family = data.families[select.value];
+            if (family) key?.style.setProperty("--lab", labFamilyColor(family.n, family.p));
+          }
+          const next = target();
+          go.disabled = !next;
+          go.textContent = next?.label ?? "Compare them";
+          pickStatus.textContent = next ? next.note : "Pick two different models.";
+        };
+        selectA.addEventListener("change", update);
+        selectB.addEventListener("change", update);
+        form.addEventListener("submit", (event) => {
+          event.preventDefault();
+          const next = target();
+          if (next) window.location.href = next.url;
+        });
+        update();
+      } catch {
+        pick.hidden = true;
+      }
+    }
+
+    // Search: filter pair links across both groups.
+    const find = document.getElementById("matchups-find");
+    const input = document.getElementById("matchups-search") as HTMLInputElement | null;
+    const status = document.getElementById("matchups-search-status");
+    const none = document.getElementById("matchups-none");
+    const items = Array.from(document.querySelectorAll<HTMLLIElement>(".matchups-list li[data-search]"));
+    const clusters = Array.from(document.querySelectorAll<HTMLElement>("[data-cluster]"));
+    const groups = Array.from(document.querySelectorAll<HTMLElement>("[data-group]"));
+    if (find && input && status && items.length) {
+      bindSearchField(input, document, ".matchups-list li[data-search] a");
+      const total = items.length;
+      let frame = 0;
+      const apply = () => {
+        const terms = input.value.trim().toLowerCase().split(/\s+/).filter((t) => t && t !== "vs" && t !== "versus");
+        let shown = 0;
+        for (const item of items) {
+          const hit = terms.every((term) => (item.dataset.search ?? "").includes(term));
+          item.hidden = !hit;
+          if (hit) shown += 1;
+        }
+        for (const cluster of clusters) cluster.hidden = !cluster.querySelector("li:not([hidden])");
+        for (const group of groups) group.hidden = !group.querySelector("[data-cluster]:not([hidden])");
+        if (none) none.hidden = shown > 0;
+        status.textContent = !terms.length ? "" : shown ? `${shown} of ${total} pairs.` : `No pair matches “${input.value.trim()}”.`;
+      };
+      document.getElementById("matchups-search-clear")?.addEventListener("click", () => {
+        input.value = "";
+        apply();
+        input.focus();
+      });
+      input.addEventListener("input", () => {
+        window.cancelAnimationFrame(frame);
+        frame = window.requestAnimationFrame(apply);
+      });
+      if (input.value) apply();
+    }
+  </script>
+
   <Footer />
+  <ScrollToTop />
 </Layout>

@@ -100,10 +100,10 @@ test("too few dated runs do not draw a step line", () => {
 test("pages link to Compare with the metric id Compare parses", () => {
   const base = { name: "X", attribution: { sourceName: "S", sourceUrl: "https://example.com" }, description: null, facts: [], runs: [run("a", "A", 1)], higherIsBetter: () => true, fetchedAt: null };
   expect(assembleBenchmarkPage({ ...base, slug: "gpqa_diamond", source: "epoch-ai" })).toMatchObject({
-    path: "/benchmarks/gpqa-diamond", compareHref: "/compare?chart=benchmark&metric=epoch_gpqa_diamond", runCount: 1, modelCount: 1,
+    path: "/benchmarks/gpqa-diamond", compareHref: "/explore?chart=benchmark&metric=epoch_gpqa_diamond", runCount: 1, modelCount: 1,
   });
   expect(assembleBenchmarkPage({ ...base, slug: "aa_intelligence_index", source: "artificial-analysis" }).compareHref)
-    .toBe("/compare?chart=benchmark&metric=aa_intelligence_index");
+    .toBe("/explore?chart=benchmark&metric=aa_intelligence_index");
 });
 
 test("two inputs on one path fail loudly", () => {

@@ -46,7 +46,7 @@ test('default comparison stays compact without hiding other variants',()=>{
  expect(defaultExplorerSelection(models)).toEqual(['high']); expect(models).toHaveLength(2);
 });
 test('Compare uses uncapped database caches rather than the capped homepage getter',()=>{
- const page=readFileSync('src/pages/compare.astro','utf8');
+ const page=readFileSync('src/pages/explore.astro','utf8');
  expect(page).toContain('getComparePageData');
  expect(readFileSync('src/lib/page-data-server.ts','utf8')).toContain('getCompareReleaseManifest');
  expect(readFileSync('src/lib/compare-release-server.ts','utf8')).toContain('getCompareDelivery');

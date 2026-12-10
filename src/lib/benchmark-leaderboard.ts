@@ -19,7 +19,7 @@ export function buildBenchmarkCohorts(benchmark:EpochBenchmark, runs:EpochBenchm
 }
 
 export function benchmarkRecordHref(model:{source_key?:string;model_version:string;conditions?:Record<string,unknown>|null;score_metric?:string|null;score_unit?:string;benchmark_version?:string|null},metric:string){
- return '/compare?'+new URLSearchParams({
+ return '/explore?'+new URLSearchParams({
   source:model.source_key?'publisher':'epoch-ai',record:model.model_version,chart:'benchmark',metric,
   ...(model.conditions?{condition:JSON.stringify(Object.entries(model.conditions).sort(([a],[b])=>a.localeCompare(b)))}:{}),
   score_metric:JSON.stringify([model.score_metric??'Unknown metric',model.score_unit==='fraction'?'percent':model.score_unit??'native',...(model.benchmark_version?[model.benchmark_version]:[])])

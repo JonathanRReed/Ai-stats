@@ -12,7 +12,7 @@ export function setLeaderboardPanel(panels:LeaderboardPanelLike[],metric:string)
 export type CompareLinkLike={setAttribute(name:string,value:string):void;removeAttribute(name:string):void};
 /** Disable the action entirely when the displayed leaderboard has no records. */
 export function setLeaderboardCompareAction(link:CompareLinkLike,href:string|null|undefined):void{
- if(href?.startsWith('/compare?'))link.setAttribute('rel','nofollow');
+ if(href?.startsWith('/explore?'))link.setAttribute('rel','nofollow');
  else link.removeAttribute('rel');
  if(!href){link.removeAttribute('href');link.setAttribute('aria-disabled','true');link.setAttribute('tabindex','-1');return;}
  link.setAttribute('href',href);link.removeAttribute('aria-disabled');link.removeAttribute('tabindex');

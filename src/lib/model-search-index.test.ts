@@ -5,9 +5,9 @@ import {catalogIndex} from './model-catalog';
 const row=(extra:Record<string,unknown>={})=>({n:'Example (High)',p:'Example Lab · AA',u:'/models/example-high',i:0,...extra});
 
 test('preserves model names, zero and missing scores, and source-native routes',()=>{
- expect(readModelSearchIndex([row(),row({u:'/compare?m=epoch%3Aexample&chart=benchmark',i:null})])).toEqual([
+ expect(readModelSearchIndex([row(),row({u:'/explore?m=epoch%3Aexample&chart=benchmark',i:null})])).toEqual([
   {n:'Example (High)',p:'Example Lab · AA',u:'/models/example-high',i:0},
-  {n:'Example (High)',p:'Example Lab · AA',u:'/compare?m=epoch%3Aexample&chart=benchmark',i:null},
+  {n:'Example (High)',p:'Example Lab · AA',u:'/explore?m=epoch%3Aexample&chart=benchmark',i:null},
  ]);
 });
 

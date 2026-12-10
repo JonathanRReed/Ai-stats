@@ -8,9 +8,9 @@ const coverage=catalogCoverage(records,unavailableSources);
  <summary>{coverage.records.toLocaleString('en-US')} catalog entries</summary>
  {!coverage.complete?<p role="status">Partial catalog. Could not load: {coverage.unavailableSources.join(', ')}.</p>:null}
  {coverage.membershipUnverified?<p role="status">Current AA membership could not be verified for {coverage.membershipUnverified} records.</p>:null}
- <p>Includes model variants and provider-specific listings. Compare has {coverage.historical} older AA entries under History.</p>
+ <p>Includes model variants and provider-specific listings. Explore has {coverage.historical} older AA entries under History.</p>
  <ul>{coverage.sources.map(source=><li>{source.name}: {source.count===null?'Unavailable':source.count.toLocaleString('en-US')}</li>)}</ul>
- <a href="/compare">Browse and compare</a> · <a href="/api/model-catalog.json" rel="nofollow" download>Catalog JSON</a>
+ <a href="/explore">Explore the chart</a> · <a href="/api/model-catalog.json" rel="nofollow" download>Catalog JSON</a>
 </details>
 <style>
 .catalog-coverage{margin:0;padding:0;font-size:var(--text-xs);color:var(--ink-2)}

@@ -36,7 +36,7 @@ test("the mobile navigation keeps the primary links in the same order as desktop
   expect(mobileSecondary).toBeGreaterThan(mobilePrimary);
   expect(mobileProject).toBeGreaterThan(mobileSecondary);
 
-  expect(PRIMARY_NAV.map((link) => link.label)).toEqual(["Stats", "Compare", "Models", "Benchmarks", "Labs", "Play"]);
+  expect(PRIMARY_NAV.map((link) => link.label)).toEqual(["Stats", "Explore", "Compare", "Models", "Benchmarks", "Labs", "Play"]);
   expect(PROJECT_NAV.map((link) => link.label)).toEqual(["About", "Contact"]);
 
   expect(source).toContain('nav id="mobile-nav" class="mobile-nav" inert');

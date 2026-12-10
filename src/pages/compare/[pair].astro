@@ -11,12 +11,13 @@ import VersusChart from "../../components/versus/VersusChart.astro";
 import { getHeadToHeadData } from "../../lib/head-to-head-data";
 import { getModelPageRecords } from "../../lib/model-pages-data";
 import PhoneFold from "../../components/PhoneFold.astro";
-import { providerIcon } from "../../lib/provider-icons";
+import LabMark from "../../components/LabMark.astro";
+import H2HDifference from "../../components/versus/H2HDifference.astro";
 import { qualifierParts, sharedQualifiers } from "../../lib/model-name";
 import { familyColor } from "../../lib/family-color";
 import { AUTHOR_REF } from "../../lib/author";
 import { SITE_ORIGIN, type ModelPageRecord } from "../../lib/model-pages";
-import { MATCHUPS_INDEX_PATH } from "../../lib/site-routes";
+import { COMPARE_PATH } from "../../lib/site-routes";
 import type { ExplorerModel } from "../../lib/compare-series";
 import {
   buildH2HChart,
@@ -91,7 +92,6 @@ const benchmarks = topA && topB ? sharedBenchmarks(topA, topB, names) : [];
 const dataDate = latestObservation([...a.records, ...b.records]);
 const indexVersions = [...new Set([...a.records, ...b.records].filter((r) => r.intelligence != null && r.indexVersion).map((r) => r.indexVersion!))];
 const compareHref = compareHrefFor([...a.records, ...b.records].map((r) => r.id), chart.axis === "task-cost" ? "task-cost" : "cost-intelligence");
-const marks = { a: providerIcon(a.provider, a.name), b: providerIcon(b.provider, b.name) };
 const pageUrl = `${SITE_ORIGIN}${matchup.path}`;
 
 const dateFormatter = new Intl.DateTimeFormat("en-US", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
@@ -106,7 +106,6 @@ const points = (value: number | null | undefined) => (value == null ? NA : value
 const speed = (value: number | null | undefined) => (value == null ? NA : `${value.toFixed(1)} tokens/s`);
 const seconds = (value: number | null | undefined) => (value == null ? NA : value < 1 ? `${(value * 1000).toFixed(0)} ms` : `${value.toFixed(2)} s`);
 const tokens = (value: number | null | undefined) => (value == null ? NA : `${value.toLocaleString("en-US")} tokens`);
-const diffText = (difference: Difference | null) => difference?.text ?? NA;
 // A qualifier every setting of a family carries is said once under the family name.
 const sharedA = sharedQualifiers(a.records.map((record) => record.name));
 const sharedB = sharedQualifiers(b.records.map((record) => record.name));
@@ -200,7 +199,7 @@ const jsonLd = JSON.stringify({
       "@id": `${pageUrl}#breadcrumb`,
       itemListElement: [
         { "@type": "ListItem", position: 1, name: "AI Stats", item: `${SITE_ORIGIN}/` },
-        { "@type": "ListItem", position: 2, name: "Matchups", item: `${SITE_ORIGIN}${MATCHUPS_INDEX_PATH}` },
+        { "@type": "ListItem", position: 2, name: "Compare", item: `${SITE_ORIGIN}${COMPARE_PATH}` },
         { "@type": "ListItem", position: 3, name: `${a.name} vs ${b.name}`, item: pageUrl },
       ],
     },
@@ -223,24 +222,24 @@ const sideRows = (row: { level: string; a: ExplorerModel; b: ExplorerModel }) =>
       <nav class="page-crumbs" aria-label="Breadcrumb">
         <ol>
           <li><a href="/">AI Stats</a></li>
-          <li><a href={MATCHUPS_INDEX_PATH}>Matchups</a></li>
+          <li><a href={COMPARE_PATH}>Compare</a></li>
         </ol>
       </nav>
       <h1>
-        <span class="h2h-name">{marks.a ? <img class:list={["h2h-mark", { "is-mono": marks.a.mono }]} src={marks.a.src} alt="" width="22" height="22" /> : null}{a.name}</span>
+        <span class="h2h-name"><LabMark class="h2h-mark" provider={a.provider} family={a.name} size={22} />{a.name}</span>
         <span class="h2h-vs">vs</span>
-        <span class="h2h-name">{marks.b ? <img class:list={["h2h-mark", { "is-mono": marks.b.mono }]} src={marks.b.src} alt="" width="22" height="22" /> : null}{b.name}</span>
+        <span class="h2h-name"><LabMark class="h2h-mark" provider={b.provider} family={b.name} size={22} />{b.name}</span>
       </h1>
       <p class="page-lede">
         Data observed <time datetime={dataDate ?? undefined}>{formatDate(dataDate)}</time>{indexVersions.length === 1 ? `, AA Index v${indexVersions[0]}` : ""}.
       </p>
       <dl class="h2h-labs">
-        <div><dt>{a.name}</dt><dd>{a.provider} · {a.records.length} {a.records.length === 1 ? "setting" : "settings"}{sharedA.length ? `, all ${sharedA.join(", ")}` : ""} · {a.rank ? `#${a.rank} by highest AA Index` : "No AA Index"}</dd></div>
-        <div><dt>{b.name}</dt><dd>{b.provider} · {b.records.length} {b.records.length === 1 ? "setting" : "settings"}{sharedB.length ? `, all ${sharedB.join(", ")}` : ""} · {b.rank ? `#${b.rank} by highest AA Index` : "No AA Index"}</dd></div>
+        <div><dt><span class="h2h-swatch" data-side="a" aria-hidden="true"></span>{a.name}</dt><dd>{a.provider} · {a.records.length} {a.records.length === 1 ? "setting" : "settings"}{sharedA.length ? `, all ${sharedA.join(", ")}` : ""} · {a.rank ? `#${a.rank} by highest AA Index` : "No AA Index"}</dd></div>
+        <div><dt><span class="h2h-swatch" data-side="b" aria-hidden="true"></span>{b.name}</dt><dd>{b.provider} · {b.records.length} {b.records.length === 1 ? "setting" : "settings"}{sharedB.length ? `, all ${sharedB.join(", ")}` : ""} · {b.rank ? `#${b.rank} by highest AA Index` : "No AA Index"}</dd></div>
       </dl>
       <div class="h2h-actions">
-        <a class="eco-btn eco-btn-primary" href={compareHref} rel="nofollow">Open both in Compare</a>
-        <a class="eco-btn eco-btn-secondary" href={MATCHUPS_INDEX_PATH}>All matchups</a>
+        <a class="eco-btn eco-btn-primary" href={compareHref} rel="nofollow">Open both in Explore</a>
+        <a class="eco-btn eco-btn-secondary" href={COMPARE_PATH}>Compare other models</a>
       </div>
     </header>
     <CohortNotice />
@@ -279,7 +278,7 @@ const sideRows = (row: { level: string; a: ExplorerModel; b: ExplorerModel }) =>
                   <th scope="row">{row.label}{row.unit || row.source ? <span class="h2h-unit">{[row.unit, row.source].filter(Boolean).join(" · ")}</span> : null}</th>
                   <td class:list={["num", { "is-missing": row.a === NA }]} data-label={a.name} data-side="a">{row.a}</td>
                   <td class:list={["num", { "is-missing": row.b === NA }]} data-label={b.name} data-side="b">{row.b}</td>
-                  <td class="h2h-diff" data-label="Difference">{row.note ?? diffText(row.diff)}</td>
+                  <td class="h2h-diff" data-label="Difference">{row.note ?? <H2HDifference difference={row.diff} />}</td>
                 </tr>
               ))}
             </tbody>
@@ -318,10 +317,10 @@ const sideRows = (row: { level: string; a: ExplorerModel; b: ExplorerModel }) =>
                 ))}
                 <tr class="h2h-diff-row">
                   <th scope="row">Difference</th>
-                  <td data-label="AA Index">{diffText(gapDifference(row.a.intelligence, row.b.intelligence, names))}</td>
-                  <td data-label="Cost per task">{diffText(ratioDifference(row.a.aaTaskCost, row.b.aaTaskCost, names, "cost"))}</td>
-                  <td data-label="Blended $/1M">{diffText(ratioDifference(row.a.priceBlended, row.b.priceBlended, names, "price"))}</td>
-                  <td data-label="Output speed">{diffText(ratioDifference(row.a.outputSpeed, row.b.outputSpeed, names, "speed"))}</td>
+                  <td data-label="AA Index"><H2HDifference difference={gapDifference(row.a.intelligence, row.b.intelligence, names)} /></td>
+                  <td data-label="Cost per task"><H2HDifference difference={ratioDifference(row.a.aaTaskCost, row.b.aaTaskCost, names, "cost")} /></td>
+                  <td data-label="Blended $/1M"><H2HDifference difference={ratioDifference(row.a.priceBlended, row.b.priceBlended, names, "price")} /></td>
+                  <td data-label="Output speed"><H2HDifference difference={ratioDifference(row.a.outputSpeed, row.b.outputSpeed, names, "speed")} /></td>
                 </tr>
               </tbody>
             ))}
@@ -377,7 +376,7 @@ const sideRows = (row: { level: string; a: ExplorerModel; b: ExplorerModel }) =>
                 <th scope="row">{row.label}{mixedScales ? <span class="h2h-unit">{row.scale === "points" ? "Index points" : "Percent correct"}</span> : null}</th>
                 <td class="num" data-label={a.name} data-side="a">{row.scale === "points" ? row.a.toFixed(1) : `${(row.a * 100).toFixed(1)}%`}</td>
                 <td class="num" data-label={b.name} data-side="b">{row.scale === "points" ? row.b.toFixed(1) : `${(row.b * 100).toFixed(1)}%`}</td>
-                <td class="h2h-diff" data-label="Difference">{row.difference.text}</td>
+                <td class="h2h-diff" data-label="Difference"><H2HDifference difference={row.difference} /></td>
               </tr>
             ))}
           </tbody>
@@ -417,7 +416,7 @@ const sideRows = (row: { level: string; a: ExplorerModel; b: ExplorerModel }) =>
     <nav class="h2h-links" aria-labelledby="h2h-links-heading">
     <details class="h2h-section page-fold" open data-fold>
       <summary>
-        <h2 id="h2h-links-heading">Model pages and other matchups</h2>
+        <h2 id="h2h-links-heading">Model pages and other comparisons</h2>
       </summary>
       <div class="h2h-links-grid">
         {[{ family: a, links: linksA, others: othersA }, { family: b, links: linksB, others: othersB }].map(({ family, links, others }) => (
@@ -429,14 +428,14 @@ const sideRows = (row: { level: string; a: ExplorerModel; b: ExplorerModel }) =>
               </ul>
             ) : <p class="h2h-foot">No model page for this family.</p>}
             {others.length ? (
-              <ul class="h2h-other-list" aria-label={`Other matchups for ${family.name}`}>
+              <ul class="h2h-other-list" aria-label={`Other comparisons for ${family.name}`}>
                 {others.map((other) => <li><a href={other.path}>{family.name} vs {other.opponent.name}</a></li>)}
               </ul>
             ) : null}
           </div>
         ))}
       </div>
-      <p class="h2h-foot"><a href={MATCHUPS_INDEX_PATH}>Every matchup</a> · <a href={compareHref} rel="nofollow">Open both in Compare</a></p>
+      <p class="h2h-foot"><a href={COMPARE_PATH}>All comparisons</a> · <a href={compareHref} rel="nofollow">Open both in Explore</a></p>
     </details>
     </nav>
   </main>

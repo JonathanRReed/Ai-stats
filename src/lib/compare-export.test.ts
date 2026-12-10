@@ -62,6 +62,6 @@ test('the source line wraps to the chart width and the chart-only link keeps the
  expect(lines.length).toBeGreaterThan(1);
  expect(lines.join(' ')).toBe('AI Stats · Cost per task · Log scale (USD / AA Index task) · Artificial Analysis · observed 2026-11-18');
  for(const line of lines)expect(line.length).toBeLessThanOrEqual(39);
- expect(chartOnlyUrl('https://aistats.example/compare?chart=task-cost&m=a%22b#x')).toBe('https://aistats.example/compare?chart=task-cost&m=a%22b&embed=1');
- expect(chartOnlyUrl('https://aistats.example/compare?embed=1&budget=2')).toBe('https://aistats.example/compare?embed=1&budget=2');
+ expect(chartOnlyUrl('https://aistats.example/explore?chart=task-cost&m=a%22b#x')).toBe('https://aistats.example/explore?chart=task-cost&m=a%22b&embed=1');
+ expect(chartOnlyUrl('https://aistats.example/explore?embed=1&budget=2')).toBe('https://aistats.example/explore?embed=1&budget=2');
 });
