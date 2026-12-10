@@ -235,6 +235,15 @@ html.light {
   data,
   output,
   time,
+  .eco-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  time {
+    font-family: inherit;
+  }
+
   /* A neutral status tag. Hairline and mono, never a signal or evidence colour. */
   .eco-chip {
     display: inline-block;
@@ -248,15 +257,6 @@ html.light {
     font-weight: 500;
     line-height: var(--leading-snug);
     letter-spacing: 0.04em;
-  }
-
-  .eco-num {
-    font-family: var(--font-mono);
-    font-variant-numeric: tabular-nums;
-  }
-
-  time {
-    font-family: inherit;
   }
 
   table {
