@@ -97,3 +97,4 @@
 .usage-ranked tbody td:nth-child(3)::before{content:"Days ranked"}
 .usage-ranked tbody td:nth-child(4)::before{content:"Change"}
 }
+@media(pointer:coarse){.usage-model-list label{min-height:44px;align-items:center}}

@@ -229,5 +229,6 @@ th[aria-sort] .bench-sort { color: var(--ink-0); }
 
 /* Touch: a taller hit area on model names, with no change to row height. */
 @media (pointer: coarse) {
+  .bench-sort { min-width: 44px; }
   .bench-bar-name > a { padding-block: 12px; margin-block: -12px; }
 }

@@ -90,7 +90,8 @@ html body[data-scroll-locked] {
 .page-crumbs a::after {
   content: "";
   position: absolute;
-  inset: -14px -4px;
+  inset: -14px auto -14px -4px;
+  width: max(100% + 8px, 44px);
 }
 
 .page-crumbs a:hover {
@@ -138,11 +139,13 @@ html[data-filtering] :is(.models-groups, #models-flat, .matchups-groups, .bench-
 /* Touch only: small links in tables and fine print take taps 44px tall. Nothing moves. */
 @media (pointer: coarse) {
   :is(.eco-footer-meta, .models-table tbody th, .market-table th, .bench-table th, .bench-table .bench-small, .leaderboard-attribution,
-    .model-provider, .data-source-list li, .source-list li, .h2h-source-list li, .changes-entry-title, .changes-entry-source) a {
+    .model-provider, .data-source-list li, .source-list li, .h2h-source-list li, .changes-entry-title, .changes-entry-source, .receipt th) a,
+  .tap-link {
     position: relative;
   }
   :is(.eco-footer-meta, .models-table tbody th, .market-table th, .bench-table th, .bench-table .bench-small, .leaderboard-attribution,
-    .model-provider, .data-source-list li, .source-list li, .h2h-source-list li, .changes-entry-title) a::after {
+    .model-provider, .data-source-list li, .source-list li, .h2h-source-list li, .changes-entry-title, .receipt th) a::after,
+  .tap-link::after {
     content: "";
     position: absolute;
     left: 50%;

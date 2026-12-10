@@ -220,6 +220,7 @@ tr[aria-current="true"] .variant-bar { background: var(--signal); }
   .model-readouts dd span { display: block; line-height: var(--leading-snug); }
   .model-actions .eco-btn { width: 100%; }
   .model-actions li a, .model-jump a, .variants-table tbody th a, .model-siblings li a { min-height: 44px; }
+  .model-jump a { min-width: 44px; }
   .model-ident { gap: var(--space-1) var(--space-4); }
   .model-id { width: 100%; justify-content: space-between; min-height: 36px; }
   .receipt-row > summary { padding: var(--space-3) 0; gap: 2px; align-content: center; }

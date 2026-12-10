@@ -98,7 +98,7 @@
 }
 
 @media (pointer: coarse) {
-  .lab-release-list a { padding-block: 11px; margin-block: -11px; }
+  .lab-release-list a { min-width: 44px; padding-block: 11px; margin-block: -11px; }
 }
 
 .lab-more { display: none; }

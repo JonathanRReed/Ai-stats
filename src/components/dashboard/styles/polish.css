@@ -43,7 +43,7 @@
 #leaderboard-panels>[data-metric]>ul{border-color:var(--line-0)}
 #leaderboard-panels>[data-metric]>ul>li+li{border-top:1px solid var(--line-0)}
 #leaderboard-panels>[data-metric]>div{padding:.6rem 0;border-top:1px solid var(--line-0);color:var(--ink-2);font-size:var(--text-xs)}
-#leaderboard-panels [data-leaderboard-more],#leaderboard-panels [data-leaderboard-less]{display:inline-flex;align-items:center;min-height:32px;color:var(--ink-1);font-size:var(--text-sm);text-decoration-color:var(--line-1)}
+#leaderboard-panels [data-leaderboard-more],#leaderboard-panels [data-leaderboard-less]{display:inline-flex;align-items:center;min-height:var(--home-control-h);color:var(--ink-1);font-size:var(--text-sm);text-decoration-color:var(--line-1)}
 #leaderboard-panels [data-leaderboard-more]:hover,#leaderboard-panels [data-leaderboard-less]:hover{color:var(--ink-0);text-decoration-color:currentColor}
 #leaderboard .lbi:hover{background:var(--surface-1)}
 #leaderboard .lbr{grid-template-columns:2rem minmax(0,1fr) auto;gap:.75rem;padding:.7rem .25rem .7rem 0}
@@ -151,7 +151,7 @@
 .openrouter-stats dd{font-size:var(--text-lg);font-variant-numeric:tabular-nums}
 .openrouter-stats p{color:var(--ink-2)}
 .openrouter-table-meta span{font-size:var(--text-sm);font-weight:600;color:var(--ink-0)}
-.openrouter-provider-row{font-size:var(--text-xs);color:var(--ink-1)}
+.openrouter-provider-row{min-height:44px;font-size:var(--text-xs);color:var(--ink-1)}
 .openrouter-provider-row:hover,.openrouter-provider-row:focus-visible{background:var(--surface-1);color:var(--ink-0)}
 .openrouter-model{font-weight:500;color:var(--ink-0)}
 .openrouter-score{color:var(--ink-0);font-weight:500;font-variant-numeric:tabular-nums}
