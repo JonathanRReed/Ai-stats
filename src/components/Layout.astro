@@ -83,6 +83,15 @@ const pageSchema = {
       <link rel="preload" href="/jonathan.avif" as="image" fetchpriority="high" />
     )}
 
+    <!-- The page transition opt-in is inline so the browser has it when a new page is revealed. In a
+         linked stylesheet it can arrive late, and Chrome then aborts the transition with an error. -->
+    <style is:inline>
+      @view-transition { navigation: auto; }
+      @media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
+    </style>
+    <!-- Hold first paint until the whole header is parsed, so its buttons never arrive late. -->
+    <link rel="expect" blocking="render" href="#header-end" />
+
     <!-- Theme boots before paint so neither theme flashes. -->
     <script is:inline src="/site-theme.js"></script>
 
@@ -235,17 +244,13 @@ const pageSchema = {
       }
 
       /* Page-to-page: a short cross-fade between same-origin documents. The header is
-         named in Header.astro so it holds still. Off entirely under reduced motion. */
-      @view-transition { navigation: auto; }
+         named in Header.astro so it holds still. The opt-in is at the top of the head. */
       ::view-transition-old(root),
       ::view-transition-new(root) {
         animation-duration: 160ms;
         animation-timing-function: var(--ease-standard);
       }
       ::view-transition-group(site-header) { animation-duration: 0s; }
-      @media (prefers-reduced-motion: reduce) {
-        @view-transition { navigation: none; }
-      }
 
       /* Browser-level finish, from tokens. Zero-specificity selectors so any component can
          still set its own value. */

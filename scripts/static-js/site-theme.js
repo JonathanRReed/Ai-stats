@@ -40,5 +40,16 @@
   // Another tab may change the stored choice; follow it so the two tabs agree.
   if (typeof window.addEventListener === "function") {
     window.addEventListener("storage", function (event) { if (event.key === KEY) apply(read()); });
+    // A page transition the browser drops (a resize mid-click, a second click) is not an error.
+    // Its promises reject, so answer them or each one lands in the console.
+    var settle = function (event) {
+      var transition = event.viewTransition;
+      if (!transition) return;
+      [transition.ready, transition.updateCallbackDone, transition.finished].forEach(function (promise) {
+        if (promise) promise.catch(function () {});
+      });
+    };
+    window.addEventListener("pageswap", settle);
+    window.addEventListener("pagereveal", settle);
   }
 })();
