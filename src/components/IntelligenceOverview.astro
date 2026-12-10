@@ -1,11 +1,9 @@
 ---
 import type { AaModel } from "../lib/supabase";
-import { buildExplorerCatalog } from "../lib/compare-catalog";
+import { getDashboardPageData } from "../lib/page-data-server";
 import OverviewExplorer from "./compare/OverviewExplorer";
 import LatestModelsStrip from "./LatestModelsStrip.astro";
 import RecentModelReleases from "./RecentModelReleases.astro";
-import { overviewSuggestions } from "../lib/overview-series";
-import { expandSelectionToFamilies } from "../lib/compare-family-lines";
 
 interface Props {
   models: AaModel[];
@@ -13,16 +11,12 @@ interface Props {
 }
 
 const { models, leaders } = Astro.props;
-const explorerModels = buildExplorerCatalog(models, []);
-const versions=[...new Set(explorerModels.filter(model=>model.source==='aa'&&model.current===true&&model.indexVersion&&/^\d+(?:\.\d+)*$/.test(model.indexVersion)).map(model=>model.indexVersion!))];
-const suggestions = Object.fromEntries(versions.flatMap(version=>(['task-cost','cost-intelligence'] as const).map(metric=>{
-  return [`${metric}:${version}`,expandSelectionToFamilies(explorerModels,overviewSuggestions(explorerModels,metric,version))];
-})));
+const {overviewInitial,overviewAsset}=await getDashboardPageData();
 ---
 
 <section class="intelligence-overview" aria-label="Model intelligence and cost overview">
   <div class="overview-chart-lead">
-    <OverviewExplorer client:load models={explorerModels} suggestions={suggestions} />
+    <OverviewExplorer client:load initial={overviewInitial} catalogUrl={overviewAsset.url} />
   </div>
   <RecentModelReleases models={models} />
   <LatestModelsStrip models={leaders} />

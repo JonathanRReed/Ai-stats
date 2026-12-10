@@ -4,6 +4,7 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import CompareExplorer from '../components/compare/CompareExplorer';
 import ModelSelector from '../components/compare/ModelSelector';
 import OverviewExplorer from '../components/compare/OverviewExplorer';
+import {buildOverviewInitial} from './overview-series';
 import {compactCatalog,expandCatalog} from './compare-delivery';
 import {availableCompareCharts,availableAaMetrics,buildComparePresets} from './compare-presets';
 import {browseRankingFor} from './compare-browse-rank';
@@ -46,7 +47,7 @@ test('controlled sort is shared: the same props render the same order in rail an
 
 test('homepage all-zero Log says nothing can be drawn, counts only plottable records and offers Linear',()=>{
  const zeros=[aa('z1','Zero One',70,{aaTaskCost:0,priceBlended:0,performancePrompt:'long'}),aa('z2','Zero Two',60,{aaTaskCost:0,priceBlended:0,performancePrompt:'long'})];
- const html=renderToStaticMarkup(createElement(OverviewExplorer,{models:zeros,suggestions:{'task-cost:4.3':['z1','z2']}}));
+ const html=renderToStaticMarkup(createElement(OverviewExplorer,{initial:buildOverviewInitial(zeros,'task-cost',['z1','z2']),catalogUrl:'/test.json'}));
  expect(html).toContain('Nothing to plot on Log');
  expect(html).not.toContain('No comparable measurements selected');
  expect(html).toContain('<dt>Plotted for these axes</dt><dd>0</dd>');
@@ -58,7 +59,7 @@ test('homepage all-zero Log says nothing can be drawn, counts only plottable rec
 
 test('homepage mixed Log counts exclude omitted records',()=>{
  const mixed=[aa('z1','Zero One',70,{aaTaskCost:0,priceBlended:0}),aa('p1','Paid One',60,{aaTaskCost:2,priceBlended:2})];
- const html=renderToStaticMarkup(createElement(OverviewExplorer,{models:mixed,suggestions:{'task-cost:4.3':['z1','p1']}}));
+ const html=renderToStaticMarkup(createElement(OverviewExplorer,{initial:buildOverviewInitial(mixed,'task-cost',['z1','p1']),catalogUrl:'/test.json'}));
  expect(html).toContain('<dt>Plotted for these axes</dt><dd>1</dd>');
  expect(html).toContain('1 of 1 plotted points');
  expect(html).toContain('1 measured record is not plotted on Log.');

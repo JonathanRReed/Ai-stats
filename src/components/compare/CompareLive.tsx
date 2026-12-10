@@ -2,7 +2,10 @@ import {useEffect,useRef,useState} from 'react';
 import CompareExplorer from './CompareExplorer';
 import {fetchNewCompareRelease,shouldApplyRelease,shownSources,type ReleaseCandidate} from '../../lib/compare-release-client';
 import type {CompareReleaseManifest} from '../../lib/compare-release';
-export default function CompareLive({initial}:{initial:CompareReleaseManifest}){
+import {usePageData} from '../../lib/use-page-data';
+import type {ComparePickerPreview} from './ModelSelector';
+export default function CompareLive({initial,picker,catalogUrl}:{initial:CompareReleaseManifest;picker:ComparePickerPreview;catalogUrl:string}){
+ const {data:catalog,failed,retry}=usePageData<Pick<CompareReleaseManifest,'delivery'|'benchmarks'>>(catalogUrl);
  const [active,setActive]=useState<ReleaseCandidate>({revision:initial.datasetRevision,manifest:initial});
  const [refreshing,setRefreshing]=useState(false);
  const manualRefresh=useRef(false);
@@ -39,9 +42,12 @@ export default function CompareLive({initial}:{initial:CompareReleaseManifest}){
  }catch{ /* Leave the current comparison intact and allow another explicit retry. */ }
  finally{manualRefresh.current=false;if(mounted.current)setRefreshing(false);}
  };
+ const isBuild=active.manifest===initial;
+ const data=isBuild&&catalog?catalog:active.manifest;
  return <div onPointerDownCapture={()=>{interacted.current=true;}} onKeyDownCapture={()=>{interacted.current=true;}}>
  {pending?<div className="release-refresh" role="status"><button type="button" disabled={refreshing} onClick={()=>void refresh()}>{refreshing?'Refreshing…':'Refresh data'}</button></div>:null}
- <CompareExplorer key={active.revision} models={active.manifest.models} delivery={active.manifest.delivery}
- benchmarks={active.manifest.benchmarks} defaultModelIds={active.manifest.defaultModelIds}/>
+ <CompareExplorer key={active.revision} models={active.manifest.models} delivery={data.delivery}
+ benchmarks={data.benchmarks} defaultModelIds={active.manifest.defaultModelIds}
+ pickerPreview={isBuild&&!catalog?picker:undefined} catalogError={isBuild&&failed} onRetryCatalog={retry}/>
  </div>;
 }

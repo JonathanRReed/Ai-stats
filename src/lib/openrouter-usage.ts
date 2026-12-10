@@ -18,10 +18,10 @@ function usageWindow(snapshot:UsageSnapshot,windowDays:number){
  return {start,end};
 }
 const isoDay=(ms:number)=>new Date(ms).toISOString().slice(0,10);
-export function buildUsageSeries(snapshot:UsageSnapshot,windowDays:number,selectedModels:string[],mode:string){
+export function buildUsageSeries(snapshot:UsageSnapshot,windowDays:number,selectedModels:string[],mode:string,availableModels=usageModels(snapshot)){
  if(![7,30,90].includes(windowDays)||!['share','volume'].includes(mode))throw new Error('Unsupported usage view');
  const {start,end}=usageWindow(snapshot,windowDays);
- const known=new Set(usageModels(snapshot));
+ const known=new Set(availableModels);
  const selected=[...new Set(selectedModels)].filter(key=>known.has(key)).slice(0,8);
  const byDay=new Map<string,Map<string,bigint>>();
  for(const row of snapshot.rows){
@@ -106,6 +106,15 @@ export function buildUsageSummary(snapshot:UsageSnapshot,windowDays:number,limit
  }).sort((a,b)=>b.averageShare*b.daysRanked-a.averageShare*a.daysRanked||a.key.localeCompare(b.key)).slice(0,limit);
  return {requestedDays:windowDays,days,daysWithData:dataDays.length,windowStart:isoDay(start),windowEnd:isoDay(end),firstDataDay,lastDataDay,
   snapshotStart:snapshot.startDate,tokens,outsideShare:tokens===0n?null:share(other,tokens),modelsSeen:perModel.size,rows};
+}
+
+/** Keep thirty days for the default render and retain the full snapshot dates. */
+export function splitUsageHistory(snapshot:UsageSnapshot){
+ const cutoff=isoDay(usageWindow(snapshot,30).start);
+ return {
+  recent:{...snapshot,rows:snapshot.rows.filter(row=>row.date>=cutoff)},
+  history:snapshot.rows.filter(row=>row.date<cutoff),
+ };
 }
 
 /**

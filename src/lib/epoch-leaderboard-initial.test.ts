@@ -41,28 +41,22 @@ test('serialized Epoch picker inputs retain only the initial top rows and requir
  expect(assertInitialEpochLeaderboardBudget(payload)).toBeLessThan(INITIAL_EPOCH_LEADERBOARD_BUDGET_BYTES);
 
  const dashboard=readFileSync('src/components/Dashboard.astro','utf8');
- // Split out of Dashboard.astro: leaderboard data prep, its markup and the client script.
+ const assets=readFileSync('src/lib/page-data-server.ts','utf8');
  const leaderboardData=readFileSync('src/lib/dashboard-leaderboard.ts','utf8');
  const leaderboardSection=readFileSync('src/components/dashboard/LeaderboardSection.astro','utf8');
  const client=readFileSync('src/components/dashboard/client/dashboard-client.ts','utf8');
- expect(dashboard).toContain('const initialEpochLeaderboard = buildInitialEpochLeaderboardData(');
- expect(dashboard).toContain('assertInitialEpochLeaderboardBudget(initialEpochLeaderboard)');
- expect(dashboard).toContain('epochBenchmarksWithRuns,\n  epochRuns,\n  epochBenchmarkNames,');
- expect(dashboard).toMatch(/<script is:inline define:vars=\{\{[^}]*initialEpochLeaderboard[^}]*\}\}>/);
- expect(dashboard).toContain('window.__epochInitialBenchmarks = initialEpochLeaderboard.benchmarks');
- expect(dashboard).toContain('window.__epochInitialRuns = initialEpochLeaderboard.runs');
- expect(dashboard).toContain('window.__epochModelNames = initialEpochLeaderboard.modelNames');
- expect(dashboard).toContain('window.__epochLeaderboardTotals = initialEpochLeaderboard.totals');
+ expect(assets).toContain('assertInitialEpochLeaderboardBudget(topRows)');
+ expect(assets).toContain("pageDataAsset('leaderboard',");
+ expect(dashboard).toContain('dataUrl={leaderboardAsset.url}');
+ expect(dashboard).not.toContain('window.__epochInitialRuns');
+ expect(leaderboardSection).toContain('data-leaderboard-url={dataUrl}');
  expect(leaderboardSection).toContain('leaderboardRunCatalogRecord');
+ expect(client).toContain('fetch(currentRoot.dataset.leaderboardUrl, lifecycle)');
  expect(client).toContain('leaderboardRunCatalogRecord');
- expect(client).toContain('createEpochRankingController({\n    revision: window.__epochRankingRevision,');
- expect(dashboard).toContain('window.__epochRankingRevision = epochRankingRevision');
  expect(leaderboardData).toContain('resolveEpochLeaderboardRunNames(cohort.runs, benchmarkModelNameRecord)');
  expect(client).toContain('resolveEpochLeaderboardRunNames(cohort.runs, epochModelNames)');
  expect(client).toContain('name: run.name,');
- // Live snapshot names are mapped by epochLiveSnapshotFrom (covered in epoch-leaderboard-live.test.ts).
  expect(client).toContain('const liveEpoch = epochLiveSnapshotFrom(snapshot);');
- expect(dashboard).toContain('window.__epochBenchmarkLabels = initialEpochLeaderboard.labels');
 });
 
 test('Epoch names stay identical before expansion, after expansion, and after collapse',()=>{

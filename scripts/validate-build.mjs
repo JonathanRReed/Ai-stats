@@ -34,6 +34,11 @@ export function validateComparisonBuild(data) {
 }
 
 if (import.meta.main) {
+  for (const page of ['index.html', 'compare.html']) {
+    const { length } = await readFile(resolve('dist', page));
+    if (length >= 1_000_000) throw new Error(`Release blocked: ${page} is ${length} bytes. Initial HTML must be under 1 MB.`);
+    console.log(`Validated initial HTML: ${page} (${length} bytes)`);
+  }
   const data = JSON.parse(await readFile(resolve('dist/api/compare-initial.json'), 'utf8'));
   console.log('Validated populated comparison build:', validateComparisonBuild(data));
   const release=await readAppReleaseArtifacts('dist');

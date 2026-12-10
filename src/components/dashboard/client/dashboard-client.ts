@@ -3,7 +3,7 @@
 // Homepage client script: Benchmarks leaderboard, model browser, public catalog
 // board and live refresh. Moved from Dashboard.astro; it binds to the ids and
 // data attributes rendered by LeaderboardSection, ModelBrowserSection and
-// PublicCatalogPanel, and reads the window.__* payload set by Dashboard.astro.
+// PublicCatalogPanel.
 import {escapeHtml,toDisplayName,cleanSourceUrl,cleanSourceName,formatIndex,formatScore,formatPrice,toDrawerModel} from "./format";
 import {createCardMarkup,createTableHeaderMarkup,createTableRowMarkup} from "./model-markup";
 import {createOpenRouterBoard} from "./openrouter-board";
@@ -50,12 +50,8 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
       source: "aa",
     },
   ];
-  const PREFERRED_EPOCH_BENCHMARK_SLUGS =
-    window.__preferredEpochBenchmarkSlugs || [];
-  const EPOCH_BENCHMARK_LABELS = window.__epochBenchmarkLabels || {};
-  const preferredEpochBenchmarkRank = new Map(
-    PREFERRED_EPOCH_BENCHMARK_SLUGS.map((slug, index) => [slug, index]),
-  );
+  let EPOCH_BENCHMARK_LABELS = {};
+  let preferredEpochBenchmarkRank = new Map();
 
   const sortEpochBenchmarksByValue = (benchmarks) =>
     [...(benchmarks ?? [])].sort((a, b) => {
@@ -148,19 +144,56 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
   let currentView = "cards";
   let focusedCardIndex = -1;
   let publicCatalogLoadPromise = null;
-  let latestLeaderboardModels = window.__leaderboardInitialModels || [];
-  let latestEpochBenchmarks = window.__epochInitialBenchmarks || [];
-  let latestEpochRuns = window.__epochInitialRuns || [];
-  let latestEpochModelNames = window.__epochModelNames || {};
-  let epochLeaderboardTotals = { ...(window.__epochLeaderboardTotals || {}) };
-  const epochRanking = createEpochRankingController({
-    revision: window.__epochRankingRevision,
-    benchmarks: latestEpochBenchmarks,
-    runs: latestEpochRuns,
-    modelNames: latestEpochModelNames,
-    totals: epochLeaderboardTotals,
-    fetchedAt: window.__epochCorpusFetchedAt ?? null,
-  });
+  window.__aistatsOpenRouterModels = [];
+  window.__aistatsHuggingFaceModels = [];
+  window.__aistatsLiteLlmModels = [];
+  window.__aistatsOpenRouterUsageRankings = [];
+  window.__aistatsOpenRouterEndpointSummaries = [];
+  window.__aistatsPublicCatalogLoaded = false;
+  let latestLeaderboardModels = [];
+  let latestEpochBenchmarks = [];
+  let latestEpochRuns = [];
+  let latestEpochModelNames = {};
+  let epochLeaderboardTotals = {};
+  let epochRanking;
+  let leaderboardRequest;
+  let METRIC_ATTRIBUTIONS = {};
+  const leaderboardStatus = document.getElementById("leaderboard-load-status");
+  const loadLeaderboard = () => {
+    if (leaderboardRequest) return leaderboardRequest;
+    leaderboardPanels.setAttribute("aria-busy", "true");
+    leaderboardStatus.hidden = true;
+    leaderboardRequest = fetch(currentRoot.dataset.leaderboardUrl, lifecycle)
+      .then(response => {
+        if (!response.ok) throw new Error("Leaderboard data unavailable");
+        return response.json();
+      })
+      .then(({epoch, revision, fetchedAt, preferredSlugs, models, attributions}) => {
+        if (!isCurrentDashboard()) return false;
+        latestLeaderboardModels = models;
+        EPOCH_BENCHMARK_LABELS = epoch.labels;
+        preferredEpochBenchmarkRank = new Map(preferredSlugs.map((slug, index) => [slug, index]));
+        METRIC_ATTRIBUTIONS = attributions;
+        epochRanking = createEpochRankingController({
+          revision, fetchedAt, benchmarks: epoch.benchmarks, runs: epoch.runs,
+          modelNames: epoch.modelNames, totals: epoch.totals,
+        });
+        syncEpochRankingView();
+        return true;
+      })
+      .catch(() => {
+        leaderboardRequest = null;
+        if (isCurrentDashboard()) {
+          leaderboardStatus.textContent = "Leaderboard data could not load. Change a filter or select Show more to retry.";
+          leaderboardStatus.hidden = false;
+        }
+        return false;
+      })
+      .finally(() => {
+        if (isCurrentDashboard()) leaderboardPanels.removeAttribute("aria-busy");
+      });
+    return leaderboardRequest;
+  };
   const syncEpochRankingView = () => {
     const view = epochRanking.view();
     latestEpochBenchmarks = preferPublisherBenchmarks(view.benchmarks);
@@ -175,13 +208,9 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
   const epochRankingTotal = (key, available) => Math.max(available, Number(epochLeaderboardTotals[key]) || 0);
 
   const loadPublicCatalogData = () => {
-    if (window.__aistatsPublicCatalogLoaded) return Promise.resolve();
     if (publicCatalogLoadPromise) return publicCatalogLoadPromise;
 
-    const url = window.__aistatsCatalogDataUrl;
-    if (!url) return Promise.resolve();
-
-    publicCatalogLoadPromise = fetch(url, { cache: "force-cache", signal: lifecycle.signal })
+    publicCatalogLoadPromise = fetch("/api/public-catalogs.json", { cache: "force-cache", signal: lifecycle.signal })
       .then((response) => {
         if (!response.ok) {
           throw new Error(`Public catalog request failed with ${response.status}`);
@@ -217,7 +246,6 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
     setLeaderboardCompareAction(leaderboardCompareLink,panel?.dataset.compareHref||null);
   };
 
-  const METRIC_ATTRIBUTIONS = window.__benchmarkAttributions || {};
   const renderAttributionText = (metricKey) => {
     const attribution =
       METRIC_ATTRIBUTIONS[metricKey] ||
@@ -1029,28 +1057,27 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
     setView(currentView);
   };
 
-  metricSelect?.addEventListener("change", () => {
-    const metric = metricSelect.value;
-    setLeaderboardPanel(Array.from(leaderboardPanels?.querySelectorAll("[data-metric]") ?? []),metric);
-    setLeaderboardFamilyControlsDisabled(document.getElementById("leaderboard-family-controls"),metric.startsWith("epoch_"));
-    if (!metric.startsWith("epoch_")) renderAaLeaderboardPanels(latestLeaderboardModels);
-    updateLeaderboardCompareLink();
-    renderAttributionText(metric);
-    playBarFill(getActiveLeaderboardPanel());
-  });
+  metricSelect?.addEventListener("change", async () => {
+    if (!await loadLeaderboard() || !isCurrentDashboard()) return;
+    renderLeaderboard(latestLeaderboardModels, latestEpochBenchmarks, latestEpochRuns);
+  }, lifecycle);
 
-  familySearchInput?.addEventListener("input", () => renderAaLeaderboardPanels(latestLeaderboardModels));
-  familyModeSelect?.addEventListener("change", () => renderAaLeaderboardPanels(latestLeaderboardModels));
-  reasoningFilters.forEach((input) => input.addEventListener("change", () => renderAaLeaderboardPanels(latestLeaderboardModels)));
-  leaderboardPanels?.addEventListener("click", (event) => {
+  const refreshFamilyFilters = async () => {
+    if (!await loadLeaderboard() || !isCurrentDashboard()) return;
+    renderAaLeaderboardPanels(latestLeaderboardModels);
+  };
+  familySearchInput?.addEventListener("input", refreshFamilyFilters, lifecycle);
+  familyModeSelect?.addEventListener("change", refreshFamilyFilters, lifecycle);
+  reasoningFilters.forEach((input) => input.addEventListener("change", refreshFamilyFilters, lifecycle));
+  leaderboardPanels?.addEventListener("click", async (event) => {
     const button = event.target.closest("[data-leaderboard-more],[data-leaderboard-less]");
     if (!button) return;
     const key = button.dataset.leaderboardMore ?? button.dataset.leaderboardLess;
-    if (!key) return;
+    if (!key || !await loadLeaderboard() || !isCurrentDashboard()) return;
     const expand = !button.hasAttribute("data-leaderboard-less");
     if (!expand) leaderboardVisibleCounts.delete(key);
     else leaderboardVisibleCounts.set(key, nextLeaderboardLimit(leaderboardVisibleCounts.get(key) ?? 5));
-    if (key.startsWith("aa_")) {
+    if (!key.startsWith("epoch_")) {
       renderAaLeaderboardPanels(latestLeaderboardModels);
       return;
     }
@@ -1233,7 +1260,7 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
   window.addEventListener("aistats:live-snapshot", async (event) => {
     const snapshot = event.detail;
     if (!snapshot) return;
-    await loadPublicCatalogData();
+    const [,leaderboardLoaded] = await Promise.all([loadPublicCatalogData(), loadLeaderboard()]);
     if (!isCurrentDashboard()) return;
 
     const liveModels = getValidModels(snapshot.aaModels ?? []);
@@ -1241,7 +1268,7 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
     // Live snapshots are Epoch-only and may be row-capped: only a declared-complete Epoch corpus
     // replaces Epoch rows; publisher rows and the build ranking stay otherwise.
     const liveEpoch = epochLiveSnapshotFrom(snapshot);
-    if (liveEpoch && epochRanking.applyLiveSnapshot(liveEpoch)) syncEpochRankingView();
+    if (liveEpoch && epochRanking?.applyLiveSnapshot(liveEpoch)) syncEpochRankingView();
 
     updateModelCounts(liveModels);
     updateDataFreshness(liveModels);
@@ -1253,7 +1280,7 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
       latestEpochRuns,
     );
     renderOpenRouterProviderLeaderboard();
-    renderLeaderboard((snapshot.aaModels??[]).filter(model=>model.current_source_member!==false), latestEpochBenchmarks, latestEpochRuns);
+    if (leaderboardLoaded) renderLeaderboard(latestLeaderboardModels, latestEpochBenchmarks, latestEpochRuns);
     renderModels(liveModels);
   }, lifecycle);
 };

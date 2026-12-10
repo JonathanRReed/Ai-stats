@@ -1,24 +1,11 @@
 ---
 import CohortNotice from "./CohortNotice.astro";
-import {assertInitialEpochLeaderboardBudget,buildInitialEpochLeaderboardData} from '../lib/epoch-leaderboard-initial';
-import {getEpochLeaderboardSource} from '../lib/epoch-leaderboard-server';
-import {modelDisplayFacets} from '../lib/compare-catalog';
+import {getDashboardPageData,getUsagePageData} from "../lib/page-data-server";
 import OpenRouterUsage from './OpenRouterUsage';
-import { packUsageSnapshot } from '../lib/openrouter-usage';
-import {getOpenRouterUsageSnapshot} from '../lib/openrouter-usage-server';
 import '../styles/openrouter-usage.css';
-import {
-  getPublicCatalogModels,
-  enrichModelsWithPublicCatalogData,
-} from "../lib/supabase";
 import Header from "./Header.astro";
 import Footer from "./Footer.astro";
 import ScrollToTop from "./ScrollToTop.astro";
-import {
-  AA_BENCHMARK_ATTRIBUTION,
-  getEpochBenchmarkAttribution,
-} from "../lib/benchmark-catalog";
-import {getModelCatalogData} from "../lib/model-catalog-data";
 import {modelBrowserTableColumns,selectBrowserModels} from "../lib/model-browser";
 import CatalogCoverage from "./CatalogCoverage.astro";
 import { getDataFreshness } from "../lib/data-freshness";
@@ -35,7 +22,6 @@ import LastVisitStrip from "./dashboard/LastVisitStrip.astro";
 import { buildDashboardLeaderboard } from "../lib/dashboard-leaderboard";
 import { getPublicPoliBenchSnapshot } from "../lib/polibench-snapshot";
 import {
-  isCurrentMeasuredModel,
   selectBenchmarkSnapshotModels,
 } from "../lib/model-spotlight";
 // Global homepage styles. Imported after every child component so they keep
@@ -47,34 +33,15 @@ import "./dashboard/styles/leaderboard.css";
 import "./dashboard/styles/responsive.css";
 import "./dashboard/styles/polish.css";
 
-const [catalog, publicCatalogs] =
-  await Promise.all([
-    getModelCatalogData(),
-    getPublicCatalogModels(),
-  ]);
-const {currentAaModels:baseModels}=catalog;
+const {catalog,publicCatalogs,models,currentMeasuredModels,epoch,benchmarkAttributions:sourceAttributions,leaderboardAsset} = await getDashboardPageData();
 const {
   openRouterModels,
   openRouterProviders,
   openRouterModelCount,
 } = publicCatalogs;
 const { epochModels } = catalog.epoch;
-const models = enrichModelsWithPublicCatalogData(baseModels, publicCatalogs, catalog.bindings);
 const publicPoliBenchSnapshot = await getPublicPoliBenchSnapshot();
-const dailyUsage = await getOpenRouterUsageSnapshot();
-
-const currentMeasuredModels = models.filter((model) =>
-  isCurrentMeasuredModel(model),
-);
-const initialLeaderboardModels = currentMeasuredModels.map((model) => ({
-  id:model.id,name:model.name,company_name:model.company_name,creator_name:model.creator_name,
-  source:'aa',current_source_member:model.current_source_member,
-  mmlu_pro:model.mmlu_pro,gpqa:model.gpqa,hle:model.hle,aime:model.aime,scicode:model.scicode,
-  math_500:model.math_500,livecodebench:model.livecodebench,aa_math_index:model.aa_math_index,
-  aa_coding_index:model.aa_coding_index,aa_agentic_index:model.aa_agentic_index,
-  aa_intelligence_index:model.aa_intelligence_index,
-  reasoning:model.name?modelDisplayFacets(model.name).reasoning:'unknown',
-}));
+const dailyUsage = await getUsagePageData();
 const benchmarkSnapshotModels = selectBenchmarkSnapshotModels(currentMeasuredModels);
 const workbenchModels = currentMeasuredModels.map((model) => ({
   id: model.id,
@@ -95,39 +62,7 @@ const workbenchModels = currentMeasuredModels.map((model) => ({
 
 const dataFreshness = await getDataFreshness();
 
-const epochLeaderboard = await getEpochLeaderboardSource();
-const {benchmarks: epochBenchmarksWithRuns, runs: epochRuns, labels: epochBenchmarkNames, modelNames: benchmarkModelNameRecord} = epochLeaderboard;
-const preferredEpochBenchmarkSlugs = epochLeaderboard.featuredSlugs;
-const initialEpochLeaderboard = buildInitialEpochLeaderboardData(
-  epochBenchmarksWithRuns,
-  epochRuns,
-  epochBenchmarkNames,
-  benchmarkModelNameRecord,
-);
-// Build gate: rendering fails when the real inlined payload exceeds 400,000 UTF-8 bytes.
-assertInitialEpochLeaderboardBudget(initialEpochLeaderboard);
-const epochRankingRevision = epochLeaderboard.revision;
-const epochCorpusFetchedAt = catalog.epoch.fetchedAt ?? null;
-const benchmarkAttributions: Record<string, any> = {
-  mmlu_pro: AA_BENCHMARK_ATTRIBUTION,
-  gpqa: AA_BENCHMARK_ATTRIBUTION,
-  hle: AA_BENCHMARK_ATTRIBUTION,
-  aime: AA_BENCHMARK_ATTRIBUTION,
-  scicode: AA_BENCHMARK_ATTRIBUTION,
-  math_500: AA_BENCHMARK_ATTRIBUTION,
-  livecodebench: AA_BENCHMARK_ATTRIBUTION,
-  aa_math_index: AA_BENCHMARK_ATTRIBUTION,
-  aa_coding_index: AA_BENCHMARK_ATTRIBUTION,
-  aa_agentic_index: AA_BENCHMARK_ATTRIBUTION,
-  aa_intelligence_index: AA_BENCHMARK_ATTRIBUTION,
-};
-epochBenchmarksWithRuns.forEach((benchmark) => {
-  benchmarkAttributions[`epoch_${benchmark.slug}`] = getEpochBenchmarkAttribution(
-    benchmark,
-    epochRuns,
-  );
-});
-const clientBenchmarkAttributions = benchmarkAttributions;
+const {benchmarks:epochBenchmarksWithRuns,runs:epochRuns,modelNames:benchmarkModelNameRecord}=epoch;
 
 const validModels = selectBrowserModels(models);
 const totalModels = validModels.length;
@@ -160,7 +95,8 @@ const leaderboard = buildDashboardLeaderboard(
   epochRuns,
   benchmarkModelNameRecord,
 );
-// Each Epoch cohort key carries its benchmark's attribution to the client.
+// An Epoch cohort inherits its benchmark's attribution.
+const benchmarkAttributions={...sourceAttributions};
 for (const [cohortKey, attributionKey] of Object.entries(leaderboard.cohortAttributionKeys)) {
   benchmarkAttributions[cohortKey] = benchmarkAttributions[attributionKey];
 }
@@ -190,10 +126,10 @@ for (const [cohortKey, attributionKey] of Object.entries(leaderboard.cohortAttri
       <IntelligenceOverview models={currentMeasuredModels} leaders={benchmarkSnapshotModels} />
     </section>
     <section id="stats-benchmarks" class="stats-section" aria-label="Benchmarks">
-      <LeaderboardSection leaderboard={leaderboard} benchmarkAttributions={benchmarkAttributions} catalogRecords={catalog.records} />
+      <LeaderboardSection leaderboard={leaderboard} dataUrl={leaderboardAsset.url} benchmarkAttributions={benchmarkAttributions} catalogRecords={catalog.records} />
     </section>
     <section id="stats-usage" class="stats-section" aria-label="Usage">
-      <OpenRouterUsage packed={dailyUsage?.snapshot ? packUsageSnapshot(dailyUsage.snapshot) : null} receipt={dailyUsage?.receipt ?? null} client:visible />
+      <OpenRouterUsage packed={dailyUsage.packed} models={dailyUsage.models} historyUrl={dailyUsage.history?.url} receipt={dailyUsage.receipt} client:visible />
     </section>
     <details class="stats-disclosure" id="stats-tasks">
       <summary><span>Compare by task</span><small>Shortlist models for a task and a budget</small></summary>
@@ -227,26 +163,6 @@ for (const [cohortKey, attributionKey] of Object.entries(leaderboard.cohortAttri
   <Footer />
   <ScrollToTop />
 </div>
-
-<script is:inline define:vars={{ preferredEpochBenchmarkSlugs, benchmarkAttributions: clientBenchmarkAttributions, initialLeaderboardModels, initialEpochLeaderboard, epochRankingRevision, epochCorpusFetchedAt }}>
-  window.__aistatsCatalogDataUrl = "/api/public-catalogs.json";
-  window.__aistatsOpenRouterModels = [];
-  window.__aistatsHuggingFaceModels = [];
-  window.__aistatsLiteLlmModels = [];
-  window.__aistatsOpenRouterUsageRankings = [];
-  window.__aistatsOpenRouterEndpointSummaries = [];
-  window.__aistatsPublicCatalogLoaded = false;
-  window.__preferredEpochBenchmarkSlugs = preferredEpochBenchmarkSlugs;
-  window.__epochBenchmarkLabels = initialEpochLeaderboard.labels;
-  window.__benchmarkAttributions = benchmarkAttributions;
-  window.__leaderboardInitialModels = initialLeaderboardModels;
-  window.__epochInitialBenchmarks = initialEpochLeaderboard.benchmarks;
-  window.__epochInitialRuns = initialEpochLeaderboard.runs;
-  window.__epochModelNames = initialEpochLeaderboard.modelNames;
-  window.__epochLeaderboardTotals = initialEpochLeaderboard.totals;
-  window.__epochRankingRevision = epochRankingRevision;
-  window.__epochCorpusFetchedAt = epochCorpusFetchedAt;
-</script>
 
 <script>
   import "./dashboard/client/dashboard-client";

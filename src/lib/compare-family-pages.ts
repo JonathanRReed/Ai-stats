@@ -1,5 +1,7 @@
 import type {CompareFamily} from './compare-families';
 
+export const COMPARE_FAMILY_PAGE_SIZE=12;
+
 export type CompareFamilyPage={page:number;pageCount:number;items:CompareFamily[]};
 
 /** Return a bounded result window while keeping page state valid after filters change. */

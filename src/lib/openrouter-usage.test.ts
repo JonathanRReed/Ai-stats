@@ -90,3 +90,19 @@ test('packed snapshot round-trips rows in order, including huge totals',()=>{
  const empty={...snapshot,rows:[]};
  expect(view.unpackUsageSnapshot(view.packUsageSnapshot(empty))).toEqual(empty);
 });
+
+test('deferred history preserves the default view and restores the 90-day view',()=>{
+ const full={...snapshot,startDate:'2026-08-01',rows:[
+  {date:'2026-08-01',modelPermaslug:'lab/old',totalTokens:'9007199254740993'},
+  ...snapshot.rows,
+ ]};
+ const {recent,history}=view.splitUsageHistory(full);
+ const models=view.usageModels(full);
+ const selected=models.slice(0,4);
+ expect(recent.rows).toEqual(snapshot.rows);
+ expect(history).toHaveLength(1);
+ expect(view.buildUsageSummary(recent,30)).toEqual(view.buildUsageSummary(full,30));
+ expect(view.buildUsageSeries(recent,30,selected,'share',models)).toEqual(view.buildUsageSeries(full,30,selected,'share'));
+ const restored={...recent,rows:[...history,...recent.rows]};
+ expect(view.buildUsageSeries(restored,90,selected,'volume')).toEqual(view.buildUsageSeries(full,90,selected,'volume'));
+});

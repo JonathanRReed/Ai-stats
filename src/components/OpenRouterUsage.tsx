@@ -1,9 +1,10 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
-import {buildUsageSeries,buildUsageSummary,unpackUsageSnapshot,usageModels,usageKeyboardIndex,type UsageRankedRow,type UsageSummary} from '../lib/openrouter-usage';
+import {buildUsageSeries,buildUsageSummary,unpackUsageSnapshot,usageModels,usageKeyboardIndex,type UsageRow,type UsageRankedRow,type UsageSummary} from '../lib/openrouter-usage';
 import {usageLabColors} from '../lib/usage-colors';
 import {labFromOpenRouterSlug,providerIcon} from '../lib/provider-icons';
 import '../styles/compare-explorer.css';
-type Props={packed:string|null;receipt?:{fetchedAt:string;publishedAt:string;status:string}|null};
+import {usePageData} from '../lib/use-page-data';
+type Props={packed:string|null;models?:string[];historyUrl?:string;receipt?:{fetchedAt:string;publishedAt:string;status:string}|null};
 const label=(key:string)=>key==='other'?'Other (outside daily top 50)':key==='unselected'?'Unselected ranked models':key;
 const compact=(value:number|bigint)=>new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:1}).format(value);
 const monthDay=(iso:string)=>new Date(iso+'T00:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
@@ -19,10 +20,21 @@ const changeCell=(row:UsageRankedRow)=>{
  if(row.changePp!==null){const rounded=Math.round(row.changePp*10)/10;return (rounded>0?'+':'')+rounded.toFixed(1)+' pp';}
  return row.notRankedOn.length?'Not ranked on '+row.notRankedOn.map(monthDay).join(' and '):'One day of data';
 };
-export default function OpenRouterUsage({packed,receipt}:Props){
- const snapshot=useMemo(()=>packed?unpackUsageSnapshot(packed):null,[packed]);
- const models=useMemo(()=>snapshot?usageModels(snapshot):[],[snapshot]);
- const [windowDays,setWindowDays]=useState(30),[mode,setMode]=useState('share');
+export default function OpenRouterUsage({packed,models:initialModels,historyUrl,receipt}:Props){
+ const [requestedDays,setRequestedDays]=useState(30),[mode,setMode]=useState('share');
+ const [historyRequested,setHistoryRequested]=useState(false);
+ const {data:history,failed,retry}=usePageData<UsageRow[]>(historyUrl,historyRequested);
+ const recent=useMemo(()=>packed?unpackUsageSnapshot(packed):null,[packed]);
+ const models=useMemo(()=>initialModels??(recent?usageModels(recent):[]),[initialModels,recent]);
+ const snapshot=useMemo(()=>recent&&history?{...recent,rows:[...history,...recent.rows]}:recent,[recent,history]);
+ const needsHistory=requestedDays===90&&Boolean(historyUrl)&&!history;
+ const [shortWindow,setShortWindow]=useState(30);
+ const windowDays=needsHistory?shortWindow:requestedDays;
+ const chooseWindow=(days:number)=>{
+  setRequestedDays(days);
+  if(days===90){setHistoryRequested(true);if(failed)retry();}
+  else setShortWindow(days);
+ };
  const [selected,setSelected]=useState(()=>models.slice(0,4)),[search,setSearch]=useState('');
  const [activeDate,setActiveDate]=useState(snapshot?.endDate??'');
  const chartFrame=useRef<HTMLDivElement|null>(null),[chartWidth,setChartWidth]=useState(1000);
@@ -33,7 +45,7 @@ export default function OpenRouterUsage({packed,receipt}:Props){
  },[snapshot]);
  const dayRefs=useRef<Array<SVGGElement|null>>([]);
  const summary=useMemo(()=>snapshot?buildUsageSummary(snapshot,windowDays):null,[snapshot,windowDays]);
- const series=useMemo(()=>snapshot?buildUsageSeries(snapshot,windowDays,selected,mode):null,[snapshot,windowDays,selected,mode]);
+ const series=useMemo(()=>snapshot?buildUsageSeries(snapshot,windowDays,selected,mode,models):null,[snapshot,windowDays,selected,mode,models]);
  if(!snapshot||!series||!summary)return <section className="usage-module usage-unavailable" aria-label="OpenRouter traffic">
   <h2>OpenRouter usage</h2><p>Usage history is not available yet.</p></section>;
  const keys=[...series.selectedModels,'unselected','other'];
@@ -57,7 +69,7 @@ export default function OpenRouterUsage({packed,receipt}:Props){
  return <section className="usage-module" aria-labelledby="usage-title">
   <header className="usage-heading"><div><h2 id="usage-title">OpenRouter usage</h2></div>
    <div className="usage-controls">
-    <div role="group" aria-label="Usage window">{[7,30,90].map(days=><button type="button" key={days} aria-pressed={days===windowDays} onClick={()=>setWindowDays(days)}>{days} days</button>)}</div>
+    <div role="group" aria-label="Usage window">{[7,30,90].map(days=><button type="button" key={days} aria-pressed={days===windowDays} onClick={()=>chooseWindow(days)}>{days} days</button>)}</div>
     <div role="group" aria-label="Usage measure">{[['share','Share'],['volume','Token volume']].map(([key,name])=><button type="button" key={key} aria-pressed={key===mode} onClick={()=>setMode(key)}>{name}</button>)}</div>
    </div>
   </header>
@@ -68,7 +80,7 @@ export default function OpenRouterUsage({packed,receipt}:Props){
     <div className="usage-model-list">{filtered.map(key=><label key={key}><input type="checkbox" checked={selected.includes(key)} disabled={!selected.includes(key)&&selected.length>=8} onChange={()=>toggle(key)} />{key}</label>)}</div>
     {models.length>filtered.length?<p>Showing the first {filtered.length}. Search to narrow.</p>:null}
    </details>
-   <p>{windowLine(summary)}</p>
+   <p>{windowLine(summary)}{needsHistory&&failed?<span role="status"> History could not load. Select 90 days to retry.</span>:null}</p>
   </div>
   {receipt&&receipt.status!=='healthy'?<p className="usage-warning" role="status">{receipt.status==='failed'?'The latest refresh failed.':'The refresh is overdue.'} Showing the last successful snapshot.</p>:null}
   {summary.daysWithData>0?<dl className="usage-readouts">

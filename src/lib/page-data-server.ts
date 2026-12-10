@@ -1,0 +1,106 @@
+import {createHash} from 'node:crypto';
+import {buildExplorerCatalog,modelDisplayFacets} from './compare-catalog';
+import {getCompareReleaseManifest} from './compare-release-server';
+import {assertInitialEpochLeaderboardBudget,buildInitialEpochLeaderboardData} from './epoch-leaderboard-initial';
+import {buildEpochLeaderboardSource} from './epoch-leaderboard-server';
+import {AA_BENCHMARK_ATTRIBUTION,getEpochBenchmarkAttribution} from './benchmark-catalog';
+import {getModelCatalogData} from './model-catalog-data';
+import {isCurrentMeasuredModel} from './model-spotlight';
+import {getOpenRouterUsageSnapshot} from './openrouter-usage-server';
+import {packUsageSnapshot,usageModels,splitUsageHistory} from './openrouter-usage';
+import {buildOverviewInitial} from './overview-series';
+import {enrichModelsWithPublicCatalogData,getPublicCatalogModels} from './supabase';
+import {memoizeBuildRead} from './build-read';
+import {AA_LEADERBOARD_CONFIGS} from './dashboard-leaderboard';
+import {expandCatalog} from './compare-delivery';
+import {parseCompareState} from './compare-state';
+import {compareCatalogScope,groupCompareFamilies} from './compare-families';
+import {browseRankingFor} from './compare-browse-rank';
+import {COMPARE_FAMILY_PAGE_SIZE} from './compare-family-pages';
+
+function pageDataAsset(name:string,value:unknown){
+ const body=JSON.stringify(value);
+ const asset=name+'-'+createHash('sha256').update(body).digest('hex').slice(0,24);
+ return {asset,body,url:'/api/page-data/'+asset+'.json'};
+}
+
+export const getDashboardPageData=memoizeBuildRead(async()=>{
+ const [catalog,publicCatalogs]=await Promise.all([getModelCatalogData(),getPublicCatalogModels()]);
+ const models=enrichModelsWithPublicCatalogData(catalog.currentAaModels,publicCatalogs,catalog.bindings);
+ const currentMeasuredModels=models.filter(model=>isCurrentMeasuredModel(model));
+ const epoch=buildEpochLeaderboardSource(catalog);
+ const benchmarkAttributions=Object.fromEntries(AA_LEADERBOARD_CONFIGS.map(({key})=>[key,AA_BENCHMARK_ATTRIBUTION]));
+ for(const benchmark of epoch.benchmarks){
+  benchmarkAttributions['epoch_'+benchmark.slug]=getEpochBenchmarkAttribution(benchmark,epoch.runs);
+ }
+ const topRows=buildInitialEpochLeaderboardData(epoch.benchmarks,epoch.runs,epoch.labels,epoch.modelNames);
+ assertInitialEpochLeaderboardBudget(topRows);
+ const leaderboardAsset=pageDataAsset('leaderboard',{
+  preferredSlugs:epoch.featuredSlugs,
+  epoch:topRows,
+  revision:epoch.revision,
+  fetchedAt:catalog.epoch.fetchedAt??null,
+  attributions:benchmarkAttributions,
+  models:currentMeasuredModels.map(model=>({
+   id:model.id,name:model.name,company_name:model.company_name,creator_name:model.creator_name,
+   source:'aa',current_source_member:model.current_source_member,
+   ...Object.fromEntries(AA_LEADERBOARD_CONFIGS.map(({key})=>[key,model[key as keyof typeof model]])),
+   reasoning:model.name?modelDisplayFacets(model.name).reasoning:'unknown',
+  })),
+ });
+
+ const overviewModels=buildExplorerCatalog(currentMeasuredModels,[]);
+ const overviewInitial=buildOverviewInitial(overviewModels);
+ const selected=new Set(overviewInitial.selectedIds);
+ const overviewAsset=pageDataAsset('overview',overviewModels.flatMap((model,index)=>selected.has(model.id)?[]:[[index,model]]));
+ return {catalog,publicCatalogs,models,currentMeasuredModels,epoch,benchmarkAttributions,leaderboardAsset,overviewInitial,overviewAsset};
+});
+
+export const getUsagePageData=memoizeBuildRead(async()=>{
+ const data=await getOpenRouterUsageSnapshot();
+ if(!data?.snapshot)return {packed:null,models:[],receipt:null,history:null};
+ const {recent,history}=splitUsageHistory(data.snapshot);
+ return {
+  packed:packUsageSnapshot(recent),models:usageModels(data.snapshot),receipt:data.receipt,
+  history:history.length?pageDataAsset('usage',history):null,
+ };
+});
+
+export const getComparePageData=memoizeBuildRead(async()=>{
+ const manifest=await getCompareReleaseManifest();
+ const {delivery,benchmarks}=manifest;
+ const {catalog}=delivery;
+ const models=expandCatalog(catalog);
+ const defaultChart=delivery.charts.some(chart=>chart.id==='task-cost')?'task-cost':'cost-intelligence';
+ const state=parseCompareState(new URLSearchParams(),models,manifest.defaultModelIds,defaultChart);
+ const selected=new Set(state.modelIds);
+ const searchable=compareCatalogScope(models,state.chart,state.metricId,state.modelIds).filter(model=>model.current!==false||selected.has(model.id));
+ const ranking=browseRankingFor({models,ranks:catalog.browseRanks,chart:state.chart,metricId:state.metricId});
+ const groups=groupCompareFamilies(searchable,state.modelIds,'',delivery.suggestedModelIds?.[state.chart],{browseOrder:ranking.keys});
+ const browse=groups.filter(group=>!group.selectedIds.length&&!group.suggested);
+ const shown=[...groups.filter(group=>group.selectedIds.length||group.suggested),...browse.slice(0,COMPARE_FAMILY_PAGE_SIZE)];
+ const shownModels=new Set(shown.flatMap(group=>group.records.map(model=>model.id)));
+ const shownFamilies=new Set(shown.map(group=>group.key));
+
+ // Keep the rail's first page, pagination and ranking label identical to the full catalog.
+ const picker={
+  browseCount:browse.length,
+  browseOrder:ranking.keys?.filter(key=>shownFamilies.has(key))??null,
+  browseBasis:ranking.basis,
+  hasUnlabelled:searchable.some(model=>model.source==='aa'&&(model.reasoning??'unknown')==='unknown'),
+  unverifiedMembership:models.some(model=>model.source==='aa'&&model.current===null),
+ };
+ const initial={
+  ...manifest,
+  benchmarks:[],
+  delivery:{
+   revision:delivery.revision,charts:delivery.charts,aaMetrics:[],
+   suggestedModelIds:{[state.chart]:delivery.suggestedModelIds?.[state.chart]},
+   suggestionFrontierCounts:{[state.chart]:delivery.suggestionFrontierCounts?.[state.chart]},
+   presets:delivery.presets.map(preset=>({...preset,modelIds:[]})),
+   catalog:{providers:catalog.providers,rows:catalog.rows.filter(([id])=>selected.has(id)||shownModels.has(id))},
+  },
+ };
+ const catalogAsset=pageDataAsset('compare',{delivery,benchmarks});
+ return {initial,picker,catalogAsset};
+});

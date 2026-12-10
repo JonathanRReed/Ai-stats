@@ -1,13 +1,22 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { EXPLORER_SOURCE_LABELS, type ExplorerModel } from '../../lib/compare-series';
 import { compareCatalogScope, familySelectionState, groupCompareFamilies, type CompareFamily, type FamilyBrowseSort } from '../../lib/compare-families';
-import { compareFamilyPage } from '../../lib/compare-family-pages';
+import { COMPARE_FAMILY_PAGE_SIZE, compareFamilyPage } from '../../lib/compare-family-pages';
 import { labFamilyColor } from '../../lib/family-color';
 import { providerIcon } from '../../lib/provider-icons';
 import { reasoningLabel } from '../../lib/compare-family-lines';
 import type { ComparePreset } from '../../lib/compare-presets';
 
+export type ComparePickerPreview = {
+  browseCount: number;
+  browseOrder: readonly string[] | null;
+  browseBasis: string;
+  hasUnlabelled: boolean;
+  unverifiedMembership: boolean;
+};
+
 type Props = {
+  preview?: ComparePickerPreview;
   models: ExplorerModel[];
   selected: string[];
   suggestedIds: string[];
@@ -39,6 +48,7 @@ const sameIds = (a: string[], b: string[]) => a.length === b.length && new Set([
 const reasoningLevels = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'unknown'];
 
 export default function ModelSelector({
+  preview,
   models,
   selected,
   suggestedIds,
@@ -103,7 +113,10 @@ export default function ModelSelector({
   const suggested = groups.filter(group => group.selectedIds.length === 0 && group.suggested);
   const more = groups.filter(group => group.selectedIds.length === 0 && !group.suggested);
   const matches = hasQuery ? groups : more;
-  const { page: currentPage, pageCount, items: shownMatches } = compareFamilyPage(matches, page, 12);
+  const { page: currentPage, pageCount: matchedPages, items: shownMatches } = compareFamilyPage(matches, page, COMPARE_FAMILY_PAGE_SIZE);
+  const browseCount = preview?.browseCount ?? more.length;
+  const pageCount = preview ? Math.max(1, Math.ceil(browseCount / COMPARE_FAMILY_PAGE_SIZE)) : matchedPages;
+  const hasUnlabelled = preview?.hasUnlabelled ?? searchable.some(model => model.source === 'aa' && (model.reasoning ?? 'unknown') === 'unknown');
   const hasAa = searchable.some(model => model.source === 'aa');
 
   useEffect(() => {
@@ -201,7 +214,7 @@ export default function ModelSelector({
           <legend>Reasoning levels</legend>
           <button type="button" aria-pressed={!reasoningEfforts.length} onClick={() => onReasoning('all')}>All</button>
           {reasoningLevels
-            .filter(level => level !== 'unknown' || searchable.some(model => model.source === 'aa' && (model.reasoning ?? 'unknown') === 'unknown'))
+            .filter(level => level !== 'unknown' || hasUnlabelled)
             .map(level => (
               <button
                 type="button"
@@ -279,7 +292,7 @@ export default function ModelSelector({
               : null}
             {shownMatches.length
               ? <section className="family-section" aria-label="Browse families">
-                <h3>Browse families <span>{more.length}</span></h3>
+                <h3>Browse families <span>{browseCount}</span></h3>
                 {shownMatches.map(groupRow)}
               </section>
               : null}

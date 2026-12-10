@@ -4,13 +4,13 @@ import Layout from "../components/Layout.astro";
 import Header from "../components/Header.astro";
 import Footer from "../components/Footer.astro";
 import CompareLive from "../components/compare/CompareLive";
-import {getCompareReleaseManifest} from "../lib/compare-release-server";
+import {getComparePageData} from "../lib/page-data-server";
 
 
 import "../styles/compare-explorer.css";
 
 export const prerender = true;
-const manifest=await getCompareReleaseManifest();
+const {initial:manifest,picker,catalogAsset}=await getComparePageData();
 const unavailableSources=manifest.sources.filter(source=>!source.available).map(source=>source.sourceKey);
 const dateModified=manifest.generatedAt;
 ---
@@ -23,7 +23,7 @@ const dateModified=manifest.generatedAt;
   <main id="main-content" class="compare-page">
     {unavailableSources.length?<p role="status">Partial catalog. Could not load: {unavailableSources.join(', ')}.</p>:null}
     <div class="compare-cohort-notice"><CohortNotice /></div>
-    <CompareLive client:load initial={manifest} />
+    <CompareLive client:load initial={manifest} picker={picker} catalogUrl={catalogAsset.url} />
     <noscript><p class="compare-noscript">This is the default selection. Filters need JavaScript.</p></noscript>
   </main>
   <Footer />

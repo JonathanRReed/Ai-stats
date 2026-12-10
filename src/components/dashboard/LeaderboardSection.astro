@@ -6,15 +6,14 @@ import {parseFiniteMetricValue} from "../../lib/metric-values";
 import {epochRunHref,epochRunSettings,formatEpochLeaderboardScore,type DashboardLeaderboard} from "../../lib/dashboard-leaderboard";
 import type {ExplorerModel} from "../../lib/compare-series";
 
-// Benchmarks leaderboard: server-rendered first five rows per metric. The
-// client script (client/dashboard-client.ts) rebinds these ids and re-renders
-// panels on metric, family and refresh changes.
+// Render the default panel and AA variants. Other benchmarks load on interaction.
 interface Props {
   leaderboard: DashboardLeaderboard;
+  dataUrl: string;
   benchmarkAttributions: Record<string, any>;
   catalogRecords: ExplorerModel[];
 }
-const {leaderboard, benchmarkAttributions, catalogRecords} = Astro.props;
+const {leaderboard, dataUrl, benchmarkAttributions, catalogRecords} = Astro.props;
 const {availableBenchmarkConfigs, defaultBenchmarkKey, topByBenchmark, topBenchmarkTotals, modelFamiliesByBenchmark} = leaderboard;
 ---
 
@@ -73,9 +72,11 @@ const {availableBenchmarkConfigs, defaultBenchmarkKey, topByBenchmark, topBenchm
     <div
       class="relative z-10 space-y-3 px-4 pb-4 pt-3 md:px-6 md:pb-6"
       id="leaderboard-panels"
+      data-leaderboard-url={dataUrl}
     >
       {
         availableBenchmarkConfigs.map(({ key, source }) => {
+          if (source === "epoch" && key !== defaultBenchmarkKey) return null;
           const list = topByBenchmark[key] ?? [];
           const totalCount = topBenchmarkTotals[key] ?? list.length;
           if (!list.length) return null;
@@ -180,5 +181,6 @@ const {availableBenchmarkConfigs, defaultBenchmarkKey, topByBenchmark, topBenchm
         })
       }
     </div>
+    <p id="leaderboard-load-status" role="status" class="leaderboard-attribution" hidden></p>
   </article>
 </section>

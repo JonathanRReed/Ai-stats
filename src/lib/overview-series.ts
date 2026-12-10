@@ -1,6 +1,7 @@
 import {automaticFrontier} from './automatic-selection';
 import { buildCompareSeries, type CompareSeries, type ExplorerModel } from './compare-series';
 import { parseCompareState } from './compare-state';
+import {expandSelectionToFamilies} from './compare-family-lines';
 
 export const OVERVIEW_METRICS = ['task-cost', 'cost-intelligence'] as const;
 export type OverviewMetric = typeof OVERVIEW_METRICS[number];
@@ -69,3 +70,22 @@ export function overviewSuggestions(models:ExplorerModel[],metric:OverviewMetric
   const rows=models.filter(model=>model.indexVersion===cohort&&(!provider||(model.provider??'Unknown provider')===provider));
   return automaticFrontier(rows,model=>metric==='task-cost'?model.aaTaskCost:model.priceBlended).modelIds;
 }
+
+export function buildOverviewInitial(models:ExplorerModel[],metric=defaultOverviewMetric(models),selection?:string[]){
+ const cohorts=overviewCohorts(models);
+ const cohort=cohorts[0]??UNKNOWN_VERSION;
+ const selectedIds=selection??(cohort===UNKNOWN_VERSION?[]:expandSelectionToFamilies(models,overviewSuggestions(models,metric,cohort)));
+ const selected=new Set(selectedIds);
+ const cohortModels=models.filter(model=>model.source==='aa'&&model.current===true&&
+  (cohort===UNKNOWN_VERSION?!isKnownVersion(model.indexVersion):model.indexVersion===cohort));
+ return {
+  models:models.filter(model=>selected.has(model.id)),metric,cohorts,selectedIds,
+  providers:[...new Set(cohortModels.map(model=>model.provider??'Unknown provider'))].sort((a,b)=>a.localeCompare(b)),
+  withMeasure:cohortModels.filter(model=>metric==='task-cost'?typeof model.aaTaskCost==='number'&&model.aaTaskCost>0:typeof model.priceBlended==='number').length,
+  cohortSize:cohortModels.length,
+  observedAt:overviewObservationDate(cohortModels,cohort),
+  costAvailable:cohort!==UNKNOWN_VERSION&&buildOverviewSeries(models,'task-cost',cohort).points.length>0,
+ };
+}
+
+export type OverviewInitial=ReturnType<typeof buildOverviewInitial>;

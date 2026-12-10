@@ -1,24 +1,31 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { logOmissions, logOmissionHeading, plottableSeriesPoints, type ExplorerModel } from '../../lib/compare-series';
-import { buildOverviewSeries, overviewSuggestions, defaultOverviewMetric, overviewCohorts, overviewObservationDate, retainAvailableProvider, UNKNOWN_VERSION, type OverviewMetric } from '../../lib/overview-series';
+import { buildOverviewSeries, overviewSuggestions, overviewObservationDate, retainAvailableProvider, UNKNOWN_VERSION, type OverviewInitial, type OverviewMetric } from '../../lib/overview-series';
 import ComparisonChart, { labFamilyColor } from './ComparisonChart';
 import { providerIcon } from '../../lib/provider-icons';
 import ObservationDetails from './ObservationDetails';
 import { expandSelectionToFamilies } from '../../lib/compare-family-lines';
+import {usePageData} from '../../lib/use-page-data';
 
 import '../../styles/compare-explorer.css';
 import '../../styles/overview-explorer.css';
 
-type Props = { models: ExplorerModel[]; suggestions: Record<string,string[]> };
+type Props = { initial: OverviewInitial; catalogUrl: string };
 const dateLabel = (value: string | null) => value && Number.isFinite(Date.parse(value))
   ? new Intl.DateTimeFormat('en-US', {month:'short',day:'numeric',year:'numeric',timeZone:'UTC'}).format(new Date(value))
   : 'Date unavailable';
 
-export default function OverviewExplorer({ models,suggestions }: Props) {
-  const cohorts = useMemo(() => overviewCohorts(models), [models]);
-  const initialMetric = defaultOverviewMetric(models);
-  const [metric, setMetric] = useState<OverviewMetric>(initialMetric);
-  const [cohort, setCohort] = useState(cohorts.find(value => value !== UNKNOWN_VERSION) ?? cohorts[0] ?? UNKNOWN_VERSION);
+export default function OverviewExplorer({initial,catalogUrl}: Props) {
+  const {data: remaining,failed,retry}=usePageData<Array<[number,ExplorerModel]>>(catalogUrl);
+  const models=useMemo(()=>{
+    if(!remaining)return initial.models;
+    const rows=[...initial.models];
+    for(const [index,model] of remaining)rows.splice(index,0,model);
+    return rows;
+  },[initial.models,remaining]);
+  const {cohorts}=initial;
+  const [metric, setMetric] = useState<OverviewMetric>(initial.metric);
+  const [cohort, setCohort] = useState(cohorts[0]??UNKNOWN_VERSION);
   const [search, setSearch] = useState('');
   const [provider, setProvider] = useState('');
   const [scale, setScale] = useState<'linear'|'log'>('log');
@@ -26,7 +33,7 @@ export default function OverviewExplorer({ models,suggestions }: Props) {
   const [showPareto,setShowPareto]=useState(true);
   const [showLabels,setShowLabels]=useState(true);
   const [showAllMeasured,setShowAllMeasured]=useState(false);
-  const [selectedIds,setSelectedIds]=useState<string[]>(()=>suggestions[`${defaultOverviewMetric(models)}:${cohorts.find(value=>value!==UNKNOWN_VERSION)??''}`]??[]);
+  const [selectedIds,setSelectedIds]=useState(initial.selectedIds);
   const customSelection=useRef(false);
   const [activeId, setActiveId] = useState<string|null>(null);
   const [pinned, setPinned] = useState<string|null>(null);
@@ -37,7 +44,7 @@ export default function OverviewExplorer({ models,suggestions }: Props) {
 
   const cohortRows = useMemo(() => models.filter(model => model.source === 'aa' && model.current === true &&
     (cohort === UNKNOWN_VERSION ? !model.indexVersion || !/^\d+(?:\.\d+)*$/.test(model.indexVersion) : model.indexVersion === cohort)), [models,cohort]);
-  const providers = useMemo(() => [...new Set(cohortRows.map(model => model.provider ?? 'Unknown provider'))].sort((a,b)=>a.localeCompare(b)), [cohortRows]);
+  const providers = useMemo(() => remaining?[...new Set(cohortRows.map(model => model.provider ?? 'Unknown provider'))].sort((a,b)=>a.localeCompare(b)):initial.providers, [cohortRows,remaining,initial.providers]);
   useEffect(() => { const next=retainAvailableProvider(provider,providers);if(next!==provider)setProvider(next); }, [provider,providers]);
   const matchingRows = useMemo(() => cohortRows.filter(model => (!provider || (model.provider ?? 'Unknown provider') === provider) &&
     (!search || (model.name+' '+model.family+' '+model.provider+' '+model.sourceModelId).toLowerCase().includes(search.toLowerCase().trim()))), [cohortRows,provider,search]);
@@ -57,9 +64,9 @@ export default function OverviewExplorer({ models,suggestions }: Props) {
   const active = series.points.find(point => point.id === (pinned ?? activeId)) ?? null;
   const withMeasure = useMemo(() => cohortRows.filter(model => metric==='task-cost'
     ? typeof model.aaTaskCost==='number'&&model.aaTaskCost>0 : typeof model.priceBlended==='number').length, [cohortRows,metric]);
-  const suggestedNow = useMemo(()=>suggestionIds(metric,cohort),[models,metric,cohort,provider,suggestions]);
+  const suggestedNow = useMemo(()=>remaining?suggestionIds(metric,cohort):initial.selectedIds,[models,metric,cohort,provider,remaining,initial.selectedIds]);
   const atSuggestion = !showAllMeasured && selectedIds.length===suggestedNow.length && suggestedNow.every(id=>selectedIds.includes(id));
-  const costAvailable = cohort !== UNKNOWN_VERSION && buildOverviewSeries(models,'task-cost',cohort).points.length>0;
+  const costAvailable = remaining?cohort !== UNKNOWN_VERSION && buildOverviewSeries(models,'task-cost',cohort).points.length>0:initial.costAvailable;
   const comparisonUrl = (id:string) => `/compare?${new URLSearchParams({chart:metric,m:id,metric:'aa_intelligence_index',scale:series.scale}).toString()}`;
 
   const chooseMetric=(next:OverviewMetric)=>{setMetric(next);if(!customSelection.current)setSelectedIds(suggestionIds(next,cohort));setActiveId(null);setPinned(null);};
@@ -67,7 +74,7 @@ export default function OverviewExplorer({ models,suggestions }: Props) {
     <header className="overview-chart-heading">
       <div className="chart-heading"><h2>Cost and Intelligence Index</h2></div>
       <div className="chart-controls" aria-label="Overview chart controls">
-        <fieldset className="overview-metric-switch scale-buttons"><legend>Horizontal axis</legend>
+        <fieldset className="overview-metric-switch scale-buttons" inert={!remaining}><legend>Horizontal axis</legend>
           <button type="button" aria-pressed={metric==='task-cost'} disabled={!costAvailable} onClick={()=>chooseMetric('task-cost')}>Cost per task</button>
           <button type="button" aria-pressed={metric==='cost-intelligence'} onClick={()=>chooseMetric('cost-intelligence')}>Token price</button>
         </fieldset>
@@ -98,29 +105,31 @@ export default function OverviewExplorer({ models,suggestions }: Props) {
       <a className="overview-open-compare" href={`/compare?${new URLSearchParams({chart:metric}).toString()}`} rel="nofollow">Open in Compare</a>
     </div>
     <div className="overview-chart-controls" aria-label="Overview chart filters">
-      <label>AA Index version<select value={cohort} onChange={event=>{setCohort(event.target.value);if(!customSelection.current)setSelectedIds(suggestionIds(metric,event.target.value));setActiveId(null);setPinned(null);}}>
+      <label>AA Index version<select value={cohort} inert={!remaining} onChange={event=>{setCohort(event.target.value);if(!customSelection.current)setSelectedIds(suggestionIds(metric,event.target.value));setActiveId(null);setPinned(null);}}>
         {!cohorts.length?<option value={UNKNOWN_VERSION}>No recorded version</option>:null}
         {cohorts.map(version=><option key={version} value={version}>{version===UNKNOWN_VERSION?'Unknown version':version}</option>)}
       </select></label>
-      <label>Provider<select value={provider} onChange={event=>{setProvider(event.target.value);if(!customSelection.current)setSelectedIds(suggestionsFor(metric,cohort,event.target.value));setPinned(null);setActiveId(null);}}><option value="">All providers</option>
+      <label>Provider<select value={provider} inert={!remaining} onChange={event=>{setProvider(event.target.value);if(!customSelection.current)setSelectedIds(suggestionsFor(metric,cohort,event.target.value));setPinned(null);setActiveId(null);}}><option value="">All providers</option>
         {provider&&!providers.includes(provider)?<option value={provider}>Unavailable: {provider}</option>:null}{providers.map(value=><option key={value}>{value}</option>)}</select></label>
       <label className="overview-check"><input type="checkbox" checked={frontierOnly} onChange={event=>setFrontierOnly(event.target.checked)}/>Show Pareto models only</label>
-      <label className="overview-check"><input type="checkbox" checked={showAllMeasured} onChange={event=>setShowAllMeasured(event.target.checked)}/>Show all measured models</label>
-      <button type="button" disabled={atSuggestion} onClick={()=>{customSelection.current=false;setSelectedIds(suggestedNow);setShowAllMeasured(false);}}>Reset to suggested models</button>
+      <label className="overview-check"><input type="checkbox" checked={showAllMeasured} inert={!remaining} onChange={event=>setShowAllMeasured(event.target.checked)}/>Show all measured models</label>
+      <button type="button" inert={!remaining} disabled={atSuggestion} onClick={()=>{customSelection.current=false;setSelectedIds(suggestedNow);setShowAllMeasured(false);}}>Reset to suggested models</button>
     </div>
+    {failed?<p role="status">Model catalog could not load. <button type="button" onClick={retry}>Retry</button></p>:null}
     <details className="overview-model-picker"><summary>Search, add, or remove models ({selectedIds.length} selected)</summary>
-      <label>Find a model<input type="search" value={search} onChange={event=>setSearch(event.target.value)} placeholder="Search full model name"/></label>
-      <ul>{matchingRows.slice(0,40).map(model=><li key={model.id}><label><input type="checkbox" checked={selectedIds.includes(model.id)} onChange={()=>{customSelection.current=true;setSelectedIds(old=>old.includes(model.id)?old.filter(id=>id!==model.id):[...old,model.id]);setShowAllMeasured(false);}}/>{model.name} · {model.provider??'Unknown provider'}</label></li>)}</ul>
-      {!matchingRows.length?<p>No matching models.</p>:null}
-      {matchingRows.length>40?<p>Showing the first 40. Search to narrow.</p>:null}
+      <label>Find a model<input type="search" inert={!remaining} value={search} onChange={event=>setSearch(event.target.value)} placeholder="Search full model name"/></label>
+      <ul>{remaining&&matchingRows.slice(0,40).map(model=><li key={model.id}><label><input type="checkbox" checked={selectedIds.includes(model.id)} onChange={()=>{customSelection.current=true;setSelectedIds(old=>old.includes(model.id)?old.filter(id=>id!==model.id):[...old,model.id]);setShowAllMeasured(false);}}/>{model.name} · {model.provider??'Unknown provider'}</label></li>)}</ul>
+      {remaining&&!matchingRows.length?<p>No matching models.</p>:null}
+      {!remaining&&!failed?<p role="status">Loading models…</p>:null}
+      {remaining&&matchingRows.length>40?<p>Showing the first 40. Search to narrow.</p>:null}
     </details>
     {metric==='task-cost'?<details className="overview-methodology"><summary>How AA task cost is measured</summary>
       <p>A weighted average across AA’s Intelligence Index tasks, including input, cache, reasoning and answer tokens. It is a benchmark measure, not a prediction of what a real prompt costs.</p>
     </details>:<p className="overview-methodology-note">Blended price weights input and output 3:1.</p>}
     <dl className="overview-summary" aria-label="Selected cohort summary">
-      <div><dt>{metric==='task-cost'?'With a cost per task':'With a token price'}</dt><dd>{withMeasure.toLocaleString('en-US')} of {cohortRows.length.toLocaleString('en-US')}</dd></div>
+      <div><dt>{metric==='task-cost'?'With a cost per task':'With a token price'}</dt><dd>{(remaining?withMeasure:initial.withMeasure).toLocaleString('en-US')} of {(remaining?cohortRows.length:initial.cohortSize).toLocaleString('en-US')}</dd></div>
       <div><dt>Plotted for these axes</dt><dd>{plottable.length.toLocaleString('en-US')}</dd></div>
-      <div><dt>Latest source observation</dt><dd>{dateLabel(overviewObservationDate(cohortRows,cohort))}</dd></div>
+      <div><dt>Latest source observation</dt><dd>{dateLabel(remaining?overviewObservationDate(cohortRows,cohort):initial.observedAt)}</dd></div>
     </dl>
     {series.excluded.length?<details className="overview-excluded"><summary>{series.excluded.length.toLocaleString('en-US')} cohort records not plotted</summary>
       <ul>{series.excluded.map(item=><li key={item.modelId}>{models.find(model=>model.id===item.modelId)?.name??item.modelId}: {item.reason}</li>)}</ul>
