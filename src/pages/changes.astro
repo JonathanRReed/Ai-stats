@@ -63,7 +63,7 @@ const DAY_LEAD = 10;
       <h1>What changed</h1>
       <p class="page-lede">{formatDate(log.window.start)} to {formatDate(log.window.end)}, newest first.</p>
       <dl class="changes-readouts">
-        {readouts.map((item) => <div><dt>{item.label}</dt><dd>{item.value}</dd></div>)}
+        {readouts.map((item) => <div><dt>{item.label}</dt><dd>{item.value.toLocaleString("en-US")}</dd></div>)}
       </dl>
       <p class="changes-links"><a href={`${CHANGES_PATH}.xml`} rel="nofollow">Atom feed</a><a href="#method">How this log is built</a></p>
     </header>
@@ -90,7 +90,7 @@ const DAY_LEAD = 10;
                   ) : <p class="changes-entry-summary">{entry.summary}</p>}
                   {entry.items?.length ? (
                     <details class="changes-revisions">
-                      <summary>Before and after ({entry.items.length})</summary>
+                      <summary>Before and after ({entry.items.length.toLocaleString("en-US")})</summary>
                       <div class="changes-table-scroll"><table>
                         <thead><tr><th scope="col">Model and measurement</th><th scope="col" class="num">Before</th><th scope="col" class="num">After</th><th scope="col">Before retrieved</th><th scope="col">After retrieved</th></tr></thead>
                         <tbody>{entry.items.map((item) => <tr>
@@ -127,7 +127,7 @@ const DAY_LEAD = 10;
         <li><strong>Model added.</strong> A model released before this window, or with no release date, that AI Stats first observed inside it. AI Stats began observing the Artificial Analysis feed on {formatDate(log.observationStart)}; models first seen that day are not listed as added.</li>
         <li><strong>New results recorded.</strong> A model with its first result on a benchmark in a snapshot, absent from every earlier snapshot of that source. The date is when the snapshot was retrieved, not when the evaluation ran.</li>
         <li><strong>Scores revised.</strong> The stored score changed between two consecutive snapshots. An Epoch result is matched on benchmark, model, version, metric, unit and conditions, so a change of unit or conditions is a different measurement, not a revision. A publisher result is matched on the publisher's own system ID and benchmark version. Revised scores show both values and both retrieval times.</li>
-        <li><strong>Result evaluated.</strong> A result whose source records an evaluation date inside the window. {log.evaluatedTotal} results in the current data carry an evaluation date at all.</li>
+        <li><strong>Result evaluated.</strong> A result whose source records an evaluation date inside the window. {log.evaluatedTotal.toLocaleString("en-US")} results in the current data carry an evaluation date at all.</li>
         <li><strong>Sources retrieved.</strong> Snapshot retrievals per day, from committed snapshots and from each other source's latest receipt.</li>
       </ul>
       <p class="changes-note"><strong>Price changes are not listed.</strong> AI Stats stores only current prices.</p>
