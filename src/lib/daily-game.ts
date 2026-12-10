@@ -47,6 +47,11 @@ export type GameData = {
   dataDate: string | null;
   points: GamePoint[];
   candidates: GameCandidate[];
+  /**
+   * The next families down the ranking. Nothing is dealt from them: they let a game started before
+   * a rebuild still find a model that has since slipped out of the pool.
+   */
+  reserve?: GameCandidate[];
   /** Candidate keys eligible for "Place the release". */
   placeable: string[];
 };

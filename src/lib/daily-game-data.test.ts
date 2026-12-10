@@ -48,3 +48,11 @@ test("same family name from two labs stays two candidates", () => {
   const data = buildGameData([aa("x", "Twin", "Twin", { provider: "A" }), aa("y", "Twin", "Twin", { provider: "B", intelligence: 41 })], [], new Map());
   expect(data.candidates.map((item) => item.key).sort()).toEqual(["twin-a", "twin-b"]);
 });
+
+test("families just below the pool travel with it for lookup, and are never dealt", () => {
+  const records = Array.from({ length: 40 }, (_, index) => aa(`m${index}`, `Model ${index}`, `Model ${index}`, { intelligence: 60 - index }));
+  const data = buildGameData(records, [], new Map(), 5);
+  expect(data.candidates).toHaveLength(5);
+  expect(data.reserve!.map((item) => item.index)).toEqual(Array.from({ length: 20 }, (_, index) => 55 - index));
+  expect(data.placeable.every((key) => data.candidates.some((item) => item.key === key))).toBe(true);
+});

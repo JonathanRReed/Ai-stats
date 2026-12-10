@@ -9,6 +9,8 @@ import { placeablePool, type GameAxis, type GameCandidate, type GameData, type G
 
 /** Families from the top of the Index ranking only, so answers are recognisable. */
 export const GAME_POOL_SIZE = 60;
+/** How many more are shipped for lookup only. */
+export const GAME_RESERVE_SIZE = 20;
 /** Cost per task is the primary axis; below this many measured records the chart falls back to blended price. */
 export const MIN_TASK_COST_RECORDS = 20;
 
@@ -47,15 +49,16 @@ export function buildGameData(records: ExplorerModel[], releases: ReleaseSource[
     const key = keyOf(model), current = representative.get(key);
     if (!current || model.intelligence! > current.intelligence! || (model.intelligence === current.intelligence && xOf(model)! < xOf(current)!)) representative.set(key, model);
   }
-  const candidates: GameCandidate[] = [...representative].map(([key, model]) => ({
+  const ranked: GameCandidate[] = [...representative].map(([key, model]) => ({
     key, family: model.family, name: model.name, provider: model.provider ?? 'Unknown', index: model.intelligence!, cost: xOf(model)!,
     blendedPrice: finitePositive(model.priceBlended) ? model.priceBlended : null,
     speed: finitePositive(model.outputSpeed) ? model.outputSpeed : null,
     release: releaseById.get(model.id) ?? null,
     reasoningLevels: reasoningByFamily.get(key)?.size ?? 1,
     path: pagePaths.get(model.id) ?? null, pointId: model.id,
-  })).sort((a, b) => b.index - a.index || a.key.localeCompare(b.key)).slice(0, poolSize);
+  })).sort((a, b) => b.index - a.index || a.key.localeCompare(b.key));
+  const candidates = ranked.slice(0, poolSize);
 
   const dates = plotted.map((model) => isoDay(model.observedAt)).filter((value): value is string => value !== null).sort();
-  return { axis, indexVersion, dataDate: dates.at(-1) ?? null, points, candidates, placeable: placeablePool(candidates, points).map((candidate) => candidate.key) };
+  return { axis, indexVersion, dataDate: dates.at(-1) ?? null, points, candidates, reserve: ranked.slice(poolSize, poolSize + GAME_RESERVE_SIZE), placeable: placeablePool(candidates, points).map((candidate) => candidate.key) };
 }
