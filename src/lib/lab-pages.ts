@@ -7,6 +7,7 @@ import { reasoningRank } from './compare-family-lines';
 import { labPath } from './site-routes';
 import { SITE_ORIGIN, type ModelPageMetric, type ModelPageRecord } from './model-pages';
 import { AUTHOR_REF } from './author';
+import { fitDescription } from './meta-description';
 
 export type LabModel = {
   id: string;
@@ -218,7 +219,7 @@ export function labPageDescription(page: LabPage): string {
     indexText(page.indexRange),
     page.newestRelease ? `newest release ${page.newestRelease}` : null,
   ].filter(Boolean).join(', ');
-  return `${page.provider} AI models: ${facts}. Prices, speed, context and a release timeline, with sources.`;
+  return fitDescription(`${page.provider} AI models: ${facts}.`, ['Prices, speed and a release timeline, with sources.', 'With sources.']);
 }
 
 /** Nodes appended to the page graph. The Layout already emits WebSite, WebPage, and the author. */

@@ -12,6 +12,7 @@ import { ARTIFICIAL_ANALYSIS_DATA_TERMS } from "../lib/dataset-metadata";
 import { SITE_ORIGIN } from "../lib/model-pages";
 import { AUTHOR_REF } from "../lib/author";
 import { MARKET_PATH, CHANGES_PATH } from "../lib/site-routes";
+import { fitDescription } from "../lib/meta-description";
 import "../styles/compare-explorer.css";
 import "../styles/market.css";
 
@@ -54,21 +55,24 @@ const latencyObserved = newest(latency.points.map((point) => point.observedAt));
 // here, not with CSS, keeps it from jumping while the page streams in.
 const views = [
   { id: "usage", jump: "Usage and score", heading: "Usage and score", has: usageScore.points.length > 0,
-    pending: "Not plotted yet. No scored model is matched to the OpenRouter usage data by a reviewed identity." },
+    pending: "Not plotted yet. No scored model is matched to OpenRouter's usage names.", next: { href: "/#stats-usage", label: "See daily usage on Stats" } },
   { id: "routes", jump: "Route prices", heading: "List price and cheapest route", has: routes.rows.length > 0,
-    pending: "Not plotted yet. No OpenRouter model has both a list price and a route price recorded." },
+    pending: "Not plotted yet. No OpenRouter model has both a list price and a route price recorded.", next: null },
   { id: "latency", jump: "Latency and speed", heading: "Time to first token and output speed", has: latency.points.length > 0,
-    pending: "Not plotted. No model record has both measurements." },
+    pending: "Not plotted. No model record has both measurements.", next: null },
 ];
 const jumps = views.filter((view) => view.has);
 const pending = views.filter((view) => !view.has);
 
 const title = "OpenRouter usage, route prices and latency | AI Stats";
-const description = [
+const described = [
   latency.points.length ? `Time to first token against output speed for ${latency.points.length} AI models, from Artificial Analysis.` : "",
   routes.rows.length ? `List price against the cheapest OpenRouter route for ${routes.rows.length} models.` : "",
   usageScore.points.length ? `OpenRouter usage against the AA Intelligence Index for ${usageScore.points.length} models.` : "",
-].filter(Boolean).join(" ") || "AI model latency, OpenRouter route prices and usage, from source-dated data.";
+].filter(Boolean);
+const description = described.length
+  ? fitDescription(described[0], ...described.slice(1))
+  : "AI model latency, OpenRouter route prices and usage, from source-dated data.";
 const pageUrl = `${SITE_ORIGIN}${MARKET_PATH}`;
 const dateModified = isoDay(newest([latencyObserved, routeFetchDate, usageScore.window?.asOf]));
 const jsonLd = JSON.stringify({
@@ -181,7 +185,7 @@ const jsonLd = JSON.stringify({
       <section class="market-section is-pending" id={view.id} aria-labelledby={`${view.id}-heading`}>
         <header class="market-section-head">
           <h2 id={`${view.id}-heading`}>{view.heading}</h2>
-          <p>{view.pending}</p>
+          <p>{view.pending}{view.next ? <> <a href={view.next.href}>{view.next.label}</a></> : null}</p>
         </header>
       </section>
     ))}

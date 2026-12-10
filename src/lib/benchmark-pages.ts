@@ -9,6 +9,7 @@
  */
 import { epochConditionKey, type PublisherRunDates, type RunMeasurements } from './epoch-observations';
 import { benchmarkPath } from './site-routes';
+import { fitDescription } from './meta-description';
 import type { BenchmarkAttribution } from './benchmark-catalog';
 import { SITE_ORIGIN } from './model-pages';
 import { AUTHOR_REF } from './author';
@@ -334,7 +335,11 @@ export const benchmarkPageTitle = (page: Pick<BenchmarkPage, 'name'>): string =>
 
 export function benchmarkPageDescription(page: BenchmarkPage): string {
   const via = page.attribution.viaName && page.attribution.viaName !== page.attribution.sourceName ? ` via ${page.attribution.viaName}` : '';
-  return `${page.name}: ${page.runCount} recorded ${page.runCount === 1 ? 'run' : 'runs'} across ${page.modelCount} ${page.modelCount === 1 ? 'model' : 'models'}. Best run per model and every run with its conditions, from ${page.attribution.sourceName}${via}.`;
+  return fitDescription(
+    `${page.name}: ${page.runCount} recorded ${page.runCount === 1 ? 'run' : 'runs'} across ${page.modelCount} ${page.modelCount === 1 ? 'model' : 'models'}.`,
+    [`From ${page.attribution.sourceName}${via}.`, `From ${page.attribution.sourceName}.`],
+    ['Best run per model and every run with its conditions.', 'Every run with its conditions.'],
+  );
 }
 
 /** Nodes appended to the page graph. The Layout already emits WebSite, WebPage, and the author. */

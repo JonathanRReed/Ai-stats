@@ -18,6 +18,7 @@ import { AA_ADDITIONAL_METRIC_IDS, AA_ADDITIONAL_METRICS, isAaAdditionalMetric }
 import { isCurrentMeasuredModel } from './model-spotlight';
 import { EXPERIMENTAL_SOURCES } from './publisher-evidence';
 import { datasetMetadata } from './dataset-metadata';
+import { fitDescription, META_DESCRIPTION_MAX } from './meta-description';
 
 export const SITE_ORIGIN = 'https://aistats.jonathanrreed.com';
 export const MODEL_PAGE_SCHEMA = 'ai-stats-model-page.v1' as const;
@@ -508,6 +509,7 @@ export const modelPageTitle = (name: string, catalogSlug?: string): string => {
   return branded.length <= 70 ? branded : label;
 };
 
+/** The name, then as many readings as fit, in the order people ask for them. */
 export const modelPageDescription = (record: ModelPageRecord): string => {
   const parts: string[] = [];
   const input = record.pricing.find((m) => m.key === 'price_1m_input_tokens')?.value;
@@ -517,11 +519,13 @@ export const modelPageDescription = (record: ModelPageRecord): string => {
   if (input !== null && input !== undefined && output !== null && output !== undefined) {
     parts.push(`$${input.toFixed(2)} in and $${output.toFixed(2)} out per 1M tokens`);
   }
-  if (speed) parts.push(`${speed.toFixed(0)} tokens per second`);
   if (index !== null && index !== undefined) parts.push(`AA Index ${index.toFixed(1)}`);
+  if (speed) parts.push(`${speed.toFixed(0)} tokens per second`);
+  const lead = () => `${record.name}: ${parts.join(', ')}.`;
+  while (parts.length > 1 && lead().length > META_DESCRIPTION_MAX) parts.pop();
   return parts.length
-    ? `${record.name} by ${record.provider}: ${parts.join(', ')}. Price, speed, context and benchmark scores, with sources.`
-    : `${record.name} by ${record.provider}: price, speed, context length and benchmark scores, with sources and dates.`;
+    ? fitDescription(lead(), [`By ${record.provider}, with sources and dates.`, `By ${record.provider}.`])
+    : fitDescription(`${record.name} by ${record.provider}.`, 'Price, speed and benchmark scores, with sources and dates.');
 };
 
 const propertyValue = (m: ModelPageMetric) => ({

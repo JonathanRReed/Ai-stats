@@ -36,6 +36,7 @@ import {
   type Matchup,
   type UnmatchedRecord,
 } from "../../lib/head-to-head";
+import { fitDescription } from "../../lib/meta-description";
 import "../../styles/head-to-head.css";
 
 export const prerender = true;
@@ -147,8 +148,14 @@ const strongestRows: { label: string; unit?: string; a: string; b: string; diff:
 const mixedScales = new Set(benchmarks.map((row) => row.scale)).size > 1;
 const title = matchupTitle(a.name, b.name);
 const description = topA && topB
-  ? `${a.name} vs ${b.name}: highest AA Index ${points(topA.intelligence)} vs ${points(topB.intelligence)}. Cost per task, token prices, speed and latency at each reasoning level.`
-  : `${a.name} vs ${b.name}: AA Intelligence Index, cost per task, token prices, speed and latency at each reasoning level, with sources.`;
+  ? fitDescription(
+      `${a.name} vs ${b.name}: highest AA Index ${points(topA.intelligence)} vs ${points(topB.intelligence)}.`,
+      ["Cost per task, token prices, speed and latency at each reasoning level.", "Cost, speed and latency at each reasoning level.", "With sources."],
+    )
+  : fitDescription(
+      `${a.name} vs ${b.name}.`,
+      ["AA Index, cost per task, token prices, speed and latency at each reasoning level.", "AA Index, cost, speed and latency."],
+    );
 
 const modelLinks = (family: H2HFamily): PageLink[] =>
   family.records.flatMap((record) => {
@@ -321,11 +328,11 @@ const sideRows = (row: { level: string; a: ExplorerModel; b: ExplorerModel }) =>
           </table>
         </div>
       ) : (
-        <p class="h2h-empty">These families share no reasoning level. Their settings are listed below.</p>
+        <p class="h2h-empty">These families share no reasoning level.</p>
       )}
       {levels.onlyA.length || levels.onlyB.length ? (
         <div class="h2h-unmatched">
-          <h3>Not paired by level</h3>
+          <h3>{levels.shared.length ? "Not paired by level" : "Each family’s settings"}</h3>
           <div class="h2h-unmatched-grid">
             {[{ family: a, rows: levels.onlyA, side: "a" }, { family: b, rows: levels.onlyB, side: "b" }].map(({ family, rows, side }) => (
               <div>

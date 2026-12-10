@@ -105,6 +105,7 @@
 .market-section > *, .market-hero > * { min-width: 0; }
 .market-section.is-pending { gap: var(--space-1); padding-top: var(--space-4); }
 .market-section.is-pending h2 { font-size: var(--text-base); color: var(--ink-1); }
+.market-section.is-pending a { color: var(--signal-text); text-underline-offset: 3px; }
 .market-section.is-pending ~ .market-section.is-pending { margin-top: calc(var(--page-gap) * -1 + var(--space-4)); }
 
 /* The plot height comes from CSS so it is right before the island measures itself. Matches the 600px break in MarketScatter. */
