@@ -414,6 +414,9 @@ html[data-play-hash] .play-root:not([data-ready]) .play-hl { visibility: hidden;
   .play-game:not(.is-place) { gap: var(--space-3); }
   .play-game:not(.is-place) .play-side { gap: var(--space-3); }
   .play-game:not(.is-place) .play-round-head { min-height: 0; }
+  .play-clues ul { gap: var(--space-1); }
+  .play-clues li { gap: var(--space-1); padding: 3px 6px; font-size: var(--text-xs); }
+  .play-guesses > h3 { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .play-game:not(.is-place) .play-search label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   /* Placing a release starts with knowing which one, so its name goes above the chart. */
   .play-game.is-place { gap: var(--space-3); }
@@ -429,6 +432,8 @@ html[data-play-hash] .play-root:not([data-ready]) .play-hl { visibility: hidden;
   .play-game.is-total .play-chart-note { order: 0; }
 }
 @media (max-width: 860px) {
+  /* A link to a shorter game must not let what follows slide up into view as it deals. */
+  html[data-play-hash] .play-root { min-height: 100svh; }
   /* The Today set is the page's title on a narrow screen. */
   .play-today h1 { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .play-today { gap: var(--space-2); }

@@ -65,7 +65,8 @@ export default function TodaySet({ modes, mode, onMode, today, day, onDay, statu
     counted.current = streak.current;
   }, [streak]);
 
-  const line = today === null ? ' '
+  // A no-break space holds the line's height until the day is known.
+  const line = today === null ? '\u00a0'
     : archive ? 'Archive, no stats'
     : newDay !== null ? 'New puzzles are out'
     : allDone ? <Countdown />

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AXIS_LABELS, MAX_GUESSES, chartDistance, chartSpan, closeness, cluesFor, compareGuess, costRange, dailyPick, guessMark, guessResultText, HEAT_GAUGE, HEAT_WORDS, heatFor, indexRange, parseStats,
-  puzzleNumber, recordResult, revealedClueCount, type GameCandidate, type GameData, type GameStats, type GuessFeedback,
+  puzzleNumber, recordResult, revealedClueCount, type Clue, type GameCandidate, type GameData, type GameStats, type GuessFeedback,
 } from '../../lib/daily-game';
 import { dotMoment } from '../../lib/daily-set';
 import { NAME_HINTS, nameShortlist } from '../../lib/play-hints';
@@ -30,8 +30,14 @@ const CELLS = {
 } as const;
 type CellKey = keyof typeof CELLS;
 
-/** A clue as a chip: the label names the unit's subject, so the value can be short. */
-const chip = (value: string): string => value.replace(' per 1M tokens (blended 3:1)', ' per 1M').replace(' output tokens per second', ' tokens/s').replace(/^Measured at (\d+).*$/, 'measured at $1');
+/** A clue as a chip: the label carries the unit, so the value stays short enough to sit two or three to a row. */
+const CHIPS: Record<Clue['id'], [label: string, short: (value: string) => string]> = {
+  release: ['Released', (value) => value],
+  price: ['Per 1M', (value) => value.replace(' per 1M tokens (blended 3:1)', '')],
+  speed: ['Tokens/s', (value) => value.replace(' output tokens per second', '')],
+  reasoning: ['Reasoning settings', (value) => value.replace(/^Measured at (\d+).*$/, '$1')],
+  lab: ['Lab', (value) => value],
+};
 const CELL_KEYS = Object.keys(CELLS) as CellKey[];
 
 function cell(feedback: GuessFeedback, key: CellKey, near: boolean) {
@@ -237,8 +243,8 @@ function GuessRound({ data, day, archive, url, next, end, practice, input, onInp
       {input === 'type' && !over ? <section className="play-clues" aria-label="Clues">
         <ul>
           {clues.map((clue, index) => index < unlocked || (clue.id === 'lab' && hints > 0)
-            ? <li key={clue.id} className="is-open"><span>{clue.id === 'price' ? 'Price' : clue.id === 'reasoning' ? 'Reasoning' : clue.label}</span><strong>{chip(clue.value)}</strong></li> : null)}
-          {unlocked < clues.length ? <li className="is-locked">{unlocked ? 'Another clue on your next miss' : 'Each miss opens a clue'}</li> : null}
+            ? <li key={clue.id} className="is-open"><span>{CHIPS[clue.id][0]}</span><strong>{CHIPS[clue.id][1](clue.value)}</strong></li> : null)}
+          {unlocked < clues.length ? <li className="is-locked">{unlocked ? 'Next miss opens one' : 'Each miss opens a clue'}</li> : null}
         </ul>
       </section> : null}
 
