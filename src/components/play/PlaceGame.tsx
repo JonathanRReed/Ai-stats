@@ -9,7 +9,7 @@ import FactLine from './FactLine';
 import PlaceRound, { PlaceChart } from './PlaceRound';
 import ResultActions, { type NextDaily, type SetEnd } from './ResultActions';
 import { candidatesByKey, loadPlace, placePool } from './day-state';
-import { announceStore, daySlot, formatIndex, readDay, readJson, readStore, writeStore } from './play-utils';
+import { announceStore, daySlot, formatIndex, labStyle, readDay, readJson, readStore, writeStore } from './play-utils';
 import { feel } from './juice';
 import { prefersReducedMotion, REVEAL_MS, showRound, useCountUp } from './use-play';
 
@@ -134,7 +134,7 @@ export default function PlaceGame({ data, day, archive, url, next, end }: Props)
       </div>
       <div className="play-side">
         <div className="play-round-head">
-          <h2>{archive ? 'Archive releases' : `Releases #${puzzleNumber(day)}`}</h2>
+          <h2 className="play-game-name" data-game="place">{archive ? 'Archive releases' : `Releases #${puzzleNumber(day)}`}</h2>
           <Blocks marks={status.marks} size="lg" />
         </div>
         <section className="play-brief">
@@ -148,7 +148,7 @@ export default function PlaceGame({ data, day, archive, url, next, end }: Props)
           {rows.map(({ model, position }) => <li key={model.key}>
             <button type="button" aria-pressed={position === selected?.position} onClick={() => setChosen(position)}>
               <Blocks marks={[status.marks[position]]} />
-              <span>{model.family}</span>
+              <span className="play-lab-name" style={labStyle(model.family, model.provider)}>{model.family}</span>
               <small>you {formatIndex(play.picks[position])}, was {formatIndex(model.index)}</small>
               <b>{formatScore(play.scores[position])}</b>
             </button>

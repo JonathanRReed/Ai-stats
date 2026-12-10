@@ -5,7 +5,7 @@ import { correctAnswer, type Answer } from '../../lib/higher-lower';
 import Blocks from './Blocks';
 import FactLine from './FactLine';
 import { answerFor, AnswerButtons, enterIsFree, followFocus, gapLine, PairCards, PairChart, pairQuestion, readout, useGameKeys } from './PairBoard';
-import { CopyResult, type NextDaily, type SetEnd } from './ResultActions';
+import { CopyResult, NextLabel, type NextDaily, type SetEnd } from './ResultActions';
 import { candidatesByKey, loadPairs } from './day-state';
 import { announceStore, daySlot, readJson, writeStore } from './play-utils';
 import { feel } from './juice';
@@ -164,7 +164,7 @@ export default function DailyPairsGame({ data, day, archive, url, active, next, 
 
   return <div className={`play-hl is-daily${done ? ' is-over' : ''}`} ref={root} data-question={question}>
     <div className="play-hl-hud">
-      <p className="play-tag">{archive ? 'Archive' : done ? 'Final' : question === 'index' ? 'Index' : 'Cost'}</p>
+      <p className={`play-tag${done ? ' play-game-name' : ''}`} data-game={done ? 'pairs' : undefined}>{archive ? 'Archive' : done ? 'Final' : question === 'index' ? 'Index' : 'Cost'}</p>
       <div className="play-progress">
         <Blocks marks={marks} current={done ? undefined : index} size="lg" />
         <p>{done ? (archive ? `${score}/${total}` : stats && stats.played > 1 ? `Average ${(stats.right / stats.played).toFixed(1)}, best ${stats.best}` : 'Your first set') : `Pair ${index + 1} of ${total}`}</p>
@@ -177,7 +177,7 @@ export default function DailyPairsGame({ data, day, archive, url, active, next, 
     <div className="play-hl-controls" ref={controls}>
       {done ? <>
         {end?.share ? <CopyResult result={end.share} className="play-answer is-primary" label="Copy today" />
-          : next ? <button type="button" className="play-answer is-primary" onClick={next.go}>Next: {next.label}</button> : null}
+          : next ? <button type="button" className="play-answer is-primary" onClick={next.go}><NextLabel next={next} /></button> : null}
         {share && !end?.share ? <CopyResult result={share} className="play-answer" />
           : <button type="button" className={`play-answer${next || end?.share ? '' : ' is-primary is-wide'}`} onClick={onEndless}>Play endless</button>}
       </> : missed ? <button type="button" className="play-answer is-primary is-wide" aria-keyshortcuts="Enter" onClick={advance}>

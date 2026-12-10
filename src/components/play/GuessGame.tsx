@@ -11,7 +11,7 @@ import FamilySearch from './FamilySearch';
 import FactLine from './FactLine';
 import ResultActions, { type NextDaily, type SetEnd } from './ResultActions';
 import { candidatesByKey, loadGuesses } from './day-state';
-import { daySlot, formatDay, formatIndex, formatMoney, pinnedAnswer, readDay, readStore, recalledAnswer, writeStore } from './play-utils';
+import { daySlot, formatDay, formatIndex, formatMoney, labStyle, pinnedAnswer, readDay, readStore, recalledAnswer, writeStore } from './play-utils';
 import { feel } from './juice';
 import { showRound } from './use-play';
 
@@ -272,7 +272,7 @@ function GuessRound({ data, day, archive, url, next, end, practice, input, onInp
             return <li key={item.key} className={[feedback.correct ? 'is-correct' : '', item.key === fresh ? 'is-fresh' : ''].join(' ').trim() || undefined}>
               <div className="play-guess-head">
                 <span className="play-guess-number">{index + 1}</span>
-                <strong>{item.family}</strong>
+                <strong><span className="play-lab-dot" style={labStyle(item.family, item.provider)} aria-hidden="true" />{item.family}</strong>
                 {feedback.correct ? null : <span className={`play-heat is-${heat}`}><span aria-hidden="true">{HEAT_GAUGE[heat]} </span>{HEAT_WORDS[heat]}</span>}
                 <span className="play-guess-values">{formatIndex(item.index)} at {formatMoney(item.cost)}</span>
               </div>
@@ -308,9 +308,9 @@ function Reveal({ data, next, end, focus, mystery, won, line, axisUnit, result, 
   }, [focus, won, count]);
   const released = formatDay(mystery.release);
   const best = stats ? Math.max(1, ...stats.distribution) : 1;
-  return <section className={`play-reveal${won ? ' is-won' : ''}${focus ? ' is-fresh' : ''}`} aria-labelledby="play-reveal-heading">
-    <p className="play-reveal-kicker">{line}</p>
-    <h3 id="play-reveal-heading" ref={heading} tabIndex={-1}>{mystery.family}</h3>
+  return <section className={`play-reveal${won ? ' is-won' : ''}${focus ? ' is-fresh' : ''}`} style={labStyle(mystery.family, mystery.provider)} aria-labelledby="play-reveal-heading">
+    <p className={`play-reveal-kicker${daily ? ' play-game-name' : ''}`} data-game={daily ? 'name' : undefined}>{line}</p>
+    <h3 id="play-reveal-heading" ref={heading} tabIndex={-1} className="play-lab-name">{mystery.family}</h3>
     <p className="play-reveal-lab">{mystery.provider}, measured as {mystery.name}</p>
     <dl className="play-readouts">
       <div><dt>AA Index</dt><dd>{formatIndex(mystery.index)}</dd></div>

@@ -209,7 +209,7 @@ export default function HigherLowerGame({ data, url, active }: Props) {
     <div className="play-hl-hud">
       <p className="play-tag">{!run ? 'Endless' : phase === 'over' ? 'Game over' : `${run.challenge ? 'Challenge, ' : ''}${question === 'index' ? 'Index' : 'Cost'}`}</p>
       <dl>
-        <div><dt>Streak</dt><dd><span key={streak} className={streak ? 'play-bump' : undefined}>{streak}</span></dd></div>
+        <div><dt>Streak</dt><dd className={streak ? 'is-on' : undefined}><span key={streak} className={streak ? 'play-bump' : undefined}>{streak}</span></dd></div>
         {rival ? <div><dt>{streak > rival ? 'Beat' : 'To beat'}</dt><dd className={streak > rival ? 'is-new' : undefined}>{rival}</dd></div>
           : <div><dt>{newBest ? 'New best' : 'Best'}</dt><dd className={newBest ? 'is-new' : undefined}>{best}</dd></div>}
       </dl>

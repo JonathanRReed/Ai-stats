@@ -20,6 +20,7 @@ export function feel(moment: Moment, element?: Element | null): void {
   element.animate([{ transform: 'scale(1)' }, { transform: `scale(${POP[moment]})`, offset: 0.35 }, { transform: 'scale(1)' }], { duration: moment === 'small' ? 110 : 150, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
   if (moment === 'small') return;
   // A ring leaves the thing that was won and fades; the largest moment sends two.
-  const ring = [{ boxShadow: '0 0 0 0 var(--ok)' }, { boxShadow: `0 0 0 ${moment === 'large' ? 16 : 9}px transparent` }];
+  // The largest moment, a perfect or a bullseye, rings warm.
+  const ring = [{ boxShadow: `0 0 0 0 ${moment === 'large' ? 'var(--play-streak)' : 'var(--ok)'}` }, { boxShadow: `0 0 0 ${moment === 'large' ? 16 : 9}px transparent` }];
   element.animate(ring, { duration: 360, easing: 'ease-out', iterations: moment === 'large' ? 2 : 1 });
 }

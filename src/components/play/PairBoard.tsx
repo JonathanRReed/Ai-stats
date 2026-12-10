@@ -3,7 +3,7 @@ import { useEffect, type RefObject } from 'react';
 import { AXIS_LABELS, type GameCandidate, type GameData } from '../../lib/daily-game';
 import { correctAnswer, gapBetween, type Answer, type Question } from '../../lib/higher-lower';
 import GameChart, { type ChartMark } from './GameChart';
-import { formatIndex, formatMoney } from './play-utils';
+import { formatIndex, formatMoney, labStyle } from './play-utils';
 import { useCountUp } from './use-play';
 
 export const readout = (model: GameCandidate, question: Question): string => (question === 'index' ? formatIndex(model.index) : formatMoney(model.cost));
@@ -44,7 +44,9 @@ export function PairCards({ data, left, right, question, revealed, correct, ente
   const card = (model: GameCandidate | null, asked: boolean) => {
     const other = !model ? ' ' : question === 'index' ? `${formatMoney(model.cost)} ${axis.unit}` : `Index ${formatIndex(model.index)}`;
     const state = asked && correct !== null ? (correct ? ' is-right' : ' is-wrong') : '';
-    return <div className={`play-card${asked ? ' is-asked' : ''}${state}`} key={`${asked ? 'asked' : 'shown'}-${model?.key ?? ''}`}>
+    // A lab's colour arrives with the model's value.
+    const known = Boolean(model) && (!asked || revealed);
+    return <div className={`play-card${asked ? ' is-asked' : ''}${known ? ' is-known' : ''}${state}`} style={model ? labStyle(model.family, model.provider) : undefined} key={`${asked ? 'asked' : 'shown'}-${model?.key ?? ''}`}>
       <p className="play-card-name">{model ? (linked && model.path ? <a href={model.path}>{model.family}</a> : model.family) : ' '}</p>
       <p className="play-card-lab">{model?.provider ?? ' '}</p>
       <p className="play-card-value">

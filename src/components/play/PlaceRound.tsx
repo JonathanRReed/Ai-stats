@@ -6,7 +6,7 @@ import { earlierFromLab } from '../../lib/play-hints';
 import Blocks from './Blocks';
 import FactLine from './FactLine';
 import GameChart, { type ChartMark } from './GameChart';
-import { formatDay, formatIndex, formatMoney } from './play-utils';
+import { formatDay, formatIndex, formatMoney, labStyle } from './play-utils';
 import { feel } from './juice';
 import { useCountUp } from './use-play';
 
@@ -116,7 +116,7 @@ export default function PlaceRound({ data, target, title, progress, aside, locke
         {progress ? <Blocks marks={progress.marks} current={progress.current} size="lg" /> : null}
         {aside}
       </div>
-      <section className="play-brief">
+      <section className={`play-brief${locked !== null ? ' is-revealed' : ''}`} style={labStyle(target.family, target.provider)}>
         <h3>{target.family}</h3>
         <p>{target.provider}, released {released}, costs <strong className="play-num">{formatMoney(target.cost)}</strong> {axis.unit}. Where did it land on the Index?</p>
       </section>
