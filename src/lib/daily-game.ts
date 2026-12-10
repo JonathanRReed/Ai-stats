@@ -55,6 +55,8 @@ export type GameData = {
   reserve?: GameCandidate[];
   /** Candidate keys eligible for "Place the release". */
   placeable: string[];
+  /** The "Guess the month" pool, packed by packReleases. */
+  releases?: string;
 };
 
 export const AXIS_LABELS: Record<GameAxis, { axis: string; short: string; unit: string }> = {

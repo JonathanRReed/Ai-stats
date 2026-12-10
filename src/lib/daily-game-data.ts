@@ -4,6 +4,7 @@
  */
 import { isAutomaticCandidate } from './automatic-selection';
 import type { ExplorerModel } from './compare-series';
+import { buildReleases, packReleases } from './daily-month';
 import { familySlug } from './site-routes';
 import { placeablePool, type GameAxis, type GameCandidate, type GameData, type GamePoint } from './daily-game';
 
@@ -60,5 +61,9 @@ export function buildGameData(records: ExplorerModel[], releases: ReleaseSource[
   const candidates = ranked.slice(0, poolSize);
 
   const dates = plotted.map((model) => isoDay(model.observedAt)).filter((value): value is string => value !== null).sort();
-  return { axis, indexVersion, dataDate: dates.at(-1) ?? null, points, candidates, reserve: ranked.slice(poolSize, poolSize + GAME_RESERVE_SIZE), placeable: placeablePool(candidates, points).map((candidate) => candidate.key) };
+  return {
+    axis, indexVersion, dataDate: dates.at(-1) ?? null, points, candidates, reserve: ranked.slice(poolSize, poolSize + GAME_RESERVE_SIZE),
+    placeable: placeablePool(candidates, points).map((candidate) => candidate.key),
+    releases: packReleases(buildReleases(records, releaseById, pagePaths, indexVersion)),
+  };
 }
