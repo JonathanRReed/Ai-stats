@@ -61,7 +61,7 @@ export function readStatuses(data: GameData, day: number, archive: boolean): Day
   const marks = mystery ? loadGuesses(data, day, archive).map((key) => guessMark(byKey.get(key)!, mystery, span)) : [];
   return {
     pairs: pairsStatus(loadPairs(data, day, archive)),
-    name: nameStatus(marks, MAX_GUESSES, Number(readDay('hints:guess', day, archive) ?? 0) || 0),
+    name: nameStatus(marks, MAX_GUESSES, Math.max(0, (Number(readDay('hints:guess', day, archive) ?? 0) || 0) - (readDay('hintfree:guess', day, archive) === '1' ? 1 : 0))),
     place: placeStatus(loadPlace(data, day, archive)),
   };
 }

@@ -128,6 +128,11 @@ function GuessRound({ data, day, archive, url, next, end, practice, input, onInp
   // A first-ever puzzle opens one clue for free, so a new player has somewhere to start.
   const [first] = useState(() => daily && !archive && !stats?.played);
   const unlocked = over ? clues.length : revealedClueCount(misses + (first ? 1 : 0), clues.length);
+  // Once a miss has opened the Lab clue, the lab hint would only repeat it, so the next hint cuts to three names.
+  const labOpen = clues.findIndex((clue) => clue.id === 'lab') < unlocked && clues.some((clue) => clue.id === 'lab');
+  // A lab the player was given for free is not a hint they took.
+  const [labFree, setLabFree] = useState(() => daily && readDay('hintfree:guess', day, archive) === '1');
+  const hintsTaken = Math.max(0, hints - (labFree ? 1 : 0));
 
   useEffect(() => {
     if (!daily || archive || !over) return;
@@ -158,9 +163,14 @@ function GuessRound({ data, day, archive, url, next, end, practice, input, onInp
 
   const takeHint = () => {
     if (over || hints >= NAME_HINTS) return;
-    const level = hints + 1;
+    const skipLab = hints === 0 && labOpen;
+    const level = skipLab ? NAME_HINTS : hints + 1;
     setHints(level);
-    if (daily) writeStore(daySlot('hints:guess', day, archive), JSON.stringify(level));
+    if (skipLab) setLabFree(true);
+    if (daily) {
+      if (skipLab) writeStore(daySlot('hintfree:guess', day, archive), '1');
+      writeStore(daySlot('hints:guess', day, archive), JSON.stringify(level));
+    }
     const names = nameShortlist(data.candidates, mystery, level, `${day}:${mystery.key}`, keys).map((item) => item.family);
     setMessage(level === 1 ? `It is from ${mystery.provider}: ${names.join(', ')}.` : `It is one of ${names.join(', ')}.`);
   };
@@ -228,8 +238,8 @@ function GuessRound({ data, day, archive, url, next, end, practice, input, onInp
         <p><span className="play-pips" aria-hidden="true">{Array.from({ length: tries }, (_, index) => <i key={index} className={index < guesses.length ? 'is-used' : undefined} />)}</span>
           {tries - guesses.length} of {tries} {input === 'choices' ? 'tries' : 'guesses'} left</p>
         {input === 'type' ? hints < NAME_HINTS
-          ? <button type="button" className="play-hint-button" onClick={takeHint}>{hints === 0 ? 'Hint: show the lab' : 'Hint: cut to 3 names'}</button>
-          : <span className="play-hint-done">Both hints used</span> : null}
+          ? <button type="button" className="play-hint-button" onClick={takeHint}>{hints === 0 && !labOpen ? 'Hint: show the lab' : 'Hint: cut to 3 names'}</button>
+          : <span className="play-hint-done">{hintsTaken < NAME_HINTS ? 'Hint used' : 'Both hints used'}</span> : null}
       </div> : null}
       {problem && !over ? <p className="play-problem" aria-hidden="true">{problem}</p> : null}
 
@@ -249,7 +259,7 @@ function GuessRound({ data, day, archive, url, next, end, practice, input, onInp
       </section> : null}
 
       {over ? <Reveal data={data} focus={fresh !== null} end={daily ? end : null} mystery={mystery} won={won} line={won ? winLine(guesses.length, input) : 'Out of guesses.'}
-        axisUnit={axis.unit} result={daily && !archive ? guessResultText(puzzleNumber(day), outcomes, url, hints) : null}
+        axisUnit={axis.unit} result={daily && !archive ? guessResultText(puzzleNumber(day), outcomes, url, hintsTaken) : null}
         stats={daily && !archive ? stats : null} count={guesses.length} tally={daily ? null : tally} onAnother={onAnother} daily={daily} next={daily ? next : null} /> : null}
 
       {guesses.length ? <section className="play-guesses" aria-labelledby="play-guesses-heading">
