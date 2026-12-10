@@ -25,12 +25,12 @@ const dataDate = data.dataDate
   description="Guess which AI model scores higher or costs more, then name the daily mystery dot on the real cost and Intelligence chart."
   dateModified={data.dataDate ?? undefined}>
   <Header currentPage="play" />
-  {/* Before first paint, so a link to a daily game does not flash the endless one. */}
-  <script is:inline>if (/^#(name|place)$/.test(location.hash)) document.documentElement.dataset.playHash = location.hash.slice(1);</script>
-  <main id="main-content" class="eco-container play-page">
-    <header class="play-hero">
+  {/* Before first paint, so a link to a daily game, or the daily played last, does not flash the endless one. */}
+  <script is:inline>(() => { let h = location.hash.slice(1); if (!h) { try { h = localStorage.getItem("aistats-play:v1:mode") || ""; } catch { h = ""; } } if (h === "name" || h === "place") document.documentElement.dataset.playHash = h; })();</script>
+  <main id="main-content" class="eco-container page-main play-page">
+    <header class="page-head play-hero">
       <h1>Play the model chart</h1>
-      <p>How well do you know AI models?</p>
+      <p class="page-lede">How well do you know AI models?</p>
     </header>
 
     {data.candidates.length ? (

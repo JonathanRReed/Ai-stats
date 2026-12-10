@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { utcDayIndex, type GameData } from '../../lib/daily-game';
+import { MAX_GUESSES, utcDayIndex, type GameData } from '../../lib/daily-game';
 import GuessGame from './GuessGame';
 import HigherLowerGame from './HigherLowerGame';
 import PlaceGame from './PlaceGame';
+import { dailyDone, readStore, STORE_EVENT, writeStore } from './play-utils';
 
 import '../../styles/play.css';
 
@@ -18,6 +19,7 @@ export default function PlayGame({ data, url }: Props) {
   const [mode, setMode] = useState<Mode>('higher');
   // A mode stays mounted once opened, so switching tabs keeps a run in progress.
   const [opened, setOpened] = useState<Mode[]>(['higher']);
+  const [done, setDone] = useState({ name: false, place: false });
   const placeAvailable = data.placeable.length > 0;
   const modes: Mode[] = placeAvailable ? ['higher', 'name', 'place'] : ['higher', 'name'];
 
@@ -28,8 +30,9 @@ export default function PlayGame({ data, url }: Props) {
 
   useEffect(() => {
     setDay(utcDayIndex(new Date()));
+    // A link's hash wins; otherwise the game played last opens again.
     const fromHash = () => {
-      const hash = window.location.hash;
+      const hash = window.location.hash || (readStore('mode') === 'name' ? '#name' : readStore('mode') === 'place' ? '#place' : '');
       show(hash === '#name' ? 'name' : hash === '#place' && placeAvailable ? 'place' : 'higher');
     };
     fromHash();
@@ -37,14 +40,28 @@ export default function PlayGame({ data, url }: Props) {
     return () => window.removeEventListener('hashchange', fromHash);
   }, [placeAvailable]);
 
+  useEffect(() => {
+    if (day === null) return;
+    const check = () => setDone(dailyDone(day, MAX_GUESSES));
+    check();
+    window.addEventListener(STORE_EVENT, check);
+    return () => window.removeEventListener(STORE_EVENT, check);
+  }, [day]);
+
   const choose = (next: Mode) => {
     show(next);
+    writeStore('mode', next);
     try { window.history.replaceState(null, '', HASH[next] || window.location.pathname + window.location.search); } catch { /* history unavailable */ }
   };
 
   return <div className="play-root" data-ready={day !== null || undefined}>
     <div className="play-modes" role="group" aria-label="Game">
-      {modes.map((item) => <button key={item} type="button" aria-pressed={mode === item} onClick={() => choose(item)}>{LABEL[item]}</button>)}
+      {modes.map((item) => {
+        const finished = item !== 'higher' && done[item];
+        return <button key={item} type="button" aria-pressed={mode === item} onClick={() => choose(item)}>
+          {LABEL[item]}{finished ? <span className="play-mode-done"><span aria-hidden="true">✓</span><span className="sr-only">, done today</span></span> : null}
+        </button>;
+      })}
     </div>
 
     <div className="play-panel" hidden={mode !== 'higher'}>

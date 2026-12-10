@@ -4,11 +4,8 @@
   --play-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   /* The reveal: matches REVEAL_MS in use-play.ts. */
   --play-reveal-ms: 400ms;
-  padding-block: var(--space-5) var(--space-8); display: grid; gap: var(--space-4); align-content: start;
+  display: grid; gap: var(--space-4); align-content: start;
 }
-.play-hero { display: grid; gap: var(--space-1); }
-.play-hero h1 { margin: 0; font-size: clamp(1.5rem, 1.1rem + 1.5vw, 2.25rem); font-weight: 700; letter-spacing: -0.025em; line-height: var(--leading-tight); color: var(--ink-0); }
-.play-hero p { margin: 0; color: var(--ink-1); font-size: var(--text-sm); }
 .play-empty { margin: 0; color: var(--ink-2); font-size: var(--text-sm); }
 .play-empty a { color: var(--signal-text); }
 .play-num, .play-guess-values, .play-guess-number { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
@@ -29,6 +26,8 @@ html[data-play-hash] .play-root:not([data-ready]) .play-hl { visibility: hidden;
 }
 .play-modes button:hover { color: var(--ink-0); }
 .play-modes button[aria-pressed="true"] { color: var(--ink-0); border-bottom-color: var(--ink-0); }
+/* A daily already played today. */
+.play-mode-done { margin-left: 0.4em; color: var(--ok); font-size: 0.85em; }
 
 /* Pressable things answer the finger at once. */
 .play-root button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
@@ -326,8 +325,7 @@ html[data-play-hash] .play-root:not([data-ready]) .play-hl { visibility: hidden;
   .play-hl-chart { --chart-h: clamp(11.5rem, 100svh - 39rem, 18rem); }
 }
 @media (max-width: 480px) {
-  .play-page { padding-top: var(--space-3); gap: var(--space-2); }
-  .play-hero h1 { font-size: 1.375rem; }
+  .play-page { gap: var(--space-2); }
   .play-root { gap: var(--space-2); }
   .play-modes { justify-content: space-between; gap: var(--space-2); }
   .play-card { padding: var(--space-2) var(--space-3); }

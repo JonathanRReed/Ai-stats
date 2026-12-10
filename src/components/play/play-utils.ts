@@ -6,8 +6,21 @@ export const STORE_PREFIX = 'aistats-play:v1:';
 export function readStore(key: string): string | null {
   try { return window.localStorage.getItem(STORE_PREFIX + key); } catch { return null; }
 }
+/** Fired after every write, so the mode tabs can mark a daily as done the moment it ends. */
+export const STORE_EVENT = 'aistats-play:store';
 export function writeStore(key: string, value: string): void {
   try { window.localStorage.setItem(STORE_PREFIX + key, value); } catch { /* storage blocked: the game still works for this visit */ }
+  window.dispatchEvent(new Event(STORE_EVENT));
+}
+
+/** Which of today's daily games this browser has finished. */
+export function dailyDone(day: number, maxGuesses: number): { name: boolean; place: boolean } {
+  const guesses = readJson<string[]>(`guess:${day}`, [], (value): value is string[] => Array.isArray(value) && value.every((item) => typeof item === 'string'));
+  const answer = readStore(`answer:guess:${day}`);
+  return {
+    name: guesses.length >= maxGuesses || (answer !== null && guesses.includes(answer)),
+    place: readStore(`place:${day}`) !== null,
+  };
 }
 export function readJson<T>(key: string, fallback: T, valid: (value: unknown) => value is T): T {
   try {

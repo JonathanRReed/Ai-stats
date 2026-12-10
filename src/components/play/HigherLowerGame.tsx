@@ -7,7 +7,7 @@ import {
 import { HINTS_AT_START, HINT_EVERY, hintsEarned, pairHint } from '../../lib/play-hints';
 import GameChart, { type ChartMark } from './GameChart';
 import { CopyResult } from './ResultActions';
-import { formatIndex, formatMoney, readStore, writeStore } from './play-utils';
+import { formatIndex, formatMoney, readStore, STORE_PREFIX, writeStore } from './play-utils';
 import { prefersReducedMotion, REVEAL_MS, useCountUp } from './use-play';
 
 type Props = { data: GameData; url: string; active: boolean };
@@ -31,6 +31,23 @@ const newRun = (pool: GameCandidate[], bestBefore: number): Run | null => {
   return round ? { seed, round, phase: 'ask', pick: null, streak: 0, hints: HINTS_AT_START, hintsUsed: 0, hint: null, bestBefore } : null;
 };
 
+/** A run in progress, kept for this tab only so a reload or a Back from a model page resumes it. */
+const RUN_KEY = STORE_PREFIX + 'run';
+const savedRun = (byKey: ReadonlyMap<string, GameCandidate>): Run | null => {
+  try {
+    const value = JSON.parse(window.sessionStorage.getItem(RUN_KEY) ?? 'null') as Run | null;
+    const usable = value && value.round && value.phase !== 'over' && Number.isInteger(value.streak) && Number.isInteger(value.hints) &&
+      byKey.has(value.round.left) && byKey.has(value.round.right) && Array.isArray(value.round.seen);
+    return usable ? value : null;
+  } catch { return null; }
+};
+const keepRun = (run: Run | null) => {
+  try {
+    if (run && run.phase !== 'over') window.sessionStorage.setItem(RUN_KEY, JSON.stringify(run));
+    else window.sessionStorage.removeItem(RUN_KEY);
+  } catch { /* storage blocked: the run lasts until the page closes */ }
+};
+
 const readout = (model: GameCandidate, question: Question) => (question === 'index' ? formatIndex(model.index) : formatMoney(model.cost));
 
 export default function HigherLowerGame({ data, url, active }: Props) {
@@ -46,9 +63,11 @@ export default function HigherLowerGame({ data, url, active }: Props) {
 
   useEffect(() => {
     const stored = parseBest(readStore(BEST_KEY));
-    setRun(newRun(data.candidates, stored));
+    setRun(savedRun(byKey) ?? newRun(data.candidates, stored));
     setBest(stored);
-  }, [data.candidates]);
+  }, [data.candidates, byKey]);
+
+  useEffect(() => { if (run) keepRun(run); }, [run]);
 
   const left = run ? byKey.get(run.round.left) ?? null : null;
   const right = run ? byKey.get(run.round.right) ?? null : null;
@@ -98,7 +117,10 @@ export default function HigherLowerGame({ data, url, active }: Props) {
   }, [run, left, right, best, data.candidates]);
 
   useEffect(() => {
-    if (phase === 'over' && root.current?.contains(document.activeElement)) controls.current?.querySelector('button')?.focus({ preventScroll: true });
+    // Focus follows the game to "Play again" unless the player has moved it somewhere else on the page.
+    const focus = document.activeElement;
+    const followed = !focus || focus === document.body || root.current?.contains(focus) || Boolean(focus.closest('.play-modes'));
+    if (phase === 'over' && followed) controls.current?.querySelector('button')?.focus({ preventScroll: true });
     if (phase === 'ask' && refocus.current) { refocus.current = false; controls.current?.querySelector('button')?.focus({ preventScroll: true }); }
   }, [phase, run?.round]);
 
@@ -127,7 +149,7 @@ export default function HigherLowerGame({ data, url, active }: Props) {
         if (phase === 'over') return;
         event.preventDefault();
         answer(pick);
-      } else if (key === 'enter' && phase === 'over' && !target?.closest('a, button, summary')) {
+      } else if (key === 'enter' && phase === 'over' && !target?.closest('a, button:not(.play-modes button), summary')) {
         event.preventDefault();
         restart();
       } else if (key === 'i') {
@@ -176,9 +198,19 @@ export default function HigherLowerGame({ data, url, active }: Props) {
     : question === 'index' ? `Is ${right.family} higher or lower on the AA Index?`
     : `Is ${right.family} higher or lower on cost per task?`;
 
+  // Your own best is the target: say how close the run came, and mark the moment it falls.
+  const brokeBest = Boolean(run && run.bestBefore > 0 && streak === run.bestBefore + 1);
+  const target = (() => {
+    if (!run || run.bestBefore < 1) return '';
+    if (newBest) return ' New best.';
+    const short = run.bestBefore - streak;
+    return short === 0 ? ' That ties your best.' : ` ${short} short of your best.`;
+  })();
+
   const note = (() => {
-    if (phase === 'over') return gapLine();
+    if (phase === 'over') return gapLine() + target;
     if (phase === 'right') {
+      if (brokeBest) return 'Right. New best.';
       if (streak % HINT_EVERY === 0) return `Right. You earned a hint.`;
       return tierFor(streak + 1) > tierFor(streak) ? 'Right. The next pairs are closer.' : 'Right.';
     }
@@ -202,10 +234,10 @@ export default function HigherLowerGame({ data, url, active }: Props) {
 
   return <div className={`play-hl${phase === 'over' ? ' is-over' : ''}`} ref={root} data-question={question}>
     <div className="play-hl-hud">
-      <p className="play-tag">{!run ? 'Endless' : phase === 'over' ? 'Game over' : question === 'index' ? 'Score round' : 'Cost round'}</p>
+      <p className="play-tag">{!run ? 'Endless' : phase === 'over' ? 'Game over' : question === 'index' ? 'Index round' : 'Cost round'}</p>
       <dl>
         <div><dt>Streak</dt><dd key={streak} className={streak ? 'play-bump' : undefined}>{streak}</dd></div>
-        <div><dt>{newBest ? 'New best' : 'Best'}</dt><dd className={newBest ? 'is-new' : undefined}>{best}</dd></div>
+        <div><dt>{newBest ? 'New best' : 'Best'}</dt><dd key={newBest ? `new-${best}` : 'best'} className={newBest ? `is-new${brokeBest && phase === 'right' ? ' play-bump' : ''}` : undefined}>{best}</dd></div>
       </dl>
     </div>
     <h2 className="play-hl-question">{heading}</h2>
