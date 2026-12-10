@@ -137,7 +137,6 @@ const strongestRows = topA && topB ? [
 ].filter((row) => row.label !== "Context window" || Boolean(ctxA || ctxB)) : [];
 
 const indexGapTop = topA && topB ? gapDifference(topA.intelligence, topB.intelligence, names) : null;
-const lead = `Every reasoning level of ${a.name} and ${b.name}, compared only where both have a value.`;
 const title = matchupTitle(a.name, b.name);
 const description = [
   `${a.name} vs ${b.name}: AA Intelligence Index, cost per task, token prices, output speed and latency at each reasoning level, with sources and dates.`,
@@ -205,24 +204,21 @@ const sideRows = (row: { level: string; a: ExplorerModel; b: ExplorerModel }) =>
   </Fragment>
   <Header currentPage="compare" />
 
-  <main id="main-content" class="eco-container h2h-page compare-explorer" style={`--h2h-a:${familyColor(a.name)};--h2h-b:${familyColor(b.name)}`}>
-    <nav class="h2h-crumbs" aria-label="Breadcrumb">
-      <ol>
-        <li><a href="/">AI Stats</a></li>
-        <li><a href={MATCHUPS_INDEX_PATH}>Matchups</a></li>
-        <li aria-current="page">{a.name} vs {b.name}</li>
-      </ol>
-    </nav>
-    <CohortNotice />
-
-    <header class="h2h-hero">
+  <main id="main-content" class="eco-container page-main h2h-page compare-explorer" style={`--h2h-a:${familyColor(a.name)};--h2h-b:${familyColor(b.name)}`}>
+    <header class="page-head h2h-hero">
+      <nav class="page-crumbs" aria-label="Breadcrumb">
+        <ol>
+          <li><a href="/">AI Stats</a></li>
+          <li><a href={MATCHUPS_INDEX_PATH}>Matchups</a></li>
+        </ol>
+      </nav>
       <h1>
         <span class="h2h-name">{marks.a ? <img class:list={["h2h-mark", { "is-mono": marks.a.mono }]} src={marks.a.src} alt="" width="22" height="22" /> : null}{a.name}</span>
         <span class="h2h-vs">vs</span>
         <span class="h2h-name">{marks.b ? <img class:list={["h2h-mark", { "is-mono": marks.b.mono }]} src={marks.b.src} alt="" width="22" height="22" /> : null}{b.name}</span>
       </h1>
-      <p class="h2h-lead">
-        {lead} Data observed <time datetime={dataDate ?? undefined}>{formatDate(dataDate)}</time>{indexVersions.length === 1 ? `, AA Index v${indexVersions[0]}` : ""}.
+      <p class="page-lede">
+        Data observed <time datetime={dataDate ?? undefined}>{formatDate(dataDate)}</time>{indexVersions.length === 1 ? `, AA Index v${indexVersions[0]}` : ""}.
       </p>
       <dl class="h2h-labs">
         <div><dt>{a.name}</dt><dd>{a.provider} · {a.records.length} {a.records.length === 1 ? "setting" : "settings"} · {a.rank ? `#${a.rank} by highest AA Index` : "No AA Index"}</dd></div>
@@ -233,6 +229,7 @@ const sideRows = (row: { level: string; a: ExplorerModel; b: ExplorerModel }) =>
         <a class="eco-btn eco-btn-secondary" href={MATCHUPS_INDEX_PATH}>All matchups</a>
       </div>
     </header>
+    <CohortNotice />
 
     <section class="h2h-section" aria-labelledby="h2h-chart-heading">
       <header>
@@ -245,7 +242,6 @@ const sideRows = (row: { level: string; a: ExplorerModel; b: ExplorerModel }) =>
     <section class="h2h-section" aria-labelledby="h2h-levels-heading">
       <header>
         <h2 id="h2h-levels-heading">At each reasoning level</h2>
-        <p>Rows pair levels that both families recorded. Other settings follow the table.</p>
       </header>
       {levels.shared.length ? (
         <div class="h2h-table-wrap">
@@ -298,7 +294,7 @@ const sideRows = (row: { level: string; a: ExplorerModel; b: ExplorerModel }) =>
                       <li>
                         <span class="h2h-unmatched-name">{record.reasoning === "unknown" ? record.name : variantName(record)}</span>
                         <span class="num">Index {points(record.intelligence)} · {money(record.aaTaskCost)}/task · {money(record.priceBlended)}/1M</span>
-                        <span class="h2h-why">{whyText[why]}</span>
+                        {why === "level-only-here" ? null : <span class="h2h-why">{whyText[why]}</span>}
                       </li>
                     ))}
                   </ul>
@@ -349,7 +345,7 @@ const sideRows = (row: { level: string; a: ExplorerModel; b: ExplorerModel }) =>
     <section class="h2h-section" aria-labelledby="h2h-bench-heading">
       <header>
         <h2 id="h2h-bench-heading">Individual benchmarks</h2>
-        <p>Scores at each family's strongest setting, only where both have one. Each benchmark stays on its own scale.</p>
+        <p>At each family's strongest setting, where both have a score.</p>
       </header>
       {benchmarks.length ? (
         <div class="h2h-table-wrap">

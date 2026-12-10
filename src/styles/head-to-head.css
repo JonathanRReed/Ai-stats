@@ -3,43 +3,18 @@
 .h2h-page,
 .matchups-page {
   display: grid;
-  gap: var(--space-7);
-  padding-block: var(--space-6) var(--space-8);
+  gap: var(--page-gap);
   color: var(--ink-0);
   font-family: var(--font-sans);
 }
 
-/* Breadcrumbs ----------------------------------------------------------- */
-.h2h-crumbs ol {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  color: var(--ink-2);
-}
-.h2h-crumbs li + li::before { content: "/"; margin-inline-end: var(--space-2); color: var(--ink-3); }
-.h2h-crumbs a { color: var(--ink-1); text-decoration: none; }
-.h2h-crumbs a:hover { color: var(--ink-0); text-decoration: underline; text-underline-offset: 3px; }
-.h2h-crumbs a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.h2h-page > .h2h-crumbs { margin-bottom: calc(var(--space-7) * -1 + var(--space-4)); }
-
 /* Hero ------------------------------------------------------------------ */
-.h2h-hero { display: grid; gap: var(--space-4); }
+.h2h-hero { gap: var(--space-4); }
 .h2h-hero h1 {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: var(--space-2) var(--space-3);
-  margin: 0;
-  font-size: clamp(1.75rem, 3vw, 2.25rem);
-  font-weight: 700;
-  letter-spacing: -0.025em;
-  line-height: var(--leading-tight);
-  color: var(--ink-0);
 }
 .h2h-name { display: inline-flex; align-items: center; gap: var(--space-2); overflow-wrap: anywhere; }
 .h2h-vs { font-weight: 400; color: var(--ink-2); font-size: 0.8em; }
@@ -47,8 +22,7 @@
 .h2h-mark.is-mono { filter: invert(1); }
 :root[data-theme="light"] .h2h-mark.is-mono,
 html.light .h2h-mark.is-mono { filter: none; }
-.h2h-lead { margin: 0; max-width: 70ch; color: var(--ink-1); font-size: var(--text-base); line-height: var(--leading-normal); }
-.h2h-lead time { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 0.95em; }
+.h2h-hero .page-lede time { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 0.95em; }
 .h2h-labs {
   display: flex;
   flex-wrap: wrap;
@@ -194,20 +168,15 @@ html.light .h2h-plot image.h2h-mark.is-mono { filter: none; }
 .h2h-other-list a:hover { color: var(--ink-0) !important; background: var(--surface-1); }
 
 @media (max-width: 900px) {
-  .h2h-chip-list a, .h2h-other-list a, .h2h-crumbs a { min-height: 44px; }
-  .h2h-crumbs a { display: inline-flex; align-items: center; }
+  .h2h-chip-list a, .h2h-other-list a { min-height: 44px; }
 }
 @media (max-width: 640px) {
-  .h2h-page, .matchups-page { gap: var(--space-6); }
-  .h2h-page > .h2h-crumbs { margin-bottom: calc(var(--space-6) * -1 + var(--space-2)); }
   .h2h-source-list li { grid-template-columns: minmax(0, 1fr); }
   .h2h-labs { gap: var(--space-3); }
 }
 
 /* Matchups index ---------------------------------------------------------- */
-.matchups-hero { display: grid; gap: var(--space-4); }
-.matchups-hero h1 { margin: 0; font-size: clamp(1.75rem, 3vw, 2.25rem); font-weight: 700; letter-spacing: -0.025em; line-height: var(--leading-tight); }
-.matchups-hero p { margin: 0; max-width: 70ch; color: var(--ink-1); line-height: var(--leading-normal); }
+.matchups-hero { gap: var(--space-4); }
 .matchups-facts { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-7); margin: 0; padding: var(--space-3) 0; border-block: 1px solid var(--line-0); }
 .matchups-facts div { display: flex; align-items: baseline; gap: var(--space-2); }
 .matchups-facts dt { font-size: var(--text-xs); color: var(--ink-2); }
@@ -271,6 +240,7 @@ html.light .h2h-plot image.h2h-mark.is-mono { filter: none; }
 @media (max-width: 640px) {
   .matchups-pick-form { grid-template-columns: minmax(0, 1fr); }
   .matchups-pick-vs { display: none; }
+  .matchups-pick-form .eco-btn { width: 100%; }
   .matchups-cluster { grid-template-columns: minmax(0, 1fr); }
   .matchups-cluster h3 { padding-top: 0; }
 }
@@ -309,6 +279,7 @@ html.light .h2h-plot image.h2h-mark.is-mono { filter: none; }
 
 .matchups-page [hidden], .h2h-page [hidden] { display: none !important; }
 .matchups-empty a { color: var(--signal-text); }
-.h2h-crumbs ol { align-items: center; }
 .matchups-cluster h3 { align-self: start; }
 .matchups-pick-vs { align-self: end; padding: 0; line-height: var(--control-h); }
+.matchups-pick { gap: var(--space-2); }
+@media (scripting: none) { .matchups-pick, .matchups-find { display: none; } }

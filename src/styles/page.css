@@ -1,0 +1,113 @@
+/*
+  One page frame for every route: the same top offset, title, lede and gap to the
+  first section, so nothing jumps when you change pages. Page stylesheets add
+  layout inside the head but never set the title size or the top padding.
+*/
+:root {
+  --page-top: 2rem;
+  --page-gap: 2.5rem;
+}
+
+html {
+  /* The width stays the same whether or not a page is tall enough to scroll. */
+  scrollbar-gutter: stable;
+}
+
+/* The gutter already holds the scrollbar's place, so a modal's scroll lock must not pad the body again. */
+html body[data-scroll-locked] {
+  margin-right: 0 !important;
+  padding-right: 0 !important;
+}
+
+.page-main {
+  padding-block: var(--page-top) var(--space-8);
+}
+
+.page-head {
+  position: relative;
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.page-head h1 {
+  margin: 0;
+  color: var(--ink-0);
+  font-size: clamp(1.75rem, 3vw, 2.25rem);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.page-lede {
+  max-width: 70ch;
+  margin: 0;
+  color: var(--ink-1);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+
+.page-lede a {
+  color: var(--signal-text);
+  text-underline-offset: 3px;
+}
+
+/* Breadcrumbs sit inside the top padding, so a detail page's title starts where every other title does. */
+.page-crumbs {
+  position: absolute;
+  bottom: calc(100% + 0.25rem);
+  left: 0;
+  right: 0;
+}
+
+.page-crumbs ol {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: 1rem;
+  white-space: nowrap;
+}
+
+.page-crumbs li + li::before {
+  content: "/";
+  margin-inline-end: var(--space-2);
+  color: var(--ink-3);
+}
+
+.page-crumbs a {
+  position: relative;
+  color: var(--ink-1);
+  text-decoration: none;
+}
+
+/* A 44px touch target around a 16px line of text. */
+.page-crumbs a::after {
+  content: "";
+  position: absolute;
+  inset: -14px -4px;
+}
+
+.page-crumbs a:hover {
+  color: var(--signal-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 640px) {
+  :root {
+    --page-top: 1.5rem;
+    --page-gap: 2rem;
+  }
+}
+
+/* The desktop nav is right-aligned, so painting it half-parsed makes it jump. Show it once <main>
+   exists, which is after the header has been parsed. */
+body:not(:has(#main-content)) .desktop-nav {
+  visibility: hidden;
+}

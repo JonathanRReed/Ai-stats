@@ -59,17 +59,14 @@ const plotted = page.chart ? page.chart.lines.reduce((sum, line) => sum + line.p
   </Fragment>
   <Header currentPage="labs" />
 
-  <main id="main-content" class="eco-container data-page lab-page">
-    <nav class="data-crumbs" aria-label="Breadcrumb">
-      <ol>
-        <li><a href="/">AI Stats</a></li>
-        <li><a href={LABS_INDEX_PATH}>Labs</a></li>
-        <li aria-current="page">{page.provider}</li>
-      </ol>
-    </nav>
-    <CohortNotice />
-
-    <header class="data-hero">
+  <main id="main-content" class="eco-container page-main data-page lab-page">
+    <header class="page-head data-hero">
+      <nav class="page-crumbs" aria-label="Breadcrumb">
+        <ol>
+          <li><a href="/">AI Stats</a></li>
+          <li><a href={LABS_INDEX_PATH}>Labs</a></li>
+        </ol>
+      </nav>
       <h1 class="lab-title">
         {mark ? <img class:list={["lab-mark", { "is-mono": mark.mono }]} src={mark.src} alt="" width="28" height="28" /> : null}
         <span>{page.provider}</span>
@@ -77,15 +74,13 @@ const plotted = page.chart ? page.chart.lines.reduce((sum, line) => sum + line.p
       <dl class="data-readouts">
         {readouts.map((item) => <div><dt>{item.label}</dt><dd>{item.value}{item.unit ? <span> {item.unit}</span> : null}</dd></div>)}
       </dl>
-      <p class="data-summary">
-        Every {page.provider} model in the current Artificial Analysis list{version ? `, Intelligence Index ${version}` : ""}. Context length is from OpenRouter.
-        {indexed.length < page.models.length ? ` ${page.models.length - indexed.length} of ${page.models.length} models have no recorded Index.` : ""}
-      </p>
+      {indexed.length < page.models.length ? <p class="data-summary">{page.models.length - indexed.length} of {page.models.length} models have no recorded Index.</p> : null}
       <div class="data-actions">
         {compareHref ? <a class="eco-btn eco-btn-primary" href={compareHref} rel="nofollow">Compare {plural(Math.min(indexed.length, 100), "indexed model")}</a> : null}
         <a class="eco-btn eco-btn-secondary" href={LABS_INDEX_PATH}>Every lab</a>
       </div>
     </header>
+    <CohortNotice />
 
     <section class="data-section" aria-labelledby="chart-heading">
       <header>
@@ -123,7 +118,7 @@ const plotted = page.chart ? page.chart.lines.reduce((sum, line) => sum + line.p
     <section class="data-section" aria-labelledby="timeline-heading">
       <header>
         <h2 id="timeline-heading">Release timeline</h2>
-        <p>Newest first. Index bars share one scale from zero.</p>
+        <p>Newest first.</p>
       </header>
       <div class="lab-timeline">
         {page.timeline.map((year) => (
@@ -165,7 +160,7 @@ const plotted = page.chart ? page.chart.lines.reduce((sum, line) => sum + line.p
     <section class="data-section" aria-labelledby="models-heading">
       <header>
         <h2 id="models-heading">Models by family</h2>
-        <p>Ordered by highest Index. Prices are US dollars per million tokens. Missing values are not zero.</p>
+        <p>Ordered by highest Index.</p>
       </header>
       <div class="bench-table-wrap">
         <table class="bench-table lab-table">
@@ -173,8 +168,8 @@ const plotted = page.chart ? page.chart.lines.reduce((sum, line) => sum + line.p
             <tr>
               <th scope="col">Model</th>
               <th scope="col" class="num">AA Index</th>
-              <th scope="col" class="num">Input $/1M</th>
-              <th scope="col" class="num">Output $/1M</th>
+              <th scope="col" class="num" title="US dollars per million input tokens">Input $/1M</th>
+              <th scope="col" class="num" title="US dollars per million output tokens">Output $/1M</th>
               <th scope="col" class="num">Tokens/s</th>
               <th scope="col" class="num">Context</th>
               <th scope="col">Released</th>

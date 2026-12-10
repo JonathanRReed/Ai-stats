@@ -21,9 +21,9 @@ const ORDER: GroupKey[] = ["artificial-analysis", "epoch-ai", "publisher", "expe
 const LABELS: Record<GroupKey, string> = { ...BENCHMARK_SOURCE_LABELS, experimental: "Experimental" };
 const NOTES: Record<GroupKey, string> = {
   "artificial-analysis": "",
-  "epoch-ai": "Collected by the Epoch AI Benchmarking Hub and credited to each publisher. Epoch archive pages have a newer copy from the publisher.",
-  publisher: "Snapshots taken straight from the benchmark publisher, one version per page.",
-  experimental: "Small independent benchmarks, each on its own scale.",
+  "epoch-ai": "Collected by Epoch AI and credited to each publisher.",
+  publisher: "Taken from the publisher, one version per page.",
+  experimental: "Small independent benchmarks.",
 };
 const groupOf = (page: BenchmarkPage): GroupKey => (page.experimental ? "experimental" : page.source);
 const groups = ORDER.map((key) => ({
@@ -73,23 +73,20 @@ const jsonLd = JSON.stringify({
   </Fragment>
   <Header currentPage="benchmarks" />
 
-  <main id="main-content" class="eco-container data-page bench-index">
-    <header class="data-hero">
+  <main id="main-content" class="eco-container page-main data-page bench-index">
+    <header class="page-head data-hero">
       <h1>Benchmarks</h1>
-      <p class="data-summary">
-        Every benchmark with recorded results. Scores are never combined across benchmarks.
-      </p>
+      <p class="page-lede">Each benchmark keeps its own scale. Scores are never combined.</p>
       <dl class="data-readouts">
         <div><dt>Benchmarks</dt><dd>{pages.length}</dd></div>
         <div><dt>Recorded runs</dt><dd>{totalRuns.toLocaleString("en-US")}</dd></div>
-        {groups.map((group) => <div><dt>{group.label}</dt><dd>{group.pages.length}</dd></div>)}
       </dl>
-      <div class="data-find" id="bench-find" hidden>
+      <div class="data-find" id="bench-find">
         <label>
           <span class="eco-label">Find a benchmark</span>
           <input type="search" id="bench-search" placeholder="Benchmark or publisher name" autocomplete="off" spellcheck="false" aria-describedby="bench-search-status" />
         </label>
-        <p id="bench-search-status" role="status">{pages.length} benchmarks.</p>
+        <p id="bench-search-status" role="status"></p>
       </div>
     </header>
 
@@ -129,14 +126,13 @@ const jsonLd = JSON.stringify({
       const status = document.getElementById("bench-search-status");
       if (!find || !input || !status || find.dataset.ready) return;
       find.dataset.ready = "1";
-      find.hidden = false;
       const groups = Array.from(document.querySelectorAll<HTMLElement>("[data-group]")).map((group) => ({
         group,
         count: group.querySelector<HTMLElement>("[data-group-count]"),
         items: Array.from(group.querySelectorAll<HTMLLIElement>("li[data-search]")),
       }));
       const total = groups.reduce((sum, entry) => sum + entry.items.length, 0);
-      input.addEventListener("input", () => {
+      const apply = () => {
         const terms = input.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
         let shown = 0;
         for (const entry of groups) {
@@ -150,8 +146,11 @@ const jsonLd = JSON.stringify({
           if (entry.count) entry.count.textContent = terms.length ? `${visible} of ${entry.items.length}` : String(entry.items.length);
           shown += visible;
         }
-        status.textContent = !terms.length ? `${total} benchmarks.` : shown ? `${shown} of ${total} benchmarks match.` : "No benchmark matches that search.";
-      });
+        status.textContent = !terms.length ? "" : shown ? `${shown} of ${total} benchmarks match.` : "No benchmark matches that search.";
+      };
+      input.addEventListener("input", apply);
+      // Text typed, or restored by the browser, before this script ran.
+      if (input.value) apply();
     };
     enhance();
     document.addEventListener("astro:page-load", enhance);

@@ -56,11 +56,10 @@ const jsonLd = JSON.stringify({
   </Fragment>
   <Header currentPage="labs" />
 
-  <main id="main-content" class="eco-container data-page lab-index">
-    <CohortNotice />
-    <header class="data-hero">
+  <main id="main-content" class="eco-container page-main data-page lab-index">
+    <header class="page-head data-hero">
       <h1>Labs</h1>
-      <p class="data-summary">
+      <p class="page-lede">
         {labs.length
           ? "Every lab in the current Artificial Analysis list, by number of models."
           : "Lab data is temporarily unavailable."}
@@ -74,6 +73,7 @@ const jsonLd = JSON.stringify({
         </dl>
       ) : null}
     </header>
+    <CohortNotice />
 
     {labs.length ? (
       <section class="data-section" aria-label="Labs">
@@ -87,7 +87,7 @@ const jsonLd = JSON.stringify({
                 <a href={lab.path}>
                   {mark
                     ? <img class:list={["lab-index-mark", { "is-mono": mark.mono }]} src={mark.src} alt="" width="20" height="20" loading="lazy" decoding="async" />
-                    : <span class="lab-index-mark-empty" aria-hidden="true"></span>}
+                    : <span class="lab-index-mark-empty" aria-hidden="true">{lab.provider.charAt(0)}</span>}
                   <span class="lab-index-name">{lab.provider}</span>
                   <span class="lab-index-count">{lab.models.length} {lab.models.length === 1 ? "model" : "models"}</span>
                   <span class="lab-index-range">{indexRange ? <><span class="sr-only">AA Index </span>{indexRange}</> : <span class="data-missing">No Index recorded</span>}</span>
@@ -100,7 +100,7 @@ const jsonLd = JSON.stringify({
       </section>
     ) : null}
 
-    <p class="data-foot">Lab names are as Artificial Analysis records them. <a href="/models">Every model</a> · <a href="/about">How the data is gathered</a>.</p>
+    <p class="data-foot"><a href="/models">Every model</a> · <a href="/about">How the data is gathered</a></p>
   </main>
 
   <Footer />

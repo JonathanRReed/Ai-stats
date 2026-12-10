@@ -64,7 +64,7 @@
 .lab-index-list a:hover .lab-index-name { text-decoration: underline; text-underline-offset: 3px; }
 .lab-index-list a:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .lab-index-mark { width: 20px; height: 20px; object-fit: contain; }
-.lab-index-mark-empty { width: 18px; height: 18px; border: 1px solid var(--line-1); border-radius: 3px; }
+.lab-index-mark-empty { display: grid; place-items: center; width: 18px; height: 18px; border: 1px solid var(--line-1); border-radius: 3px; color: var(--ink-2); font-family: var(--font-mono); font-size: 10px; line-height: 1; }
 .lab-index-name { color: var(--ink-0); font-weight: 500; font-size: var(--text-base); overflow-wrap: anywhere; }
 .lab-index-count, .lab-index-range, .lab-index-date { font-family: var(--font-mono); font-size: var(--text-xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .lab-index-count { color: var(--ink-1); text-align: right; }
@@ -85,4 +85,8 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .lab-release-list li, .lab-index-list a { transition: none; }
+}
+
+@media (pointer: coarse) {
+  .lab-release-list a { padding-block: 11px; margin-block: -11px; }
 }

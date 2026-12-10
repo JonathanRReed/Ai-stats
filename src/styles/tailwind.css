@@ -5,6 +5,7 @@
   theme also declares. Verified in the browser, not assumed.
 */
 @import "./ecosystem.css";
+@import "./page.css";
 @import "tw-animate-css";
 
 /*

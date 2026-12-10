@@ -101,19 +101,11 @@ const mark = (provider: string, family?: string) => providerIcon(provider, famil
   </Fragment>
   <Header currentPage="compare" />
 
-  <main id="main-content" class="eco-container matchups-page">
-    <nav class="h2h-crumbs" aria-label="Breadcrumb">
-      <ol>
-        <li><a href="/">AI Stats</a></li>
-        <li aria-current="page">Matchups</li>
-      </ol>
-    </nav>
-
-    <CohortNotice />
-    <header class="matchups-hero">
+  <main id="main-content" class="eco-container page-main matchups-page">
+    <header class="page-head matchups-hero">
       <h1>Matchups</h1>
-      <p>
-        Two model families side by side, level by level, only where both have a value. Pages exist for every pair among the top {MATCHUP_TOP_FAMILIES} families by AA Intelligence Index, and for same-lab pairs among the top {MATCHUP_LAB_POOL}. Use Compare for any other pair.
+      <p class="page-lede" title={`A page exists for every pair among the top ${MATCHUP_TOP_FAMILIES} families by AA Intelligence Index, and for same-lab pairs among the top ${MATCHUP_LAB_POOL}.`}>
+        Two model families side by side, level by level. Any other pair opens in Compare.
       </p>
       <dl class="matchups-facts">
         <div><dt>Matchups</dt><dd>{matchups.length}</dd></div>
@@ -122,9 +114,10 @@ const mark = (provider: string, family?: string) => providerIcon(provider, famil
         <div><dt>Source</dt><dd>Artificial Analysis</dd></div>
       </dl>
     </header>
+    <CohortNotice />
 
     {ranked.length >= 2 ? (
-      <section class="matchups-pick" aria-labelledby="matchups-pick-heading" id="matchups-pick" hidden>
+      <section class="matchups-pick" aria-labelledby="matchups-pick-heading" id="matchups-pick">
         <h2 id="matchups-pick-heading" class="sr-only">Pick two families</h2>
         <form class="matchups-pick-form" id="matchups-pick-form">
           <label class="matchups-field">
@@ -157,18 +150,18 @@ const mark = (provider: string, family?: string) => providerIcon(provider, famil
 
     {matchups.length ? (
       <>
-        <div class="matchups-find" id="matchups-find" hidden>
+        <div class="matchups-find" id="matchups-find">
           <label class="matchups-field">
             <span>Find a matchup</span>
             <input type="search" id="matchups-search" placeholder="Model or lab name" autocomplete="off" spellcheck="false" aria-describedby="matchups-search-status" />
           </label>
-          <p class="matchups-pick-status" id="matchups-search-status" role="status">{matchups.length} matchups.</p>
+          <p class="matchups-pick-status" id="matchups-search-status" role="status"></p>
         </div>
 
         <div class="matchups-groups">
           <section class="matchups-group" aria-labelledby="matchups-cross-heading" data-group>
             <h2 id="matchups-cross-heading">Across labs</h2>
-            <p>Listed under the family with the higher AA Intelligence Index.</p>
+            <p>Grouped under the family with the higher AA Intelligence Index.</p>
             <div>
               {crossList.map((cluster) => {
                 const m = mark(cluster.provider, cluster.title);
@@ -191,7 +184,6 @@ const mark = (provider: string, family?: string) => providerIcon(provider, famil
           {labList.length ? (
             <section class="matchups-group" aria-labelledby="matchups-lab-heading" data-group>
               <h2 id="matchups-lab-heading">Within a lab</h2>
-              <p>Families from the same lab, such as a larger and a smaller model, or two generations.</p>
               <div>
                 {labList.map((cluster) => {
                   const m = mark(cluster.provider);
@@ -238,8 +230,8 @@ const mark = (provider: string, family?: string) => providerIcon(provider, famil
           if (!a || !b || a.s === b.s) return null;
           const [x, y] = [a.s, b.s].sort((p, q) => p.localeCompare(q));
           const page = data.pages[`${x}|${y}`];
-          return page ? { url: page, label: "Open matchup", note: `${a.n} vs ${b.n} has its own page.` }
-            : { url: compareHrefForFamilies(a, b), label: "Open in Compare", note: `No page for this pair yet. Compare will open with both families selected.` };
+          return page ? { url: page, label: "Open matchup", note: "" }
+            : { url: compareHrefForFamilies(a, b), label: "Open in Compare", note: "This pair has no page, so it opens in Compare." };
         };
         const update = () => {
           const next = target();
@@ -254,7 +246,6 @@ const mark = (provider: string, family?: string) => providerIcon(provider, famil
           const next = target();
           if (next) window.location.href = next.url;
         });
-        pick.hidden = false;
         update();
       } catch {
         pick.hidden = true;
@@ -270,7 +261,6 @@ const mark = (provider: string, family?: string) => providerIcon(provider, famil
     const clusters = Array.from(document.querySelectorAll<HTMLElement>("[data-cluster]"));
     const groups = Array.from(document.querySelectorAll<HTMLElement>("[data-group]"));
     if (find && input && status && items.length) {
-      find.hidden = false;
       const total = items.length;
       let frame = 0;
       const apply = () => {
@@ -284,12 +274,13 @@ const mark = (provider: string, family?: string) => providerIcon(provider, famil
         for (const cluster of clusters) cluster.hidden = !cluster.querySelector("li:not([hidden])");
         for (const group of groups) group.hidden = !group.querySelector("[data-cluster]:not([hidden])");
         if (none) none.hidden = shown > 0;
-        status.textContent = terms.length ? `${shown} of ${total} matchups.` : `${total} matchups.`;
+        status.textContent = terms.length ? `${shown} of ${total} matchups.` : "";
       };
       input.addEventListener("input", () => {
         window.cancelAnimationFrame(frame);
         frame = window.requestAnimationFrame(apply);
       });
+      if (input.value) apply();
     }
   </script>
 

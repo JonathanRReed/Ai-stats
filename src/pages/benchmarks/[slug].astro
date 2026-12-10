@@ -41,7 +41,7 @@ const multi = page.cohorts.length > 1;
 const Section = multi ? "h3" : "h2";
 const allRuns = page.cohorts.flatMap((cohort) => cohort.runs);
 const spread = spreadSummary(allRuns);
-const spreadValue = !spread ? "Not recorded" : `${spread.kinds.length === 1 ? spread.label : "Several kinds"}, ${spread.count === allRuns.length ? "every run" : `${spread.count} of ${allRuns.length} runs`}`;
+const spreadValue = !spread ? "" : `${spread.kinds.length === 1 ? spread.label : "Several kinds"}, ${spread.count === allRuns.length ? "every run" : `${spread.count} of ${allRuns.length} runs`}`;
 const whiskerLine = (cohort: BenchmarkCohort) => {
   const own = spreadSummary(cohort.runs);
   if (!own) return "Close scores may not differ.";
@@ -55,7 +55,7 @@ const readouts = [
   { label: "Runs", value: String(page.runCount), unit: "" },
   { label: "Models", value: String(page.modelCount), unit: "" },
   page.firstDate && page.lastDate ? { label: "Date range", value: page.firstDate === page.lastDate ? page.firstDate : `${page.firstDate} to ${page.lastDate}`, unit: "" } : null,
-  { label: "Uncertainty", value: spreadValue, unit: "", text: true },
+  spread ? { label: "Uncertainty", value: spreadValue, unit: "", text: true } : null,
 ].filter((item): item is { label: string; value: string; unit: string; text?: boolean } => item !== null);
 const cohortTitle = (cohort: BenchmarkCohort) =>
   [cohort.metric ?? "Metric not recorded", cohort.version ? (/^v?\d/i.test(cohort.version) ? `version ${cohort.version.replace(/^v/i, "")}` : cohort.version) : multi ? "version not recorded" : null].filter(Boolean).join(" · ");
@@ -72,16 +72,14 @@ const fetched = page.fetchedAt ? page.fetchedAt.slice(0, 10) : null;
   </Fragment>
   <Header currentPage="benchmarks" />
 
-  <main id="main-content" class="eco-container data-page bench-page">
-    <nav class="data-crumbs" aria-label="Breadcrumb">
-      <ol>
-        <li><a href="/">AI Stats</a></li>
-        <li><a href={BENCHMARKS_INDEX_PATH}>Benchmarks</a></li>
-        <li aria-current="page">{page.name}</li>
-      </ol>
-    </nav>
-
-    <header class="data-hero">
+  <main id="main-content" class="eco-container page-main data-page bench-page">
+    <header class="page-head data-hero">
+      <nav class="page-crumbs" aria-label="Breadcrumb">
+        <ol>
+          <li><a href="/">AI Stats</a></li>
+          <li><a href={BENCHMARKS_INDEX_PATH}>Benchmarks</a></li>
+        </ol>
+      </nav>
       <h1>{page.name}</h1>
       {page.experimental ? <span class="eco-chip">Experimental</span> : null}
       <p class="data-attribution">
@@ -97,13 +95,7 @@ const fetched = page.fetchedAt ? page.fetchedAt.slice(0, 10) : null;
       <dl class="data-readouts">
         {readouts.map((item) => <div class:list={{ "is-text": item.text }}><dt>{item.label}</dt><dd>{item.value}{item.unit ? <span> {item.unit}</span> : null}</dd></div>)}
       </dl>
-      {page.description ? (
-        <p class="data-summary">{page.description}</p>
-      ) : page.facts.some((fact) => /^version$/i.test(fact.label)) ? null : (
-        <p class="data-summary">
-          Recorded as {page.cohorts.map((cohort) => `${cohort.metric ?? "an unnamed metric"} (${[unitLabel(cohort.unit, null), cohort.version ? `version ${cohort.version.replace(/^Index /, "")}` : null].filter(Boolean).join(", ")})`).join("; ")}.
-        </p>
-      )}
+      {page.description ? <p class="data-summary">{page.description}</p> : null}
       {page.facts.length ? (
         <dl class="data-facts">
           {page.facts.map((fact) => <div><dt>{fact.label}</dt><dd>{fact.value}</dd></div>)}
@@ -154,7 +146,7 @@ const fetched = page.fetchedAt ? page.fetchedAt.slice(0, 10) : null;
               <Section id={`${id}-time`}>Best score over time</Section>
               {steps.drawable ? (
                 <p>
-                  Each run sits at {dateBasis(cohort)}. The line steps up when a run beats every earlier one.{steps.undated ? ` Undated runs left out: ${steps.undated}.` : ""}
+                  Plotted at {dateBasis(cohort)}.{steps.undated ? ` Undated runs left out: ${steps.undated}.` : ""}
                 </p>
               ) : (
                 <p>
