@@ -134,3 +134,22 @@ html[data-filtering] :is(.models-groups, #models-flat, .matchups-groups, .bench-
 @keyframes filtering-reveal {
   to { visibility: visible; }
 }
+
+/* Touch only: small links in tables and fine print take taps 44px tall. Nothing moves. */
+@media (pointer: coarse) {
+  :is(.eco-footer-meta, .models-table tbody th, .market-table th, .bench-table th, .bench-table .bench-small,
+    .model-provider, .data-source-list li, .source-list li, .h2h-source-list li, .changes-entry-title, .changes-entry-source) a {
+    position: relative;
+  }
+  :is(.eco-footer-meta, .models-table tbody th, .market-table th, .bench-table th, .bench-table .bench-small,
+    .model-provider, .data-source-list li, .source-list li, .h2h-source-list li, .changes-entry-title) a::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    top: 50%;
+    height: 44px;
+    transform: translateY(-50%);
+  }
+  /* The source line sits under a disclosure, so its extra room goes downward. */
+  .changes-entry-source a::after { content: ""; position: absolute; inset-inline: 0; top: -6px; height: 44px; }
+}
