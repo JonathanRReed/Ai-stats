@@ -156,7 +156,7 @@ const readouts = [
   { label: "AA Index", hint: "Artificial Analysis Intelligence Index, in points", value: metricValue(record.indexes, "aa_intelligence_index")?.toFixed(1) ?? null, unit: "" },
   { label: "Input", hint: "US dollars per million input tokens", value: aaPrice("price_1m_input_tokens") === null ? null : money(aaPrice("price_1m_input_tokens")), unit: "/1M" },
   { label: "Output", hint: "US dollars per million output tokens", value: aaPrice("price_1m_output_tokens") === null ? null : money(aaPrice("price_1m_output_tokens")), unit: "/1M" },
-  { label: "Speed", hint: "Median output tokens per second", value: metricValue(record.speed, "median_output_tokens_per_second")?.toFixed(1) ?? null, unit: "tokens/s" },
+  { label: "Speed", hint: "Output tokens per second, as Artificial Analysis reports it", value: metricValue(record.speed, "median_output_tokens_per_second")?.toFixed(1) ?? null, unit: "tokens/s" },
   { label: "Context", hint: "Longest input a public catalog lists, in tokens", value: contextLength === null ? null : compact(contextLength), unit: "tokens" },
   { label: "Released", hint: "Release date Artificial Analysis records", value: releaseDate ? formatDate(releaseDate) : null, unit: "" },
 ].filter((item): item is { label: string; hint: string; value: string; unit: string } => item.value !== null);
@@ -189,7 +189,9 @@ const capabilitiesText = (): string => {
 const missingSource = (source: string): string => (unmatchedCatalogs.includes(source) ? `${source}, no reviewed match yet` : source);
 
 const receiptIndexes = published(record.indexes);
-const receiptSpeed = published(record.speed);
+// When the first token back is already the answer, the second reading is the same number twice.
+const ttft = metricValue(record.speed, "median_time_to_first_token_seconds");
+const receiptSpeed = published(record.speed).filter((m) => m.key !== "median_time_to_first_answer_token" || m.value !== ttft);
 const receiptBenchmarks = published(record.benchmarks);
 const receiptContext = published(record.context);
 const experimentalHas = {
@@ -231,12 +233,15 @@ const jumpLinks = [
 ].filter((link): link is { id: string; label: string } => link !== null);
 
 const links = [
-  { href: record.routes.aiDragRace, label: "Race it from your connection", external: true },
-  record.routes.promptInfo ? { href: record.routes.promptInfo, label: "Cost a workload", external: true } : null,
-  { href: record.routes.aiNewsSearch, label: "Announcements", external: true },
-  record.routes.poliBench ? { href: record.routes.poliBench, label: "Political profile", external: true } : null,
+  { href: record.routes.aiDragRace, label: "Race it on AI Drag Racing", external: true },
+  record.routes.promptInfo ? { href: record.routes.promptInfo, label: "Cost a workload on Prompt Info", external: true } : null,
+  { href: record.routes.aiNewsSearch, label: "Search AI News", external: true },
+  record.routes.poliBench ? { href: record.routes.poliBench, label: "Political profile on PoliBench", external: true } : null,
   { href: `/api/model-pages/${record.slug}.json`, label: "Download JSON", external: false, download: true },
 ].filter((link): link is NonNullable<typeof link> => link !== null);
+
+// A record Artificial Analysis lists but has not measured has nothing to chart or compare.
+const unmeasured = !specs.length && !hasContext && !position && !variants.length && !receiptBenchmarks.length && !record.epochRuns.length && !record.experimentalRuns.length;
 
 const sourceLinks = [
   { name: "Artificial Analysis", href: "https://artificialanalysis.ai/", note: "Prices, speed, latency, benchmark scores and indexes." },
@@ -282,7 +287,9 @@ const sourceLinks = [
         </dl>
       ) : null}
       <div class="model-actions">
-        <a class="eco-btn eco-btn-primary" href={record.routes.aiStatsCompare} rel="nofollow">Compare on AI Stats</a>
+        {unmeasured
+          ? <button type="button" class="eco-btn eco-btn-primary" data-model-search-open>Find another model</button>
+          : <a class="eco-btn eco-btn-primary" href={record.routes.aiStatsCompare} rel="nofollow">Open in Compare</a>}
         <ul>
           {links.map((link) => <li><a href={link.href} rel={link.external ? "noopener" : "nofollow"} download={link.download}>{link.label}</a></li>)}
         </ul>
@@ -290,11 +297,18 @@ const sourceLinks = [
     </header>
     <CohortNotice />
 
-    <nav class="model-jump" aria-label="On this page">
-      <ul>
-        {jumpLinks.map((link) => <li><a href={`#${link.id}`}>{link.label}</a></li>)}
-      </ul>
-    </nav>
+    {unmeasured ? (
+      <p class="model-empty">
+        Artificial Analysis lists this model but has published no price, speed or score for it.
+        {" "}<a href={labPath(record.provider)}>See other {record.provider} models</a>.
+      </p>
+    ) : jumpLinks.length > 1 ? (
+      <nav class="model-jump" aria-label="On this page">
+        <ul>
+          {jumpLinks.map((link) => <li><a href={`#${link.id}`}>{link.label}</a></li>)}
+        </ul>
+      </nav>
+    ) : null}
 
     {variants.length ? (
       <section class="model-variants" aria-labelledby="variants-heading">
@@ -332,7 +346,7 @@ const sourceLinks = [
       </section>
     ) : null}
 
-    <div class="model-spec">
+    {specs.length || hasContext ? <div class="model-spec">
       {specs.map((spec) => {
         const source = sharedSource(spec.rows);
         return (
@@ -354,12 +368,12 @@ const sourceLinks = [
           </section>
         );
       })}
-      <section aria-labelledby="context-heading">
-        <header>
-          <h2 id="context-heading">Context</h2>
-          <p>{hasContext ? "As listed by public catalogs" : "Public catalogs"}</p>
-        </header>
-        {hasContext ? (
+      {hasContext ? (
+        <section aria-labelledby="context-heading">
+          <header>
+            <h2 id="context-heading">Context</h2>
+            <p>As listed by public catalogs</p>
+          </header>
           <table>
             <tbody>
               {receiptContext.map((m) => <tr><th scope="row">{m.label}<small>{m.source}</small></th><td>{formatMetric(m)}</td></tr>)}
@@ -367,9 +381,9 @@ const sourceLinks = [
               {record.catalog.inputModalities.length ? <tr><th scope="row">Modalities<small>OpenRouter</small></th><td class="spec-text">{record.catalog.inputModalities.join(", ")} in, {record.catalog.outputModalities.join(", ") || "text"} out</td></tr> : null}
             </tbody>
           </table>
-        ) : <p class="spec-none">{capabilitiesText()}.</p>}
-      </section>
-    </div>
+        </section>
+      ) : null}
+    </div> : null}
 
     {position ? <ModelPosition position={position} /> : null}
     {position ? <ModelAlternatives position={position} /> : null}
@@ -566,6 +580,17 @@ const sourceLinks = [
     import { rememberModel } from "../../lib/viewed-models";
     const path = document.querySelector<HTMLElement>("[data-model-path]")?.dataset.modelPath;
     if (path) rememberModel(path);
+
+    // The whole row is the target, not only the level's name.
+    document.querySelector(".variants-table tbody")?.addEventListener("click", (event) => {
+      const target = event.target as HTMLElement;
+      if (target.closest("a") || window.getSelection()?.toString()) return;
+      const link = target.closest("tr")?.querySelector<HTMLAnchorElement>("th a");
+      if (!link) return;
+      const click = event as MouseEvent;
+      if (click.metaKey || click.ctrlKey) window.open(link.href, "_blank", "noopener");
+      else link.click();
+    });
 
     const button = document.querySelector<HTMLButtonElement>("[data-copy]");
     const label = button?.querySelector<HTMLElement>("[data-copy-label]");
