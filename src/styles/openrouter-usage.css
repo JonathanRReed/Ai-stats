@@ -76,3 +76,19 @@
 .usage-ranked tbody tr:last-child th,.usage-ranked tbody tr:last-child td{border-bottom:1px solid var(--line-0,#222)}
 @media(max-width:900px){.usage-visualization{grid-template-columns:minmax(0,1fr);gap:12px}.usage-visualization .usage-inspector{padding:12px 0;border-left:0;border-top:1px solid var(--line-1,#444)}.usage-visualization .usage-inspector dl{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px}}
 @media(max-width:600px){.usage-readouts{grid-template-columns:repeat(2,minmax(0,1fr))}.usage-module{margin:1.5rem 0}.usage-heading{gap:.8rem}.usage-settings{display:block}.usage-inspector dl{grid-template-columns:1fr}.usage-controls{gap:.5rem}.usage-module button{padding:0 .65rem}.usage-source{font-size:.7rem}.usage-visualization .usage-inspector dl{grid-template-columns:1fr}}
+/* Phones: each model is a block with its three readings under their own labels, so none sits off screen. */
+@media(max-width:600px){
+.usage-ranked table{min-width:0;display:block}
+.usage-ranked thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.usage-ranked tbody{display:block}
+.usage-ranked tbody tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:.75rem;padding:.55rem 0;border-top:1px solid var(--line-0,#222)}
+.usage-ranked tbody th,.usage-ranked tbody td,.usage-ranked tbody tr:last-child th,.usage-ranked tbody tr:last-child td{display:block;width:auto;border:0;padding:0;text-align:left;white-space:normal}
+.usage-ranked tbody th{grid-column:1/-1;margin-bottom:.25rem}
+/* Outweighs the desktop rule that keeps these cells on one line. */
+.usage-ranked tbody td:nth-child(n){width:auto;white-space:normal}
+/* The labels live here so the home page's HTML doesn't repeat them on every row. They match the column headings. */
+.usage-ranked tbody td::before{display:block;font-family:var(--font-sans,inherit);font-size:var(--text-xs,.75rem);color:var(--ink-2,#999)}
+.usage-ranked tbody td:nth-child(2)::before{content:"Average share"}
+.usage-ranked tbody td:nth-child(3)::before{content:"Days ranked"}
+.usage-ranked tbody td:nth-child(4)::before{content:"Change"}
+}

@@ -20,7 +20,7 @@ const sectionLinks = SECTION_NAV.filter((link) => link.key !== "dashboard" && li
       <h1>Page not found</h1>
       <p class="page-lede">The address may have changed.</p>
       <p class="page-lede" id="retired-matchup" hidden>
-        This matchup does not have its own page in the current data. <a id="retired-matchup-link" href="/matchups">Browse every matchup</a>.
+        This pair has no matchup page right now. <a id="retired-matchup-link" href="/matchups">Browse every matchup</a>.
       </p>
       <div class="static-actions">
         <a class="eco-btn eco-btn-primary" href="/">Open model stats</a>
@@ -55,6 +55,12 @@ const sectionLinks = SECTION_NAV.filter((link) => link.key !== "dashboard" && li
           const link = document.getElementById("retired-matchup-link");
           if (!note || !(link instanceof HTMLAnchorElement)) return;
           const target = resolveRetiredMatchup(window.location.pathname, readMatchupSearchIndex(payload));
+          // The pair typed in the other order, or under an old address: go straight to its page.
+          // replace() keeps Back pointing at wherever the visitor came from.
+          if (target?.url.startsWith("/compare/")) {
+            window.location.replace(target.url);
+            return;
+          }
           if (target) {
             link.href = target.url;
             link.textContent = target.label;

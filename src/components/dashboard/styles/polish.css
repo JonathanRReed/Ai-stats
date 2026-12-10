@@ -173,3 +173,5 @@
 #model-browser .card-metric-panel>.grid-cols-3>div>div:last-child{font-family:var(--font-mono);font-variant-numeric:tabular-nums;font-weight:500}
 /* The sort pair needs more than its utility max-width once labels are not truncated. */
 @media(min-width:768px){#model-toolbar .w-full:has(#model-sort){width:auto;max-width:none}}
+/* The reasoning level is the end of the name, so names wrap instead of being cut off. */
+#leaderboard .lbn{white-space:normal;overflow:visible;overflow-wrap:anywhere}

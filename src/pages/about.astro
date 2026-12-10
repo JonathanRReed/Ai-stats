@@ -120,6 +120,8 @@ const description =
 <style>
 	.about-hero {
 		grid-template-columns: minmax(0, 1fr) auto;
+		/* The shared hero stops at 64rem, which left the photo short of the rules below it. */
+		max-width: none;
 		column-gap: var(--space-5);
 	}
 
