@@ -26,7 +26,7 @@ const dateFormatter=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric'
    {coverageRows.map(row=><div><div><span>{row.label}</span><b>{row.detail}</b></div>{row.max>0?<progress value={row.value} max={row.max} aria-label={`${row.label}: ${row.detail}`}>{row.value} of {row.max}</progress>:null}</div>)}
   </div></section>
   <section class="changes-panel" aria-labelledby="changes-title"><h3 id="changes-title">Latest source observations</h3>
-   {recentSources.length?<ol>{recentSources.map(source=><li><time datetime={source.lastObservedAt?.toISOString()}>{dateFormatter.format(source.lastObservedAt as Date)}</time><div><strong>{source.displayName}</strong><span>{source.coverageLabel??source.message}</span></div><b>{source.status}</b></li>)}</ol>:<p class="changes-empty">No dated source update is available. Checked snapshots remain visible.</p>}
+   {recentSources.length?<ol>{recentSources.map(source=><li><time datetime={source.lastObservedAt?.toISOString()}>{dateFormatter.format(source.lastObservedAt as Date)}</time><div><strong>{source.displayName}</strong><span>{source.coverageLabel??source.message}</span></div><b class="eco-status" data-state={source.status === 'healthy' ? 'ok' : source.status === 'failed' ? 'bad' : source.status === 'unavailable' ? 'none' : 'warn'}>{source.status}</b></li>)}</ol>:<p class="changes-empty">No dated source update is available. Checked snapshots remain visible.</p>}
    <a href="/about">Read source methodology</a>
   </section>
  </div>

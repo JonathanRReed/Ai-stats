@@ -161,7 +161,7 @@ th[aria-sort] .bench-sort { color: var(--ink-0); }
 .data-find input::placeholder { color: var(--ink-2); }
 .data-find input:hover { border-color: var(--ink-3); }
 .data-find input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-color: var(--signal); }
-.data-find p { min-height: 1.4em; margin: 0; color: var(--ink-2); font-size: var(--text-xs); }
+.data-find p { min-height: 1lh; margin: 0; color: var(--ink-2); font-size: var(--text-xs); }
 .data-find-clear { justify-self: start; }
 .data-find-clear[hidden] { display: none; }
 @media (max-width: 640px) { .data-find-clear { min-height: 44px; } }
@@ -182,6 +182,7 @@ th[aria-sort] .bench-sort { color: var(--ink-0); }
 .bench-index-list a:hover .bench-index-name { color: var(--ink-0); text-decoration: underline; text-underline-offset: 3px; }
 .bench-index-list a:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .bench-index-name { color: var(--ink-0); font-weight: 500; font-size: var(--text-sm); overflow-wrap: anywhere; }
+.bench-index-name .cat-chip { margin-left: var(--space-2); }
 .bench-index-source { color: var(--ink-2); font-size: var(--text-xs); overflow-wrap: anywhere; }
 .bench-index-runs, .bench-index-dates { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--ink-1); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .bench-index-runs { text-align: right; }

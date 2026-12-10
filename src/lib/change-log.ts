@@ -33,6 +33,8 @@ export type ChangeEntry = {
   sourceUrl: string | null;
   summary: string;
   items?: ChangeItem[];
+  /** The model's lab, for the entries that are about one model. */
+  lab?: string;
 };
 
 export type ChangeWindow = {start: string; end: string};
@@ -69,7 +71,7 @@ export function modelEntries(models: ModelChangeInput[], window: ChangeWindow, o
   const entries: ChangeEntry[] = [];
   for (const model of models) {
     const released = day(model.releaseDate), seen = day(model.firstSeen);
-    const base = {href: model.path, source: 'Artificial Analysis', sourceUrl: model.sourceUrl};
+    const base = {href: model.path, source: 'Artificial Analysis', sourceUrl: model.sourceUrl, lab: model.provider};
     const page = model.path ? '' : ' No AI Stats model page: outside the current Artificial Analysis cohort.';
     const releasedInWindow = inWindow(released, window);
     if (releasedInWindow && released) {

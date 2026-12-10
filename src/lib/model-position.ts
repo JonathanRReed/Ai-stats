@@ -159,8 +159,15 @@ export function findDominators(target: PositionPoint, population: PositionPoint[
 const trimNumber = (value: number, digits: number): string =>
   new Intl.NumberFormat("en-US", { maximumFractionDigits: digits, useGrouping: false }).format(value);
 
+export type DifferencePart = { text: string; tone: "better" | "worse" | "same" };
+
 /** "3.1 points higher, 40% of the cost" — exact differences, never rounded into a tie. */
 export function describeDifference(comparison: Pick<Comparison, "indexGap" | "costRatio">): string {
+  return differenceParts(comparison).map((part) => part.text).join(", ");
+}
+
+/** The same sentence in its two halves, each saying whether the other model does better there. */
+export function differenceParts(comparison: Pick<Comparison, "indexGap" | "costRatio">): [DifferencePart, DifferencePart] {
   const gap = Math.abs(comparison.indexGap);
   const gapText = gap < 1e-9 ? "Same Index" : `${trimNumber(gap, gap < 0.1 ? 2 : 1)} ${gap === 1 ? "point" : "points"} ${comparison.indexGap > 0 ? "higher" : "lower"}`;
   const percent = comparison.costRatio * 100;
@@ -172,7 +179,10 @@ export function describeDifference(comparison: Pick<Comparison, "indexGap" | "co
     while (digits < 3 && trimNumber(percent, digits) === "100") digits += 1;
     costText = `${trimNumber(percent, digits)}% of the cost`;
   }
-  return `${gapText}, ${costText}`;
+  return [
+    { text: gapText, tone: gap < 1e-9 ? "same" : comparison.indexGap > 0 ? "better" : "worse" },
+    { text: costText, tone: costText === "same cost" ? "same" : comparison.costRatio < 1 ? "better" : "worse" },
+  ];
 }
 
 export type PositionCounts = {

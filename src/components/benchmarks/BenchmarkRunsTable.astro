@@ -7,6 +7,7 @@ import Missing from "./BenchmarkMissing.astro";
 import type { BenchmarkCohort } from "../../lib/benchmark-pages";
 import { formatScore } from "../../lib/benchmark-pages";
 import { buildDateColumns, buildRunColumns, conditionParts, conditionText } from "../../lib/benchmark-run-columns";
+import LabKey from "../LabKey.astro";
 
 interface Props {
   cohort: BenchmarkCohort;
@@ -65,7 +66,7 @@ const cells = (columns: typeof measured, run: (typeof runs)[number]) => columns.
         return (
           <tr>
             <th scope="row" data-sort-value={run.modelName.toLowerCase()}>{run.modelPath ? <a href={run.modelPath}>{run.modelName}</a> : run.modelName}</th>
-            {showLab ? <td data-sort-value={(run.lab ?? "").toLowerCase()}>{run.lab ?? <Missing />}</td> : null}
+            {showLab ? <td data-sort-value={(run.lab ?? "").toLowerCase()}>{run.lab ? <><LabKey provider={run.lab} />{run.lab}</> : <Missing />}</td> : null}
             <td class="num" data-sort-value={run.value}>{formatScore(run.value, run.unit)}</td>
             {cells(lead, run).map(cell)}
             {showConditions ? (

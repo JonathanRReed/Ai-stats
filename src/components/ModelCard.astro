@@ -11,6 +11,7 @@ import {
 import {hasFiniteMetricValue,parseFiniteMetricValue} from "../lib/metric-values";
 
 import {formatContextLength,getModelContextLength} from "../lib/dashboard-format";
+import LabKey from "./LabKey.astro";
 
 interface Props {
   model: any;
@@ -234,7 +235,7 @@ const formatCompactNumber = (value: number | null | undefined): string => {
           {model.name}
         </h3>
         <p class="mt-0.5 text-xs tsub">
-          {providerName}
+          <LabKey provider={model.company_name} />{providerName}
         </p>
       </div>
     </div>

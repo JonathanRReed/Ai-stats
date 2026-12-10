@@ -1,12 +1,16 @@
 ---
-import { describeDifference, type Comparison } from "../../lib/model-position";
+import { differenceParts, type Comparison } from "../../lib/model-position";
+import LabKey from "../LabKey.astro";
 
 type Props = { item: Comparison; href: string | undefined };
 const { item, href } = Astro.props;
+const [score, cost] = differenceParts(item);
 const money = (value: number): string => `$${value.toFixed(value < 0.01 ? 4 : value < 1 ? 3 : 2)}`;
 ---
 <li>
-  {href ? <a href={href}>{item.point.record.name}</a> : <span>{item.point.record.name}</span>}
-  <span class="position-diff">{describeDifference(item)}</span>
+  {href
+    ? <a href={href}><LabKey provider={item.point.record.provider} />{item.point.record.name}</a>
+    : <span><LabKey provider={item.point.record.provider} />{item.point.record.name}</span>}
+  <span class="position-diff"><span data-tone={score.tone}>{score.text}</span>, <span data-tone={cost.tone}>{cost.text}</span></span>
   <span class="position-values mono">{item.point.y.toFixed(1)} · {money(item.point.x)}</span>
 </li>

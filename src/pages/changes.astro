@@ -12,6 +12,7 @@ import { SITE_ORIGIN } from "../lib/model-pages";
 import { AUTHOR_REF } from "../lib/author";
 import { CHANGES_PATH } from "../lib/site-routes";
 import "../styles/changes.css";
+import LabKey from "../components/LabKey.astro";
 
 export const prerender = true;
 
@@ -81,7 +82,7 @@ const DAY_LEAD = 10;
               <li class={`changes-entry kind-${entry.kind}`}>
                 <span class={`changes-tag kind-${entry.kind}`}>{CHANGE_KIND_LABELS[entry.kind]}</span>
                 <div class="changes-entry-body">
-                  <p class="changes-entry-title">{entry.href ? <a href={entry.href}>{entry.title}</a> : entry.title}</p>
+                  <p class="changes-entry-title">{entry.lab ? <LabKey provider={entry.lab} /> : null}{entry.href ? <a href={entry.href}>{entry.title}</a> : entry.title}</p>
                   {entry.kind === "source-refresh" ? (
                     <details class="changes-revisions">
                       <summary>Which sources</summary>

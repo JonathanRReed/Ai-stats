@@ -7,7 +7,8 @@ import Footer from "../../components/Footer.astro";
 import ScrollToTop from "../../components/ScrollToTop.astro";
 import { getLabPageData } from "../../lib/lab-pages-data";
 import { formatIsoDay } from "../../lib/data-freshness";
-import { providerIcon } from "../../lib/provider-icons";
+import LabMark from "../../components/LabMark.astro";
+import { labFamilyColor } from "../../lib/family-color";
 import { SITE_ORIGIN } from "../../lib/model-pages";
 import { AUTHOR_REF } from "../../lib/author";
 import { LABS_INDEX_PATH } from "../../lib/site-routes";
@@ -73,14 +74,13 @@ const jsonLd = JSON.stringify({
         <div class="lab-index-head" aria-hidden="true"><span></span><span>Lab</span><span>Models</span><span>AA Index range</span><span>Newest release</span></div>
         <ul class="lab-index-list">
           {labs.map((lab) => {
-            const mark = providerIcon(lab.provider);
             const indexRange = range(lab);
             return (
               <li>
-                <a href={lab.path}>
-                  {mark
-                    ? <img class:list={["lab-index-mark", { "is-mono": mark.mono }]} src={mark.src} alt="" width="20" height="20" loading="lazy" decoding="async" />
-                    : <span class="lab-index-mark-empty" aria-hidden="true">{lab.provider.charAt(0)}</span>}
+                <a href={lab.path} style={`--lab:${labFamilyColor("", lab.provider)}`}>
+                  <LabMark class="lab-index-mark" provider={lab.provider} size={20} lazy>
+                    <span class="lab-index-mark-empty" aria-hidden="true">{lab.provider.charAt(0)}</span>
+                  </LabMark>
                   <span class="lab-index-name">{lab.provider}</span>
                   <span class="lab-index-count">{lab.models.length}<span class="lab-index-unit"> {lab.models.length === 1 ? "model" : "models"}</span></span>
                   <span class="lab-index-range">{indexRange ? <><span class="sr-only">AA Index </span>{indexRange}</> : <span class="data-missing">No Index recorded</span>}</span>

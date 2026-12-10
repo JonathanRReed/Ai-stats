@@ -1,6 +1,7 @@
 ---
 import { formatScore, type BenchmarkRun, type LeaderRow } from "../../lib/benchmark-pages";
 import { conditionText, runInterval, spreadText } from "../../lib/benchmark-run-columns";
+import LabKey from "../LabKey.astro";
 
 interface Props {
   row: LeaderRow;
@@ -34,7 +35,7 @@ const detail = [row.lab, showConditions && row.conditions !== null ? conditionTe
   <span class="bench-bar-rank" aria-hidden="true">{rank}</span>
   <span class="bench-bar-name">
     {row.modelPath ? <a href={row.modelPath}>{row.modelName}</a> : <span>{row.modelName}</span>}
-    {detail ? <small>{detail}</small> : null}
+    {detail ? <small>{row.lab ? <LabKey provider={row.lab} /> : null}{detail}</small> : null}
   </span>
   <span class="bench-bar-track" aria-hidden="true">
     {zeroMark !== null ? <span class="bench-bar-zero" style={`left:${zeroMark.toFixed(2)}%`}></span> : null}
