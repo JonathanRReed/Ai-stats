@@ -49,7 +49,8 @@ export function questionFor(seed: number, round: number): Question {
  * the dearer to the cheaper. Pairs start easy and close in as the streak grows.
  */
 const TIERS: Array<{ until: number; index: [number, number]; cost: [number, number] }> = [
-  { until: 3, index: [14, 60], cost: [8, Infinity] },
+  // Capped at the top too: a gap nobody could miss is not a decision.
+  { until: 3, index: [14, 24], cost: [8, 40] },
   { until: 6, index: [9, 18], cost: [5, 20] },
   { until: 10, index: [5, 10], cost: [3, 8] },
   { until: 15, index: [3, 6], cost: [1.8, 4] },
@@ -64,7 +65,7 @@ export function gapBetween(a: PairModel, b: PairModel, question: Question): numb
   return Math.max(x, y) / Math.min(x, y);
 }
 
-function lowestHash<T extends { key: string }>(items: T[], salt: string): T {
+export function lowestHash<T extends { key: string }>(items: T[], salt: string): T {
   let best = items[0], bestHash = Infinity;
   for (const item of items) {
     const hash = hashString(`${salt}:${item.key}`);
@@ -73,7 +74,8 @@ function lowestHash<T extends { key: string }>(items: T[], salt: string): T {
   return best;
 }
 
-function pickRight(pool: PairModel[], left: PairModel, question: Question, round: number, seed: number, seen: string[]): PairModel | null {
+/** The model to ask about next to `left`, with a gap inside `band` where one exists. */
+export function pickRight(pool: PairModel[], left: PairModel, question: Question, round: number, seed: number, seen: string[], band = gapBand(question, round)): PairModel | null {
   const open = pool.filter((model) => model.key !== left.key && shownValue(model, question) !== shownValue(left, question));
   if (!open.length) return null;
   // Keep a model away for a third of the pool before it can come back.
@@ -83,7 +85,7 @@ function pickRight(pool: PairModel[], left: PairModel, question: Question, round
 
   // A coin decides the answer first, so "lower" is not the safe call at the top of the range.
   const wanted: Answer = hashString(`${seed}:direction:${round}`) % 2 === 0 ? 'higher' : 'lower';
-  const [min, max] = gapBand(question, round);
+  const [min, max] = band;
   const inBand = usable.filter((model) => { const gap = gapBetween(left, model, question); return gap >= min && gap <= max; });
   const salt = `${seed}:right:${round}`;
   const wantedInBand = inBand.filter((model) => correctAnswer(left, model, question) === wanted);
@@ -126,6 +128,14 @@ export function streakResultText(streak: number, url: string, hints = 0): string
   const row = streak > MAX_BLOCKS ? FILLED.repeat(MAX_BLOCKS) + '+' : FILLED.repeat(streak) + EMPTY;
   const note = hints > 0 ? ` · ${hints} ${hints === 1 ? 'hint' : 'hints'}` : '';
   return [`AI Stats higher or lower · ${streak} in a row${note}`, row, url].join('\n');
+}
+
+/* A run is decided by its seed, so a link that carries one deals a friend the same pairs. */
+export const challengeLink = (url: string, seed: number): string => `${url}#endless-${seed}`;
+export function challengeSeed(hash: string): number | null {
+  const match = /^#?endless-(\d{1,10})$/.exec(hash);
+  const seed = match ? Number(match[1]) : NaN;
+  return Number.isInteger(seed) && seed < 0x7fffffff ? seed : null;
 }
 
 /** Reads the stored best streak; anything malformed counts as none. */

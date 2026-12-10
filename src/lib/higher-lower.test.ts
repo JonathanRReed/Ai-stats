@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import {
   FIRST_COST_ROUND, correctAnswer, firstRound, gapBand, gapBetween, nextRound, parseBest, questionFor, shownCost,
-  shownValue, streakResultText, tierFor, type PairModel, type Round,
+  shownValue, streakResultText, tierFor, challengeLink, challengeSeed, type PairModel, type Round,
 } from "./higher-lower";
 
 /** A spread like the real pool: 60 families, Index 17 to 65 with repeats, cost from cents to dollars. */
@@ -113,4 +113,12 @@ test("a stored best streak is read defensively", () => {
   expect(parseBest(null)).toBe(0);
   expect(parseBest("{nope")).toBe(0);
   expect(parseBest('{"best":-2}')).toBe(0);
+});
+
+test("a challenge link carries the seed and nothing else", () => {
+  const link = challengeLink("https://example.test/play", 12345);
+  expect(link).toBe("https://example.test/play#endless-12345");
+  expect(challengeSeed(new URL(link).hash)).toBe(12345);
+  expect(run(challengeSeed(new URL(link).hash)!, 8)).toEqual(run(12345, 8));
+  for (const bad of ["", "#endless", "#endless-", "#endless-abc", "#endless-99999999999", "#name"]) expect(challengeSeed(bad)).toBeNull();
 });
