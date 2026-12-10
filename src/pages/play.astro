@@ -27,8 +27,9 @@ const dataDate = data.dataDate
   description="Four daily puzzles on real AI model data: higher or lower, a mystery dot to name, releases to place and release months to guess."
   dateModified={data.dataDate ?? undefined}>
   <Header currentPage="play" />
-  {/* Before first paint, so a link to another game, or the game played last, does not flash the first daily. */}
-  <script is:inline>(() => { let h = location.hash.slice(1); if (!h) { try { h = localStorage.getItem("aistats-play:v1:mode") || ""; } catch { h = ""; } } if (h === "name" || h === "place" || h === "month" || h === "higher" || h.startsWith("endless")) document.documentElement.dataset.playHash = h; })();</script>
+  {/* Before first paint, so a link to another game, or the game played last, does not flash the first daily,
+      and a returning player does not see a newcomer's streak and tabs turn into their own. */}
+  <script is:inline>(() => { let h = location.hash.slice(1); if (!h) { try { h = localStorage.getItem("aistats-play:v1:mode") || ""; } catch { h = ""; } } if (h === "name" || h === "place" || h === "month" || h === "higher" || h.startsWith("endless")) document.documentElement.dataset.playHash = h; try { if (Object.keys(localStorage).some((k) => k.startsWith("aistats-play:v1:") && !k.endsWith(":mode"))) document.documentElement.dataset.playSaved = ""; } catch { /* storage blocked */ } })();</script>
   <main id="main-content" class="eco-container page-main play-page">
     {data.candidates.length ? (
       <PlayGame client:load data={data} url={url} />

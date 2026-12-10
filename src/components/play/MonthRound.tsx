@@ -103,11 +103,11 @@ export default function MonthRound({ pool, target, title, progress, aside, locke
       <Timeline span={span} value={pick} answer={done ? actual : null} mates={mates} draw={fresh} onPick={choose} onLock={lock} inputRef={input} />
 
       <div className="play-month-actions">
-        {done ? <button ref={button} type="button" className="eco-btn eco-btn-primary play-month-next" onClick={() => { if (performance.now() - lockedAt.current >= GUARD_MS) onward.go(); }}>{onward.label}</button> : <>
-          <button type="button" className="play-step" aria-label="A month earlier" onClick={() => step(-1)}>−</button>
-          <button type="button" className="eco-btn eco-btn-primary play-lock" disabled={value === null} onClick={lock}>{value === null ? 'Lock it in' : `Lock in ${shortMonth(value)}`}</button>
-          <button type="button" className="play-step" aria-label="A month later" onClick={() => step(1)}>+</button>
-        </>}
+        {/* The row keeps its shape after the lock, so the way on appears exactly under the finger. */}
+        <button type="button" className="play-step" aria-label="A month earlier" disabled={done} onClick={() => step(-1)}>−</button>
+        {done ? <button key="next" ref={button} type="button" className="eco-btn eco-btn-primary play-month-next" onClick={() => { if (performance.now() - lockedAt.current >= GUARD_MS) onward.go(); }}>{onward.label}</button>
+          : <button key="lock" type="button" className="eco-btn eco-btn-primary play-lock" disabled={value === null} onClick={lock}>{value === null ? 'Lock it in' : `Lock in ${shortMonth(value)}`}</button>}
+        <button type="button" className="play-step" aria-label="A month later" disabled={done} onClick={() => step(1)}>+</button>
       </div>
     </div>
     <p className="sr-only" role="status" aria-live="polite">{message}</p>

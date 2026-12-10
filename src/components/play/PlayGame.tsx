@@ -114,7 +114,7 @@ export default function PlayGame({ data, url }: Props) {
   const setDone = Boolean(statuses) && dailies.every((id) => statuses![id].state === 'done');
   const end: SetEnd = streak?.current && !archive && share ? { line: streakLine(streak, setDone), share: setDone ? share : null } : null;
 
-  return <div className="play-root" data-ready={today !== null || undefined}>
+  return <div className="play-root" data-ready={today !== null || undefined} data-loaded={streak !== null || undefined}>
     <TodaySet modes={modes} mode={mode} onMode={choose} today={today} day={day} onDay={showDay} statuses={statuses ?? {}} streak={streak}
       endlessBest={endlessBest} share={share} newDay={newDay} onLoadNewDay={loadNewDay} />
 

@@ -9,7 +9,7 @@ import { CHOICE_TRIES, choiceSet, practiceTarget } from '../../lib/practice-game
 import GameChart, { type ChartMark } from './GameChart';
 import FamilySearch from './FamilySearch';
 import FactLine from './FactLine';
-import ResultActions, { type NextDaily, type SetEnd } from './ResultActions';
+import ResultActions, { Swap, type NextDaily, type SetEnd } from './ResultActions';
 import { candidatesByKey, loadGuesses } from './day-state';
 import { daySlot, formatDay, formatIndex, formatMoney, labStyle, pinnedAnswer, readDay, readStore, recalledAnswer, writeStore } from './play-utils';
 import { feel } from './juice';
@@ -238,7 +238,7 @@ function GuessRound({ data, day, archive, url, next, end, practice, input, onInp
         <p><span className="play-pips" aria-hidden="true">{Array.from({ length: tries }, (_, index) => <i key={index} className={index < guesses.length ? 'is-used' : undefined} />)}</span>
           {tries - guesses.length} of {tries} {input === 'choices' ? 'tries' : 'guesses'} left</p>
         {input === 'type' ? hints < NAME_HINTS
-          ? <button type="button" className="play-hint-button" onClick={takeHint}>{hints === 0 && !labOpen ? 'Hint: show the lab' : 'Hint: cut to 3 names'}</button>
+          ? <button type="button" className="play-hint-button" onClick={takeHint}><Swap show={hints === 0 && !labOpen ? 0 : 1} words={['Hint: show the lab', 'Hint: cut to 3 names']} /></button>
           : <span className="play-hint-done">{hintsTaken < NAME_HINTS ? 'Hint used' : 'Both hints used'}</span> : null}
       </div> : null}
       {problem && !over ? <p className="play-problem" aria-hidden="true">{problem}</p> : null}

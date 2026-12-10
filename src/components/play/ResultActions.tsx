@@ -1,12 +1,17 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { copyText } from './play-utils';
 
-/** A phone's share sheet beats the clipboard; a desktop's does not. Known only in the browser. */
-function useShareSheet(): boolean {
-  const [sheet, setSheet] = useState(false);
-  useEffect(() => { setSheet(typeof navigator.share === 'function' && window.matchMedia('(pointer: coarse)').matches); }, []);
-  return sheet;
-}
+/** A phone's share sheet beats the clipboard; a desktop's does not. Known on a button's first paint, so its word never flips. */
+const hasShareSheet = () => typeof navigator.share === 'function' && window.matchMedia('(pointer: coarse)').matches;
+const never = () => () => {};
+const useShareSheet = (): boolean => useSyncExternalStore(never, hasShareSheet, () => false);
+
+/** A button word that changes in place: every wording shares one cell, so the button keeps its size. */
+export const Swap = ({ show, words }: { show: number; words: ReactNode[] }) =>
+  <span className="play-swap">{words.map((word, index) => <span key={index} className={index === show ? undefined : 'is-off'}>{word}</span>)}</span>;
+
+/** Long enough to read "Copied", short enough that a second press gets its own answer. */
+const COPIED_MS = 2000;
 
 /**
  * Shares a result: through the phone's share sheet, or onto the clipboard, with a text box to copy
@@ -16,6 +21,11 @@ export function CopyResult({ result, className = 'eco-btn eco-btn-secondary', la
   const [copy, setCopy] = useState<'idle' | 'copied' | 'failed'>('idle');
   const sheet = useShareSheet();
   useEffect(() => { setCopy('idle'); }, [result]);
+  useEffect(() => {
+    if (copy !== 'copied') return;
+    const timer = window.setTimeout(() => setCopy('idle'), COPIED_MS);
+    return () => window.clearTimeout(timer);
+  }, [copy]);
   const onCopy = async () => {
     if (sheet) {
       // Closing the sheet is a choice, not a failure.
@@ -24,7 +34,9 @@ export function CopyResult({ result, className = 'eco-btn eco-btn-secondary', la
     setCopy((await copyText(result)) ? 'copied' : 'failed');
   };
   return <>
-    <button type="button" className={className} onClick={onCopy}>{copy === 'copied' ? <><span aria-hidden="true">✓ </span>Copied</> : sheet ? label.replace(/^Copy/, 'Share') : label}</button>
+    <button type="button" className={className} onClick={onCopy}>
+      <Swap show={copy === 'copied' ? 1 : 0} words={[sheet ? label.replace(/^Copy/, 'Share') : label, <><span aria-hidden="true">✓ </span>Copied</>]} />
+    </button>
     <span className="sr-only" role="status" aria-live="polite">{copy === 'copied' ? 'Result copied to the clipboard.' : copy === 'failed' ? 'Copy did not work. The result text is shown to copy by hand.' : ''}</span>
     {copy === 'failed' ? <textarea className="play-result-text" readOnly value={result} rows={4} aria-label="Result text" onFocus={(event) => event.currentTarget.select()} /> : null}
   </>;
