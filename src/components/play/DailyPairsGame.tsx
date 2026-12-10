@@ -37,6 +37,8 @@ export default function DailyPairsGame({ data, day, archive, url, active, next, 
   const root = useRef<HTMLDivElement>(null);
   const controls = useRef<HTMLDivElement>(null);
   const judgedAt = useRef(0);
+  /** When a press last moved on, so the second half of a double tap lands on nothing. */
+  const movedOnAt = useRef(0);
   const refocus = useRef(false);
 
   useEffect(() => {
@@ -63,6 +65,7 @@ export default function DailyPairsGame({ data, day, archive, url, active, next, 
 
   const answer = useCallback((pick: Answer) => {
     if (!play || day === null || showing !== null || play.marks.length >= play.pairs.length) return;
+    if (performance.now() - movedOnAt.current < GUARD_MS) return;
     const step = play.marks.length;
     const current = play.pairs[step];
     const hit = pick === correctAnswer(byKey.get(current.left)!, byKey.get(current.right)!, current.question);
@@ -83,6 +86,7 @@ export default function DailyPairsGame({ data, day, archive, url, active, next, 
     if (showing === null || !judged) return;
     if (play?.marks[showing] === 'miss' && performance.now() - judgedAt.current < GUARD_MS) return;
     refocus.current = Boolean(root.current?.contains(document.activeElement));
+    movedOnAt.current = performance.now();
     setShowing(null);
     setJudged(false);
     setMoved(true);
@@ -133,6 +137,9 @@ export default function DailyPairsGame({ data, day, archive, url, active, next, 
     followFocus(root.current, controls.current);
   }, [done, showing, score, total]);
 
+  /** The ways out of the end screen sit where "See your score" was. */
+  const leave = (go: () => void) => () => { if (performance.now() - movedOnAt.current >= GUARD_MS) go(); };
+
   const review = useCallback((step: number) => { setChosen((step + total) % total); setMoved(true); }, [total]);
 
   const onKey = useCallback((key: string, target: HTMLElement | null) => {
@@ -177,9 +184,9 @@ export default function DailyPairsGame({ data, day, archive, url, active, next, 
     <div className="play-hl-controls" ref={controls}>
       {done ? <>
         {end?.share ? <CopyResult result={end.share} className="play-answer is-primary" label="Copy today" />
-          : next ? <button type="button" className="play-answer is-primary" onClick={next.go}><NextLabel next={next} /></button> : null}
+          : next ? <button type="button" className="play-answer is-primary" onClick={leave(next.go)}><NextLabel next={next} /></button> : null}
         {share && !end?.share ? <CopyResult result={share} className="play-answer" />
-          : <button type="button" className={`play-answer${next || end?.share ? '' : ' is-primary is-wide'}`} onClick={onEndless}>Play endless</button>}
+          : <button type="button" className={`play-answer${next || end?.share ? '' : ' is-primary is-wide'}`} onClick={leave(onEndless)}>Play endless</button>}
       </> : missed ? <button type="button" className="play-answer is-primary is-wide" aria-keyshortcuts="Enter" onClick={advance}>
         {answered >= total ? 'See your score' : 'Next pair'}<kbd aria-hidden="true">Enter</kbd>
       </button> : <AnswerButtons pick={showing === null ? null : play?.picks[showing] ?? null} disabled={!play || (showing !== null && !judged)} onPick={pickOrMoveOn} />}
