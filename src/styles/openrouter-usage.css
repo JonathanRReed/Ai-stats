@@ -21,7 +21,8 @@
 .usage-visualization{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,290px);gap:24px;align-items:start}
 .usage-visualization .usage-chart-scroll{min-width:0}
 .usage-chart-scroll{width:100%;overflow:auto}
-.usage-chart-scroll svg{width:100%;min-width:320px;display:block;font:11px var(--font-mono,monospace);fill:var(--ink-2,#999)}
+/* The drawing is 362 units tall at any width, so the box is too and nothing below moves when the script measures it. */
+.usage-chart-scroll svg{width:100%;min-width:320px;height:362px;display:block;font:11px var(--font-mono,monospace);fill:var(--ink-2,#999)}
 .usage-grid{stroke:var(--line-1,#444);stroke-width:1;opacity:.5}
 .usage-day-hit{fill:transparent;stroke:transparent}
 .usage-day-hit.active{fill:var(--ink-0,#eee);fill-opacity:.04;stroke:var(--signal,#d88662);stroke-width:1}
@@ -85,7 +86,7 @@
 .usage-ranked tbody th,.usage-ranked tbody td,.usage-ranked tbody tr:last-child th,.usage-ranked tbody tr:last-child td{display:block;width:auto;border:0;padding:0;text-align:left;white-space:normal}
 .usage-ranked tbody th{grid-column:1/-1;margin-bottom:.25rem}
 /* Outweighs the desktop rule that keeps these cells on one line. */
-.usage-ranked tbody td:nth-child(n){width:auto;white-space:normal}
+.usage-ranked tbody td:nth-child(n){width:auto;white-space:normal;padding:0}
 /* The labels live here so the home page's HTML doesn't repeat them on every row. They match the column headings. */
 .usage-ranked tbody td::before{display:block;font-family:var(--font-sans,inherit);font-size:var(--text-xs,.75rem);color:var(--ink-2,#999)}
 .usage-ranked tbody td:nth-child(2)::before{content:"Average share"}
