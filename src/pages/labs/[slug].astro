@@ -7,8 +7,9 @@ import Header from "../../components/Header.astro";
 import Footer from "../../components/Footer.astro";
 import ScrollToTop from "../../components/ScrollToTop.astro";
 import LabCostChart from "../../components/labs/LabCostChart.astro";
+import PhoneFold from "../../components/PhoneFold.astro";
 import { getLabPageData } from "../../lib/lab-pages-data";
-import { buildLabJsonLd, labPageDescription, labPageTitle, type LabModel, type LabPage } from "../../lib/lab-pages";
+import { buildLabJsonLd, groupReleases, labPageDescription, labPageTitle, type LabModel, type LabPage } from "../../lib/lab-pages";
 import { providerIcon } from "../../lib/provider-icons";
 import { LABS_INDEX_PATH } from "../../lib/site-routes";
 import "../../styles/compare-explorer.css";
@@ -50,6 +51,12 @@ const compareHref = indexed.length
 const axisLabel = page.chart?.axis === "task" ? "USD per AA Index task" : "USD per 1M tokens, 3:1 blended";
 const indexTop = Math.max(0, ...indexed.map((model) => model.index ?? 0));
 const reasoningLabel = (model: LabModel) => (model.reasoning === "unknown" ? null : model.reasoning === "none" ? "No reasoning" : model.reasoning.charAt(0).toUpperCase() + model.reasoning.slice(1));
+// A column no model has a value for says nothing, so it is left out.
+const hasContext = page.models.some((model) => model.context !== null);
+const columns = hasContext ? 7 : 6;
+// Phones start with the families that have an Index and offer the rest.
+const unindexed = page.families.filter((family) => family.models.every((model) => model.index === null));
+const unindexedModels = indexed.length ? unindexed.reduce((sum, family) => sum + family.models.length, 0) : 0;
 const plotted = page.chart ? page.chart.lines.reduce((sum, line) => sum + line.points.length, 0) : 0;
 ---
 
@@ -108,31 +115,77 @@ const plotted = page.chart ? page.chart.lines.reduce((sum, line) => sum + line.p
               ))}
             </ul>
             {page.chart.omitted.length ? (
-              <p class="data-foot">Not plotted: {page.chart.omitted.map((row) => `${row.model.name} (${row.reason.toLowerCase()})`).join("; ")}.</p>
+              <details class="lab-omitted">
+                <summary>{plural(page.chart.omitted.length, "model")} not plotted</summary>
+                <ul>{page.chart.omitted.map((row) => <li><a href={row.model.path}>{row.model.name}</a><span>{row.reason}</span></li>)}</ul>
+              </details>
             ) : null}
           </figcaption>
         </figure>
       ) : null}
     </section>
 
-    <section class="data-section" aria-labelledby="timeline-heading">
+    <section class="data-section" aria-labelledby="models-heading">
       <header>
-        <h2 id="timeline-heading">Release timeline</h2>
-        <p>Newest first.</p>
+        <h2 id="models-heading">Models by family</h2>
+        <p>Ordered by highest Index.</p>
       </header>
+      <div class="bench-table-wrap">
+        <table class="bench-table lab-table">
+          <thead>
+            <tr>
+              <th scope="col">Model</th>
+              <th scope="col" class="num">AA Index</th>
+              <th scope="col" class="num" title="US dollars per million input tokens">Input $/1M</th>
+              <th scope="col" class="num" title="US dollars per million output tokens">Output $/1M</th>
+              <th scope="col" class="num">Tokens/s</th>
+              {hasContext ? <th scope="col" class="num">Context</th> : null}
+              <th scope="col">Released</th>
+            </tr>
+          </thead>
+          {page.families.map((family) => (
+            <tbody class={unindexedModels && unindexed.includes(family) ? "is-unindexed" : undefined}>
+              {family.models.length > 1 ? (
+                <tr class="lab-family-row"><th scope="rowgroup" colspan={columns}>{family.family} <span>{plural(family.models.length, "model")}</span></th></tr>
+              ) : null}
+              {family.models.map((model) => (
+                <tr class:list={{ "is-member": family.models.length > 1 }}>
+                  <th scope="row"><a href={model.path}>{family.models.length > 1 && reasoningLabel(model) ? reasoningLabel(model) : model.name}</a></th>
+                  <td class="num">{model.index?.toFixed(1) ?? <span class="data-missing">n/a</span>}</td>
+                  <td class="num">{money(model.inputPrice) ?? <span class="data-missing">n/a</span>}</td>
+                  <td class="num">{money(model.outputPrice) ?? <span class="data-missing">n/a</span>}</td>
+                  <td class="num">{model.speed?.toFixed(0) ?? <span class="data-missing">n/a</span>}</td>
+                  {hasContext ? <td class="num">{ctx(model.context) ?? <span class="data-missing">n/a</span>}</td> : null}
+                  <td class="bench-date">{model.releaseDate ?? <span class="data-missing">Not recorded</span>}</td>
+                </tr>
+              ))}
+            </tbody>
+          ))}
+        </table>
+      </div>
+      {unindexedModels ? (
+        <label class="lab-more"><input type="checkbox" /><span>Show {plural(unindexedModels, "model")} with no Index</span></label>
+      ) : null}
+    </section>
+
+    <details class="data-section page-fold" aria-labelledby="timeline-heading" open data-fold>
+      <summary>
+        <h2 id="timeline-heading">Release timeline</h2>
+        <p>Newest first</p>
+      </summary>
       <div class="lab-timeline">
         {page.timeline.map((year) => (
           <section class="lab-year" aria-label={`Released in ${year.year}`}>
             <h3>{year.year} <span>{plural(year.models.length, "model")}</span></h3>
             <ol class="lab-release-list">
-              {year.models.map((model) => (
+              {groupReleases(year.models).map(({ date, name, settings, best }) => (
                 <li>
-                  <time datetime={model.releaseDate ?? undefined}>{model.releaseDate?.slice(5)}</time>
-                  <a href={model.path}>{model.name}</a>
+                  <time datetime={date ?? undefined}>{date?.slice(5)}</time>
+                  <span class="lab-release-name"><a href={best.path}>{name}</a>{settings > 1 ? <small>{settings} settings</small> : null}</span>
                   <span class="lab-release-index">
-                    {model.index === null ? <span class="data-missing">No Index</span> : <>
-                      <span class="lab-index-bar" aria-hidden="true"><span style={`width:${indexTop > 0 ? ((model.index / indexTop) * 100).toFixed(1) : 0}%`}></span></span>
-                      <span class="lab-index-value">{model.index.toFixed(1)}</span>
+                    {best.index === null ? <span class="data-missing">No Index</span> : <>
+                      <span class="lab-index-bar" aria-hidden="true"><span style={`width:${indexTop > 0 ? ((best.index / indexTop) * 100).toFixed(1) : 0}%`}></span></span>
+                      <span class="lab-index-value">{best.index.toFixed(1)}</span>
                     </>}
                   </span>
                 </li>
@@ -155,47 +208,7 @@ const plotted = page.chart ? page.chart.lines.reduce((sum, line) => sum + line.p
           </section>
         ) : null}
       </div>
-    </section>
-
-    <section class="data-section" aria-labelledby="models-heading">
-      <header>
-        <h2 id="models-heading">Models by family</h2>
-        <p>Ordered by highest Index.</p>
-      </header>
-      <div class="bench-table-wrap">
-        <table class="bench-table lab-table">
-          <thead>
-            <tr>
-              <th scope="col">Model</th>
-              <th scope="col" class="num">AA Index</th>
-              <th scope="col" class="num" title="US dollars per million input tokens">Input $/1M</th>
-              <th scope="col" class="num" title="US dollars per million output tokens">Output $/1M</th>
-              <th scope="col" class="num">Tokens/s</th>
-              <th scope="col" class="num">Context</th>
-              <th scope="col">Released</th>
-            </tr>
-          </thead>
-          {page.families.map((family) => (
-            <tbody>
-              {family.models.length > 1 ? (
-                <tr class="lab-family-row"><th scope="rowgroup" colspan="7">{family.family} <span>{plural(family.models.length, "model")}</span></th></tr>
-              ) : null}
-              {family.models.map((model) => (
-                <tr class:list={{ "is-member": family.models.length > 1 }}>
-                  <th scope="row"><a href={model.path}>{family.models.length > 1 && reasoningLabel(model) ? reasoningLabel(model) : model.name}</a></th>
-                  <td class="num">{model.index?.toFixed(1) ?? <span class="data-missing">n/a</span>}</td>
-                  <td class="num">{money(model.inputPrice) ?? <span class="data-missing">n/a</span>}</td>
-                  <td class="num">{money(model.outputPrice) ?? <span class="data-missing">n/a</span>}</td>
-                  <td class="num">{model.speed?.toFixed(0) ?? <span class="data-missing">n/a</span>}</td>
-                  <td class="num">{ctx(model.context) ?? <span class="data-missing">n/a</span>}</td>
-                  <td class="bench-date">{model.releaseDate ?? <span class="data-missing">Not recorded</span>}</td>
-                </tr>
-              ))}
-            </tbody>
-          ))}
-        </table>
-      </div>
-    </section>
+    </details>
 
     <section class="data-section data-sources" aria-labelledby="sources-heading">
       <header><h2 id="sources-heading">Sources</h2></header>
@@ -207,6 +220,7 @@ const plotted = page.chart ? page.chart.lines.reduce((sum, line) => sum + line.p
     </section>
   </main>
 
+  <PhoneFold />
   <Footer />
   <ScrollToTop />
 </Layout>

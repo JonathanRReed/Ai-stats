@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { buildLabChart, buildLabPage, buildLabPages, buildTimeline, chooseCostAxis, groupFamilies, labModel, type LabModel } from "./lab-pages";
+import { buildLabChart, buildLabPage, buildLabPages, buildTimeline, chooseCostAxis, groupFamilies, groupReleases, labModel, type LabModel } from "./lab-pages";
 import type { ModelPageRecord } from "./model-pages";
 
 const record = (id: string, name: string, provider: string, index: number | null, blended: number | null = 2) => ({
@@ -76,4 +76,16 @@ test("a lab page reads its newest release from recorded dates only", () => {
   expect(page.newestRelease).toBe("2025-01-02");
   expect(page.undated.map((m) => m.id)).toEqual(["b"]);
   expect(page.indexVersions).toEqual(["5"]);
+});
+
+test("a family's settings released together share one timeline row that opens the strongest", () => {
+  const rows = groupReleases([
+    model("a-low", "Alpha", "low", 40, 1, 2, "2026-05-01"),
+    model("a-high", "Alpha", "high", 50, 2, 2, "2026-05-01"),
+    model("a-old", "Alpha", "high", 30, 2, 2, "2025-01-01"),
+  ]);
+  expect(rows.map((row) => [row.date, row.name, row.settings, row.best.id])).toEqual([
+    ["2026-05-01", "Alpha", 2, "a-high"],
+    ["2025-01-01", "a-old", 1, "a-old"],
+  ]);
 });

@@ -19,7 +19,17 @@
 .lab-legend span { color: var(--ink-0); }
 .lab-legend small { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--ink-2); }
 
+.lab-omitted summary { display: flex; align-items: center; min-height: 40px; width: fit-content; cursor: pointer; font-size: var(--text-sm); color: var(--ink-1); }
+.lab-omitted summary:hover { color: var(--ink-0); }
+.lab-omitted summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-sm); }
+.lab-omitted ul { margin: 0; padding: 0; list-style: none; columns: 18rem auto; column-gap: var(--space-6); font-size: var(--text-xs); }
+.lab-omitted li { display: flex; justify-content: space-between; gap: var(--space-3); padding: var(--space-2) 0; border-top: 1px solid var(--line-0); break-inside: avoid; color: var(--ink-2); }
+.lab-omitted a { color: var(--ink-0); }
+@media (max-width: 640px) { .lab-omitted summary { min-height: 44px; } }
+
 /* Timeline ------------------------------------------------------------------ */
+.lab-release-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-3); min-width: 0; }
+.lab-release-name small { font-size: var(--text-xs); color: var(--ink-2); }
 .lab-timeline { display: grid; gap: var(--space-5); }
 .lab-year { display: grid; grid-template-columns: 6rem minmax(0, 1fr); gap: var(--space-4); align-items: start; }
 .lab-year h3 { margin: 0; padding-top: var(--space-2); font-family: var(--font-mono); font-size: var(--text-base); font-weight: 500; color: var(--ink-0); display: grid; gap: var(--space-1); font-variant-numeric: tabular-nums; }
@@ -89,4 +99,19 @@
 
 @media (pointer: coarse) {
   .lab-release-list a { padding-block: 11px; margin-block: -11px; }
+}
+
+.lab-more { display: none; }
+@media (max-width: 640px) {
+  /* Index and token prices fit a phone; speed, context and date are on each model's page. */
+  .lab-table { min-width: 0; width: 100%; }
+  .lab-table thead th:first-child { width: 100%; }
+  .lab-table thead th:nth-child(n + 5), .lab-table tbody tr > td:nth-child(n + 5) { display: none; }
+  .lab-table th, .lab-table td { padding-inline: var(--space-2); }
+  .lab-table th:first-child { padding-left: 0; }
+  .lab-table th:nth-child(4), .lab-table td:nth-child(4) { padding-right: 0; }
+  .lab-table thead th:nth-child(n + 2) { white-space: normal; min-width: 3.5rem; }
+  [aria-labelledby="models-heading"]:has(.lab-more input:not(:checked)) .lab-table tbody.is-unindexed { display: none; }
+  .lab-more { display: flex; align-items: center; gap: var(--space-3); min-height: 44px; font-size: var(--text-sm); color: var(--ink-1); cursor: pointer; }
+  .lab-more input { width: 18px; height: 18px; accent-color: var(--signal); }
 }

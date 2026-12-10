@@ -10,12 +10,13 @@ import ScrollToTop from "../../components/ScrollToTop.astro";
 import VersusChart from "../../components/versus/VersusChart.astro";
 import { getHeadToHeadData } from "../../lib/head-to-head-data";
 import { getModelPageRecords } from "../../lib/model-pages-data";
+import PhoneFold from "../../components/PhoneFold.astro";
 import { providerIcon } from "../../lib/provider-icons";
+import { qualifierParts, sharedQualifiers } from "../../lib/model-name";
 import { familyColor } from "../../lib/family-color";
 import { AUTHOR_REF } from "../../lib/author";
 import { SITE_ORIGIN, type ModelPageRecord } from "../../lib/model-pages";
 import { MATCHUPS_INDEX_PATH } from "../../lib/site-routes";
-import { AA_METRIC_LABELS } from "../../lib/compare-state";
 import type { ExplorerModel } from "../../lib/compare-series";
 import {
   buildH2HChart,
@@ -105,8 +106,15 @@ const speed = (value: number | null | undefined) => (value == null ? NA : `${val
 const seconds = (value: number | null | undefined) => (value == null ? NA : value < 1 ? `${(value * 1000).toFixed(0)} ms` : `${value.toFixed(2)} s`);
 const tokens = (value: number | null | undefined) => (value == null ? NA : `${value.toLocaleString("en-US")} tokens`);
 const diffText = (difference: Difference | null) => difference?.text ?? NA;
+// A qualifier every setting of a family carries is said once under the family name.
+const sharedA = sharedQualifiers(a.records.map((record) => record.name));
+const sharedB = sharedQualifiers(b.records.map((record) => record.name));
+const shared = new Map([...a.records.map((r) => [r.id, sharedA] as const), ...b.records.map((r) => [r.id, sharedB] as const)]);
+const ownParts = (record: ExplorerModel) => qualifierParts(record.name).filter((part) => !shared.get(record.id)?.includes(part));
 const variantName = (record: ExplorerModel) =>
-  record.name.match(/\(([^)]*)\)\s*$/)?.[1] ?? (record.reasoning && record.reasoning !== "unknown" ? levelLabel(record.reasoning) : "level not recorded");
+  ownParts(record).join(", ") || (record.reasoning && record.reasoning !== "unknown" ? levelLabel(record.reasoning) : "level not recorded");
+// Inside a level's rows the heading already names the level, so only the rest is repeated.
+const beyondLevel = (record: ExplorerModel) => ownParts(record).filter((part) => !/^(non-reasoning|reasoning|xhigh|high|medium|low|minimal|max)$/i.test(part)).join(", ");
 const whyText: Record<UnmatchedRecord["why"], string> = {
   "level-only-here": "Only this family has this level",
   "extra-variant": "A second variant at a level already compared above",
@@ -119,14 +127,14 @@ const ctxA = topA ? recordFacts[topA.id]?.context ?? null : null;
 const ctxB = topB ? recordFacts[topB.id]?.context ?? null : null;
 // Context limits are compared only when both come from the same catalog.
 const ctxComparable = ctxA && ctxB && ctxA.source === ctxB.source;
-const strongestRows = topA && topB ? [
-  { label: "AA Intelligence Index", unit: "points", a: points(topA.intelligence), b: points(topB.intelligence), diff: gapDifference(topA.intelligence, topB.intelligence, names), source: "Artificial Analysis" },
-  { label: "Input price", unit: "per 1M tokens", a: money(topA.priceInput), b: money(topB.priceInput), diff: ratioDifference(topA.priceInput, topB.priceInput, names, "price"), source: "Artificial Analysis" },
-  { label: "Output price", unit: "per 1M tokens", a: money(topA.priceOutput), b: money(topB.priceOutput), diff: ratioDifference(topA.priceOutput, topB.priceOutput, names, "price"), source: "Artificial Analysis" },
-  { label: "Blended price", unit: "per 1M tokens, 3:1 input to output", a: money(topA.priceBlended), b: money(topB.priceBlended), diff: ratioDifference(topA.priceBlended, topB.priceBlended, names, "price"), source: "Artificial Analysis" },
-  { label: "Cost per AA Index task", unit: "USD", a: money(topA.aaTaskCost), b: money(topB.aaTaskCost), diff: ratioDifference(topA.aaTaskCost, topB.aaTaskCost, names, "cost"), source: "Artificial Analysis" },
-  { label: "Output speed", unit: "as measured", a: speed(topA.outputSpeed), b: speed(topB.outputSpeed), diff: ratioDifference(topA.outputSpeed, topB.outputSpeed, names, "speed"), source: "Artificial Analysis" },
-  { label: "Time to first token", unit: "as measured", a: seconds(ttftA), b: seconds(ttftB), diff: ratioDifference(ttftA, ttftB, names, "latency"), source: "Artificial Analysis" },
+const strongestRows: { label: string; unit?: string; a: string; b: string; diff: Difference | null; note?: string; source?: string }[] = topA && topB ? [
+  { label: "AA Intelligence Index", a: points(topA.intelligence), b: points(topB.intelligence), diff: gapDifference(topA.intelligence, topB.intelligence, names) },
+  { label: "Input price", unit: "per 1M tokens", a: money(topA.priceInput), b: money(topB.priceInput), diff: ratioDifference(topA.priceInput, topB.priceInput, names, "price") },
+  { label: "Output price", unit: "per 1M tokens", a: money(topA.priceOutput), b: money(topB.priceOutput), diff: ratioDifference(topA.priceOutput, topB.priceOutput, names, "price") },
+  { label: "Blended price", unit: "per 1M tokens, 3:1 input to output", a: money(topA.priceBlended), b: money(topB.priceBlended), diff: ratioDifference(topA.priceBlended, topB.priceBlended, names, "price") },
+  { label: "Cost per AA Index task", a: money(topA.aaTaskCost), b: money(topB.aaTaskCost), diff: ratioDifference(topA.aaTaskCost, topB.aaTaskCost, names, "cost") },
+  { label: "Output speed", a: speed(topA.outputSpeed), b: speed(topB.outputSpeed), diff: ratioDifference(topA.outputSpeed, topB.outputSpeed, names, "speed") },
+  { label: "Time to first token", a: seconds(ttftA), b: seconds(ttftB), diff: ratioDifference(ttftA, ttftB, names, "latency") },
   {
     label: "Context window", unit: "as listed",
     a: ctxA ? tokens(ctxA.value) : NA, b: ctxB ? tokens(ctxB.value) : NA,
@@ -136,7 +144,7 @@ const strongestRows = topA && topB ? [
   },
 ].filter((row) => row.label !== "Context window" || Boolean(ctxA || ctxB)) : [];
 
-const indexGapTop = topA && topB ? gapDifference(topA.intelligence, topB.intelligence, names) : null;
+const mixedScales = new Set(benchmarks.map((row) => row.scale)).size > 1;
 const title = matchupTitle(a.name, b.name);
 const description = topA && topB
   ? `${a.name} vs ${b.name}: highest AA Index ${points(topA.intelligence)} vs ${points(topB.intelligence)}. Cost per task, token prices, speed and latency at each reasoning level.`
@@ -220,8 +228,8 @@ const sideRows = (row: { level: string; a: ExplorerModel; b: ExplorerModel }) =>
         Data observed <time datetime={dataDate ?? undefined}>{formatDate(dataDate)}</time>{indexVersions.length === 1 ? `, AA Index v${indexVersions[0]}` : ""}.
       </p>
       <dl class="h2h-labs">
-        <div><dt>{a.name}</dt><dd>{a.provider} · {a.records.length} {a.records.length === 1 ? "setting" : "settings"} · {a.rank ? `#${a.rank} by highest AA Index` : "No AA Index"}</dd></div>
-        <div><dt>{b.name}</dt><dd>{b.provider} · {b.records.length} {b.records.length === 1 ? "setting" : "settings"} · {b.rank ? `#${b.rank} by highest AA Index` : "No AA Index"}</dd></div>
+        <div><dt>{a.name}</dt><dd>{a.provider} · {a.records.length} {a.records.length === 1 ? "setting" : "settings"}{sharedA.length ? `, all ${sharedA.join(", ")}` : ""} · {a.rank ? `#${a.rank} by highest AA Index` : "No AA Index"}</dd></div>
+        <div><dt>{b.name}</dt><dd>{b.provider} · {b.records.length} {b.records.length === 1 ? "setting" : "settings"}{sharedB.length ? `, all ${sharedB.join(", ")}` : ""} · {b.rank ? `#${b.rank} by highest AA Index` : "No AA Index"}</dd></div>
       </dl>
       <div class="h2h-actions">
         <a class="eco-btn eco-btn-primary" href={compareHref} rel="nofollow">Open both in Compare</a>
@@ -236,6 +244,41 @@ const sideRows = (row: { level: string; a: ExplorerModel; b: ExplorerModel }) =>
         <p>Up and to the left is a higher Index for less money.</p>
       </header>
       {chart.points.length ? <VersusChart chart={chart} a={a} b={b} id="h2h-plot" /> : <p class="h2h-empty">Neither family has an Index with a usable cost, so there is nothing to plot.</p>}
+    </section>
+
+    <section class="h2h-section" aria-labelledby="h2h-top-heading">
+      <header>
+        <h2 id="h2h-top-heading">At their strongest</h2>
+        <p>
+          {topA && topB
+            ? <>{a.name} <span class="h2h-inline-variant">{variantName(topA)}</span> and {b.name} <span class="h2h-inline-variant">{variantName(topB)}</span>, each at its highest AA Index. From Artificial Analysis.</>
+            : "At least one family has no AA Intelligence Index, so there is no strongest setting to compare."}
+        </p>
+      </header>
+      {strongestRows.length ? (
+        <div class="h2h-table-wrap">
+          <table class="h2h-table h2h-top">
+            <thead>
+              <tr>
+                <th scope="col">Measure</th>
+                <th scope="col" class="num"><span class="h2h-swatch" data-side="a" aria-hidden="true"></span>{a.name}</th>
+                <th scope="col" class="num"><span class="h2h-swatch" data-side="b" aria-hidden="true"></span>{b.name}</th>
+                <th scope="col">Difference</th>
+              </tr>
+            </thead>
+            <tbody>
+              {strongestRows.map((row) => (
+                <tr>
+                  <th scope="row">{row.label}{row.unit || row.source ? <span class="h2h-unit">{[row.unit, row.source].filter(Boolean).join(" · ")}</span> : null}</th>
+                  <td class:list={["num", { "is-missing": row.a === NA }]} data-label={a.name} data-side="a">{row.a}</td>
+                  <td class:list={["num", { "is-missing": row.b === NA }]} data-label={b.name} data-side="b">{row.b}</td>
+                  <td class="h2h-diff" data-label="Difference">{row.note ?? diffText(row.diff)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
     </section>
 
     <section class="h2h-section" aria-labelledby="h2h-levels-heading">
@@ -259,11 +302,11 @@ const sideRows = (row: { level: string; a: ExplorerModel; b: ExplorerModel }) =>
                 <tr class="h2h-level-row"><th scope="colgroup" colspan="5">{levelLabel(row.level)}</th></tr>
                 {sideRows(row).map(({ side, family, record }) => (
                   <tr data-side={side}>
-                    <th scope="row"><span class="h2h-swatch" data-side={side} aria-hidden="true"></span>{family.name}<span class="h2h-variant">{variantName(record)}</span></th>
+                    <th scope="row"><span class="h2h-swatch" data-side={side} aria-hidden="true"></span>{family.name}{beyondLevel(record) ? <span class="h2h-variant">{beyondLevel(record)}</span> : null}</th>
                     <td class="num" data-label="AA Index">{points(record.intelligence)}</td>
                     <td class="num" data-label="Cost per task">{money(record.aaTaskCost)}</td>
                     <td class="num" data-label="Blended $/1M">{money(record.priceBlended)}</td>
-                    <td class="num" data-label="Output speed">{speed(record.outputSpeed)}</td>
+                    <td class="num" data-label="Tokens/s">{record.outputSpeed == null ? NA : <>{record.outputSpeed.toFixed(1)}<span class="h2h-per"> tokens/s</span></>}</td>
                   </tr>
                 ))}
                 <tr class="h2h-diff-row">
@@ -305,84 +348,41 @@ const sideRows = (row: { level: string; a: ExplorerModel; b: ExplorerModel }) =>
       ) : null}
     </section>
 
-    <section class="h2h-section" aria-labelledby="h2h-top-heading">
-      <header>
-        <h2 id="h2h-top-heading">At their strongest</h2>
-        <p>
-          {topA && topB
-            ? <>Each family at its highest AA Intelligence Index: {a.name} <span class="h2h-inline-variant">{variantName(topA)}</span> and {b.name} <span class="h2h-inline-variant">{variantName(topB)}</span>.{indexGapTop ? ` ${indexGapTop.text}.` : ""}</>
-            : "At least one family has no AA Intelligence Index, so there is no strongest setting to compare."}
-        </p>
-      </header>
-      {strongestRows.length ? (
-        <div class="h2h-table-wrap">
-          <table class="h2h-table h2h-top">
-            <thead>
-              <tr>
-                <th scope="col">Measure</th>
-                <th scope="col" class="num"><span class="h2h-swatch" data-side="a" aria-hidden="true"></span>{a.name}</th>
-                <th scope="col" class="num"><span class="h2h-swatch" data-side="b" aria-hidden="true"></span>{b.name}</th>
-                <th scope="col">Difference</th>
-              </tr>
-            </thead>
-            <tbody>
-              {strongestRows.map((row) => (
-                <tr>
-                  <th scope="row">{row.label}<span class="h2h-unit">{row.unit} · {row.source}</span></th>
-                  <td class:list={["num", { "is-missing": row.a === NA }]} data-label={a.name} data-side="a">{row.a}</td>
-                  <td class:list={["num", { "is-missing": row.b === NA }]} data-label={b.name} data-side="b">{row.b}</td>
-                  <td class="h2h-diff" data-label="Difference">{"note" in row && row.note ? row.note : diffText(row.diff)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : null}
-    </section>
-
     {benchmarks.length ? (
-    <section class="h2h-section" aria-labelledby="h2h-bench-heading">
-      <header>
+    <details class="h2h-section page-fold" aria-labelledby="h2h-bench-heading" open data-fold>
+      <summary>
         <h2 id="h2h-bench-heading">Individual benchmarks</h2>
-        <p>At each family's strongest setting, where both have a score.</p>
-      </header>
-      {benchmarks.length ? (
-        <div class="h2h-table-wrap">
-          <table class="h2h-table h2h-bench">
-            <thead>
+        <p>{benchmarks.length} where both strongest settings have a score</p>
+      </summary>
+      <div class="h2h-table-wrap">
+        <table class="h2h-table h2h-bench">
+          <thead>
+            <tr>
+              <th scope="col">Benchmark</th>
+              <th scope="col" class="num">{a.name}</th>
+              <th scope="col" class="num">{b.name}</th>
+              <th scope="col">Difference</th>
+            </tr>
+          </thead>
+          <tbody>
+            {benchmarks.map((row) => (
               <tr>
-                <th scope="col">Benchmark</th>
-                <th scope="col" class="num">{a.name}</th>
-                <th scope="col" class="num">{b.name}</th>
-                <th scope="col">Difference</th>
+                <th scope="row">{row.label}{mixedScales ? <span class="h2h-unit">{row.scale === "points" ? "Index points" : "Percent correct"}</span> : null}</th>
+                <td class="num" data-label={a.name} data-side="a">{row.scale === "points" ? row.a.toFixed(1) : `${(row.a * 100).toFixed(1)}%`}</td>
+                <td class="num" data-label={b.name} data-side="b">{row.scale === "points" ? row.b.toFixed(1) : `${(row.b * 100).toFixed(1)}%`}</td>
+                <td class="h2h-diff" data-label="Difference">{row.difference.text}</td>
               </tr>
-            </thead>
-            <tbody>
-              {benchmarks.map((row) => (
-                <tr>
-                  <th scope="row">{row.label}<span class="h2h-unit">{row.scale === "points" ? "Index points" : "Percent correct"} · Artificial Analysis</span></th>
-                  <td class="num" data-label={a.name} data-side="a">{row.scale === "points" ? row.a.toFixed(1) : `${(row.a * 100).toFixed(1)}%`}</td>
-                  <td class="num" data-label={b.name} data-side="b">{row.scale === "points" ? row.b.toFixed(1) : `${(row.b * 100).toFixed(1)}%`}</td>
-                  <td class="h2h-diff" data-label="Difference">{row.difference.text}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <p class="h2h-empty">
-          No individual benchmark has a score for both strongest settings in the current Artificial Analysis data
-          ({Object.entries(AA_METRIC_LABELS).filter(([key]) => key !== "aa_intelligence_index").map(([, label]) => label).join(", ")}).
-          Missing scores are not zero.
-        </p>
-      )}
-    </section>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </details>
     ) : null}
 
-    <section class="h2h-section h2h-sources" aria-labelledby="h2h-sources-heading">
-      <header>
+    <details class="h2h-section h2h-sources page-fold" aria-labelledby="h2h-sources-heading" open data-fold>
+      <summary>
         <h2 id="h2h-sources-heading">Sources and dates</h2>
-      </header>
+      </summary>
       <ul class="h2h-source-list">
         <li>
           <a href="https://artificialanalysis.ai/" rel="noopener noreferrer">Artificial Analysis</a>
@@ -405,10 +405,13 @@ const sideRows = (row: { level: string; a: ExplorerModel; b: ExplorerModel }) =>
         ) : null}
       </ul>
       <p class="h2h-foot">Cost per task is what Artificial Analysis spent per Index task at list prices. Blended price weights input and output 3:1. <a href="/about">How the data is gathered</a>.</p>
-    </section>
+    </details>
 
-    <nav class="h2h-section h2h-links" aria-labelledby="h2h-links-heading">
-      <h2 id="h2h-links-heading">Model pages and other matchups</h2>
+    <nav class="h2h-links" aria-labelledby="h2h-links-heading">
+    <details class="h2h-section page-fold" open data-fold>
+      <summary>
+        <h2 id="h2h-links-heading">Model pages and other matchups</h2>
+      </summary>
       <div class="h2h-links-grid">
         {[{ family: a, links: linksA, others: othersA }, { family: b, links: linksB, others: othersB }].map(({ family, links, others }) => (
           <div>
@@ -427,9 +430,11 @@ const sideRows = (row: { level: string; a: ExplorerModel; b: ExplorerModel }) =>
         ))}
       </div>
       <p class="h2h-foot"><a href={MATCHUPS_INDEX_PATH}>Every matchup</a> · <a href={compareHref} rel="nofollow">Open both in Compare</a></p>
+    </details>
     </nav>
   </main>
 
+  <PhoneFold />
   <Footer />
   <ScrollToTop />
 </Layout>

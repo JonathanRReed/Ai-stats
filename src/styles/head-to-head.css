@@ -273,6 +273,13 @@ html.light .h2h-plot image.h2h-mark.is-mono { filter: none; }
     font-family: var(--font-sans); font-size: var(--text-xs); font-weight: 400; color: var(--ink-2);
   }
   .h2h-diff-row td, .h2h-table td.num { text-align: left; }
+  /* Four readouts to a row; the speed unit moves into its label so the numbers fit. */
+  .h2h-levels tr[data-side] { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); }
+  .h2h-levels .h2h-per { display: none; }
+  /* Each difference is already a full sentence, so it needs no label of its own. */
+  .h2h-levels .h2h-diff-row { grid-template-columns: minmax(0, 1fr); gap: 2px; padding-top: var(--space-2); }
+  .h2h-levels .h2h-diff-row th { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .h2h-table .h2h-diff-row td::before, .h2h-table td.h2h-diff::before { content: none; }
   .h2h-table tbody:last-child tr:last-child > * { border-bottom: 0; }
   .h2h-levels tbody:hover tr[data-side], .h2h-top tbody tr:hover, .h2h-bench tbody tr:hover { background: none; }
 }

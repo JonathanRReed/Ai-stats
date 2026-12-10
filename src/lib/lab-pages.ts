@@ -145,6 +145,21 @@ export function buildTimeline(models: LabModel[]): { years: LabTimelineYear[]; u
   return { years, undated: models.filter((model) => model.releaseDate === null).sort((a, b) => a.name.localeCompare(b.name)) };
 }
 
+export type LabRelease = { date: string | null; name: string; settings: number; best: LabModel };
+/** One timeline row per family and release date, so a family's reasoning levels don't fill the page. */
+export function groupReleases(models: LabModel[]): LabRelease[] {
+  const groups = new Map<string, LabModel[]>();
+  for (const model of models) {
+    const key = JSON.stringify([model.releaseDate, model.family]);
+    const group = groups.get(key);
+    if (group) group.push(model); else groups.set(key, [model]);
+  }
+  return [...groups.values()].map((group) => {
+    const best = group.reduce((top, model) => ((model.index ?? -1) > (top.index ?? -1) ? model : top));
+    return { date: best.releaseDate, name: group.length > 1 ? best.family : best.name, settings: group.length, best };
+  });
+}
+
 export function buildLabPage(provider: string, records: ModelPageRecord[], extras: ReadonlyMap<string, LabExtras> = new Map()): LabPage {
   const models = records.map((record) => labModel(record, extras.get(record.id)));
   const families = groupFamilies(models);
