@@ -1,0 +1,21 @@
+---
+import { providerIcon } from "../lib/provider-icons";
+import { labFamilyColor } from "../lib/family-color";
+
+interface Props {
+  provider?: string | null;
+  family?: string | null;
+  /** The page's own class, which sets the drawn size. */
+  class: string;
+  size: number;
+  lazy?: boolean;
+}
+
+const { provider, family, class: className, size, lazy = false } = Astro.props;
+const icon = providerIcon(provider, family);
+---
+{icon?.mono
+  ? <span class:list={[className, "lab-tint"]} style={`--lab:${labFamilyColor(family ?? "", provider)};--lab-logo:url(${icon.src})`} aria-hidden="true" />
+  : icon
+    ? <img class={className} src={icon.src} alt="" width={size} height={size} loading={lazy ? "lazy" : undefined} decoding="async" />
+    : <slot />}

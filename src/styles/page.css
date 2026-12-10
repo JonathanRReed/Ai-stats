@@ -137,19 +137,70 @@ html[data-filtering] :is(.models-groups, #models-flat, .matchups-groups, .bench-
 
 /* Touch only: small links in tables and fine print take taps 44px tall. Nothing moves. */
 @media (pointer: coarse) {
-  :is(.eco-footer-meta, .models-table tbody th, .market-table th, .bench-table th, .bench-table .bench-small,
+  :is(.eco-footer-meta, .models-table tbody th, .market-table th, .bench-table th, .bench-table .bench-small, .leaderboard-attribution,
     .model-provider, .data-source-list li, .source-list li, .h2h-source-list li, .changes-entry-title, .changes-entry-source) a {
     position: relative;
   }
-  :is(.eco-footer-meta, .models-table tbody th, .market-table th, .bench-table th, .bench-table .bench-small,
+  :is(.eco-footer-meta, .models-table tbody th, .market-table th, .bench-table th, .bench-table .bench-small, .leaderboard-attribution,
     .model-provider, .data-source-list li, .source-list li, .h2h-source-list li, .changes-entry-title) a::after {
     content: "";
     position: absolute;
-    inset-inline: 0;
+    left: 50%;
     top: 50%;
+    width: max(100%, 44px);
     height: 44px;
-    transform: translateY(-50%);
+    transform: translate(-50%, -50%);
   }
   /* The source line sits under a disclosure, so its extra room goes downward. */
   .changes-entry-source a::after { content: ""; position: absolute; inset-inline: 0; top: -6px; height: 44px; }
 }
+
+/* Colour that says something. A square is a lab, a round dot is a state, and neither stands without
+   its name beside it. */
+.lab-key {
+  display: inline-block;
+  flex: none;
+  width: 0.55em;
+  height: 0.55em;
+  margin-right: 0.45em;
+  border-radius: 2px;
+  background: var(--lab, var(--ink-3));
+}
+
+/* A single-ink lab logo takes its lab's hue, the same one the charts give it. */
+.lab-tint {
+  display: inline-block;
+  flex: none;
+  background: var(--lab);
+  -webkit-mask: var(--lab-logo) center / contain no-repeat;
+  mask: var(--lab-logo) center / contain no-repeat;
+}
+
+@media (forced-colors: active) {
+  .lab-tint { background: CanvasText; }
+}
+
+.cat-chip {
+  display: inline-block;
+  padding: 0 0.45rem 0 0.55rem;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--cat) 14%, transparent);
+  box-shadow: inset 2px 0 0 var(--cat);
+  color: var(--ink-0);
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+
+.cat-chip[data-cat="math"] { --cat: var(--cat-math); }
+.cat-chip[data-cat="code"] { --cat: var(--cat-code); }
+.cat-chip[data-cat="reasoning"] { --cat: var(--cat-reasoning); }
+.cat-chip[data-cat="knowledge"] { --cat: var(--cat-knowledge); }
+.cat-chip[data-cat="agents"] { --cat: var(--cat-agents); }
+.cat-chip[data-cat="vision"] { --cat: var(--cat-vision); }
+
+/* Better and worse always come with the words that say which. */
+[data-tone="better"] { color: var(--ok); }
+[data-tone="worse"] { color: var(--bad); }

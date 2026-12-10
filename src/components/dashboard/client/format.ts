@@ -1,5 +1,6 @@
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment -- untyped browser code moved verbatim from the Dashboard.astro inline script
 // @ts-nocheck
+import { labFamilyColor } from "../../../lib/family-color";
 import { aaAdditionalMetricValues } from "../../../lib/aa-metrics";
 // Pure display helpers for the homepage client script (moved unchanged from Dashboard.astro).
 import {formatPrice as formatCatalogPrice} from "../../../lib/format-utils";
@@ -122,3 +123,6 @@ export const getScoreClass = (score) => {
   if (pct >= 40) return "score-low";
   return "score-poor";
 };
+
+/** The lab's colour square, placed before its name. */
+export const labKeyMarkup = (provider) => `<span class="lab-key" style="--lab:${labFamilyColor("", provider)}" aria-hidden="true"></span>`;

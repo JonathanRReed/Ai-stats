@@ -1,0 +1,8 @@
+---
+import { labFamilyColor } from "../lib/family-color";
+
+/** The lab's colour square, placed beside its name. */
+interface Props { provider?: string | null; family?: string | null; id?: string }
+const { provider, family, id } = Astro.props;
+---
+<span class="lab-key" id={id} style={`--lab:${labFamilyColor(family ?? "", provider)}`} aria-hidden="true"></span>

@@ -52,6 +52,25 @@
   --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.35), 0 8px 24px rgba(0, 0, 0, 0.28);
   --shadow-2: 0 24px 64px rgba(0, 0, 0, 0.5);
 
+  /* One hue per lab, the same in lists and charts (src/lib/family-color.ts). */
+  --compare-family-0: #8ccab8;
+  --compare-family-1: #e39775;
+  --compare-family-2: #82aee0;
+  --compare-family-3: #b79bdf;
+  --compare-family-4: #dfbf73;
+  --compare-family-5: #80c1d0;
+  --compare-family-6: #d88fb6;
+  --compare-family-7: #c4cb91;
+  --compare-family-8: #b7bfc3;
+
+  /* One hue per benchmark category (src/lib/benchmark-category.ts), always beside its name. */
+  --cat-math: #b79bdf;
+  --cat-code: #82aee0;
+  --cat-reasoning: #dfbf73;
+  --cat-knowledge: #8ccab8;
+  --cat-agents: #d88fb6;
+  --cat-vision: #c4cb91;
+
   --theme-color: #090b0d;
   color-scheme: dark;
 }
@@ -90,6 +109,23 @@ html.light {
 
   --shadow-1: 0 1px 2px rgba(20, 16, 12, 0.12), 0 8px 24px rgba(20, 16, 12, 0.1);
   --shadow-2: 0 24px 64px rgba(20, 16, 12, 0.18);
+
+  --compare-family-0: #2d7159;
+  --compare-family-1: #a25032;
+  --compare-family-2: #3e6598;
+  --compare-family-3: #7653a7;
+  --compare-family-4: #7d5e17;
+  --compare-family-5: #246a7b;
+  --compare-family-6: #9b466f;
+  --compare-family-7: #59662a;
+  --compare-family-8: #4e5b61;
+
+  --cat-math: #7653a7;
+  --cat-code: #3e6598;
+  --cat-reasoning: #7d5e17;
+  --cat-knowledge: #2d7159;
+  --cat-agents: #9b466f;
+  --cat-vision: #59662a;
 
   --theme-color: #efede8;
   color-scheme: light;

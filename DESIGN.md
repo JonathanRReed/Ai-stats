@@ -128,6 +128,12 @@ The palette uses warm neutrals over a near-black instrument panel, with copper f
 
 **The Evidence Color Rule.** Green and gold communicate source or score state. They are not alternate brand accents.
 
+**The Lab Colour Rule.** Each lab keeps the hue its chart lines have, wherever it is named: a small square beside the name, or the tint of a single-ink logo. A square is always a lab and a round dot is always a state.
+
+**The Category Colour Rule.** A benchmark that plainly tests math, code, reasoning, knowledge, agents or vision carries a tinted chip with that word. One that mixes subjects carries none.
+
+**The Better and Worse Rule.** A difference is green when the other model does better and red when it does worse, and the words say which, so the colour is never the only signal.
+
 ## Typography
 
 **Display Font:** Geist with Nebula Sans and system sans fallbacks

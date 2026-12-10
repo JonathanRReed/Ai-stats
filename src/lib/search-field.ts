@@ -8,6 +8,9 @@ export const SEARCH_PARAM = 'q';
 /** Pre-paint snippet for a list page's head: marks <html> while a ?q= filter is pending. */
 export const FILTERING_FLAG = `try{if(new URLSearchParams(location.search).get("${SEARCH_PARAM}"))document.documentElement.dataset.filtering="1"}catch{}`;
 
+/** Inline snippet placed right after a list page's search label: fills the box from ?q= before first paint. */
+export const PREFILL_SEARCH = `try{var q=new URLSearchParams(location.search).get("${SEARCH_PARAM}"),box=document.currentScript.previousElementSibling.querySelector("input");if(q&&q.trim()&&!box.value)box.value=q.trim()}catch{}`;
+
 /** The query to restore from a URL, or null. */
 export function queryFromUrl(href: string): string | null {
   const value = new URL(href).searchParams.get(SEARCH_PARAM)?.trim();

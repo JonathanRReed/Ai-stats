@@ -1,0 +1,8 @@
+---
+import type { Difference } from "../../lib/head-to-head";
+
+/** A difference sentence, marked with the swatch of the model it is about. */
+interface Props { difference: Difference | null }
+const { difference } = Astro.props;
+---
+{difference?.subject ? <span class="h2h-swatch" data-side={difference.subject} aria-hidden="true"></span> : null}{difference?.text ?? "Not available"}
