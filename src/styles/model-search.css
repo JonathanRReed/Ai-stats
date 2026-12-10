@@ -1,0 +1,69 @@
+/* The model search palette. One row per family; reasoning levels wrap and are never cut off. */
+.ms-dialog[data-slot="dialog-content"] { top: 10dvh; translate: -50% 0; max-width: calc(100% - 1rem); gap: 0; }
+@media (min-width: 640px) { .ms-dialog[data-slot="dialog-content"] { max-width: 38rem; } }
+
+.ms-search { display: flex; align-items: center; gap: var(--space-1); min-width: 0; }
+.ms-search [data-slot="command-input-wrapper"] { flex: 1; min-width: 0; }
+.ms-close { display: none; flex: none; min-height: 44px; padding: 0 var(--space-3); border: 0; background: none; color: var(--ink-1); font-size: var(--text-sm); cursor: pointer; }
+
+/* A fixed height, so the dialog never jumps while results change under the cursor. */
+.ms-list[data-slot="command-list"] { height: min(27rem, 62dvh); max-height: none; scroll-padding-block: 2rem; overscroll-behavior: contain; }
+
+.ms-heading { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); min-height: 1.25rem; }
+.ms-heading > span:nth-child(2) { font-family: var(--font-mono); font-weight: 400; }
+.ms-clear { position: relative; border: 0; background: none; padding: 0; color: var(--ink-1); font: inherit; cursor: pointer; }
+.ms-clear::after { content: ""; position: absolute; inset: -12px -8px; }
+.ms-clear:hover { color: var(--signal-text); text-decoration: underline; text-underline-offset: 3px; }
+
+.ms-row, .ms-chip { cursor: pointer; user-select: none; outline: none; touch-action: manipulation; }
+.ms-row { display: flex; align-items: center; gap: var(--space-3); min-height: 44px; padding: var(--space-2); border-radius: var(--radius-md); }
+.ms-name { display: block; min-width: 0; color: var(--ink-0); font-size: var(--text-sm); font-weight: 500; line-height: var(--leading-snug); overflow-wrap: anywhere; text-decoration: none; }
+.ms-meta { display: block; color: var(--ink-2); font-size: var(--text-xs); font-weight: 400; }
+.ms-level { margin-left: var(--space-2); color: var(--ink-1); font-weight: 400; }
+.ms-row .ms-score { margin-left: auto; }
+.ms-score { flex: none; font-family: var(--font-mono); font-size: var(--text-xs); font-variant-numeric: tabular-nums; color: var(--ink-2); white-space: nowrap; }
+
+.ms-multi { display: grid; gap: var(--space-2); padding: var(--space-2); border-radius: var(--radius-md); }
+.ms-multi:has([data-selected="true"]) { background: var(--surface-2); }
+.ms-multi > .ms-name:hover { text-decoration: underline; text-underline-offset: 3px; }
+.ms-levels { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.ms-chip[data-slot="command-item"] { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 30px; padding: 0 var(--space-2); border: 1px solid var(--line-1); border-radius: var(--radius-sm); font-size: var(--text-xs); }
+.ms-chip[data-slot="command-item"][data-selected="true"] { border-color: var(--signal); }
+.ms-chip[data-selected="true"] .ms-score { color: var(--ink-0); }
+[data-slot="command-item"].ms-row:active, [data-slot="command-item"].ms-chip:active { transform: scale(0.98); }
+[data-slot="command-item"][data-opening] { background: var(--signal); color: var(--signal-ink); }
+[data-slot="command-item"][data-opening] :is(.ms-name, .ms-meta, .ms-score, .ms-level) { color: inherit; }
+
+.ms-loading { display: grid; gap: var(--space-5); padding: var(--space-5) var(--space-3); }
+.ms-loading span:not(.sr-only) { height: 0.75rem; border-radius: 2px; background: var(--surface-2); }
+.ms-empty { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-4) var(--space-3); font-size: var(--text-sm); color: var(--ink-1); }
+.ms-empty p { margin: 0; flex-basis: 100%; overflow-wrap: anywhere; }
+.ms-action { display: inline-flex; align-items: center; min-height: 36px; padding: 0 var(--space-3); border: 1px solid var(--line-1); border-radius: var(--radius-sm); background: none; color: var(--ink-0); font-size: var(--text-sm); text-decoration: none; cursor: pointer; }
+.ms-action:hover { border-color: var(--signal); }
+
+.ms-foot { display: flex; justify-content: space-between; gap: var(--space-3); padding: var(--space-2); border-top: 1px solid var(--line-0); font-size: var(--text-xs); color: var(--ink-2); }
+.ms-foot p { margin: 0; min-height: 1.25rem; min-width: 0; }
+.ms-keys { flex: none; display: flex; align-items: center; gap: 4px; }
+.ms-keys kbd { display: inline-block; min-width: 1.25rem; padding: 0 4px; border: 1px solid var(--line-1); border-radius: 3px; font-family: var(--font-mono); font-size: 0.65rem; text-align: center; }
+.ms-keys kbd + kbd { margin-left: -2px; }
+
+@media (max-width: 640px), (pointer: coarse) {
+  .ms-keys { display: none; }
+  .ms-close { display: inline-flex; align-items: center; }
+  .ms-chip[data-slot="command-item"] { min-height: 44px; padding: 0 var(--space-3); }
+}
+@media (max-width: 640px) {
+  .ms-dialog[data-slot="dialog-content"] { top: 0.5rem; }
+  .ms-list[data-slot="command-list"] { height: min(32rem, 68dvh); }
+  /* Below 16px, iOS zooms the page when the field takes focus. */
+  .ms-search input[data-slot="command-input"] { font-size: 16px; }
+}
+
+/* One focus treatment on the whole field, so the box is not drawn twice. */
+.ms-search [data-slot="input-group"]:focus-within { border-color: var(--signal); }
+.ms-search input:focus-visible { outline: none; }
+.ms-search input { font-size: var(--text-sm); background: transparent; }
+@media (max-width: 640px) { .ms-search input { font-size: 16px; } .ms-search [data-slot="input-group"] { height: 44px !important; } }
+/* Above the sticky header, which would otherwise cover the search field on phones. */
+[data-slot="dialog-overlay"]:has(+ .ms-dialog) { z-index: 1100; }
+.ms-dialog[data-slot="dialog-content"] { z-index: 1101; }

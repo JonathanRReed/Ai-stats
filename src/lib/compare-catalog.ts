@@ -3,6 +3,8 @@ import type {ExplorerModel} from './compare-series';
 import {normalizeAaEvidence,AA_EVALUATION_KEYS} from './aa-evidence';
 import {aaAdditionalMetricValues} from './aa-metrics';
 import type {AaModel} from './supabase';
+import {modelDisplayFacets} from './model-name';
+export {modelDisplayFacets};
 const record=(value:unknown):Record<string,unknown>=>value&&typeof value==='object'&&!Array.isArray(value)?value as Record<string,unknown>:{};
 const text=(value:unknown):string|null=>typeof value==='string'&&value.trim()?value.trim():null;
 const number=(value:unknown):number|null=>{
@@ -12,14 +14,6 @@ const number=(value:unknown):number|null=>{
   }
   return null;
 };
-/** Display facets preserve the recorded name. They never establish an evaluation-condition join. */
-export function modelDisplayFacets(name:string):{family:string;reasoning:string} {
-  const suffix=name.match(/\(([^)]*)\)\s*$/)?.[1]??'';
-  const qualifier=/\b(reasoning|xhigh|high|medium|low|minimal|max)\b/i.test(suffix);
-  const effort=suffix.match(/\b(xhigh|high|medium|low|minimal|max)\b/i)?.[1]?.toLowerCase();
-  return {family:qualifier?name.replace(/\s*\([^)]*\)\s*$/,'').trim():name,
-    reasoning:/non-reasoning/i.test(suffix)?'none':effort??'unknown'};
-}
 export function buildExplorerCatalog(aaRows:unknown[],epochRows:unknown[],catalogs:Partial<Record<'openrouter'|'huggingface'|'litellm',unknown[]>>={},inventory:{models?:unknown[];aliases?:unknown[];sources?:unknown[]}={}):ExplorerModel[] {
   const models:ExplorerModel[]=[];
   for(const input of aaRows){

@@ -1,14 +1,9 @@
 import {compareFamilyKey} from './compare-families';
 import type {ExplorerModel} from './compare-series';
+import {reasoningRank} from './model-name';
+export {reasoningRank};
 
 type CatalogRecord=Pick<ExplorerModel,'id'|'source'|'provider'|'family'|'current'|'reasoning'|'detailAvailable'>;
-
-const REASONING_ORDER=['none','minimal','low','medium','high','xhigh','max'];
-/** Reasoning levels in ascending effort; unrecorded levels sort last. */
-export const reasoningRank=(reasoning:string|undefined)=>{
- const index=REASONING_ORDER.indexOf(reasoning??'unknown');
- return index<0?REASONING_ORDER.length:index;
-};
 
 const REASONING_LABELS:Record<string,string>={none:'None',minimal:'Minimal',low:'Low',medium:'Medium',high:'High',xhigh:'Extra high',max:'Max',unknown:'Not recorded'};
 /** One spelling of each reasoning level for every page: sources write it "xhigh", "Xhigh" and "X-High". */
