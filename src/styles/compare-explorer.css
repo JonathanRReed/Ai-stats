@@ -8,6 +8,10 @@
 
 /* A shared link's view is still on its way: keep the room, draw nothing that would be swapped. */
 html[data-view-pending] .compare-page :is(.chart-tabs,.mobile-chart-row,.explorer-workspace){visibility:hidden}
+html[data-view-pending] .compare-page *{transition:none!important}
+/* Bars, range and table are not as tall as the default scatter. This floor reaches past the first screen
+   (or past the tallest view on a tall one), so what follows stays put when the link's view arrives. */
+html[data-shared-view]:not([data-embed]) .explorer-workspace{min-height:min(calc(100svh - 160px),900px)}
 
 /* Controls ---------------------------------------------------------- */
 .compare-explorer button,.compare-explorer input,.compare-explorer select,.compare-explorer summary{font:inherit;font-size:13px}
@@ -469,7 +473,8 @@ html[data-embed] .compare-page{padding:12px 14px}
   .compare-page{padding-bottom:36px}
   .explorer-workspace{grid-template-columns: 1fr}
   .desktop-family-rail{display:none}
-  .add-models-button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 14px;color:var(--ink-0)}
+  /* "Models · 8" and "Models · 100" take the same room. */
+  .add-models-button{display:inline-flex;align-items:center;justify-content:center;min-width:6.75rem;min-height:44px;padding:0 14px;color:var(--ink-0);font-variant-numeric:tabular-nums}
   .chart-tabs{display:none}
   .mobile-chart-choice{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--ink-2);margin-bottom:16px}
   .mobile-chart-choice select{width:100%;min-height:44px}

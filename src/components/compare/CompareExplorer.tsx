@@ -123,7 +123,9 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   // The page holds the chart area for a link with its own view until that view and its numbers are in,
   // so a loading line never sits above the chart and then leaves.
   const viewDrawn=viewRead&&!pendingIds.length&&loadState!=='Loading benchmark observations…';
-  useEffect(()=>{if(viewDrawn||catalogError)delete document.documentElement.dataset.viewPending;},[viewDrawn,catalogError]);
+  useEffect(()=>{if(!viewDrawn&&!catalogError)return;
+    // Settle the new view's styles while its transitions are still off, so nothing fades from the default view.
+    root.current?.getBoundingClientRect();delete document.documentElement.dataset.viewPending;},[viewDrawn,catalogError]);
   const failedReferenceIds=frontierUnresolvedIds.filter(id=>failedMeasurementIds.includes(id));
   const measurementStatus=pendingIds.length?'Loading comparison measurements…':failedSelectedIds.length?'Some selected measurements could not load. Retry, or reload for the latest data.':failedReferenceIds.length?'The current Pareto line reference could not be fully loaded.':'';
   useEffect(()=>{

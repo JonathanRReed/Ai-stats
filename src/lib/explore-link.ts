@@ -22,5 +22,7 @@ export const EXPLORE_FORWARD = `try{${IF_IT_CARRIES_A_VIEW}{document.documentEle
  * Pre-paint snippet for /explore. The server draws the default view, and the explorer applies a
  * link's own view once the catalog arrives, so the chart area is held until then rather than
  * showing one chart and swapping it. It comes back on its own if that never happens.
+ * `data-shared-view` stays, and gives the chart area a height that every view fits in, so the
+ * swap moves nothing below it (compare-explorer.css).
  */
-export const EXPLORE_HOLD = `try{${IF_IT_CARRIES_A_VIEW}{var d=document.documentElement;d.dataset.viewPending="1";setTimeout(function(){delete d.dataset.viewPending},8000)}}catch{}`;
+export const EXPLORE_HOLD = `try{${IF_IT_CARRIES_A_VIEW}{var d=document.documentElement;d.dataset.sharedView=d.dataset.viewPending="1";setTimeout(function(){delete d.dataset.viewPending},8000)}}catch{}`;

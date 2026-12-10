@@ -41,15 +41,15 @@ describe('old /compare explorer links', () => {
 
   test('a link with its own view holds the chart area, and lets go if the view never arrives', () => {
     const hold = (search: string) => {
-      const document = { documentElement: { dataset: {} as { viewPending?: string } } };
+      const document = { documentElement: { dataset: {} as { viewPending?: string; sharedView?: string } } };
       let release = () => {};
       new Function('location', 'document', 'setTimeout', EXPLORE_HOLD)({ search }, document, (run: () => void) => { release = run; });
       const held = document.documentElement.dataset.viewPending === '1';
       release();
-      return [held, document.documentElement.dataset.viewPending];
+      return [held, document.documentElement.dataset.viewPending, document.documentElement.dataset.sharedView];
     };
-    expect(hold('?chart=speed')).toEqual([true, undefined]);
-    expect(hold('?utm_source=x')).toEqual([false, undefined]);
+    expect(hold('?view=bars')).toEqual([true, undefined, '1']);
+    expect(hold('?utm_source=x')).toEqual([false, undefined, undefined]);
   });
 
   test('the old Matchups address redirects to Compare', () => {
