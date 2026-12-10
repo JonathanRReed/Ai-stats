@@ -67,7 +67,7 @@ const pickData = JSON.stringify({
 const defaultA = ranked[0]?.slug, defaultB = ranked[1]?.slug;
 
 const title = "AI model matchups: head-to-head price, speed and AA Index | AI Stats";
-const description = `${matchups.length} head-to-head pages comparing AI model families on Artificial Analysis measurements, level by level: AA Intelligence Index, cost per task, token prices, speed and latency, with sources and dates.`;
+const description = `${matchups.length} head-to-head pages for AI model families: AA Index, cost per task, token prices, speed and latency at each reasoning level.`;
 const jsonLd = JSON.stringify({
   "@context": "https://schema.org",
   "@graph": [
@@ -212,6 +212,7 @@ const mark = (provider: string, family?: string) => providerIcon(provider, famil
   </main>
 
   <script>
+    import { bindSearchField } from "../lib/search-field";
     import { compareHrefForFamilies, type PaletteFamily } from "../lib/head-to-head-search";
 
     // Pick two: open the matchup page when one exists, otherwise Compare with both selected.
@@ -261,6 +262,7 @@ const mark = (provider: string, family?: string) => providerIcon(provider, famil
     const clusters = Array.from(document.querySelectorAll<HTMLElement>("[data-cluster]"));
     const groups = Array.from(document.querySelectorAll<HTMLElement>("[data-group]"));
     if (find && input && status && items.length) {
+      bindSearchField(input, document, ".matchups-list li[data-search] a");
       const total = items.length;
       let frame = 0;
       const apply = () => {

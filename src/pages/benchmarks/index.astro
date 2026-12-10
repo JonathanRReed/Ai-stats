@@ -39,7 +39,7 @@ const credit = (page: BenchmarkPage) =>
   page.source === "artificial-analysis" ? "Artificial Analysis" : page.attribution.sourceName;
 
 const title = "AI benchmark results by model, with sources | AI Stats";
-const description = `${pages.length} benchmarks with ${totalRuns.toLocaleString("en-US")} recorded runs from Artificial Analysis, Epoch AI and original publishers. Each page keeps the source's own scale, version, conditions and standard error.`;
+const description = `${pages.length} AI benchmarks with ${totalRuns.toLocaleString("en-US")} recorded runs from Artificial Analysis, Epoch AI and original publishers, each on its own scale.`;
 const jsonLd = JSON.stringify({
   "@context": "https://schema.org",
   "@graph": [
@@ -120,6 +120,7 @@ const jsonLd = JSON.stringify({
   </main>
 
   <script>
+    import { bindSearchField } from "../../lib/search-field";
     const enhance = () => {
       const find = document.getElementById("bench-find");
       const input = document.getElementById("bench-search") as HTMLInputElement | null;
@@ -148,6 +149,7 @@ const jsonLd = JSON.stringify({
         }
         status.textContent = !terms.length ? "" : shown ? `${shown} of ${total} benchmarks match.` : "No benchmark matches that search.";
       };
+      bindSearchField(input, document, "[data-group] li[data-search] a");
       input.addEventListener("input", apply);
       // Text typed, or restored by the browser, before this script ran.
       if (input.value) apply();

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Command,
   CommandDialog,
@@ -9,6 +9,7 @@ import {
   CommandList,
 } from '@/components/ui/command';
 import { readModelSearchIndex, type ModelSearchEntry } from '@/lib/model-search-index';
+import { matchModelSearch } from '@/lib/model-search-match';
 import { opensModelSearchOnSlash } from '@/lib/model-search-shortcut';
 import { readMatchupSearchIndex, resolveVersusQuery, type MatchupSearchIndex } from '@/lib/head-to-head-search';
 
@@ -99,13 +100,9 @@ export default function ModelSearchPalette() {
 
   const versus = useMemo(() => resolveVersusQuery(query, matchups), [query, matchups]);
 
-  const results = useMemo(() => {
-    const term = query.trim().toLowerCase();
-    const pool = term
-      ? entries.filter((entry) => entry.n.toLowerCase().includes(term) || entry.p.toLowerCase().includes(term))
-      : entries;
-    return pool.slice(0, MAX_RESULTS);
-  }, [entries, query]);
+  // Typo matching scans every entry, so results trail a fast typist instead of blocking the input.
+  const searched = useDeferredValue(query);
+  const results = useMemo(() => matchModelSearch(entries, searched, MAX_RESULTS), [entries, searched]);
 
   return (
     <CommandDialog
