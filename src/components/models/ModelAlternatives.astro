@@ -1,12 +1,12 @@
 ---
 import "../../styles/model-page.css";
-import { describeDifference, type Comparison } from "../../lib/model-position";
+import PositionRow from "./PositionRow.astro";
+import type { Comparison } from "../../lib/model-position";
 import { costWindowText, indexWindowText } from "../../lib/model-alternatives";
 import type { ModelPosition } from "../../lib/model-position-data";
 
 type Props = { position: ModelPosition };
 const { position } = Astro.props;
-const money = (value: number): string => `$${value.toFixed(value < 0.01 ? 4 : value < 1 ? 3 : 2)}`;
 const costName = position.measure === "task" ? "cost per task" : "blended token price";
 const lists: { id: string; title: string; rule: string; empty: string; items: Comparison[] }[] = [
   {
@@ -25,11 +25,11 @@ const lists: { id: string; title: string; rule: string; empty: string; items: Co
   },
 ];
 ---
-<section class="model-alternatives" aria-labelledby="alternatives-heading">
-  <header class="model-section-head">
+<details class="model-alternatives" open data-fold>
+  <summary class="model-section-head" title={position.familyCount > 1 ? `Other reasoning levels of ${position.family} are in the table above.` : undefined}>
     <h2 id="alternatives-heading">Closest alternatives</h2>
-    {position.familyCount > 1 ? <p>Other reasoning levels of {position.family} are in the table below.</p> : null}
-  </header>
+    <p>{position.cheaperSimilar.length} for less, {position.higherSimilar.length} scoring higher</p>
+  </summary>
   <div class="alternatives-grid">
     {lists.map((list) => (
       <section aria-labelledby={list.id}>
@@ -37,19 +37,10 @@ const lists: { id: string; title: string; rule: string; empty: string; items: Co
         <p class="alternatives-rule">{list.rule}</p>
         {list.items.length ? (
           <ol class="position-list">
-            {list.items.map((item) => {
-              const href = position.pathById.get(item.point.id);
-              return (
-                <li>
-                  {href ? <a href={href}>{item.point.record.name}</a> : <span>{item.point.record.name}</span>}
-                  <span class="position-diff">{describeDifference(item)}</span>
-                  <span class="position-values mono">{item.point.y.toFixed(1)} · {money(item.point.x)}</span>
-                </li>
-              );
-            })}
+            {list.items.map((item) => <PositionRow item={item} href={position.pathById.get(item.point.id)} />)}
           </ol>
         ) : <p class="position-none">{list.empty}</p>}
       </section>
     ))}
   </div>
-</section>
+</details>

@@ -3,7 +3,7 @@ import "../../styles/compare-explorer.css";
 import "../../styles/model-page.css";
 import ModelPositionChart from "./ModelPositionChart.astro";
 import { labFamilyColor } from "../../lib/family-color";
-import { describeDifference } from "../../lib/model-position";
+import PositionRow from "./PositionRow.astro";
 import type { ModelPosition } from "../../lib/model-position-data";
 
 type Props = { position: ModelPosition };
@@ -49,22 +49,17 @@ const others = position.cohortSize - 1;
       <h2 id="beats-heading">What beats this</h2>
       {position.dominators.total ? (
         <>
-          <p>
-            {position.dominators.total === 1 ? "One record scores" : `${position.dominators.total} records score`} at least as high on the Index for no more {isTask ? "cost per task" : "blended price"}, and better on at least one.
-            {position.dominators.total > position.dominators.items.length ? ` The ${position.dominators.items.length} nearest on the chart:` : " Nearest on the chart first:"}
+          <p title={`At least as high on the Index for no more ${isTask ? "cost per task" : "blended price"}, and better on at least one.`}>
+            {position.dominators.total === 1 ? "One record matches or beats" : `${position.dominators.total} records match or beat`} it on both score and cost.
+            {position.dominators.total > position.dominators.items.length ? ` Nearest ${position.dominators.items.length}:` : ""}
           </p>
-          <ol class="position-list">
-            {position.dominators.items.map((item) => {
-              const href = position.pathById.get(item.point.id);
-              return (
-                <li>
-                  {href ? <a href={href}>{item.point.record.name}</a> : <span>{item.point.record.name}</span>}
-                  <span class="position-diff">{describeDifference(item)}</span>
-                  <span class="position-values mono">{item.point.y.toFixed(1)} · {money(item.point.x)}</span>
-                </li>
-              );
-            })}
-          </ol>
+          <ol class="position-list">{position.dominators.items.slice(0, 3).map((item) => <PositionRow item={item} href={position.pathById.get(item.point.id)} />)}</ol>
+          {position.dominators.items.length > 3 ? (
+            <details class="position-more" open data-fold>
+              <summary>{position.dominators.items.length - 3} more</summary>
+              <ol class="position-list" start="4">{position.dominators.items.slice(3).map((item) => <PositionRow item={item} href={position.pathById.get(item.point.id)} />)}</ol>
+            </details>
+          ) : null}
         </>
       ) : (
         <p class="position-none">Nothing beats it on both measures.</p>

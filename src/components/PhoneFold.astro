@@ -1,0 +1,19 @@
+---
+// Sections marked data-fold start open, so they read on any screen without script, and close on
+// phones. Rendered after <main>; everything it closes sits below the first screen.
+---
+<script is:inline>
+  (() => {
+    const reveal = (hash) => {
+      const target = hash && document.getElementById(hash.slice(1));
+      const fold = target && target.closest("details");
+      if (fold) fold.open = true;
+    };
+    if (matchMedia("(max-width: 640px)").matches) {
+      document.querySelectorAll("main details[data-fold]").forEach((fold) => { fold.open = false; });
+    }
+    reveal(location.hash);
+    addEventListener("hashchange", () => reveal(location.hash));
+    document.addEventListener("click", (event) => reveal(event.target.closest?.('a[href^="#"]')?.hash));
+  })();
+</script>
