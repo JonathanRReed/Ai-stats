@@ -12,6 +12,9 @@ const MAX_PAGES = 12;
 const MAX_RECORDS = 6;
 const LOAD_TIMEOUT_MS = 20_000;
 
+type SearchRequest = { query: string };
+type SearchWindow = Window & { __aiStatsSearchRequest?: SearchRequest };
+
 const score = (value: number | null) => (value === null ? null : value.toFixed(1));
 
 /**
@@ -90,17 +93,28 @@ export default function ModelSearchPalette() {
       }
     };
     document.addEventListener('keydown', onKey);
-    const onOpen = () => changeOpen(true);
+    const openWith = (asked: SearchRequest) => {
+      delete (window as SearchWindow).__aiStatsSearchRequest;
+      if (asked.query) setQuery(asked.query);
+      changeOpen(true);
+    };
+    const onOpen = (event: Event) => openWith((event as CustomEvent<SearchRequest>).detail ?? { query: '' });
+    const onWarm = () => void load();
     window.addEventListener('ai-stats:open-model-search', onOpen);
+    window.addEventListener('ai-stats:warm-model-search', onWarm);
+    // A search button pressed while this island was still loading.
+    const early = (window as SearchWindow).__aiStatsSearchRequest;
+    if (early) openWith(early);
     // Back from a result restores the page from memory, with the palette still "opening" it.
     const onShow = (event: PageTransitionEvent) => { if (event.persisted) { setOpening(null); changeOpen(false); } };
     window.addEventListener('pageshow', onShow);
     return () => {
       document.removeEventListener('keydown', onKey);
       window.removeEventListener('ai-stats:open-model-search', onOpen);
+      window.removeEventListener('ai-stats:warm-model-search', onWarm);
       window.removeEventListener('pageshow', onShow);
     };
-  }, [changeOpen]);
+  }, [changeOpen, load]);
 
   useEffect(() => {
     if (!open) return;
@@ -295,7 +309,10 @@ export default function ModelSearchPalette() {
           {state === 'ready' && noPage && !versus && (nothing || near.length > 0) && (
             <div className="ms-empty" role="status">
               <p>No {nothing ? 'model or lab' : 'model page'} matches “{trimmed}”.</p>
-              {near.length ? null : <a className="ms-action" href="/models">Browse all models</a>}
+              {near.length ? null : <>
+                <button type="button" className="ms-action" onClick={() => { setQuery(''); inputRef.current?.focus(); }}>Clear search</button>
+                <a className="ms-action" href="/models">Browse all models</a>
+              </>}
             </div>
           )}
           {near.length > 0 && (

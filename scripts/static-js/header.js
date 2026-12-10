@@ -18,9 +18,25 @@
     header.querySelectorAll(".theme-toggle").forEach(function (button) {
       button.addEventListener("click", function () { if (window.__ecoTheme) window.__ecoTheme.toggle(); });
     });
-    // The search palette island listens for this event, so the buttons work before it hydrates.
-    header.querySelectorAll("[data-model-search-open]").forEach(function (button) {
-      button.addEventListener("click", function () { window.dispatchEvent(new Event("ai-stats:open-model-search")); });
+  }
+
+  /* Any element marked data-model-search-open opens the search palette, in the header or in a page.
+     The palette is an island that may still be loading, so a request made early is left for it to
+     find. Pointing at or focusing one of these starts the model list loading before the click. */
+  function bindSearch() {
+    var SELECTOR = "[data-model-search-open]";
+    function marked(event) { return event.target.closest ? event.target.closest(SELECTOR) : null; }
+    document.addEventListener("click", function (event) {
+      var trigger = marked(event);
+      if (!trigger) return;
+      var query = trigger.getAttribute("data-model-search-query") || "";
+      window.__aiStatsSearchRequest = { query: query };
+      window.dispatchEvent(new CustomEvent("ai-stats:open-model-search", { detail: { query: query } }));
+    });
+    ["pointerover", "focusin", "touchstart"].forEach(function (type) {
+      document.addEventListener(type, function (event) {
+        if (marked(event)) window.dispatchEvent(new Event("ai-stats:warm-model-search"));
+      }, { passive: true });
     });
   }
 
@@ -119,6 +135,7 @@
     bindTools(header);
     bindMore(header);
     bindMobileMenu();
+    bindSearch();
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bind); else bind();

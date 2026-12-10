@@ -33,6 +33,10 @@
     },
   };
   apply(read());
+  // The search button names the shortcut this keyboard has. Set before paint so the header never moves.
+  if (typeof navigator !== "undefined" && !/Mac|iPhone|iPad/.test(navigator.platform || "")) {
+    document.documentElement.dataset.keys = "ctrl";
+  }
   // Another tab may change the stored choice; follow it so the two tabs agree.
   if (typeof window.addEventListener === "function") {
     window.addEventListener("storage", function (event) { if (event.key === KEY) apply(read()); });

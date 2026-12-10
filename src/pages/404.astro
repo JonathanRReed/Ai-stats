@@ -18,12 +18,14 @@ const sectionLinks = SECTION_NAV.filter((link) => link.key !== "dashboard" && li
   <main id="main-content" class="eco-container page-main static-page">
     <header class="page-head static-hero">
       <h1>Page not found</h1>
-      <p class="page-lede">The address may have changed.</p>
-      <p class="page-lede" id="retired-matchup" hidden>
-        This pair has no matchup page right now. <a id="retired-matchup-link" href="/matchups">Browse every matchup</a>.
-      </p>
+      <p class="page-lede" id="not-found-lede">The address may have changed.</p>
+      {/* An old matchup address says it is being checked before first paint, so the answer moves nothing. */}
+      <script is:inline>
+        if (/^\/compare\/.+-vs-.+/.test(location.pathname)) document.getElementById("not-found-lede").textContent = "Checking where this pair went.";
+      </script>
       <div class="static-actions">
-        <a class="eco-btn eco-btn-primary" href="/">Open model stats</a>
+        <button type="button" class="eco-btn eco-btn-primary" data-model-search-open>Find a model</button>
+        <a class="eco-btn eco-btn-secondary" href="/">Open model stats</a>
         <a class="eco-btn eco-btn-secondary" href="/compare">Compare models</a>
       </div>
     </header>
@@ -44,16 +46,21 @@ const sectionLinks = SECTION_NAV.filter((link) => link.key !== "dashboard" && li
     </div>
   </main>
   <script>
+    // A model or lab address still says what was wanted, so search opens with those words in it.
+    const wanted = window.location.pathname.match(/^\/(?:models|labs)\/([a-z0-9-]+)\/?$/i)?.[1];
+    if (wanted) document.querySelector("main [data-model-search-open]")?.setAttribute("data-model-search-query", wanted.replace(/-/g, " "));
+
     // A matchup page exists only while both families are in the current rankings. For an address
     // that once had a page, point to where the same comparison lives now.
     import { readMatchupSearchIndex, resolveRetiredMatchup } from "../lib/head-to-head-search";
     if (/^\/compare\/.+-vs-.+/.test(window.location.pathname)) {
+      const note = document.getElementById("not-found-lede")!;
       fetch("/matchups.json")
         .then((response) => (response.ok ? response.json() : Promise.reject(new Error("unavailable"))))
         .then((payload) => {
-          const note = document.getElementById("retired-matchup");
-          const link = document.getElementById("retired-matchup-link");
-          if (!note || !(link instanceof HTMLAnchorElement)) return;
+          const link = document.createElement("a");
+          link.href = "/matchups";
+          link.textContent = "Browse every matchup";
           const target = resolveRetiredMatchup(window.location.pathname, readMatchupSearchIndex(payload));
           // The pair typed in the other order, or under an old address: go straight to its page.
           // replace() keeps Back pointing at wherever the visitor came from.
@@ -65,9 +72,9 @@ const sectionLinks = SECTION_NAV.filter((link) => link.key !== "dashboard" && li
             link.href = target.url;
             link.textContent = target.label;
           }
-          note.hidden = false;
+          note.replaceChildren("This pair has no matchup page right now. ", link, ".");
         })
-        .catch(() => { /* The page already links to every section. */ });
+        .catch(() => { note.textContent = "The matchup list didn’t load. Reload to try again."; });
     }
   </script>
   <Footer />

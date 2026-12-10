@@ -51,6 +51,7 @@
   .ms-keys { display: none; }
   .ms-close { display: inline-flex; align-items: center; }
   .ms-chip[data-slot="command-item"] { min-height: 44px; padding: 0 var(--space-3); }
+  .ms-action { min-height: 44px; }
 }
 @media (max-width: 640px) {
   .ms-dialog[data-slot="dialog-content"] { top: 0.5rem; }

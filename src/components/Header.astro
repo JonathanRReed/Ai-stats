@@ -82,7 +82,7 @@ const moreIsCurrent = [...moreLinks, ...projectLinks].some((link) => link.key ==
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" />
           </svg>
-          <kbd aria-hidden="true">&#8984;K</kbd>
+          <kbd aria-hidden="true"></kbd>
         </button>
         <button id="theme-toggle" class="eco-icon-btn eco-theme-toggle theme-toggle" type="button" aria-label="Toggle light and dark theme" title="Toggle light and dark theme">
           <svg class="eco-icon-sun" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -331,6 +331,9 @@ const moreIsCurrent = [...moreLinks, ...projectLinks].some((link) => link.key ==
     border-radius: var(--radius-sm);
     padding: 0.05rem 0.3rem;
   }
+
+  .model-search-trigger kbd::before { content: "\2318K"; }
+  html[data-keys="ctrl"] .model-search-trigger kbd::before { content: "Ctrl K"; }
 
   .mobile-nav-overlay {
     position: fixed;
