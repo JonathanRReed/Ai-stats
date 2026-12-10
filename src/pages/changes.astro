@@ -4,6 +4,7 @@ import Layout from "../components/Layout.astro";
 import Header from "../components/Header.astro";
 import Footer from "../components/Footer.astro";
 import ScrollToTop from "../components/ScrollToTop.astro";
+import PhoneFold from "../components/PhoneFold.astro";
 import { getChangeLog, CHANGE_WINDOW_DAYS } from "../lib/change-log-load";
 import { CHANGE_KIND_LABELS, type ChangeKind } from "../lib/change-log";
 import { pageJsonLd } from "../lib/market-data";
@@ -45,6 +46,8 @@ const jsonLd = JSON.stringify({
 });
 /** Days shown open, and entries shown per day before the rest fold away. */
 const OPEN_DAYS = 7;
+/** A phone starts with the newest days open and closes the rest of the week. */
+const PHONE_OPEN_DAYS = 2;
 const DAY_LEAD = 10;
 ---
 
@@ -103,7 +106,7 @@ const DAY_LEAD = 10;
         );
         const lead = group.entries.slice(0, DAY_LEAD), rest = group.entries.slice(DAY_LEAD);
         return (
-        <details class="changes-day" id={`day-${group.date}`} open={dayIndex < OPEN_DAYS}>
+        <details class="changes-day" id={`day-${group.date}`} open={dayIndex < OPEN_DAYS} data-fold={dayIndex >= PHONE_OPEN_DAYS && dayIndex < OPEN_DAYS ? "" : undefined}>
           <summary><h3><time datetime={group.date}>{dayFormatter.format(asDate(group.date))}</time> <span>{group.entries.length} {group.entries.length === 1 ? "entry" : "entries"}</span></h3></summary>
           <ul class="changes-entries">{lead.map(entryItem)}</ul>
           {rest.length ? (
@@ -154,6 +157,7 @@ const DAY_LEAD = 10;
     openMethod();
   </script>
 
+  <PhoneFold />
   <Footer />
   <ScrollToTop />
 </Layout>

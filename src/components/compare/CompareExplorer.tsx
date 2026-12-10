@@ -49,6 +49,8 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   const charts=useMemo(()=>canonicalChartMenu((delivery?.charts??availableCompareCharts(models)).map(chart=>chart.id)),[delivery,models]);
   const presets=useMemo(()=>delivery?.presets??buildComparePresets(models),[delivery,models]);
   const [presetDescription,setPresetDescription]=useState('');
+  // What "Clear selection" removed, so one press puts it back.
+  const [cleared,setCleared]=useState<{modelIds:string[];missingModelIds:string[]}|null>(null);
   const defaultChart=charts.some(chart=>chart.id==='task-cost')?'task-cost':'cost-intelligence';
   // Scatter views open on the Pareto line plus every reasoning level of the families on it.
   const suggestedFor=(chart:CompareChart)=>{const ids=delivery?.suggestedModelIds?.[chart];return ids&&SCATTER_CHARTS.includes(chart)?expandSelectionToFamilies(models,ids):ids;};
@@ -247,7 +249,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   const selectorProps={models:visibleModels,selected:state.modelIds,suggestedIds:delivery?.suggestedModelIds?.[state.chart]??EMPTY_SUGGESTED_IDS,
     browseOrder:browseRanking.keys,browseBasis:browseRanking.basis,browseSort,onBrowseSort:setBrowseSort,includeHistory:state.includeHistory,chart:state.chart,metricId:state.metricId,
     onHistory:(includeHistory:boolean)=>update({includeHistory,...(!customSelection.current&&state.chart==='benchmark'&&!epochSlug?{modelIds:defaultIdsFor(state.chart,state.metricId,includeHistory)}:{})},!customSelection.current),reasoningEfforts:state.reasoningEfforts,query:familyQuery,onQuery:setFamilyQuery,
-    presets,onReset:()=>update({modelIds:[],missingModelIds:[]}),onSuggested:()=>chooseSuggested(state.chart),selectionNotice:presetDescription,
+    presets,onReset:()=>{setCleared({modelIds:state.modelIds,missingModelIds:state.missingModelIds});update({modelIds:[],missingModelIds:[]});},onUndoClear:cleared?()=>{update(cleared);setCleared(null);}:undefined,onSuggested:()=>chooseSuggested(state.chart),selectionNotice:presetDescription,
     onPreset:(preset:typeof presets[number])=>{update({modelIds:preset.modelIds,missingModelIds:[],chart:preset.chart,metricId:preset.metricId,includeHistory:false,reasoningEfforts:[],conditionKey:null,scoreMetricKey:null});setPresetDescription(preset.description);},
     onToggleFamily:(ids:string[],checked:boolean)=>update({modelIds:toggleCompareFamilySelection(state.modelIds,ids,checked)}),onToggle:toggle,
     onReasoning:(value:string)=>update({reasoningEfforts:value==='all'?[]:state.reasoningEfforts.includes(value)

@@ -65,7 +65,8 @@
 .bench-bar-row:hover { background: var(--surface-1); }
 .bench-bar-rank { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--ink-3); text-align: right; font-variant-numeric: tabular-nums; }
 .bench-bar-name { display: grid; min-width: 0; font-size: var(--text-sm); color: var(--ink-0); line-height: 1.3; }
-.bench-bar-name > a, .bench-bar-name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A name wraps rather than losing the reasoning level at its end. */
+.bench-bar-name > a, .bench-bar-name > span { overflow-wrap: anywhere; }
 .bench-bar-name a { color: var(--ink-0); text-decoration: none; }
 .bench-bar-name a:hover { color: var(--signal-text); text-decoration: underline; text-underline-offset: 3px; }
 .bench-bar-name small { color: var(--ink-2); font-size: var(--text-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -196,10 +197,9 @@ th[aria-sort] .bench-sort { color: var(--ink-0); }
   .bench-bar-axis > span:nth-child(2), .bench-bar-axis > span:nth-child(4) { display: none; }
   .bench-bars-more > summary, .bench-all-runs > summary, .bench-records > summary, .bench-sort, .bench-more-toggle { min-height: 44px; }
   .bench-index-list a, .bench-index-head { grid-template-columns: minmax(0, 1fr) 5rem; }
-  .bench-index-list a { min-height: 56px; }
-  .bench-index-source { grid-column: 1; grid-row: 2; }
-  .bench-index-runs { grid-column: 2; grid-row: 1; }
-  .bench-index-dates { grid-column: 1 / -1; grid-row: 3; }
+  /* A phone lists names and run counts; the source and dates are on each benchmark's page. */
+  .bench-index-list a { min-height: 48px; }
+  .bench-index-source, .bench-index-dates { display: none; }
   .bench-index-head span:nth-child(2), .bench-index-head span:nth-child(4) { display: none; }
 }
 @media (max-width: 640px) {

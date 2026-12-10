@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { axisScale } from '../../lib/market-axis';
 import { labFamilyColor } from '../../lib/family-color';
 
@@ -59,6 +59,19 @@ export default function MarketScatter({ points, xLabel, yLabel, logX, logY, labe
   }, [points]);
   const providerOf = useMemo(() => new Map(points.map((point) => [point.family, point.provider])), [points]);
 
+  // A tap that lands beside a dot picks the nearest one within reach; a tap on empty plot clears.
+  const pickNearest = (event: MouseEvent<SVGSVGElement>) => {
+    if ((event.target as Element).closest('.market-point')) return;
+    const box = event.currentTarget.getBoundingClientRect();
+    const x = (event.clientX - box.left) * width / box.width, y = (event.clientY - box.top) * height / box.height;
+    let best: string | null = null, reach = 28;
+    for (const point of drawn) {
+      const distance = Math.hypot(cx(point.x) - x, cy(point.y) - y);
+      if (distance <= reach) { best = point.id; reach = distance; }
+    }
+    setPinned(best);
+    if (!best) setActiveId(null);
+  };
   const move = (event: KeyboardEvent<SVGGElement>, id: string) => {
     if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setPinned(pinned === id ? null : id); return; }
     if (event.key === 'Escape') { setPinned(null); setActiveId(null); return; }
@@ -73,7 +86,7 @@ export default function MarketScatter({ points, xLabel, yLabel, logX, logY, labe
 
   return <div className="market-scatter compare-explorer">
     <div className="market-scatter-plot" ref={frame}>
-      <svg viewBox={`0 0 ${width} ${height}`} role="group" aria-label={`${label}. Enter pins a point, arrow keys move between points.`} data-inspecting={active ? 'true' : undefined}>
+      <svg viewBox={`0 0 ${width} ${height}`} role="group" aria-label={`${label}. Enter pins a point, arrow keys move between points.`} data-inspecting={active ? 'true' : undefined} onClick={pickNearest}>
         <title>{label}</title>
         <text className="plot-label" x={8} y={14}>{yLabel}{logY ? ' · log scale' : ''}</text>
         {yScale.ticks.map((tick) => {

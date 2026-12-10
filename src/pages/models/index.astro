@@ -118,15 +118,6 @@ import { providerIcon } from "../../lib/provider-icons";
           : "Model data is temporarily unavailable."}
       </p>
       {hasRecords ? (
-      <dl class="models-facts eco-joined">
-        <div><dt>Data refreshed</dt><dd>{refreshed}</dd></div>
-        <div><dt>Models</dt><dd>{records.length}</dd></div>
-        <div><dt>Labs</dt><dd>{providers.length}</dd></div>
-        <div><dt>Machine-readable</dt><dd><a href="/api/models.json" rel="nofollow" download>models.json</a> · <a href="/llms-full.txt" rel="nofollow">llms-full.txt</a></dd></div>
-      </dl>
-      ) : null}
-      <CatalogCoverage />
-      {hasRecords ? (
       <div class="models-find" id="models-find">
         <label class="models-search">
           <span class="eco-label">Find a model or lab</span>
@@ -150,6 +141,15 @@ import { providerIcon } from "../../lib/provider-icons";
         <p class="models-search-status" id="models-search-status" role="status"></p>
       </div>
       ) : null}
+      {hasRecords ? (
+      <dl class="models-facts eco-joined">
+        <div><dt>Data refreshed</dt><dd>{refreshed}</dd></div>
+        <div><dt>Models</dt><dd>{records.length}</dd></div>
+        <div><dt>Labs</dt><dd>{providers.length}</dd></div>
+        <div><dt>Machine-readable</dt><dd><a href="/api/models.json" rel="nofollow" download>models.json</a> · <a href="/llms-full.txt" rel="nofollow">llms-full.txt</a></dd></div>
+      </dl>
+      ) : null}
+      <CatalogCoverage />
     </header>
     <CohortNotice />
 
@@ -244,6 +244,8 @@ import { providerIcon } from "../../lib/provider-icons";
   <script>
     import { bindSearchField } from "../../lib/search-field";
     import { searchDirectoryGroups, providerIdFromHash } from "../../lib/model-directory-search";
+    import { closestFamilies } from "../../lib/model-search-families";
+    import { modelDisplayFacets } from "../../lib/model-name";
     import { defaultDirection, parseSortValue, sortByMeasure, type ModelSortKey, type SortDirection } from "../../components/models/model-table-sort";
     // Progressive enhancement: the page works with every provider closed and
     // opened by click. With JavaScript the search filters rows across all
@@ -308,7 +310,36 @@ import { providerIcon } from "../../lib/provider-icons";
           ? `${flatRows.length} models in one table, sorted by ${sortLabels[sortKey]}, ${sortDirection === "asc" ? "lowest" : "highest"} first. Missing values are listed last.`
           : matches
             ? `${matches} ${matches === 1 ? "model matches" : "models match"}, sorted by ${sortLabels[sortKey]}.`
-            : "No model or lab matches that search.";
+            : "";
+
+      // A search with no match says what was searched and offers the names closest to it.
+      let families: { family: string; lab: string; best: number | null }[] = [];
+      const noMatch = (raw: string) => {
+        if (!families.length) {
+          const seen = new Map<string, (typeof families)[number]>();
+          for (const entry of rows) {
+            const lab = entry.group.querySelector("summary h2")?.textContent ?? entry.provider;
+            for (const item of entry.items) {
+              const { family } = modelDisplayFacets(item.row.querySelector("th a")?.textContent ?? "");
+              const best = parseSortValue(item.row.dataset.index);
+              const known = seen.get(family);
+              if (!known) seen.set(family, { family, lab, best });
+              else if ((best ?? -1) > (known.best ?? -1)) known.best = best;
+            }
+          }
+          families = [...seen.values()];
+        }
+        const near = closestFamilies(families, raw);
+        status.textContent = `No model or lab matches “${raw.trim()}”.${near.length ? " Closest:" : ""}`;
+        for (const { family } of near) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "models-suggest";
+          button.textContent = family;
+          button.addEventListener("click", () => { input.value = family; input.dispatchEvent(new Event("input")); input.focus(); });
+          status.append(" ", button);
+        }
+      };
 
       const apply = (raw: string) => {
         const query = raw.trim().toLowerCase();
@@ -319,7 +350,8 @@ import { providerIcon } from "../../lib/provider-icons";
             entry.row.hidden = !hit;
             if (hit) matches += 1;
           }
-          status.textContent = flatStatus(query ? matches : null);
+          if (query && !matches) noMatch(raw);
+          else status.textContent = flatStatus(query ? matches : null);
           return;
         }
         const results = searchDirectoryGroups(rows.map(entry=>({provider:entry.provider,names:entry.items.map(item=>item.name)})),raw);
@@ -349,9 +381,8 @@ import { providerIcon } from "../../lib/provider-icons";
           entry.group.open = result.matchCount > 0;
           if (result.matchCount > 0) shownGroups += 1;
         });
-        status.textContent = matches
-          ? `${matches} ${matches === 1 ? "model" : "models"} across ${shownGroups} ${shownGroups === 1 ? "lab" : "labs"}.`
-          : "No model or lab matches that search.";
+        if (matches) status.textContent = `${matches} ${matches === 1 ? "model" : "models"} across ${shownGroups} ${shownGroups === 1 ? "lab" : "labs"}.`;
+        else noMatch(raw);
       };
 
       let frame = 0;
@@ -365,8 +396,9 @@ import { providerIcon } from "../../lib/provider-icons";
         if (next === "table") { buildFlat(); sortFlat(); }
         if (flat) flat.hidden = next !== "table";
         if (groupsWrap) groupsWrap.hidden = next === "table";
-        if (expandButton) expandButton.disabled = next === "table";
-        if (collapseButton) collapseButton.disabled = next === "table";
+        // The one table has no sections to open, so the two buttons leave with them.
+        if (expandButton) expandButton.hidden = next === "table";
+        if (collapseButton) collapseButton.hidden = next === "table";
         for (const button of viewButtons) button.setAttribute("aria-pressed", String(button.dataset.view === next));
         try { window.localStorage.setItem("models-view", next); } catch { /* storage unavailable */ }
         apply(input.value);
@@ -525,7 +557,7 @@ import { providerIcon } from "../../lib/provider-icons";
   .models-view button:first-child { border-radius: var(--radius-md) 0 0 var(--radius-md); }
   .models-view button:last-child { border-radius: 0 var(--radius-md) var(--radius-md) 0; margin-left: -1px; }
   .models-view button[aria-pressed="true"] { background: var(--surface-2); border-color: var(--ink-3); color: var(--ink-0); position: relative; }
-  .models-find-actions button:disabled { opacity: .45; cursor: not-allowed; }
+  .models-find-actions > button[hidden] { display: none; }
   .models-flat { display: grid; gap: var(--space-3); min-width: 0; padding-top: var(--space-4); border-top: 1px solid var(--line-0); }
   .models-flat .models-group-note { padding: 0; }
   .models-flat-table { min-width: 52rem; }
@@ -566,5 +598,22 @@ import { providerIcon } from "../../lib/provider-icons";
     .models-view button, .models-find-actions > button { flex: 1; }
     .models-view { flex: 1 1 100%; }
     .models-find-actions > button { flex: 1 1 40%; }
+    /* A lab's list keeps score and token prices on screen; the rest is on each model's page. */
+    .models-group .models-table { min-width: 0; }
+    .models-group .models-table thead th:first-child { width: 100%; }
+    .models-group .models-table tr > :nth-child(n + 5) { display: none; }
+    .models-group .models-table th, .models-group .models-table td { padding-inline: var(--space-2); }
+    .models-group .models-table tr > :first-child { padding-left: 0; overflow-wrap: anywhere; }
+    .models-group .models-table tr > :nth-child(4) { padding-right: 0; }
+    .models-group .models-table td:nth-child(4) { font-size: var(--text-sm); color: var(--ink-0); }
+    /* The one table still scrolls sideways so every column can be sorted; names stay put. */
+    .models-flat-table tr > :first-child { position: sticky; left: 0; z-index: 1; background: var(--surface-0); }
+    .models-flat-table tbody th { min-width: 9rem; max-width: 11rem; }
+    .models-suggest { min-height: 44px; }
+    /* While searching, the page facts step aside so the results sit under the box. */
+    .models-hero:has(#models-search-input:not(:placeholder-shown)) :is(.models-facts, .catalog-coverage) { display: none; }
   }
+  .models-suggest { display: inline-flex; align-items: center; padding: 0 var(--space-3); min-height: 32px; border: 1px solid var(--line-1); border-radius: var(--radius-md); background: none; color: var(--ink-0); font: inherit; cursor: pointer; }
+  .models-suggest:hover { border-color: var(--ink-2); }
+  .models-suggest:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 </style>

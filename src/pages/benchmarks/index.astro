@@ -37,6 +37,9 @@ const dateModified = fetched.length ? fetched[fetched.length - 1].slice(0, 10) :
 const range = (page: BenchmarkPage) => (page.firstDate && page.lastDate ? (page.firstDate === page.lastDate ? page.firstDate : `${page.firstDate} – ${page.lastDate}`) : "Dates not recorded");
 const credit = (page: BenchmarkPage) =>
   page.source === "artificial-analysis" ? "Artificial Analysis" : page.attribution.sourceName;
+// "X source" only repeats the name, and the Artificial Analysis heading already names that source.
+// Search still matches the full credit.
+const shownCredit = (page: BenchmarkPage) => (page.source === "artificial-analysis" || / source$/i.test(credit(page)) ? "" : credit(page));
 
 const title = "AI benchmark results by model, with sources | AI Stats";
 const description = `${pages.length} AI benchmarks with ${totalRuns.toLocaleString("en-US")} recorded runs from Artificial Analysis, Epoch AI and original publishers, each on its own scale.`;
@@ -104,7 +107,7 @@ const jsonLd = JSON.stringify({
             <li data-search={`${page.name} ${credit(page)} ${page.slug}`.toLowerCase()}>
               <a href={page.path}>
                 <span class="bench-index-name">{page.name}</span>
-                <span class="bench-index-source">{credit(page)}</span>
+                <span class="bench-index-source">{shownCredit(page)}</span>
                 <span class="bench-index-runs">{page.runCount} {page.runCount === 1 ? "run" : "runs"}</span>
                 <span class="bench-index-dates">{range(page)}</span>
               </a>
@@ -147,7 +150,7 @@ const jsonLd = JSON.stringify({
           if (entry.count) entry.count.textContent = terms.length ? `${visible} of ${entry.items.length}` : String(entry.items.length);
           shown += visible;
         }
-        status.textContent = !terms.length ? "" : shown ? `${shown} of ${total} benchmarks match.` : "No benchmark matches that search.";
+        status.textContent = !terms.length ? "" : shown ? `${shown} of ${total} benchmarks match.` : `No benchmark matches “${input.value.trim()}”.`;
       };
       bindSearchField(input, document, "[data-group] li[data-search] a");
       input.addEventListener("input", apply);

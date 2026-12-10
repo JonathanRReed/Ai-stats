@@ -20,6 +20,8 @@ type Props = {
   onToggle: (id: string) => void;
   onToggleFamily: (ids: string[], checked: boolean) => void;
   onReset: () => void;
+  /** Present after a clear, to put the cleared selection back. */
+  onUndoClear?: () => void;
   onSuggested: () => void;
   presets: ComparePreset[];
   onPreset: (preset: ComparePreset) => void;
@@ -49,6 +51,7 @@ export default function ModelSelector({
   onToggle,
   onToggleFamily,
   onReset,
+  onUndoClear,
   onSuggested,
   presets,
   onPreset,
@@ -251,7 +254,7 @@ export default function ModelSelector({
             : null}
       </div>
       {browseBasis
-        ? <p className="browse-order-basis" id={`${resultsId}-sort-basis`}>{browseSort === 'alpha' && rankingAvailable ? 'Alphabetical order.' : browseBasis}</p>
+        ? <p className="browse-order-basis" id={`${resultsId}-sort-basis`} title={browseSort === 'alpha' && rankingAvailable ? undefined : browseBasis}>{browseSort === 'alpha' && rankingAvailable ? 'Alphabetical order.' : `${browseBasis.split(/ \(|, |\. /)[0].replace(/\.$/, '')}.`}</p>
         : null}
       <div className="family-results-scroll" ref={resultsRef} id={resultsId}>
         {hasQuery
@@ -301,7 +304,9 @@ export default function ModelSelector({
         ? <p className="family-cap-notice" role="status">Selection limit reached. Remove a record before adding another.</p>
         : null}
       <footer className="family-rail-footer">
-        <button type="button" onClick={onReset} disabled={!selected.length}>Clear selection</button>
+        {!selected.length && onUndoClear
+          ? <button type="button" onClick={onUndoClear}>Undo clear</button>
+          : <button type="button" onClick={onReset} disabled={!selected.length}>Clear selection</button>}
         {presets.length
           ? <details className="rail-presets">
             <summary>Ready-made sets</summary>
