@@ -46,7 +46,8 @@ export function PlaceChart({ data, target, locked, value, hinted, fresh, others,
 
 type Props = {
   data: GameData;
-  target: GameCandidate;
+  /** Null in the server HTML: the same boxes, empty, until the browser knows the day. */
+  target: GameCandidate | null;
   title: string;
   /** The day's five, with this one outlined. */
   progress?: { marks: Array<BlockMark | null>; current: number };
@@ -73,13 +74,13 @@ export default function PlaceRound({ data, target, title, progress, aside, locke
   const slider = useRef<HTMLInputElement>(null);
   const lockedAt = useRef(0);
 
-  const error = locked === null ? null : placementError(locked, target.index);
+  const error = locked === null || !target ? null : placementError(locked, target.index);
   const score = error === null ? 0 : placementScore(error);
-  const actual = useCountUp(target.index, fresh && locked !== null, locked ?? 0);
+  const actual = useCountUp(target?.index ?? 0, fresh && locked !== null, locked ?? 0);
   const points = useCountUp(score, fresh && locked !== null);
-  const mates = earlierFromLab(data.candidates, target);
+  const mates = target ? earlierFromLab(data.candidates, target) : [];
   const axis = AXIS_LABELS[data.axis];
-  const released = formatDay(target.release) ?? 'an unrecorded date';
+  const released = formatDay(target?.release ?? null) ?? 'an unrecorded date';
 
   useEffect(() => { if (takeFocus) slider.current?.focus({ preventScroll: true }); }, [takeFocus]);
   useEffect(() => {
@@ -92,21 +93,22 @@ export default function PlaceRound({ data, target, title, progress, aside, locke
 
   const choose = (next: number) => { if (locked === null) setValue(Math.min(yMax, Math.max(0, Math.round(next * 10) / 10))); };
   const lock = () => {
-    if (value === null || locked !== null) return;
+    if (value === null || locked !== null || !target) return;
     lockedAt.current = performance.now();
     const off = placementError(value, target.index);
     setMessage(`Locked at ${formatIndex(value)}. ${target.family} landed at ${formatIndex(target.index)}, ${off.toFixed(1)} points off. ${formatScore(placementScore(off))} points.`);
     onLock(value);
   };
   const takeHint = () => {
-    if (hinted || !mates.length) return;
+    if (hinted || !mates.length || !target) return;
     onHint();
     setMessage(`Earlier ${target.provider} models: ${mates.slice(0, 3).map((item) => `${item.family} at ${formatIndex(item.index)}`).join(', ')}.`);
   };
 
   return <div className="play-game is-place">
     <div className="play-stage">
-      <PlaceChart data={data} target={target} locked={locked} value={value} hinted={hinted} fresh={fresh} onPick={locked === null ? choose : undefined} onScale={onScale} />
+      {target ? <PlaceChart data={data} target={target} locked={locked} value={value} hinted={hinted} fresh={fresh} onPick={locked === null ? choose : undefined} onScale={onScale} />
+        : <GameChart domain={data.points} background={[]} marks={[]} axis={data.axis} indexVersion={data.indexVersion} label="Today’s release is loading." />}
       <p className="play-chart-note">Grey dots are earlier releases, at today’s measurements.</p>
     </div>
 
@@ -116,9 +118,9 @@ export default function PlaceRound({ data, target, title, progress, aside, locke
         {progress ? <Blocks marks={progress.marks} current={progress.current} size="lg" /> : null}
         {aside}
       </div>
-      <section className={`play-brief${locked !== null ? ' is-revealed' : ''}`} style={labStyle(target.family, target.provider)}>
-        <h3>{target.family}</h3>
-        <p>{target.provider}, released {released}, costs <strong className="play-num">{formatMoney(target.cost)}</strong> {axis.unit}. Where did it land on the Index?</p>
+      <section className={`play-brief${locked !== null ? ' is-revealed' : ''}`} style={target ? labStyle(target.family, target.provider) : undefined}>
+        <h3>{target?.family ?? '\u00a0'}</h3>
+        <p>{target ? <>{target.provider}, released {released}, costs <strong className="play-num">{formatMoney(target.cost)}</strong> {axis.unit}.</> : <>{'\u00a0'}<br /></>} Where did it land on the Index?</p>
       </section>
 
       {locked === null ? <div className="play-place-controls">
@@ -136,14 +138,14 @@ export default function PlaceRound({ data, target, title, progress, aside, locke
         <p className="play-hint-text">Drag on the chart or the slider.<span className="play-key-hint"> Enter locks it.</span></p>
         <div className="play-place-actions">
           <button type="button" className="eco-btn eco-btn-primary play-lock" disabled={value === null} onClick={lock}>{value === null ? 'Lock it in' : `Lock in ${formatIndex(value)}`}</button>
-          {!mates.length ? null : hinted
+          {!mates.length || !target ? null : hinted
             ? <span className="play-hint-done">{target.provider}’s earlier models are marked</span>
             : <button type="button" className="play-hint-button" onClick={takeHint}>Hint: mark {target.provider}’s models</button>}
         </div>
       </div> : null}
       <p className="sr-only" role="status" aria-live="polite">{message}</p>
 
-      {locked !== null && error !== null ? <section ref={reveal} className={`play-reveal${scoreTier(score) !== 'far' ? ' is-won' : ''}${fresh ? ' is-fresh' : ''}`} aria-label="Your score">
+      {locked !== null && error !== null && target ? <section ref={reveal} className={`play-reveal${scoreTier(score) !== 'far' ? ' is-won' : ''}${fresh ? ' is-fresh' : ''}`} aria-label="Your score">
         <h3 className={`play-points is-${scoreTier(score)}`}><span className="play-num">{formatScore(Math.round(points))}</span> <em>{TIER_WORDS[scoreTier(score)]}</em></h3>
         <dl className="play-readouts">
           <div><dt>Your pick</dt><dd>{formatIndex(locked)}</dd></div>

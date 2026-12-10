@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
 import { utcDayIndex, type GameData } from '../../lib/daily-game';
 import { MONTH_ROUNDS } from '../../lib/daily-month';
-import { DAILY_IDS, DAILY_NAMES, todayShareText, type DailyId } from '../../lib/daily-set';
+import { DAILY_IDS, DAILY_NAMES, PLACE_ROUNDS, todayShareText, type DailyId } from '../../lib/daily-set';
 import { streakLine, type SetStreak } from '../../lib/daily-streak';
 import { parseBest } from '../../lib/higher-lower';
 import DailyPairsGame from './DailyPairsGame';
-import GuessGame from './GuessGame';
+import GuessGame, { GuessFrame } from './GuessGame';
 import HigherLowerGame from './HigherLowerGame';
 import MonthGame from './MonthGame';
+import MonthRound from './MonthRound';
 import PlaceGame from './PlaceGame';
+import PlaceRound from './PlaceRound';
 import TodaySet, { type Mode } from './TodaySet';
 import type { NextDaily, SetEnd } from './ResultActions';
 import { countDay, loadStreak, readStatuses, releasePool, type DayStatuses } from './day-state';
@@ -21,6 +23,9 @@ type Props = { data: GameData; url: string };
 /** Stored as `mode`. "higher" is what the endless game was called when it was the only Higher or lower. */
 const modeFrom = (value: string | null): Mode | null =>
   value === 'higher' || value === 'endless' || value?.startsWith('endless-') ? 'endless' : value === 'name' || value === 'place' || value === 'month' || value === 'pairs' ? value : null;
+/** What a round in a blank frame can be asked to do: nothing. */
+const nothing = () => {};
+const INERT = { locked: null, fresh: false, takeFocus: false, onLock: nothing, onward: { label: '', go: nothing } };
 const HASH: Record<Mode, string> = { pairs: '', name: '#name', place: '#place', month: '#month', endless: '#endless' };
 
 /** The /play island. Everything random or dated renders only after mount, so server HTML never disagrees with the client. */
@@ -119,9 +124,23 @@ export default function PlayGame({ data, url }: Props) {
       endlessBest={endlessBest} share={share} newDay={newDay} onLoadNewDay={loadNewDay} />
 
     {/* The first daily is in the server HTML, so its boxes are reserved before the browser deals it. */}
-    <div className="play-panel" hidden={mode !== 'pairs'}>
+    <div className="play-panel" hidden={mode !== 'pairs'} data-frame={today === null ? 'pairs' : undefined}>
       <DailyPairsGame key={past ?? `today-${loads}`} data={data} day={day} archive={archive} url={url} active={mode === 'pairs'} next={nextAfter('pairs')} end={end} onEndless={() => choose('endless')} />
     </div>
+    {/* Until the browser knows the day, the HTML holds a blank frame for every other game too. The
+        pre-paint script's data-play-hash says which one shows, so a link opens in its final shape. */}
+    {today === null ? <>
+      <div className="play-panel" data-frame="name"><div className="play-anchor"><GuessFrame data={data} /></div></div>
+      {placeAvailable ? <div className="play-panel" data-frame="place"><div className="play-anchor">
+        <PlaceRound {...INERT} data={data} target={null} hinted={false} onHint={nothing} title={`Release 1 of ${PLACE_ROUNDS}`}
+          progress={{ marks: Array.from({ length: PLACE_ROUNDS }, () => null), current: 0 }} />
+      </div></div> : null}
+      {monthAvailable ? <div className="play-panel" data-frame="month"><div className="play-anchor">
+        <MonthRound {...INERT} pool={releasePool(data)} target={null} title={`Date 1 of ${MONTH_ROUNDS}`}
+          progress={{ marks: Array.from({ length: MONTH_ROUNDS }, () => null), current: 0 }} />
+      </div></div> : null}
+      <div className="play-panel" data-frame="endless"><HigherLowerGame data={data} url={url} active={false} frame /></div>
+    </> : null}
     {daily('name') ? <div className="play-panel" hidden={mode !== 'name'}><GuessGame key={day} data={data} day={day!} archive={archive} url={url} next={nextAfter('name')} end={end} /></div> : null}
     {daily('place') ? <div className="play-panel" hidden={mode !== 'place'}><PlaceGame key={day} data={data} day={day!} archive={archive} url={url} next={nextAfter('place')} end={end} /></div> : null}
     {daily('month') ? <div className="play-panel" hidden={mode !== 'month'}><MonthGame key={day} data={data} day={day!} archive={archive} url={url} next={nextAfter('month')} end={end} /></div> : null}

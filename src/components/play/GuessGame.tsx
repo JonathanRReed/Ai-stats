@@ -65,6 +65,28 @@ function winLine(count: number, input: Input): string {
 
 type TabProps = { data: GameData; day: number; archive: boolean; url: string; next: NextDaily; end: SetEnd };
 
+const nothing = () => {};
+
+/** The puzzle's boxes for the server HTML: the chart's grey dots and every control, with the day's own words left blank. */
+export function GuessFrame({ data }: { data: GameData }) {
+  return <div className="play-game">
+    <div className="play-stage">
+      <GameChart domain={data.points} background={data.points} marks={[]} axis={data.axis} indexVersion={data.indexVersion} label="Today’s puzzle is loading." />
+      <p className="play-chart-note">{'\u00a0'}</p>
+    </div>
+    <div className="play-side">
+      <div className="play-round-head"><h2>Which model is the copper dot?</h2></div>
+      <div><FamilySearch candidates={data.candidates} exclude={[]} disabled={false} onGuess={nothing} onProblem={nothing} /></div>
+      <div className="play-tries">
+        <p><span className="play-pips" aria-hidden="true">{Array.from({ length: MAX_GUESSES }, (_, index) => <i key={index} />)}</span>{MAX_GUESSES} of {MAX_GUESSES} guesses left</p>
+        <button type="button" className="play-hint-button"><Swap show={0} words={['Hint: show the lab', 'Hint: cut to 3 names']} /></button>
+      </div>
+      {/* A first puzzle opens one clue free, so the row is drawn with that chip waiting for its value. */}
+      <section className="play-clues" aria-label="Clues"><ul><li className="is-open"><span>{CHIPS.release[0]}</span><strong>{'\u00a0'}</strong></li><li className="is-locked">Next miss opens one</li></ul></section>
+    </div>
+  </div>;
+}
+
 /** The day's puzzle, then as many practice rounds as the player wants. */
 export default function GuessGame({ data, day, archive, url, next, end }: TabProps) {
   const [practice, setPractice] = useState<Practice | null>(null);

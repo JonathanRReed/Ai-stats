@@ -7,7 +7,7 @@ import { getModelCatalogData } from "../lib/model-catalog-data";
 import { getModelPageRecords } from "../lib/model-pages-data";
 import { SITE_ORIGIN } from "../lib/model-pages";
 import { buildGameData } from "../lib/daily-game-data";
-import { MAX_GUESSES, PLACE_FALLOFF, placementScore } from "../lib/daily-game";
+import { GAME_EPOCH, MAX_GUESSES, PLACE_FALLOFF, placementScore } from "../lib/daily-game";
 import { PLAY_PATH } from "../lib/site-routes";
 import { MONTH_FALLOFF, MONTH_LABS, monthScore, unpackReleases } from "../lib/daily-month";
 
@@ -27,9 +27,24 @@ const dataDate = data.dataDate
   description="Four daily puzzles on real AI model data: higher or lower, a mystery dot to name, releases to place and release months to guess."
   dateModified={data.dataDate ?? undefined}>
   <Header currentPage="play" />
-  {/* Before first paint, so a link to another game, or the game played last, does not flash the first daily,
-      and a returning player does not see a newcomer's streak and tabs turn into their own. */}
-  <script is:inline>(() => { let h = location.hash.slice(1); if (!h) { try { h = localStorage.getItem("aistats-play:v1:mode") || ""; } catch { h = ""; } } if (h === "name" || h === "place" || h === "month" || h === "higher" || h.startsWith("endless")) document.documentElement.dataset.playHash = h; try { if (Object.keys(localStorage).some((k) => k.startsWith("aistats-play:v1:") && !k.endsWith(":mode"))) document.documentElement.dataset.playSaved = ""; } catch { /* storage blocked */ } })();</script>
+  {/* Before first paint: which game the link names (or was played last), whether this browser has played before,
+      and whether that game is under way today. play.css lays the page out from these, so nothing swaps in later. */}
+  <script is:inline define:vars={{ epoch: GAME_EPOCH }}>
+    (() => {
+      const root = document.documentElement, P = "aistats-play:v1:";
+      let h = location.hash.slice(1);
+      try { h = h || localStorage.getItem(P + "mode") || ""; } catch { /* storage blocked */ }
+      const mode = h === "name" || h === "place" || h === "month" ? h : h === "higher" || h.startsWith("endless") ? "endless" : "";
+      if (mode) root.dataset.playHash = mode;
+      try {
+        if (Object.keys(localStorage).some((k) => k.startsWith(P) && !k.endsWith(":mode"))) root.dataset.playSaved = "";
+        const slot = { name: "guess", place: "place5", month: "month" }[mode];
+        const day = Math.floor((Date.now() - Date.parse(epoch + "T00:00:00Z")) / 864e5);
+        const play = slot && JSON.parse(localStorage.getItem(P + slot + ":" + day) || "null");
+        if (play && (play.picks || play).length) root.dataset.playStarted = "";
+      } catch { /* storage blocked or unreadable: the page lays out as for a new player */ }
+    })();
+  </script>
   <main id="main-content" class="eco-container page-main play-page">
     {data.candidates.length ? (
       <PlayGame client:load data={data} url={url} />

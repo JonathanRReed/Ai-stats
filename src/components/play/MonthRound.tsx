@@ -26,7 +26,8 @@ const missLine = (pick: number, actual: number): string => {
 
 type Props = {
   pool: Release[];
-  target: Release;
+  /** Null in the server HTML: the same boxes, empty, until the browser knows the day. */
+  target: Release | null;
   title: string;
   /** The day's five, with this one outlined. */
   progress?: { marks: Array<BlockMark | null>; current: number };
@@ -44,7 +45,7 @@ export default function MonthRound({ pool, target, title, progress, aside, locke
   const [value, setValue] = useState<number | null>(null);
   const [message, setMessage] = useState('');
   const span = timelineFor(pool);
-  const actual = monthOf(target.date);
+  const actual = target ? monthOf(target.date) : 0;
   const done = locked !== null;
   const score = done ? monthScore(Math.abs(locked - actual)) : 0;
   const points = useCountUp(score, fresh && done);
@@ -64,15 +65,15 @@ export default function MonthRound({ pool, target, title, progress, aside, locke
   const choose = (month: number) => { if (!done) setValue(Math.min(span.last, Math.max(span.first, month))); };
   const step = (by: number) => choose((value ?? middleMonth(span)) + by);
   const lock = () => {
-    if (value === null || done) return;
+    if (value === null || done || !target) return;
     lockedAt.current = performance.now();
     setMessage(`Locked at ${monthName(value)}. ${target.name} came out in ${monthName(actual)}. ${missLine(value, actual)} ${formatScore(monthScore(Math.abs(value - actual)))} points.`);
     onLock(value);
   };
 
-  const numbers = releaseNumbers(target);
-  const context = done ? monthContext(pool, target) : null;
-  const mates = done ? pool.filter((item) => item.lab === target.lab && item.key !== target.key).map((item) => monthOf(item.date)) : undefined;
+  const numbers = target ? releaseNumbers(target) : [];
+  const context = done && target ? monthContext(pool, target) : null;
+  const mates = done && target ? pool.filter((item) => item.lab === target.lab && item.key !== target.key).map((item) => monthOf(item.date)) : undefined;
   const pick = locked ?? value;
 
   return <div className="play-game is-month">
@@ -83,14 +84,15 @@ export default function MonthRound({ pool, target, title, progress, aside, locke
         {aside}
       </div>
 
-      <section className={`play-print${done ? ' is-revealed' : ''}`} style={labStyle(target.name, target.lab)}>
+      <section className={`play-print${done ? ' is-revealed' : ''}`} style={target ? labStyle(target.name, target.lab) : undefined}>
         <div className="play-print-who">
-          <h3>{target.name}</h3>
-          <p className="play-print-lab">{target.lab}</p>
+          <h3>{target?.name ?? '\u00a0'}</h3>
+          <p className="play-print-lab">{target?.lab ?? '\u00a0'}</p>
         </div>
         <dl className="play-print-numbers">
           {numbers.length ? numbers.map(([label, number]) => <div key={label}><dt>{label}</dt><dd>{number}</dd></div>)
-            : <div><dt>Price and speed</dt><dd className="is-missing">Not listed</dd></div>}
+            : target ? <div><dt>Price and speed</dt><dd className="is-missing">Not listed</dd></div>
+            : <div><dt>{'\u00a0'}</dt><dd>{'\u00a0'}</dd></div>}
         </dl>
         <dl className="play-dates">
           <div className="is-pick"><dt>Your guess</dt><dd>{pick === null ? <span className="play-dates-empty">Pick a month</span> : shortMonth(pick)}</dd></div>
@@ -113,7 +115,7 @@ export default function MonthRound({ pool, target, title, progress, aside, locke
     <p className="sr-only" role="status" aria-live="polite">{message}</p>
 
     <div className="play-side">
-      {done && context ? <section className={`play-reveal${fresh ? ' is-fresh' : ''}`} aria-label="Your score">
+      {done && context && target ? <section className={`play-reveal${fresh ? ' is-fresh' : ''}`} aria-label="Your score">
         <h3 className={`play-points is-${scoreTier(score)}`}><span className="play-num">{formatScore(Math.round(points))}</span> <em>{TIER_WORDS[scoreTier(score)]}</em></h3>
         <p className="play-month-verdict">{missLine(locked, actual)} It came out on {formatDay(target.date)}.</p>
         {context.before || context.after ? <p className="play-fact">

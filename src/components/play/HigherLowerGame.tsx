@@ -12,7 +12,8 @@ import { readStore, STORE_PREFIX, writeStore } from './play-utils';
 import { feel } from './juice';
 import { prefersReducedMotion, REVEAL_MS } from './use-play';
 
-type Props = { data: GameData; url: string; active: boolean };
+/** `frame` draws the empty boxes for the server HTML and deals nothing. */
+type Props = { data: GameData; url: string; active: boolean; frame?: boolean };
 type Phase = 'ask' | 'reveal' | 'right' | 'over';
 
 /** How long a right answer stays on screen before the next pair. */
@@ -55,7 +56,7 @@ const keepRun = (run: Run | null) => {
 };
 
 /** Endless Higher or lower: one miss ends the run. */
-export default function HigherLowerGame({ data, url, active }: Props) {
+export default function HigherLowerGame({ data, url, active, frame }: Props) {
   const byKey = useMemo(() => new Map(data.candidates.map((candidate) => [candidate.key, candidate])), [data.candidates]);
   // Null until mount: the run is random, so only the browser can deal it.
   const [run, setRun] = useState<Run | null>(null);
@@ -69,6 +70,7 @@ export default function HigherLowerGame({ data, url, active }: Props) {
   const refocus = useRef(false);
 
   useEffect(() => {
+    if (frame) return;
     const deal = () => {
       const stored = parseBest(readStore(BEST_KEY));
       const seed = challengeSeed(window.location.hash);
@@ -82,7 +84,7 @@ export default function HigherLowerGame({ data, url, active }: Props) {
     deal();
     window.addEventListener('hashchange', deal);
     return () => window.removeEventListener('hashchange', deal);
-  }, [data.candidates, byKey]);
+  }, [data.candidates, byKey, frame]);
 
   useEffect(() => { if (run) keepRun(run); }, [run]);
 

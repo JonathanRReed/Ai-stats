@@ -31,8 +31,15 @@
 .play-root [hidden] { display: none !important; }
 /* A returning player's numbers stay blank until their own are read. */
 html[data-play-saved] .play-root:not([data-loaded]) :is(.play-streak p, .play-mode-state, .play-modes .play-blocks) { visibility: hidden; }
-/* A link to a daily game: keep the endless skeleton out of sight until it swaps. */
-html[data-play-hash] .play-root:not([data-ready]) .play-hl { visibility: hidden; }
+/* Until the island runs, the HTML holds a blank frame for each game. The one the link names (or the one played
+   last) stands in the first paint. The frames leave the page the moment the real game is dealt. */
+.play-panel[data-frame]:not([data-frame="pairs"]) { display: none; }
+html[data-play-hash="name"] .play-panel[data-frame="name"], html[data-play-hash="place"] .play-panel[data-frame="place"],
+html[data-play-hash="month"] .play-panel[data-frame="month"], html[data-play-hash="endless"] .play-panel[data-frame="endless"] { display: block; }
+html[data-play-hash="name"] .play-root:has(> [data-frame="name"]) > [data-frame="pairs"], html[data-play-hash="place"] .play-root:has(> [data-frame="place"]) > [data-frame="pairs"],
+html[data-play-hash="month"] .play-root:has(> [data-frame="month"]) > [data-frame="pairs"], html[data-play-hash="endless"] .play-root:has(> [data-frame="endless"]) > [data-frame="pairs"] { display: none; }
+/* A game already under way today: its place is held, empty, until the browser has read it. */
+html[data-play-started] .play-panel[data-frame]:not([data-frame="pairs"]) :is(.play-side, .play-month-main) { visibility: hidden; }
 
 /* Today set --------------------------------------------------------------- */
 /* One joined unit: where today stands, then a cell per game. The squares in each cell are the share row. */
@@ -72,6 +79,12 @@ html[data-play-hash] .play-root:not([data-ready]) .play-hl { visibility: hidden;
 }
 .play-modes button:first-child { margin-left: 0; border-radius: var(--radius-md) 0 0 var(--radius-md); }
 .play-modes button:nth-last-child(2) { border-radius: 0 var(--radius-md) var(--radius-md) 0; }
+/* The server HTML marks the first daily as chosen; before the island runs, the chosen look moves to the tab the link names. */
+html[data-play-hash] .play-root:not([data-ready]) .play-modes button[aria-pressed="true"] { z-index: auto; background: transparent; border-color: var(--line-0); color: var(--ink-1); box-shadow: inset 0 3px 0 var(--game); }
+html[data-play-hash="name"] .play-root:not([data-ready]) .play-modes button[data-game="name"], html[data-play-hash="place"] .play-root:not([data-ready]) .play-modes button[data-game="place"],
+html[data-play-hash="month"] .play-root:not([data-ready]) .play-modes button[data-game="month"], html[data-play-hash="endless"] .play-root:not([data-ready]) .play-modes button.is-endless {
+  z-index: 1; background: var(--surface-2); border-color: var(--ink-2); color: var(--ink-0); box-shadow: inset 0 3px 0 var(--game, transparent), inset 0 -2px 0 var(--ink-0);
+}
 /* Endless belongs to no day, so it stands apart from the set. */
 .play-modes button.is-endless { margin-left: var(--space-3); border-radius: var(--radius-md); }
 .play-modes button[aria-pressed="true"] { z-index: 1; background: var(--surface-2); border-color: var(--ink-2); box-shadow: inset 0 -2px 0 var(--ink-0); color: var(--ink-0); }
