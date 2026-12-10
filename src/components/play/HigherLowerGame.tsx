@@ -178,7 +178,7 @@ export default function HigherLowerGame({ data, url, active }: Props) {
   const shareText = streakResultText(streak, run ? challengeLink(url, run.seed) : url, run?.hintsUsed ?? 0);
   const heading = !right ? 'Dealing the first pair…'
     : phase === 'over' ? (streak ? `Out at ${streak} in a row` : 'Out on the first pair')
-    : pairQuestion(right, question);
+    : pairQuestion(left!, right, question);
 
   // Your own best is the target: say how close the run came, and mark the moment it falls.
   const brokeBest = Boolean(run && run.bestBefore > 0 && streak === run.bestBefore + 1);

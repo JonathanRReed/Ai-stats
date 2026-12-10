@@ -8,8 +8,9 @@ import { useCountUp } from './use-play';
 
 export const readout = (model: GameCandidate, question: Question): string => (question === 'index' ? formatIndex(model.index) : formatMoney(model.cost));
 
-export const pairQuestion = (right: GameCandidate, question: Question): string =>
-  question === 'index' ? `Is ${right.family} higher or lower on the AA Index?` : `Is ${right.family} higher or lower on cost per task?`;
+/** The question carries the number to beat, so it reads on its own. */
+export const pairQuestion = (left: GameCandidate, right: GameCandidate, question: Question): string =>
+  question === 'index' ? `Is ${right.family}’s Index higher or lower than ${readout(left, question)}?` : `Is ${right.family}’s cost higher or lower than ${readout(left, question)}?`;
 
 /** How far apart the two values turned out to be. */
 export function gapLine(left: GameCandidate, right: GameCandidate, question: Question): string {
@@ -63,28 +64,29 @@ export function PairCards({ data, left, right, question, revealed, correct, ente
 
 export function PairChart({ data, left, right, question, revealed }: Pick<CardsProps, 'data' | 'left' | 'right' | 'question' | 'revealed'>) {
   const axis = AXIS_LABELS[data.axis];
+  const byIndex = question === 'index';
+  // While hidden, the asked model is only a line: its known value, with nothing said about the other.
   const marks: ChartMark[] = left && right ? [
     { id: left.key, x: left.cost, y: left.index, label: left.family, tone: 'known' },
-    revealed
-      ? { id: right.key, x: right.cost, y: right.index, label: right.family, tone: 'answer', from: question === 'index' ? { y: 'axis' } : { x: 'axis' } }
-      : { id: right.key, x: right.cost, y: right.index, label: '?', tone: 'waiting', from: question === 'index' ? { y: 'axis' } : { x: 'axis' } },
+    ...(revealed ? [{ id: right.key, x: right.cost, y: right.index, label: right.family, tone: 'answer' as const, from: byIndex ? { y: left.index } : { x: left.cost } }] : []),
   ] : [];
   // The pair's own dots stay off the backdrop, or the hidden value could be read straight off it.
   const background = left && right ? data.points.filter((point) => point.family !== left.key && point.family !== right.key) : data.points;
   const label = !left || !right ? `${data.points.length} models plotted by ${axis.short} and AA Intelligence Index.`
     : `${left.family} is at Index ${formatIndex(left.index)} and ${formatMoney(left.cost)} ${axis.unit}. ` + (revealed
       ? `${right.family} is at Index ${formatIndex(right.index)} and ${formatMoney(right.cost)}.`
-      : question === 'index' ? `${right.family} costs ${formatMoney(right.cost)}. Its Index is hidden.` : `${right.family} has Index ${formatIndex(right.index)}. Its cost is hidden.`);
+      : byIndex ? `${right.family} costs ${formatMoney(right.cost)}. Its Index is hidden.` : `${right.family} has Index ${formatIndex(right.index)}. Its cost is hidden.`);
 
   // Once revealed, a line runs from the value to beat to where the model really sits.
-  const links = revealed && left && right ? [question === 'index'
-    ? { x1: right.cost, y1: left.index, x2: right.cost, y2: right.index }
-    : { x1: left.cost, y1: right.index, x2: right.cost, y2: right.index }] : undefined;
+  const links = revealed && left && right ? [byIndex
+    ? { x1: right.cost, y1: left.index, x2: right.cost, y2: right.index, draw: true }
+    : { x1: left.cost, y1: right.index, x2: right.cost, y2: right.index, draw: true }] : undefined;
 
   return <div className="play-hl-chart">
     <GameChart domain={data.points} background={background} marks={marks} axis={data.axis} indexVersion={data.indexVersion} label={label} links={links}
-      guideX={!right ? null : question === 'index' ? right.cost : revealed ? left?.cost : null}
-      guideY={!right ? null : question === 'cost' ? right.index : revealed ? left?.index : null} />
+      guideX={right && byIndex ? right.cost : null} guideY={right && !byIndex ? right.index : null}
+      beatX={left && !byIndex ? left.cost : null} beatY={left && byIndex ? left.index : null}
+      unknown={right && left && !revealed ? `${right.family} ?` : null} />
   </div>;
 }
 

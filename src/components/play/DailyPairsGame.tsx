@@ -151,7 +151,7 @@ export default function DailyPairsGame({ data, day, archive, url, active, next, 
 
   const heading = !right ? 'Dealing today’s pairs…'
     : done ? (score === total ? `All ${total} right` : `${score} of ${total} right`)
-    : pairQuestion(right, question);
+    : pairQuestion(left!, right, question);
   const share = done && day !== null && !archive ? dailyResultText('pairs', day, status, url) : null;
   const missed = showing !== null && judged && play?.marks[showing] === 'miss';
   /** The fact stays on from the last reveal while the next pair is asked. */

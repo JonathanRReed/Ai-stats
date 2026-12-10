@@ -12,14 +12,16 @@ export type ChartMark = {
   /**
    * mystery: the copper target. guess: a wrong guess. answer: the revealed model.
    * pending: the player's placement. known: a model whose values are shown.
-   * waiting: a dot parked on the axis until its hidden value is revealed.
+   * ghost-pick and ghost-answer: the other rounds on a finished day, drawn small.
    */
-  tone: 'mystery' | 'guess' | 'answer' | 'pending' | 'known' | 'waiting';
+  tone: 'mystery' | 'guess' | 'answer' | 'pending' | 'known' | 'ghost-pick' | 'ghost-answer';
   /** How close a wrong guess came. The label says the word too. */
   heat?: Heat;
-  /** Where the dot starts its trip to (x, y). 'axis' is the bottom edge for y and the left edge for x. */
-  from?: { x?: number | 'axis'; y?: number | 'axis' };
+  /** Where the dot starts its trip to (x, y). */
+  from?: { x?: number; y?: number };
 };
+
+export type ChartLink = { x1: number; y1: number; x2: number; y2: number; faint?: boolean; draw?: boolean };
 
 type Props = {
   /** Every record in the game, so every mode and round shares one pair of axes. */
@@ -30,21 +32,30 @@ type Props = {
   axis: GameAxis;
   indexVersion: string | null;
   label: string;
-  /** Dashed line at a known cost (vertical) or a known Index (horizontal). */
+  /** Dashed copper line at what is known about the hidden model: its cost (vertical) or its Index (horizontal). */
   guideX?: number | null;
   guideY?: number | null;
-  /** Clicking the plot reports an Index value (Place the release). */
+  /** The value to beat in Higher or lower, drawn as a line the answer falls to one side of. */
+  beatX?: number | null;
+  beatY?: number | null;
+  /**
+   * Names the guide line while one of its coordinates is unknown. It sits at the end of the line,
+   * with no dot, so it never reads as a value.
+   */
+  unknown?: string | null;
+  /** Dragging or clicking the plot reports an Index value (Place the release). */
   onPickY?: (value: number) => void;
   /** Lines from where the player stood to the true point. */
-  links?: Array<{ x1: number; y1: number; x2: number; y2: number }>;
+  links?: ChartLink[];
   onScale?: (scale: { yMax: number }) => void;
 };
 
 const money = (value: number) => '$' + formatChartNumber(value);
 const r = (value: number) => Math.round(value * 100) / 100;
-const order = { guess: 0, known: 1, pending: 2, answer: 3, waiting: 4, mystery: 5 } as const;
+const order = { 'ghost-pick': 0, 'ghost-answer': 1, guess: 2, known: 3, pending: 4, answer: 5, mystery: 6 } as const;
+type Box = { left: number; right: number; top: number; bottom: number };
 
-export default function GameChart({ domain, background, marks, axis, indexVersion, label, guideX, guideY, onPickY, links, onScale }: Props) {
+export default function GameChart({ domain, background, marks, axis, indexVersion, label, guideX, guideY, beatX, beatY, unknown, onPickY, links, onScale }: Props) {
   const wrap = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
   // CSS owns the box (so the server and the browser reserve the same space); the drawing follows it.
@@ -81,27 +92,55 @@ export default function GameChart({ domain, background, marks, axis, indexVersio
     const value = y0.value + ((svgY - y0.position) / (y1.position - y0.position)) * (y1.value - y0.value);
     return Math.min(yMax, Math.max(0, Math.round(value * 10) / 10));
   };
-  const pick = (event: PointerEvent<SVGSVGElement>) => {
+  const pickAt = (event: PointerEvent<SVGSVGElement>, anywhere: boolean) => {
     if (!onPickY || !svg.current) return;
     const rect = svg.current.getBoundingClientRect();
     const y = ((event.clientY - rect.top) / rect.height) * height;
-    if (y < top - 8 || y > bottom + 8) return;
+    // A press on the axis labels is not a pick, but a drag that strays there still follows the finger.
+    if (!anywhere && (y < top - 8 || y > bottom + 8)) return;
     onPickY(valueAt(y));
   };
+  const pressed = (event: PointerEvent<SVGSVGElement>) => {
+    if (!onPickY) return;
+    try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* a click still works */ }
+    pickAt(event, false);
+  };
+  const dragged = (event: PointerEvent<SVGSVGElement>) => {
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) pickAt(event, true);
+  };
 
-  // A mark parked on an axis has no value there yet.
-  const cxOf = (mark: ChartMark) => (mark.tone === 'waiting' && mark.from?.x === 'axis' ? left : px(mark.x));
-  const cyOf = (mark: ChartMark) => (mark.tone === 'waiting' && mark.from?.y === 'axis' ? bottom : py(mark.y));
+  const cxOf = (mark: ChartMark) => px(mark.x);
+  const cyOf = (mark: ChartMark) => py(mark.y);
   const travel = (mark: ChartMark): CSSProperties | undefined => {
-    if (!mark.from || mark.tone === 'waiting') return undefined;
-    const startX = mark.from.x === undefined ? px(mark.x) : mark.from.x === 'axis' ? left : px(mark.from.x);
-    const startY = mark.from.y === undefined ? py(mark.y) : mark.from.y === 'axis' ? bottom : py(mark.from.y);
+    if (!mark.from) return undefined;
+    const startX = mark.from.x === undefined ? px(mark.x) : px(mark.from.x);
+    const startY = mark.from.y === undefined ? py(mark.y) : py(mark.from.y);
     return { '--play-dx': `${r(startX - px(mark.x))}px`, '--play-dy': `${r(startY - py(mark.y))}px` } as CSSProperties;
   };
 
+  // The unknown's name rides the end of its line: the top of a vertical line, the right of a horizontal one.
+  const upright = typeof guideX === 'number';
+  const flag = unknown && (upright || typeof guideY === 'number') ? (() => {
+    const flagWidth = Math.min(right - left, unknown.length * (narrow ? 6.4 : 7) + 16);
+    const x = upright ? Math.min(right - flagWidth, Math.max(left, px(guideX) - flagWidth / 2)) : right - flagWidth;
+    const y = upright ? top : Math.max(top, py(guideY!) - 10);
+    return { x: r(x), y: r(y), width: r(flagWidth) };
+  })() : null;
+  // "higher" and "lower" say which side of the line is which while the answer is hidden.
+  const sides = !unknown ? [] : typeof beatY === 'number' ? [
+    { text: '↑ higher', x: left + 6, y: py(beatY) - 6, anchor: 'start' as const },
+    { text: '↓ lower', x: left + 6, y: py(beatY) + 15, anchor: 'start' as const },
+  ] : typeof beatX === 'number' ? [
+    { text: '← lower', x: px(beatX) - 6, y: bottom - 8, anchor: 'end' as const },
+    { text: 'higher →', x: px(beatX) + 6, y: bottom - 8, anchor: 'start' as const },
+  ] : [];
+
   // Greedy label placement: try a few spots around each mark, keep the first that covers no other label or marked dot.
-  const placed: Array<{ left: number; right: number; top: number; bottom: number }> =
-    marks.map((mark) => ({ left: cxOf(mark) - 8, right: cxOf(mark) + 8, top: cyOf(mark) - 8, bottom: cyOf(mark) + 8 }));
+  const placed: Box[] = [
+    ...marks.filter((mark) => !mark.tone.startsWith('ghost')).map((mark) => ({ left: cxOf(mark) - 8, right: cxOf(mark) + 8, top: cyOf(mark) - 8, bottom: cyOf(mark) + 8 })),
+    ...(flag ? [{ left: flag.x, right: flag.x + flag.width, top: flag.y, bottom: flag.y + 20 }] : []),
+    ...sides.map((side) => ({ left: side.anchor === 'end' ? side.x - 56 : side.x, right: side.anchor === 'end' ? side.x : side.x + 56, top: side.y - 11, bottom: side.y + 3 })),
+  ];
   const labels = marks.filter((mark) => mark.label).map((mark) => {
     const cx = cxOf(mark), cy = cyOf(mark);
     const text = (narrow ? mark.shortLabel : undefined) ?? mark.label!;
@@ -128,7 +167,7 @@ export default function GameChart({ domain, background, marks, axis, indexVersio
 
   return <div className="play-chart" ref={wrap}>
     <svg ref={svg} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label}
-      className={[size ? '' : 'is-unmeasured', onPickY ? 'is-pickable' : ''].join(' ').trim() || undefined} onPointerDown={pick}>
+      className={[size ? '' : 'is-unmeasured', onPickY ? 'is-pickable' : ''].join(' ').trim() || undefined} onPointerDown={pressed} onPointerMove={dragged}>
       {size ? <g aria-hidden="true">
         {yTicks.map((tick) => <g key={'y' + tick.value}>
           <line className="play-grid" x1={left} x2={right} y1={tick.position} y2={tick.position} />
@@ -146,21 +185,30 @@ export default function GameChart({ domain, background, marks, axis, indexVersio
         </text>
         {typeof guideX === 'number' ? <line className="play-guide" x1={px(guideX)} x2={px(guideX)} y1={top} y2={bottom} /> : null}
         {typeof guideY === 'number' ? <line className="play-guide" x1={left} x2={right} y1={py(guideY)} y2={py(guideY)} /> : null}
+        {typeof beatY === 'number' ? <line className="play-beat" x1={left} x2={right} y1={py(beatY)} y2={py(beatY)} /> : null}
+        {typeof beatX === 'number' ? <line className="play-beat" x1={px(beatX)} x2={px(beatX)} y1={top} y2={bottom} /> : null}
         {background.map((point) => <circle key={point.id} className="play-dot" cx={px(point.x)} cy={py(point.y)} r={narrow ? 3 : 3.5} />)}
-        {links?.map((link) => <line key={`${link.x1}:${link.y1}:${link.x2}:${link.y2}`} className="play-link" x1={px(link.x1)} x2={px(link.x2)} y1={py(link.y1)} y2={py(link.y2)} />)}
+        {links?.map((link) => <line key={`${link.x1}:${link.y1}:${link.x2}:${link.y2}`} className={`play-link${link.faint ? ' is-faint' : ''}${link.draw ? ' is-drawn' : ''}`}
+          pathLength={link.draw ? 1 : undefined} x1={px(link.x1)} x2={px(link.x2)} y1={py(link.y1)} y2={py(link.y2)} />)}
         {[...marks].sort((a, b) => order[a.tone] - order[b.tone]).map((mark) =>
           // The outer group places the mark; the inner one carries the motion, so neither overrides the other.
           <g key={mark.id} transform={`translate(${cxOf(mark)} ${cyOf(mark)})`}>
-            <g className={`play-mark is-${mark.tone}${mark.heat ? ` is-${mark.heat}` : ''}${mark.from && mark.tone !== 'waiting' ? ' is-travelling' : ''}`} style={travel(mark)}>
-              {mark.tone === 'mystery' ? <><circle className="play-mystery-halo" r="14" /><circle className="play-target-dot" r="7" /></>
+            <g className={`play-mark is-${mark.tone}${mark.heat ? ` is-${mark.heat}` : ''}${mark.from ? ' is-travelling' : ''}`} style={travel(mark)}>
+              {mark.tone === 'mystery' ? <><circle className="play-mystery-ping" r="14" /><circle className="play-mystery-halo" r="14" /><circle className="play-target-dot" r="7" /></>
                 : mark.tone === 'answer' ? <><circle className="play-answer-ring" r="13" /><circle className="play-target-dot" r="7" /></>
-                : mark.tone === 'waiting' ? <circle className="play-waiting-dot" r="7" />
+                : mark.tone === 'ghost-pick' ? <circle className="play-ghost-pick" r="4" />
+                : mark.tone === 'ghost-answer' ? <circle className="play-ghost-answer" r="4" />
                 : mark.tone === 'pending' ? <><circle className="play-pending-dot" r="7" /><line className="play-pending-cross" x1="-12" x2="12" y1="0" y2="0" /></>
                 : <circle className={mark.tone === 'known' ? 'play-known-dot' : 'play-guess-dot'} r={mark.tone === 'known' ? 6.5 : 5.5} />}
             </g>
           </g>)}
         {labels.map(({ mark, x, y, anchor, text }) =>
-          <text key={'label' + mark.id} className={`play-mark-label is-${mark.tone}${mark.from && mark.tone !== 'waiting' ? ' is-travelling' : ''}`} x={x} y={y} textAnchor={anchor}>{text}</text>)}
+          <text key={'label' + mark.id} className={`play-mark-label is-${mark.tone}${mark.from ? ' is-travelling' : ''}`} x={x} y={y} textAnchor={anchor}>{text}</text>)}
+        {sides.map((side) => <text key={side.text} className="play-side-label" x={side.x} y={side.y} textAnchor={side.anchor}>{side.text}</text>)}
+        {flag ? <g className="play-flag">
+          <rect x={flag.x} y={flag.y} width={flag.width} height="20" rx="4" />
+          <text x={flag.x + flag.width / 2} y={flag.y + 14} textAnchor="middle">{unknown}</text>
+        </g> : null}
       </g> : null}
     </svg>
   </div>;
