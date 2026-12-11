@@ -19,6 +19,7 @@ import { isCurrentMeasuredModel } from './model-spotlight';
 import { EXPERIMENTAL_SOURCES } from './publisher-evidence';
 import { datasetMetadata } from './dataset-metadata';
 import { fitDescription, META_DESCRIPTION_MAX } from './meta-description';
+import { resolveEpochRunSource } from './benchmark-catalog';
 
 export const SITE_ORIGIN = 'https://aistats.jonathanrreed.com';
 export const MODEL_PAGE_SCHEMA = 'ai-stats-model-page.v1' as const;
@@ -209,9 +210,6 @@ const isoDate = (value: string | null): string | null => {
   return Number.isNaN(date.getTime()) ? null : date.toISOString().slice(0, 10);
 };
 
-const VPCT_EPOCH_PAGE = 'https://epoch.ai/benchmarks/vpct';
-const retiredVpctLinks = new Set(['https://cbrower.dev/vpct', 'https://cbrower.dev/vpct/']);
-
 /** AA receipts may show Epoch results only through reviewed exact native IDs. */
 export const matchEpochRuns = (
   _model: Pick<AaModel, 'name' | 'slug'>,
@@ -225,9 +223,7 @@ export const matchEpochRuns = (
   return runs.filter(run=>versions.has(run.model_version))
     .map((run) => {
       const benchmark = benchmarkById.get(run.benchmark_id);
-      const sourceLink = text(run.source_link);
-      // The creator's leaderboard is unavailable; Epoch still publishes these VPCT runs.
-      const useEpochVpctPage = sourceLink !== null && retiredVpctLinks.has(sourceLink);
+      const source = resolveEpochRunSource(run.source_name, run.source_link);
       return {
         benchmarkSlug: run.benchmark_slug ?? benchmark?.slug ?? run.benchmark_id,
         benchmark: run.benchmark_name ?? benchmark?.name ?? run.benchmark_id,
@@ -237,8 +233,8 @@ export const matchEpochRuns = (
         conditions: run.conditions && typeof run.conditions === 'object' ? run.conditions : null,
         stderr: finite(run.stderr),
         scoreMetric: text(run.score_metric),
-        sourceName: useEpochVpctPage ? 'Epoch AI VPCT benchmark' : text(run.source_name),
-        sourceLink: useEpochVpctPage ? VPCT_EPOCH_PAGE : sourceLink,
+        sourceName: source.sourceName,
+        sourceLink: source.sourceUrl,
         releaseDate: text(run.release_date),
       };
     })

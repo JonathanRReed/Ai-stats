@@ -5,6 +5,7 @@ import {
   getEpochBenchmarkAttribution,
   getEpochBenchmarksWithRuns,
   getFeaturedEpochBenchmarkSlugs,
+  resolveEpochRunSource,
 } from "./benchmark-catalog";
 import type { EpochBenchmark, EpochBenchmarkRun } from "./supabase";
 
@@ -107,6 +108,33 @@ test("getEpochBenchmarkAttribution uses benchmark-specific fallbacks before gene
   expect(customAttribution).toEqual({
     sourceName: "External Lab",
     sourceUrl: "https://example.invalid/custom",
+    viaName: "Epoch AI Benchmarking Hub",
+    viaUrl: "https://epoch.ai/benchmarks",
+    license: "CC BY, with Apache 2.0 for Aider Polyglot and Terminal-Bench subsets",
+  });
+});
+
+test("resolveEpochRunSource and getEpochBenchmarkAttribution replace dead VPCT and Inflection-1 URLs", () => {
+  expect(resolveEpochRunSource("VPCT leaderboard", "https://cbrower.dev/vpct/")).toEqual({
+    sourceName: "Epoch AI VPCT benchmark",
+    sourceUrl: "https://epoch.ai/benchmarks/vpct",
+  });
+  expect(resolveEpochRunSource("Inflection-1", "https://inflection.ai/blog/inflection-1")).toEqual({
+    sourceName: "Inflection-1",
+    sourceUrl: null,
+  });
+
+  const vpctBenchmark = benchmark("vpct_external", "VPCT");
+  expect(
+    getEpochBenchmarkAttribution(vpctBenchmark, [
+      run("vpct_external", 0.91, {
+        source_name: "VPCT leaderboard",
+        source_link: "https://cbrower.dev/vpct",
+      }),
+    ]),
+  ).toEqual({
+    sourceName: "Epoch AI VPCT benchmark",
+    sourceUrl: "https://epoch.ai/benchmarks/vpct",
     viaName: "Epoch AI Benchmarking Hub",
     viaUrl: "https://epoch.ai/benchmarks",
     license: "CC BY, with Apache 2.0 for Aider Polyglot and Terminal-Bench subsets",

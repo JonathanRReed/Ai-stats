@@ -6,6 +6,7 @@ export type ComparisonEvidence<T> = {
   observations: EpochObservation[];
 };
 
+import { resolveEpochRunSource } from './benchmark-catalog';
 import { parseFiniteMetricValue } from './metric-values';
 
 export function buildCompareEvidence<T>(models: T[], observations: EpochObservation[]): ComparisonEvidence<T> {
@@ -101,22 +102,25 @@ export function buildEpochScoreIndex(
 }
 
 export function fromEpochRuns(runs: EpochBenchmarkRun[], fetchedAt: string | null = null): EpochObservation[] {
-  return runs.map(run => ({
-    ...runMeasurements(run), ...publisherRunDates(run),
-    id: run.id, modelVersion: run.model_version,
-    benchmarkSlug: run.benchmark_slug ?? run.benchmark_id,
-    benchmarkVersion: run.benchmark_version ?? null,
-    metricKey: run.score_metric ?? null,
-    unit: run.score_unit ?? 'native',
-    value: parseFiniteMetricValue(run.score), conditions: run.conditions ?? null,
-    evaluationDate: run.evaluation_date ?? null, sourceUrl: run.source_link ?? null,
-    fetchedAt: run.source_fetched_at ?? fetchedAt, snapshotId: null,
-    sourceName: run.source_key ? run.source_name ?? run.source_key : 'Epoch AI',
-    sourceKey: run.source_key ?? 'epoch-ai',
-    ...(run.release_date ? { releaseDate: run.release_date } : {}),
-    ...(typeof run.higher_is_better === 'boolean' ? { higherIsBetter: run.higher_is_better } : {}),
-    ...(typeof run.stderr === 'number' && Number.isFinite(run.stderr) && run.stderr >= 0 ? { stderr: run.stderr } : {}),
-  }));
+  return runs.map(run => {
+    const source = resolveEpochRunSource(run.source_name, run.source_link);
+    return {
+      ...runMeasurements(run), ...publisherRunDates(run),
+      id: run.id, modelVersion: run.model_version,
+      benchmarkSlug: run.benchmark_slug ?? run.benchmark_id,
+      benchmarkVersion: run.benchmark_version ?? null,
+      metricKey: run.score_metric ?? null,
+      unit: run.score_unit ?? 'native',
+      value: parseFiniteMetricValue(run.score), conditions: run.conditions ?? null,
+      evaluationDate: run.evaluation_date ?? null, sourceUrl: source.sourceUrl,
+      fetchedAt: run.source_fetched_at ?? fetchedAt, snapshotId: null,
+      sourceName: run.source_key ? source.sourceName ?? run.source_key : 'Epoch AI',
+      sourceKey: run.source_key ?? 'epoch-ai',
+      ...(run.release_date ? { releaseDate: run.release_date } : {}),
+      ...(typeof run.higher_is_better === 'boolean' ? { higherIsBetter: run.higher_is_better } : {}),
+      ...(typeof run.stderr === 'number' && Number.isFinite(run.stderr) && run.stderr >= 0 ? { stderr: run.stderr } : {}),
+    };
+  });
 }
 
 export function comparisonEvidenceDate(model: object, metricKey: string, receipt?: EpochObservation): {

@@ -12,6 +12,7 @@ interface Props {
   noindex?: boolean;
   robots?: string;
   dateModified?: string;
+  preloadMono?: boolean;
 }
 
 const siteName = "AI Stats";
@@ -27,6 +28,7 @@ const {
   // Static pages keep the last editorial revision date; data-driven pages pass
   // the real refresh date from src/lib/data-freshness.ts.
   dateModified = STATIC_PAGE_DATE_MODIFIED,
+  preloadMono = true,
 } = Astro.props;
 
 const canonicalPathname = Astro.url.pathname
@@ -142,7 +144,9 @@ const pageSchema = {
     <link rel="preload" href="/fonts/nebula-sans/NebulaSans-Medium.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/nebula-sans/NebulaSans-Semibold.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/nebula-sans/NebulaSans-Bold.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="/fonts/jetbrains-mono/JetBrainsMono-Variable.woff2" as="font" type="font/woff2" crossorigin />
+    {preloadMono && (
+      <link rel="preload" href="/fonts/jetbrains-mono/JetBrainsMono-Variable.woff2" as="font" type="font/woff2" crossorigin />
+    )}
 
     <!-- SEO Meta Tags -->
     <title>{title}</title>

@@ -245,6 +245,46 @@ const cleanSourceUrl = (value: string | null | undefined): string | null => {
   return /^https?:\/\//u.test(text) ? text : null;
 };
 
+type RetiredEpochSource = {
+  sourceName?: string;
+  sourceUrl: string | null;
+};
+
+const RETIRED_EPOCH_SOURCE_LINKS = new Map<string, RetiredEpochSource>([
+  // The creator's leaderboard domain no longer resolves; Epoch still publishes these VPCT runs.
+  ['https://cbrower.dev/vpct', { sourceName: 'Epoch AI VPCT benchmark', sourceUrl: 'https://epoch.ai/benchmarks/vpct' }],
+  // Inflection removed the blog post (HTTP 404); keep the citation name without a dead link.
+  ['https://inflection.ai/blog/inflection-1', { sourceUrl: null }],
+]);
+
+const normalizedEpochSourceKey = (value: string | null): string | null => {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+    url.hash = '';
+    url.pathname = url.pathname.replace(/\/+$/, '');
+    return url.toString();
+  } catch {
+    return null;
+  }
+};
+
+export const resolveEpochRunSource = (
+  rawSourceName: string | null | undefined,
+  rawSourceLink: string | null | undefined,
+): { sourceName: string | null; sourceUrl: string | null } => {
+  const sourceName = cleanSourceName(rawSourceName);
+  const sourceUrl = cleanSourceUrl(rawSourceLink) ?? cleanSourceUrl(rawSourceName);
+  const key = normalizedEpochSourceKey(sourceUrl);
+  const retired = key ? RETIRED_EPOCH_SOURCE_LINKS.get(key) : undefined;
+  if (!retired) return { sourceName, sourceUrl };
+  return {
+    sourceName: retired.sourceName ?? sourceName,
+    sourceUrl: retired.sourceUrl,
+  };
+};
+
 export const getEpochBenchmarkAttribution = (
   benchmark: EpochBenchmark,
   runs: EpochBenchmarkRun[],
@@ -265,9 +305,10 @@ export const getEpochBenchmarkAttribution = (
   runs
     .filter((run) => run.benchmark_slug === benchmark.slug)
     .forEach((run) => {
-      const sourceUrl =
-        cleanSourceUrl(run.source_link) ?? cleanSourceUrl(run.source_name);
-      const sourceName = cleanSourceName(run.source_name);
+      const { sourceName, sourceUrl } = resolveEpochRunSource(
+        run.source_name,
+        run.source_link,
+      );
       if (!sourceUrl && !sourceName) return;
       const key = `${sourceName ?? ''}|${sourceUrl ?? ''}`;
       const current = sourceCounts.get(key) ?? {

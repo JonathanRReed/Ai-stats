@@ -127,6 +127,32 @@ test("Epoch runs keep their scale, name and missing standard error", () => {
   expect(runs[1].modelName).toBe("m b");
 });
 
+test("Epoch page runs replace retired VPCT links and drop dead Inflection-1 links while keeping citation text", () => {
+  const vpct: EpochBenchmark = { ...benchmark, id: "vpct_external", slug: "vpct_external", name: "VPCT" };
+  const vpctRuns = epochPageRuns(
+    vpct,
+    [
+      epochRun("v1", 0.9, { benchmark_id: "vpct_external", benchmark_slug: "vpct_external", source_name: "VPCT leaderboard", source_link: "https://cbrower.dev/vpct" }),
+      epochRun("v2", 0.85, { benchmark_id: "vpct_external", benchmark_slug: "vpct_external", source_name: "VPCT tweet", source_link: "https://x.com/ChaseBrowe32432/status/1993038782975951149" }),
+    ],
+    {},
+    {},
+  );
+  expect(vpctRuns[0]).toMatchObject({ sourceName: "Epoch AI VPCT benchmark", sourceUrl: "https://epoch.ai/benchmarks/vpct" });
+  expect(vpctRuns[1]).toMatchObject({ sourceName: "VPCT tweet", sourceUrl: "https://x.com/ChaseBrowe32432/status/1993038782975951149" });
+
+  const mmlu: EpochBenchmark = { ...benchmark, id: "mmlu_external", slug: "mmlu_external", name: "MMLU" };
+  const mmluRuns = epochPageRuns(
+    mmlu,
+    [
+      epochRun("m1", 0.727, { benchmark_id: "mmlu_external", benchmark_slug: "mmlu_external", source_name: "Inflection-1", source_link: "https://inflection.ai/blog/inflection-1" }),
+    ],
+    {},
+    {},
+  );
+  expect(mmluRuns[0]).toMatchObject({ sourceName: "Inflection-1", sourceUrl: null });
+});
+
 test("benchmark facts come only from recorded metadata", () => {
   expect(epochBenchmarkFacts(benchmark)).toEqual([
     { label: "Name in the source file", value: "Remote Labor Index" },

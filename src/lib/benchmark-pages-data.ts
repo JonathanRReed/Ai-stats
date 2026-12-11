@@ -14,6 +14,7 @@ import {
   getCompareBenchmarkLabel,
   getEpochBenchmarkAttribution,
   getEpochBenchmarksWithRuns,
+  resolveEpochRunSource,
 } from './benchmark-catalog';
 import { AA_METRIC_LABELS } from './compare-state';
 import { AA_ADDITIONAL_METRIC_IDS, AA_ADDITIONAL_METRICS, isAaAdditionalMetric } from './aa-metrics';
@@ -79,6 +80,7 @@ export function epochPageRuns(
     .map((run) => {
       const scaled = displayScale(run.score as number, run.score_unit ?? 'native');
       const uncertainty = run.uncertainty;
+      const source = resolveEpochRunSource(run.source_name, run.source_link);
       const spreadValue = (value: number | undefined) => value === undefined ? undefined :
         displayScale(value, run.score_unit ?? 'native').value;
       return makeRun({
@@ -99,8 +101,8 @@ export function epochPageRuns(
         conditions: run.conditions ?? null,
         releaseDate: text(run.release_date),
         evaluationDate: text(run.evaluation_date),
-        sourceName: text(run.source_name) && !httpUrl(run.source_name) ? text(run.source_name) : null,
-        sourceUrl: httpUrl(run.source_link) ?? httpUrl(run.source_name),
+        sourceName: source.sourceName,
+        sourceUrl: source.sourceUrl,
       });
     });
 }

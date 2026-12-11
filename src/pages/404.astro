@@ -13,7 +13,7 @@ const description =
 const sectionLinks = SECTION_NAV.filter((link) => link.key !== "dashboard" && link.key !== "compare");
 ---
 
-<Layout title={title} description={description} image="/logo.png" noindex={true}>
+<Layout title={title} description={description} image="/logo.png" noindex={true} preloadMono={false}>
   <Header currentPage="not-found" />
   <main id="main-content" class="eco-container page-main static-page">
     <header class="page-head static-hero">
