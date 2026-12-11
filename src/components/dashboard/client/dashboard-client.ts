@@ -4,7 +4,7 @@
 // board and live refresh. Moved from Dashboard.astro; it binds to the ids and
 // data attributes rendered by LeaderboardSection, ModelBrowserSection and
 // PublicCatalogPanel.
-import {escapeHtml,toDisplayName,cleanSourceUrl,cleanSourceName,formatIndex,formatScore,formatPrice,toDrawerModel,labKeyMarkup as labKey} from "./format";
+import {escapeHtml,toDisplayName,formatIndex,formatScore,formatPrice,toDrawerModel,labKeyMarkup as labKey} from "./format";
 import {createCardMarkup,createTableHeaderMarkup,createTableRowMarkup} from "./model-markup";
 import {createOpenRouterBoard} from "./openrouter-board";
 import {validateBrowserPayload,selectBrowserModels,browserPage,modelBrowserTableColumns} from "../../../lib/model-browser";
@@ -15,7 +15,7 @@ import {rankModelFamilies} from "../../../lib/model-family-ranking";
 import {setLeaderboardCompareAction,setLeaderboardFamilyControlsDisabled,setLeaderboardPanel} from "../../../lib/leaderboard-panels";
 import {leaderboardComparisonHref,leaderboardRunCatalogRecord} from "../../../lib/leaderboard-comparison";
 import {buildBenchmarkCohorts,benchmarkRecordHref,benchmarkRunSettings,leaderboardBarWidth} from '../../../lib/benchmark-leaderboard';
-import {preferPublisherBenchmarks} from '../../../lib/benchmark-catalog';
+import {preferPublisherBenchmarks,resolveEpochRunSource} from '../../../lib/benchmark-catalog';
 import {createEpochRankingController,epochLiveSnapshotFrom,visibleCountAfterExpansion} from '../../../lib/epoch-leaderboard-ranking';
 import { findAaComparableCoverageLeader } from "../../../lib/data-integrity";
 import {
@@ -271,14 +271,12 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
 
   const ensureEpochAttribution = (key, benchmark, runs) => {
     if (METRIC_ATTRIBUTIONS[key]) return;
-    const source = (runs || [])
+    const sources = (runs || [])
       .filter((run) => run.benchmark_slug === benchmark.slug)
-      .map((run) => ({
-        sourceName: cleanSourceName(run.source_name),
-        sourceUrl:
-          cleanSourceUrl(run.source_link) ?? cleanSourceUrl(run.source_name),
-      }))
-      .find((candidate) => candidate.sourceName || candidate.sourceUrl);
+      .map((run) => resolveEpochRunSource(run.source_name, run.source_link));
+    const source =
+      sources.find((candidate) => candidate.sourceUrl) ??
+      sources.find((candidate) => candidate.sourceName);
     METRIC_ATTRIBUTIONS[key] = {
       sourceName:
         source?.sourceName ||

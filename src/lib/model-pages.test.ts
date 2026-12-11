@@ -161,6 +161,30 @@ test("VPCT runs link to Epoch's published benchmark when the creator site is una
     sourceName: "Epoch AI VPCT benchmark",
     sourceLink: "https://epoch.ai/benchmarks/vpct",
   });
+
+  const mmluRuns = matchEpochRuns(
+    { name: "Inflection-1", slug: "inflection-1" },
+    [{
+      id: "mmlu-run",
+      model_version: "Inflection-1",
+      benchmark_id: "mmlu_external",
+      score: 0.727,
+      release_date: null,
+      organization: "Inflection AI",
+      country: null,
+      stderr: null,
+      source_name: "Inflection-1",
+      source_link: "https://inflection.ai/blog/inflection-1",
+    }],
+    [{ id: "mmlu_external", slug: "mmlu_external", name: "MMLU", description: null, source: null }],
+    ["Inflection-1"],
+  );
+  expect(mmluRuns[0]).toMatchObject({
+    benchmark: "MMLU",
+    score: 0.727,
+    sourceName: "Inflection-1",
+    sourceLink: null,
+  });
 });
 
 test("the JSON-LD graph exposes a Dataset with a download and measured variables", () => {
