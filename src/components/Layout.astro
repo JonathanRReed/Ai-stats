@@ -1,8 +1,6 @@
 ---
 import { scriptSafeJson } from "../lib/script-json";
 import "../styles/tailwind.css";
-import ModelDrawer from "./ModelDrawer";
-import ModelSearchPalette from "./ModelSearchPalette";
 import { STATIC_PAGE_DATE_MODIFIED } from "../lib/site-pages";
 import { AUTHOR_PERSON, AUTHOR_REF } from "../lib/author";
 
@@ -74,6 +72,7 @@ const pageSchema = {
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#090b0d" />
     <link rel="icon" href="/favicon.ico" sizes="any">
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
@@ -83,25 +82,67 @@ const pageSchema = {
       <link rel="preload" href="/jonathan.avif" as="image" fetchpriority="high" />
     )}
 
-    <!-- The page transition opt-in is inline so the browser has it when a new page is revealed. In a
-         linked stylesheet it can arrive late, and Chrome then aborts the transition with an error. -->
+    <!-- Critical theme background and @font-face declarations inline so pages never flash white
+         or block on an external fonts.css request when switching pages. -->
     <style is:inline>
-      @view-transition { navigation: auto; }
-      @media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
+      html{background:#090b0d;color:#f2f1ea;color-scheme:dark}
+      html[data-theme="light"],html.light{background:#efede8;color:#131416;color-scheme:light}
+      @font-face{font-family:"Nebula Sans";src:url("/fonts/nebula-sans/NebulaSans-Book.woff2") format("woff2");font-weight:400;font-style:normal;font-display:optional}
+      @font-face{font-family:"Nebula Sans";src:url("/fonts/nebula-sans/NebulaSans-BookItalic.woff2") format("woff2");font-weight:400;font-style:italic;font-display:swap}
+      @font-face{font-family:"Nebula Sans";src:url("/fonts/nebula-sans/NebulaSans-Medium.woff2") format("woff2");font-weight:500;font-style:normal;font-display:optional}
+      @font-face{font-family:"Nebula Sans";src:url("/fonts/nebula-sans/NebulaSans-Semibold.woff2") format("woff2");font-weight:600;font-style:normal;font-display:optional}
+      @font-face{font-family:"Nebula Sans";src:url("/fonts/nebula-sans/NebulaSans-Bold.woff2") format("woff2");font-weight:700;font-style:normal;font-display:optional}
+      @font-face{font-family:"Nebula Sans";src:url("/fonts/nebula-sans/NebulaSans-BoldItalic.woff2") format("woff2");font-weight:700;font-style:italic;font-display:swap}
+      @font-face{font-family:"Nebula Sans Fallback";src:local("Arial");size-adjust:98%;ascent-override:92%;descent-override:22%}
+      @font-face{font-family:"JetBrains Mono";src:url("/fonts/jetbrains-mono/JetBrainsMono-Variable.woff2") format("woff2");font-weight:100 800;font-style:normal;font-display:optional}
+      @font-face{font-family:"JetBrains Mono";src:url("/fonts/jetbrains-mono/JetBrainsMono-Variable-Italic.woff2") format("woff2");font-weight:100 800;font-style:italic;font-display:swap}
     </style>
     <!-- Hold first paint until the whole header is parsed, so its buttons never arrive late. -->
     <link rel="expect" blocking="render" href="#header-end" />
 
-    <!-- Theme boots before paint so neither theme flashes. -->
-    <script is:inline src="/site-theme.js"></script>
+    <!-- Theme boots inline before first paint so neither theme flashes and navigation never blocks on an extra script request. -->
+    <script is:inline>
+      (() => {
+        const KEY = "theme";
+        const read = () => {
+          try {
+            const saved = localStorage.getItem(KEY);
+            if (saved === "light" || saved === "dark") return saved;
+          } catch { /* storage blocked */ }
+          return "dark";
+        };
+        const apply = (theme) => {
+          const root = document.documentElement;
+          root.dataset.theme = theme;
+          root.classList.toggle("light", theme === "light");
+          root.style.colorScheme = theme;
+          const meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute("content", theme === "light" ? "#efede8" : "#090b0d");
+        };
+        window.__ecoTheme = {
+          get: read,
+          set: (theme) => {
+            apply(theme);
+            try { localStorage.setItem(KEY, theme); } catch { /* storage blocked */ }
+          },
+          toggle: () => window.__ecoTheme.set(document.documentElement.dataset.theme === "light" ? "dark" : "light"),
+        };
+        apply(read());
+        if (typeof navigator !== "undefined" && !/Mac|iPhone|iPad/.test(navigator.platform || "")) {
+          document.documentElement.dataset.keys = "ctrl";
+        }
+        if (typeof window.addEventListener === "function") {
+          window.addEventListener("storage", (event) => { if (event.key === KEY) apply(read()); });
+        }
+      })();
+    </script>
 
-    <!-- Ecosystem type, self-hosted -->
+    <!-- Ecosystem type, self-hosted (cached immutably via _headers) -->
     <link rel="preload" href="/fonts/nebula-sans/NebulaSans-Book.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/nebula-sans/NebulaSans-Medium.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/nebula-sans/NebulaSans-Semibold.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/nebula-sans/NebulaSans-Bold.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/jetbrains-mono/JetBrainsMono-Variable.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="/fonts/fonts.css" />
 
     <!-- SEO Meta Tags -->
     <title>{title}</title>
@@ -110,7 +151,6 @@ const pageSchema = {
     <meta name="generator" content={Astro.generator} />
     <meta name="robots" content={robotsContent} />
     <meta name="author" content={siteAuthor} />
-    <meta name="theme-color" content="#090b0d" />
 
     <!-- Open Graph / Facebook -->
     <meta property="og:type" content={ogType} />
@@ -243,15 +283,6 @@ const pageSchema = {
         .stagger-item { opacity: 1; transform: none; transition: none; }
       }
 
-      /* Page-to-page: a short cross-fade between same-origin documents. The header is
-         named in Header.astro so it holds still. The opt-in is at the top of the head. */
-      ::view-transition-old(root),
-      ::view-transition-new(root) {
-        animation-duration: 160ms;
-        animation-timing-function: var(--ease-standard);
-      }
-      ::view-transition-group(site-header) { animation-duration: 0s; }
-
       /* Browser-level finish, from tokens. Zero-specificity selectors so any component can
          still set its own value. */
       ::selection {
@@ -283,14 +314,14 @@ const pageSchema = {
   </head>
   <body>
     <slot />
-    <ModelDrawer client:idle />
-    <ModelSearchPalette client:idle />
 
     <script>
       // Hover, focus and touch prefetch for internal HTML pages only: never JSON, text, or anything
       // under /api or /data. The links themselves are left untouched, because islands own their
       // markup and an attribute added here would not match what React rendered.
       import { prefetch } from "astro:prefetch";
+      import { bindLazyModelSearch } from "../lib/lazy-model-search";
+      bindLazyModelSearch();
       const SKIP = /^\/(api|data|_astro|fonts)\//;
       const seen = new Set<string>();
       const consider = (event: Event) => {
@@ -308,6 +339,5 @@ const pageSchema = {
       };
       for (const type of ["mouseover", "focusin", "touchstart"]) document.addEventListener(type, consider, { passive: true });
     </script>
-    <script is:inline src="/page-motion.js" defer></script>
   </body>
 </html>

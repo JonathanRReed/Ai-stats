@@ -7,9 +7,12 @@ import {usePageData} from '../lib/use-page-data';
 import {pct} from '../lib/chart-responsive';
 type Props={packed:string|null;models?:string[];historyUrl?:string;receipt?:{fetchedAt:string;publishedAt:string;status:string}|null};
 const label=(key:string)=>key==='other'?'Other (outside daily top 50)':key==='unselected'?'Unselected ranked models':key;
-const compact=(value:number|bigint)=>new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:1}).format(value);
-const monthDay=(iso:string)=>new Date(iso+'T00:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
-const day=(iso:string)=>new Date(iso).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
+const compactFmt=new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:1});
+const compact=(value:number|bigint)=>compactFmt.format(value);
+const monthDayFmt=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
+const monthDay=(iso:string)=>monthDayFmt.format(new Date(iso+'T00:00:00Z'));
+const dayFmt=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
+const day=(iso:string)=>dayFmt.format(new Date(iso));
 const percent=(value:number)=>value.toFixed(value<1?2:1)+'%';
 const windowLine=(summary:UsageSummary)=>{
  const base=summary.days===summary.requestedDays?`${summary.days} days, ${monthDay(summary.windowStart)} to ${monthDay(summary.windowEnd)} (UTC).`
@@ -41,13 +44,19 @@ export default function OpenRouterUsage({packed,models:initialModels,historyUrl,
  const dayRefs=useRef<Array<SVGGElement|null>>([]);
  const summary=useMemo(()=>snapshot?buildUsageSummary(snapshot,windowDays):null,[snapshot,windowDays]);
  const series=useMemo(()=>snapshot?buildUsageSeries(snapshot,windowDays,selected,mode,models):null,[snapshot,windowDays,selected,mode,models]);
+ const keys=useMemo(()=>series?[...series.selectedModels,'unselected','other']:[],[series]);
+ const palette=useMemo(()=>series?usageLabColors(series.selectedModels):new Map<string,string>(),[series]);
+ const ceiling=useMemo(()=>!series||mode==='share'?100:Math.max(1,...series.days.map(item=>Number(item.totalTokens??0))),[series,mode]);
+ const matches=useMemo(()=>{const q=search.trim().toLowerCase();return q?models.filter(key=>key.toLowerCase().includes(q)):models;},[models,search]);
+ const exactTableRows=useMemo(()=>series?series.days.map(item=>{
+  const byKey=new Map(item.parts.map(part=>[part.key,part]));
+  return <tr key={item.date}><th scope="row">{item.date}</th>{keys.map(key=>{const part=byKey.get(key);return <td key={key}>{!item.available?'No data':part?.tokens??'Not in daily top 50'}</td>;})}<td>{item.totalTokens??'No data'}</td></tr>;
+ }):null,[series,keys]);
  if(!snapshot||!series||!summary)return <section className="usage-module usage-unavailable" aria-label="OpenRouter traffic">
   <h2>OpenRouter usage</h2><p>Usage history is not available yet.</p></section>;
- const keys=[...series.selectedModels,'unselected','other'];
- const palette=usageLabColors(series.selectedModels);
  const color=(key:string)=>palette.get(key)??'var(--ink-3)';
  const labMark=(key:string)=>{const lab=labFromOpenRouterSlug(key);return lab?providerIcon(lab.replace(/[-_]/g,' ')):null;};
- const selectedIndex=series.days.findIndex(day=>day.date===activeDate);
+ const selectedIndex=series.days.findIndex(item=>item.date===activeDate);
  const activeIndex=selectedIndex<0?series.days.length-1:selectedIndex;
  const active=series.days[activeIndex];
  const rankedParts=[...(active?.parts??[])].sort((a,b)=>{
@@ -58,10 +67,8 @@ export default function OpenRouterUsage({packed,models:initialModels,historyUrl,
   const left=BigInt(a.tokens),right=BigInt(b.tokens);return left===right?a.key.localeCompare(b.key):left>right?-1:1;
  });
  const inspectorParts=active?.available?rankedParts:keys.map(key=>({key,tokens:null,value:null}));
- const ceiling=mode==='share'?100:Math.max(1,...series.days.map(day=>Number(day.totalTokens??0)));
  // Days are equal columns of the plot box (openrouter-usage.css), placed in percentages so the drawing holds at any width.
  const columns=Math.max(1,series.days.length),column=(index:number)=>pct(index/columns);
- const matches=models.filter(key=>key.toLowerCase().includes(search.trim().toLowerCase()));
  const filtered=matches.slice(0,30);
  const inspect=(index:number)=>{setActiveDate(series.days[index].date);dayRefs.current[index]?.focus();};
  const toggle=(key:string)=>setSelected(current=>current.includes(key)?current.filter(value=>value!==key):current.length<8?[...current,key]:current);
@@ -141,7 +148,7 @@ export default function OpenRouterUsage({packed,models:initialModels,historyUrl,
   </section>:null}
   <details className="usage-data"><summary>Exact daily data</summary><div className="usage-table-scroll"><table>
    <caption>Unrounded token totals. Missing days are gaps.</caption><thead><tr><th scope="col">Date (UTC)</th>{keys.map(key=><th key={key} scope="col">{label(key)}</th>)}<th scope="col">All traffic</th></tr></thead>
-   <tbody>{series.days.map(day=><tr key={day.date}><th scope="row">{day.date}</th>{keys.map(key=>{const part=day.parts.find(item=>item.key===key);return <td key={key}>{!day.available?'No data':part?.tokens??'Not in daily top 50'}</td>;})}<td>{day.totalTokens??'No data'}</td></tr>)}</tbody>
+   <tbody>{exactTableRows}</tbody>
   </table></div></details>
   <footer className="usage-source">Source: <a href={snapshot.sourceUrl} target="_blank" rel="noreferrer">OpenRouter</a>, as of <time dateTime={snapshot.asOf} title={receipt?'Retrieved '+receipt.fetchedAt:undefined}>{day(snapshot.asOf)}</time>. <a href={snapshot.licenseUrl} target="_blank" rel="noreferrer">CC BY 4.0</a>.
   </footer>

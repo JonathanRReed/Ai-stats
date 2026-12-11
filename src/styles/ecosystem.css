@@ -506,6 +506,8 @@ html.light {
     background: var(--surface-0);
     color: var(--ink-1);
     font-size: var(--text-sm);
+    content-visibility: auto;
+    contain-intrinsic-size: auto 420px;
   }
 
   .eco-related {

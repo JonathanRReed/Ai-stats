@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { EXPLORER_SOURCE_LABELS, type ExplorerModel } from '../../lib/compare-series';
 import { compareCatalogScope, familySelectionState, groupCompareFamilies, type CompareFamily, type FamilyBrowseSort } from '../../lib/compare-families';
 import { COMPARE_FAMILY_PAGE_SIZE, compareFamilyPage } from '../../lib/compare-family-pages';
@@ -47,7 +47,7 @@ type Props = {
 const sameIds = (a: string[], b: string[]) => a.length === b.length && new Set([...a, ...b]).size === a.length;
 const reasoningLevels = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'unknown'];
 
-export default function ModelSelector({
+function ModelSelector({
   preview,
   models,
   selected,
@@ -335,3 +335,5 @@ export default function ModelSelector({
     </aside>
   );
 }
+
+export default memo(ModelSelector);

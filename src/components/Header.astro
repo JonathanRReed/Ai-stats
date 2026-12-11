@@ -438,12 +438,6 @@ const moreIsCurrent = [...moreLinks, ...projectLinks].some((link) => link.key ==
     overflow: hidden;
   }
 
-  /* The header carries its own name through page transitions, so it holds still
-     while the page under it cross-fades. */
-  .header {
-    view-transition-name: site-header;
-  }
-
   @media (max-width: 900px) {
     .desktop-nav {
       display: none;

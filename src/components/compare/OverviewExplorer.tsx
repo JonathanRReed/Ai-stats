@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { logOmissions, logOmissionHeading, plottableSeriesPoints, type ExplorerModel } from '../../lib/compare-series';
 import { buildOverviewSeries, overviewSuggestions, overviewObservationDate, retainAvailableProvider, UNKNOWN_VERSION, type OverviewInitial, type OverviewMetric } from '../../lib/overview-series';
 import ComparisonChart, { labFamilyColor } from './ComparisonChart';
@@ -11,18 +11,25 @@ import '../../styles/compare-explorer.css';
 import '../../styles/overview-explorer.css';
 
 type Props = { initial: OverviewInitial; catalogUrl: string };
+const dateFormatter = new Intl.DateTimeFormat('en-US', {month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
 const dateLabel = (value: string | null) => value && Number.isFinite(Date.parse(value))
-  ? new Intl.DateTimeFormat('en-US', {month:'short',day:'numeric',year:'numeric',timeZone:'UTC'}).format(new Date(value))
+  ? dateFormatter.format(new Date(value))
   : 'Date unavailable';
 
 export default function OverviewExplorer({initial,catalogUrl}: Props) {
   const {data: remaining,failed,retry}=usePageData<Array<[number,ExplorerModel]>>(catalogUrl);
   const models=useMemo(()=>{
-    if(!remaining)return initial.models;
-    const rows=[...initial.models];
-    for(const [index,model] of remaining)rows.splice(index,0,model);
+    if(!remaining?.length)return initial.models;
+    const total=initial.models.length+remaining.length;
+    const rows=new Array<ExplorerModel>(total);
+    let rIdx=0,iIdx=0;
+    for(let i=0;i<total;i++){
+      if(rIdx<remaining.length&&remaining[rIdx][0]===i)rows[i]=remaining[rIdx++][1];
+      else rows[i]=initial.models[iIdx++];
+    }
     return rows;
   },[initial.models,remaining]);
+  const modelById=useMemo(()=>new Map(models.map(model=>[model.id,model])),[models]);
   const {cohorts}=initial;
   const [metric, setMetric] = useState<OverviewMetric>(initial.metric);
   const [cohort, setCohort] = useState(cohorts[0]??UNKNOWN_VERSION);
@@ -48,7 +55,8 @@ export default function OverviewExplorer({initial,catalogUrl}: Props) {
   useEffect(() => { const next=retainAvailableProvider(provider,providers);if(next!==provider)setProvider(next); }, [provider,providers]);
   const matchingRows = useMemo(() => cohortRows.filter(model => (!provider || (model.provider ?? 'Unknown provider') === provider) &&
     (!search || (model.name+' '+model.family+' '+model.provider+' '+model.sourceModelId).toLowerCase().includes(search.toLowerCase().trim()))), [cohortRows,provider,search]);
-  const plotRows=useMemo(()=>showAllMeasured?cohortRows.filter(model=>!provider||(model.provider??'Unknown provider')===provider):cohortRows.filter(model=>selectedIds.includes(model.id)&&(!provider||(model.provider??'Unknown provider')===provider)),[showAllMeasured,cohortRows,provider,selectedIds]);
+  const selectedSet=useMemo(()=>new Set(selectedIds),[selectedIds]);
+  const plotRows=useMemo(()=>showAllMeasured?cohortRows.filter(model=>!provider||(model.provider??'Unknown provider')===provider):cohortRows.filter(model=>selectedSet.has(model.id)&&(!provider||(model.provider??'Unknown provider')===provider)),[showAllMeasured,cohortRows,provider,selectedSet]);
   const series = useMemo(() => buildOverviewSeries(plotRows,metric,cohort,scale), [plotRows,metric,cohort,scale]);
   // The chart receives every measured record (it drops only nonplottable geometry itself), so an
   // all-zero Log view says "Nothing to plot on Log" instead of "no measurements selected".
@@ -61,13 +69,23 @@ export default function OverviewExplorer({initial,catalogUrl}: Props) {
   const omitted = useMemo(() => logOmissions(series.omittedFromLog, series.kind), [series]);
   const visibleFamilies = useMemo(() => [...new Set(visiblePoints.map(point=>point.family))].sort((a,b)=>a.localeCompare(b)), [visiblePoints]);
   const providerOf = useMemo(() => new Map(visiblePoints.map(point => [point.family, point.provider])), [visiblePoints]);
-  const active = series.points.find(point => point.id === (pinned ?? activeId)) ?? null;
+  const pointById = useMemo(() => new Map(series.points.map(point => [point.id, point])), [series]);
+  const active = pointById.get(pinned ?? activeId ?? '') ?? null;
   const withMeasure = useMemo(() => cohortRows.filter(model => metric==='task-cost'
     ? typeof model.aaTaskCost==='number'&&model.aaTaskCost>0 : typeof model.priceBlended==='number').length, [cohortRows,metric]);
   const suggestedNow = useMemo(()=>remaining?suggestionIds(metric,cohort):initial.selectedIds,[models,metric,cohort,provider,remaining,initial.selectedIds]);
-  const atSuggestion = !showAllMeasured && selectedIds.length===suggestedNow.length && suggestedNow.every(id=>selectedIds.includes(id));
-  const costAvailable = remaining?cohort !== UNKNOWN_VERSION && buildOverviewSeries(models,'task-cost',cohort).points.length>0:initial.costAvailable;
-  const comparisonUrl = (id:string) => `/explore?${new URLSearchParams({chart:metric,m:id,metric:'aa_intelligence_index',scale:series.scale}).toString()}`;
+  const atSuggestion = !showAllMeasured && selectedIds.length===suggestedNow.length && suggestedNow.every(id=>selectedSet.has(id));
+  const costAvailable = useMemo(()=>remaining?cohort !== UNKNOWN_VERSION && buildOverviewSeries(models,'task-cost',cohort).points.length>0:initial.costAvailable,[remaining,cohort,models,initial.costAvailable]);
+  const comparisonUrl = useCallback((id:string) => `/explore?${new URLSearchParams({chart:metric,m:id,metric:'aa_intelligence_index',scale:series.scale}).toString()}`,[metric,series.scale]);
+  const handlePin = useCallback((id:string)=>setPinned(current=>current===id?null:id),[]);
+  const handleShowLinear = useCallback(()=>setScale('linear'),[]);
+  const exactTableRows = useMemo(()=>series.points.map(point=><tr key={point.id} data-active={pinned===point.id}>
+    <th scope="row"><button type="button" onClick={()=>{setPinned(point.id);setActiveId(point.id);}}>{point.label}</button><a className="overview-compare-link" href={comparisonUrl(point.modelId)} rel="nofollow">Chart</a></th>
+    <td>{modelById.get(point.modelId)?.provider??'Unknown provider'}</td><td>{point.receipt.indexVersion??'Unknown'}</td><td>{String(point.x)}</td><td>{String(point.y)}</td>
+    <td>{dateLabel(point.receipt.observedAt)}</td><td>{point.receipt.sourceUrl?<a href={point.receipt.sourceUrl} target="_blank" rel="noreferrer">{point.receipt.source}</a>:point.receipt.source}</td>
+  </tr>),[series.points,pinned,comparisonUrl,modelById]);
+  const excludedItems = useMemo(()=>series.excluded.map(item=><li key={item.modelId}>{modelById.get(item.modelId)?.name??item.modelId}: {item.reason}</li>),[series.excluded,modelById]);
+  const pickerItems = useMemo(()=>remaining?matchingRows.slice(0,40).map(model=><li key={model.id}><label><input type="checkbox" checked={selectedSet.has(model.id)} onChange={()=>{customSelection.current=true;setSelectedIds(old=>old.includes(model.id)?old.filter(id=>id!==model.id):[...old,model.id]);setShowAllMeasured(false);}}/>{model.name} · {model.provider??'Unknown provider'}</label></li>):null,[remaining,matchingRows,selectedSet]);
 
   const chooseMetric=(next:OverviewMetric)=>{setMetric(next);if(!customSelection.current)setSelectedIds(suggestionIds(next,cohort));setActiveId(null);setPinned(null);};
   return <section className="overview-explorer compare-explorer" aria-label="AA Intelligence Index cost comparison">
@@ -92,7 +110,7 @@ export default function OverviewExplorer({initial,catalogUrl}: Props) {
       <button type="button" className="scale-notice-action" onClick={()=>setScale('linear')}>Show all on Linear</button></div>:null}
     <div className="overview-chart-wrap" onKeyDown={event=>{if(event.key==='Escape'){setPinned(null);setActiveId(null);}}}>
       <ComparisonChart series={visibleSeries} labels={showLabels} endpointLane compact activeId={active?.id??null} onPreview={setActiveId}
-        onPin={id=>setPinned(pinned===id?null:id)} svgRef={svg} onShowLinear={()=>setScale('linear')}/>
+        onPin={handlePin} svgRef={svg} onShowLinear={handleShowLinear}/>
       <aside className="overview-family-key" aria-label="Visible model families">
         {visibleFamilies.map(family=>{const provider=providerOf.get(family),mark=providerIcon(provider,family);
           return <span key={family} title={family} data-active={active?.family===family||undefined}><i style={{background:labFamilyColor(family,provider)}}/>{mark?<img className={'overview-key-mark'+(mark.mono?' is-mono':'')} src={mark.src} alt="" width="14" height="14"/>:null}{family}</span>;})}
@@ -118,7 +136,7 @@ export default function OverviewExplorer({initial,catalogUrl}: Props) {
     {failed?<p role="status">Model catalog could not load. <button type="button" onClick={retry}>Retry</button></p>:null}
     <details className="overview-model-picker"><summary>Search, add, or remove models ({selectedIds.length} selected)</summary>
       <label>Find a model<input type="search" inert={!remaining} value={search} onChange={event=>setSearch(event.target.value)} placeholder="Search full model name"/></label>
-      <ul>{remaining&&matchingRows.slice(0,40).map(model=><li key={model.id}><label><input type="checkbox" checked={selectedIds.includes(model.id)} onChange={()=>{customSelection.current=true;setSelectedIds(old=>old.includes(model.id)?old.filter(id=>id!==model.id):[...old,model.id]);setShowAllMeasured(false);}}/>{model.name} · {model.provider??'Unknown provider'}</label></li>)}</ul>
+      <ul>{pickerItems}</ul>
       {remaining&&!matchingRows.length?<p>No matching models.</p>:null}
       {!remaining&&!failed?<p role="status">Loading models…</p>:null}
       {remaining&&matchingRows.length>40?<p>Showing the first 40. Search to narrow.</p>:null}
@@ -132,16 +150,12 @@ export default function OverviewExplorer({initial,catalogUrl}: Props) {
       <div><dt>Latest source observation</dt><dd>{dateLabel(remaining?overviewObservationDate(cohortRows,cohort):initial.observedAt)}</dd></div>
     </dl>
     {series.excluded.length?<details className="overview-excluded"><summary>{series.excluded.length.toLocaleString('en-US')} cohort records not plotted</summary>
-      <ul>{series.excluded.map(item=><li key={item.modelId}>{models.find(model=>model.id===item.modelId)?.name??item.modelId}: {item.reason}</li>)}</ul>
+      <ul>{excludedItems}</ul>
     </details>:null}
     <details className="overview-exact-data"><summary>Exact chart data ({series.points.length.toLocaleString('en-US')} records)</summary>
       <div className="exact-table-scroll"><table><caption>{series.yLabel} against {series.xLabel}. Values and receipt dates are from this record's source payload.</caption>
         <thead><tr><th scope="col">Model record</th><th scope="col">Provider</th><th scope="col">Index version</th><th scope="col">{series.xLabel}</th><th scope="col">Intelligence Index</th><th scope="col">Observed</th><th scope="col">Source</th></tr></thead>
-        <tbody>{series.points.map(point=><tr key={point.id} data-active={active?.id===point.id}>
-          <th scope="row"><button type="button" onClick={()=>{setPinned(point.id);setActiveId(point.id);}}>{point.label}</button><a className="overview-compare-link" href={comparisonUrl(point.modelId)} rel="nofollow">Chart</a></th>
-          <td>{models.find(model=>model.id===point.modelId)?.provider??'Unknown provider'}</td><td>{point.receipt.indexVersion??'Unknown'}</td><td>{String(point.x)}</td><td>{String(point.y)}</td>
-          <td>{dateLabel(point.receipt.observedAt)}</td><td>{point.receipt.sourceUrl?<a href={point.receipt.sourceUrl} target="_blank" rel="noreferrer">{point.receipt.source}</a>:point.receipt.source}</td>
-        </tr>)}</tbody>
+        <tbody>{exactTableRows}</tbody>
       </table></div>
       {!series.points.length?<p>No measurements with both selected-axis values exist for this cohort.</p>:null}
     </details>

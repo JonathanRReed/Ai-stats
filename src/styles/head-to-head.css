@@ -209,7 +209,7 @@ html.light .h2h-plot image.h2h-mark.is-mono { filter: none; }
 /* The search is the picker's second half: it sits just under the picker's status line, not a whole section away. */
 .matchups-pick + .matchups-find { margin-top: calc(var(--space-2) - var(--page-gap)); }
 .matchups-groups { display: grid; gap: var(--space-6); }
-.matchups-group { display: grid; gap: var(--space-2); min-width: 0; }
+.matchups-group { display: grid; gap: var(--space-2); min-width: 0; content-visibility: auto; contain-intrinsic-size: auto 240px; }
 .matchups-group > h2 { margin: 0; font-size: var(--text-lg); font-weight: 600; }
 .matchups-group > p { margin: 0; max-width: 70ch; color: var(--ink-2); font-size: var(--text-sm); }
 .matchups-cluster { display: grid; grid-template-columns: minmax(12rem, 16rem) minmax(0, 1fr); gap: var(--space-2) var(--space-5); padding: var(--space-3) 0; border-top: 1px solid var(--line-0); }

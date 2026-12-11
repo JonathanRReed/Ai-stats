@@ -170,7 +170,10 @@ for (const [cohortKey, attributionKey] of Object.entries(leaderboard.cohortAttri
 
 <script>
   import "./dashboard/client/dashboard-client";
+  import { bindLazyModelDrawer } from "../lib/lazy-model-drawer";
+  bindLazyModelDrawer();
 </script>
+<script is:inline src="/page-motion.js" defer></script>
 
 <script>
  const revealStatsTarget=(id:string)=>{

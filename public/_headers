@@ -11,6 +11,37 @@
 /_astro/*
   Cache-Control: public, max-age=31536000, immutable
 
+# Self-hosted font binaries never change in place; cache immutably so page switches never revalidate.
+/fonts/*.woff2
+  Cache-Control: public, max-age=31536000, immutable
+
+/fonts/fonts.css
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/icons/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/header.js
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+
+/page-motion.js
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+
+/site-theme.js
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+
+/favicon.ico
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/*.png
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/*.avif
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/site.webmanifest
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
 /api/*
   X-Robots-Tag: noindex
 

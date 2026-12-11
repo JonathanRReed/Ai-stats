@@ -2,7 +2,7 @@ import {benchmarkConditionOptions} from '../../lib/benchmark-condition-options';
 import {comparisonParams} from '../../lib/compare-navigation';
 import {displayedComparisonPoints} from '../../lib/compare-displayed-points';
 import {validateBenchmarkAsset} from '../../lib/compare-benchmark-asset';
-import {useEffect,useMemo,useRef,useState} from 'react';
+import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {parseCompareState,hasExplicitCompareSelection,usesSuggestedCompareSelection,benchmarkStartingSelection,readBenchmarkCache,AA_METRIC_LABELS,scoreMetricOptions,changeScoreMetric,type CompareState,type CompareChart} from '../../lib/compare-state';
 import {buildCompareSeries,epochScoreKey,combinedLogOmissions,logOmissionHeading,plottableSeriesPoints,type ExplorerModel} from '../../lib/compare-series';
 import {currentConditionKey,epochConditionKey,type EpochObservation} from '../../lib/epoch-observations';
@@ -44,6 +44,7 @@ const VIEW_NOTES:Partial<Record<CompareChart,string>>={
 export default function CompareExplorer({models:initialModels,benchmarks,defaultModelIds,delivery,pickerPreview,catalogError=false,onRetryCatalog}:Props){
   const catalogReady=!pickerPreview;
   const models=useMemo(()=>delivery?expandCatalog(delivery.catalog):initialModels,[delivery,initialModels]);
+  const modelById=useMemo(()=>new Map(models.map(model=>[model.id,model])),[models]);
   const [loaded,setLoaded]=useState(()=>new Map(initialModels.map(model=>[model.id,model])));
   const loader=useMemo(()=>catalogReady&&delivery?createMeasurementLoader(delivery.revision,models,fetch,delivery.assetBase):null,[catalogReady,delivery,models]);
   const [failedMeasurementIds,setFailedMeasurementIds]=useState<string[]>([]);
@@ -111,15 +112,17 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   const scatterView=SCATTER_CHARTS.includes(state.chart);
   const frontierReferenceIds=customSelection.current&&scatterView?delivery?.suggestedModelIds?.[state.chart]??EMPTY_SUGGESTED_IDS:EMPTY_SUGGESTED_IDS;
   const frontierCoverage=delivery?.suggestionFrontierCounts?.[state.chart];
-  const unresolvedIds=state.modelIds.filter(id=>!loaded.has(id)&&models.find(model=>model.id===id)?.detailAvailable);
-  const frontierUnresolvedIds=frontierReferenceIds.filter(id=>!state.modelIds.includes(id)&&!loaded.has(id)&&models.find(model=>model.id===id)?.detailAvailable);
+  const selectedIdSet=useMemo(()=>new Set(state.modelIds),[state.modelIds]);
+  const failedIdSet=useMemo(()=>new Set(failedMeasurementIds),[failedMeasurementIds]);
+  const unresolvedIds=useMemo(()=>state.modelIds.filter(id=>!loaded.has(id)&&modelById.get(id)?.detailAvailable),[state.modelIds,loaded,modelById]);
+  const frontierUnresolvedIds=useMemo(()=>frontierReferenceIds.filter(id=>!selectedIdSet.has(id)&&!loaded.has(id)&&modelById.get(id)?.detailAvailable),[frontierReferenceIds,selectedIdSet,loaded,modelById]);
   // The timeline replays every current AA record, so it needs measurements beyond the selection.
   const timelineRequested=scatterView&&options.asOf!==null;
   const timelinePoolIds=useMemo(()=>timelineRequested?models.filter(model=>model.source==='aa'&&model.current===true&&model.detailAvailable!==false).map(model=>model.id):EMPTY_SUGGESTED_IDS,[models,timelineRequested]);
-  const timelineUnresolvedIds=timelinePoolIds.filter(id=>!loaded.has(id));
-  const pendingIds=[...new Set([...unresolvedIds,...frontierUnresolvedIds,...timelineUnresolvedIds])].filter(id=>!failedMeasurementIds.includes(id));
-  const failedSelectedIds=unresolvedIds.filter(id=>failedMeasurementIds.includes(id));
-  const pendingKey=pendingIds.slice().sort().join('\n');
+  const timelineUnresolvedIds=useMemo(()=>timelinePoolIds.filter(id=>!loaded.has(id)),[timelinePoolIds,loaded]);
+  const pendingIds=useMemo(()=>[...new Set([...unresolvedIds,...frontierUnresolvedIds,...timelineUnresolvedIds])].filter(id=>!failedIdSet.has(id)),[unresolvedIds,frontierUnresolvedIds,timelineUnresolvedIds,failedIdSet]);
+  const failedSelectedIds=useMemo(()=>unresolvedIds.filter(id=>failedIdSet.has(id)),[unresolvedIds,failedIdSet]);
+  const pendingKey=useMemo(()=>pendingIds.slice().sort().join('\n'),[pendingIds]);
   // The page holds the chart area for a link with its own view until that view and its numbers are in,
   // so a loading line never sits above the chart and then leaves.
   const viewDrawn=viewRead&&!pendingIds.length&&loadState!=='Loading benchmark observations…';
@@ -212,7 +215,8 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   // reference-frontier records that are not already part of the selection.
   const logNotice=useMemo(()=>combinedLogOmissions(series,referenceFrontier),[series,referenceFrontier]);
   const displayed=useMemo(()=>displayedComparisonPoints(series,referenceFrontier),[series,referenceFrontier]);
-  const active=displayed.points.find(point=>point.id===(pinned??hovered))??null;
+  const displayedById=useMemo(()=>new Map(displayed.points.map(point=>[point.id,point])),[displayed.points]);
+  const active=displayedById.get(pinned??hovered??'')??null;
   const visibleModels=models;
   const conditions=useMemo(()=>benchmarkConditionOptions(observations,state.scoreMetricKey),[observations,state.scoreMetricKey]);
   useEffect(()=>{
@@ -223,7 +227,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   },[conditions,observations,state.conditionKey]);
   const scoreMetrics=useMemo(()=>[...new Set(observations.map(epochScoreKey))].sort(),[observations]);
   const scoreOptions=scoreMetricOptions(scoreMetrics,state.scoreMetricKey);
-  const unverifiedMembership=pickerPreview?.unverifiedMembership??visibleModels.some(model=>model.source==='aa'&&model.current===null);
+  const unverifiedMembership=useMemo(()=>pickerPreview?.unverifiedMembership??visibleModels.some(model=>model.source==='aa'&&model.current===null),[pickerPreview?.unverifiedMembership,visibleModels]);
   const linkParams=(next:CompareState,automatic:boolean)=>{const params=writeViewOptions(comparisonParams(next,automatic),optionsRef.current);if(embedRef.current)params.set('embed','1');return params;};
   const updateOptions=(patch:Partial<CompareViewOptions>)=>{
     const next={...optionsRef.current,...patch};
@@ -260,14 +264,42 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   const browseRanking=useMemo(()=>pickerPreview?{keys:pickerPreview.browseOrder,basis:pickerPreview.browseBasis}:browseRankingFor({models,ranks:delivery?.catalog?.browseRanks??null,chart:state.chart,metricId:state.metricId,
     observations:loadedEpochRows,scoreMetricKey:state.scoreMetricKey,conditionKey:state.conditionKey,benchmarkName:epochBenchmarkName}),
     [pickerPreview,models,delivery,state.chart,state.metricId,loadedEpochRows,state.scoreMetricKey,state.conditionKey,epochBenchmarkName]);
-  const selectorProps={preview:pickerPreview,models:visibleModels,selected:state.modelIds,suggestedIds:delivery?.suggestedModelIds?.[state.chart]??EMPTY_SUGGESTED_IDS,
+  const actionsRef=useRef({update,toggle,chooseSuggested,defaultIdsFor,setCleared,setPresetDescription,cleared,state});
+  actionsRef.current={update,toggle,chooseSuggested,defaultIdsFor,setCleared,setPresetDescription,cleared,state};
+  const onSelectorHistory=useCallback((includeHistory:boolean)=>{
+    const {update:u,defaultIdsFor:d,state:s}=actionsRef.current;
+    u({includeHistory,...(!customSelection.current&&s.chart==='benchmark'&&!s.metricId.startsWith('epoch_')?{modelIds:d(s.chart,s.metricId,includeHistory)}:{})},!customSelection.current);
+  },[]);
+  const onSelectorReset=useCallback(()=>{
+    const {update:u,setCleared:sc,state:s}=actionsRef.current;
+    sc({modelIds:s.modelIds,missingModelIds:s.missingModelIds});u({modelIds:[],missingModelIds:[]});
+  },[]);
+  const onSelectorUndoClear=useCallback(()=>{
+    const {update:u,setCleared:sc,cleared:c}=actionsRef.current;
+    if(c){u(c);sc(null);}
+  },[]);
+  const onSelectorSuggested=useCallback(()=>{actionsRef.current.chooseSuggested(actionsRef.current.state.chart);},[]);
+  const onSelectorPreset=useCallback((preset:typeof presets[number])=>{
+    const {update:u,setPresetDescription:spd}=actionsRef.current;
+    u({modelIds:preset.modelIds,missingModelIds:[],chart:preset.chart,metricId:preset.metricId,includeHistory:false,reasoningEfforts:[],conditionKey:null,scoreMetricKey:null});spd(preset.description);
+  },[]);
+  const onSelectorToggleFamily=useCallback((ids:string[],checked:boolean)=>{
+    const {update:u,state:s}=actionsRef.current;
+    u({modelIds:toggleCompareFamilySelection(s.modelIds,ids,checked)});
+  },[]);
+  const onSelectorToggle=useCallback((id:string)=>actionsRef.current.toggle(id),[]);
+  const onSelectorReasoning=useCallback((value:string)=>{
+    const {update:u,state:s}=actionsRef.current;
+    u({reasoningEfforts:value==='all'?[]:s.reasoningEfforts.includes(value)?s.reasoningEfforts.filter(reason=>reason!==value):[...s.reasoningEfforts,value]});
+  },[]);
+  const selectorProps=useMemo(()=>({preview:pickerPreview,models:visibleModels,selected:state.modelIds,suggestedIds:delivery?.suggestedModelIds?.[state.chart]??EMPTY_SUGGESTED_IDS,
     browseOrder:browseRanking.keys,browseBasis:browseRanking.basis,browseSort,onBrowseSort:setBrowseSort,includeHistory:state.includeHistory,chart:state.chart,metricId:state.metricId,
-    onHistory:(includeHistory:boolean)=>update({includeHistory,...(!customSelection.current&&state.chart==='benchmark'&&!epochSlug?{modelIds:defaultIdsFor(state.chart,state.metricId,includeHistory)}:{})},!customSelection.current),reasoningEfforts:state.reasoningEfforts,query:familyQuery,onQuery:setFamilyQuery,
-    presets,onReset:()=>{setCleared({modelIds:state.modelIds,missingModelIds:state.missingModelIds});update({modelIds:[],missingModelIds:[]});},onUndoClear:cleared?()=>{update(cleared);setCleared(null);}:undefined,onSuggested:()=>chooseSuggested(state.chart),selectionNotice:presetDescription,
-    onPreset:(preset:typeof presets[number])=>{update({modelIds:preset.modelIds,missingModelIds:[],chart:preset.chart,metricId:preset.metricId,includeHistory:false,reasoningEfforts:[],conditionKey:null,scoreMetricKey:null});setPresetDescription(preset.description);},
-    onToggleFamily:(ids:string[],checked:boolean)=>update({modelIds:toggleCompareFamilySelection(state.modelIds,ids,checked)}),onToggle:toggle,
-    onReasoning:(value:string)=>update({reasoningEfforts:value==='all'?[]:state.reasoningEfforts.includes(value)
-      ?state.reasoningEfforts.filter(reason=>reason!==value):[...state.reasoningEfforts,value]})};
+    onHistory:onSelectorHistory,reasoningEfforts:state.reasoningEfforts,query:familyQuery,onQuery:setFamilyQuery,
+    presets,onReset:onSelectorReset,onUndoClear:cleared?onSelectorUndoClear:undefined,onSuggested:onSelectorSuggested,selectionNotice:presetDescription,
+    onPreset:onSelectorPreset,onToggleFamily:onSelectorToggleFamily,onToggle:onSelectorToggle,onReasoning:onSelectorReasoning}),[
+    pickerPreview,visibleModels,state.modelIds,delivery,state.chart,browseRanking.keys,browseRanking.basis,browseSort,state.includeHistory,state.metricId,
+    onSelectorHistory,state.reasoningEfforts,familyQuery,presets,onSelectorReset,cleared,onSelectorUndoClear,onSelectorSuggested,presetDescription,
+    onSelectorPreset,onSelectorToggleFamily,onSelectorToggle,onSelectorReasoning]);
   const chooseMeasured=()=>update(benchmarkStartingSelection(visibleModels,observations.filter(row=>!state.conditionKey||epochConditionKey(row.conditions, row.sourceKey)===state.conditionKey),state.scoreMetricKey),true);
   const chooseBenchmark=(metricId:string)=>{const slug=metricId.startsWith('epoch_')?metricId.slice(6):null;const rows=slug?readBenchmarkCache(benchmarkCache,slug):null;if(!slug){update({metricId,conditionKey:null,scoreMetricKey:null,modelIds:delivery?.aaBenchmarkSelections?.[metricId]?.[state.includeHistory?'historical':'current']??selectAaBenchmarkModels(measuredModels,metricId,8,state.includeHistory),missingModelIds:[]},true);return;}update({metricId,conditionKey:null,scoreMetricKey:null,...(rows?{...benchmarkStartingSelection(models,rows),missingModelIds:[]}: {})},true);pendingBenchmarkChoice.current=rows?null:slug;};
   const share=async()=>{try{const url=new URL(window.location.href);url.search=writeViewOptions(comparisonParams(state,!customSelection.current),optionsRef.current).toString();
@@ -282,33 +314,49 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
     catch{setNotice(copy?'This browser blocked the clipboard. Use “SVG chart” to download it instead.':'SVG export is unavailable in this browser. CSV export is still available.');}};
   const copyEmbed=async()=>{try{const url=new URL(window.location.href);url.search=writeViewOptions(comparisonParams(state,!customSelection.current),optionsRef.current).toString();
     await navigator.clipboard.writeText(chartOnlyUrl(url.href));setNotice('Chart-only link copied. It opens this chart without the site navigation.');}catch{setNotice('This browser blocked the clipboard. Add embed=1 to the address to get the chart-only view.');}};
-  const plotted=plottableSeriesPoints(series);
+  const plotted=useMemo(()=>plottableSeriesPoints(series),[series]);
   const costAxis=series.kind==='scatter'&&!series.higherXIsBetter;
-  const positiveX=plotted.map(point=>point.x).filter(value=>value>0);
   // Start the budget in the middle of the plotted costs (geometric middle, since costs span orders of magnitude).
-  const budgetStart=costAxis&&positiveX.length?Number(Math.sqrt(Math.min(...positiveX)*Math.max(...positiveX)).toPrecision(2)):null;
-  const budgetText=(value:number)=>'$'+(value>=100?Math.round(value).toLocaleString('en-US'):value>=.1?value.toFixed(2):String(Number(value.toPrecision(2))));
+  const budgetStart=useMemo(()=>{
+    if(!costAxis)return null;
+    const positiveX=plotted.map(point=>point.x).filter(value=>value>0);
+    return positiveX.length?Number(Math.sqrt(Math.min(...positiveX)*Math.max(...positiveX)).toPrecision(2)):null;
+  },[costAxis,plotted]);
+  const budgetText=useCallback((value:number)=>'$'+(value>=100?Math.round(value).toLocaleString('en-US'):value>=.1?value.toFixed(2):String(Number(value.toPrecision(2)))),[]);
   // One answer for the note, the ring on the chart and the slider's spoken text: every record drawn, whatever the zoom.
-  const budgetBest=costAxis&&options.budget!==null?bestUnderBudget([...plotted,...displayed.referencePoints],options.budget):null;
+  const budgetBest=useMemo(()=>costAxis&&options.budget!==null?bestUnderBudget([...plotted,...displayed.referencePoints],options.budget):null,[costAxis,options.budget,plotted,displayed.referencePoints]);
   const monthName=(month:string)=>new Intl.DateTimeFormat('en-US',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(month));
   const monthEnd=(month:string)=>{const start=new Date(month);return new Date(Date.UTC(start.getUTCFullYear(),start.getUTCMonth()+1,0,23,59,59)).toISOString();};
   // "Today" for a static page is the newest observation on the chart, or the month the timeline is showing.
-  const today=asOfMonth?monthEnd(asOfMonth):newestDate(displayed.points.map(point=>point.receipt.observedAt));
-  const staleCount=displayed.points.filter(point=>stalenessTier(point.receipt.observedAt,today)>0).length;
+  const today=useMemo(()=>asOfMonth?monthEnd(asOfMonth):newestDate(displayed.points.map(point=>point.receipt.observedAt)),[asOfMonth,displayed.points]);
+  const staleCount=useMemo(()=>displayed.points.filter(point=>stalenessTier(point.receipt.observedAt,today)>0).length,[displayed.points,today]);
   // A range needs a cost axis. On any other view the choice falls back to the scatter.
   const rangeAvailable=state.chart==='task-cost'||state.chart==='total-cost';
   const view=series.kind==='scatter'?options.view==='range'&&!rangeAvailable?'chart':options.view:options.view==='table'?'table':'chart';
   // Bars rank the horizontal measure (cost or speed), best first; the scatter already shows the score.
-  const barsSeries=series.kind!=='scatter'?series:{...series,kind:'bars' as const,yLabel:series.xLabel,frontierGroups:{},
-    points:[...series.points].sort((a,b)=>(series.higherXIsBetter?b.x-a.x:a.x-b.x)||a.id.localeCompare(b.id)).map((point,index)=>({...point,x:index,y:point.x,unit:series.xLabel}))};
-  const beatenBy=series.kind==='scatter'&&view==='chart'&&active?dominators(active,displayed.points,series.higherXIsBetter):undefined;
-  const pairFirst=pinned&&compareId?displayed.points.find(point=>point.id===pinned)??null:null;
-  const pairSecond=pairFirst?displayed.points.find(point=>point.id===compareId)??null:null;
-  // Shift-click, or the card's "Compare with another point", pins a second record beside the first.
-  const pin=(id:string,extend?:boolean)=>{
+  const barsSeries=useMemo(()=>series.kind!=='scatter'?series:{...series,kind:'bars' as const,yLabel:series.xLabel,frontierGroups:{},
+    points:[...series.points].sort((a,b)=>(series.higherXIsBetter?b.x-a.x:a.x-b.x)||a.id.localeCompare(b.id)).map((point,index)=>({...point,x:index,y:point.x,unit:series.xLabel}))},[series]);
+  const beatenBy=useMemo(()=>series.kind==='scatter'&&view==='chart'&&active?dominators(active,displayed.points,series.higherXIsBetter):undefined,[series.kind,series.higherXIsBetter,view,active,displayed.points]);
+  const pairFirst=pinned&&compareId?displayedById.get(pinned)??null:null;
+  const pairSecond=pairFirst&&compareId?displayedById.get(compareId)??null:null;
+  const selectedModelCount=useMemo(()=>{let n=0;for(const id of shownIds)if(modelById.has(id))n++;return n;},[shownIds,modelById]);
+  const sourceLabelsText=useMemo(()=>[...new Set(series.points.map(point=>point.receipt.source))].join(' · ')||'No measurements selected',[series.points]);
+  const exactTableRows=useMemo(()=>displayed.points.map(point=><tr key={point.id} data-active={pinned===point.id}><th scope="row"><button type="button" onClick={()=>setPinned(point.id)}>{point.label}</button></th>
+    <td>{displayed.referenceIds.has(point.id)?'Pareto reference':'Selected'}</td><td>{point.reasoning}</td><td>{series.kind==='scatter'?formatChartNumber(point.x):point.series}</td><td>{formatChartNumber(point.y)} {point.unit}</td>
+    {epochSlug?<td>{point.receipt.conditions?Object.entries(point.receipt.conditions).map(([key,value])=>key+': '+value).join(' · '):'Not recorded'}</td>:null}
+    <td>{point.receipt.sourceUrl?<a href={point.receipt.sourceUrl} target="_blank" rel="noreferrer">{point.receipt.source}</a>:point.receipt.source}</td>
+    <td>{point.receipt.observedAt?.slice(0,10)??'Not recorded'}</td></tr>),[displayed,pinned,series.kind,epochSlug]);
+  const excludedItems=useMemo(()=>series.excluded.map((item,index)=><li key={item.modelId+index}>{modelById.get(item.modelId)?.name??item.modelId}: {item.reason}</li>),[series.excluded,modelById]);
+  const onChartShowLinear=useCallback(()=>actionsRef.current.update({scale:'linear'}),[]);
+  const onChartBudget=useCallback((value:number)=>updateOptions({budget:Number(value.toPrecision(4))}),[]);
+  const chartOverlays=useMemo(()=>({budget:costAxis?options.budget:null,budgetBestId:budgetBest?.id??null,budgetBestLabel:budgetBest?.label,onBudget:onChartBudget,budgetLabel:budgetText,valueLines:options.valueLines,sizeBySpeed:options.sizeBySpeed,
+    zoom,onZoom:setZoom,soloFamily:solo,onSolo:setSolo,compareId,today,ghostLine,ghostLabel:ghostLine?'Pareto line today':undefined,domainPoints:timelineToday?.points,frontierFocus:timelineOn}),[
+    costAxis,options.budget,budgetBest?.id,budgetBest?.label,onChartBudget,budgetText,options.valueLines,options.sizeBySpeed,
+    zoom,solo,compareId,today,ghostLine,timelineToday?.points,timelineOn]);
+  const pin=useCallback((id:string,extend?:boolean)=>{
     if((extend||armed)&&pinned&&pinned!==id){setCompareId(id);setArmed(false);return;}
     setCompareId(null);setArmed(false);setPinned(pinned===id?null:id);
-  };
+  },[armed,pinned]);
   const loadScores=async(file:File|null)=>{
     if(!catalogReady)return;
     if(!file){setScores(null);return;}
@@ -407,20 +455,17 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
       {referenceFrontier?.points.length&&!series.points.length?<p className="explorer-warning">No selected records have measurements for this view. The current Pareto line is shown for reference.</p>:null}
       {frontierCoverage?.truncated?<p className="explorer-warning">Current Pareto line reference is limited to {frontierDisplayCount} of {frontierCoverage.total} compatible records by the 100-record selection limit.</p>:null}
       {epochSlug&&!series.points.length&&observations.length?<button className="choose-measured" type="button" onClick={chooseMeasured}>Select measured models</button>:null}
-      {view==='table'?<CompareTable series={series} points={displayed.points} referenceIds={displayed.referenceIds} activeId={active?.id??null} onPin={id=>setPinned(id)}/>:
-      view==='range'?<RangeBars series={series} scale={displayedScale} activeId={active?.id??null} onPreview={setHovered} onPin={pin} svgRef={svg} onShowLinear={()=>update({scale:'linear'})}/>:
+      {view==='table'?<CompareTable series={series} points={displayed.points} referenceIds={displayed.referenceIds} activeId={active?.id??null} onPin={setPinned}/>:
+      view==='range'?<RangeBars series={series} scale={displayedScale} activeId={active?.id??null} onPreview={setHovered} onPin={pin} svgRef={svg} onShowLinear={onChartShowLinear}/>:
       <ComparisonChart series={view==='bars'?barsSeries:series} referenceFrontier={view==='chart'?referenceFrontier??undefined:undefined} scale={displayedScale} labels={state.labels} endpointLane activeId={active?.id??null} onPreview={setHovered}
-        onPin={pin} svgRef={svg} onShowLinear={()=>update({scale:'linear'})}
-        overlays={{budget:costAxis?options.budget:null,budgetBestId:budgetBest?.id??null,budgetBestLabel:budgetBest?.label,onBudget:value=>updateOptions({budget:Number(value.toPrecision(4))}),budgetLabel:budgetText,valueLines:options.valueLines,sizeBySpeed:options.sizeBySpeed,
-          zoom,onZoom:setZoom,soloFamily:solo,onSolo:setSolo,compareId,today,ghostLine,ghostLabel:ghostLine?'Pareto line today':undefined,domainPoints:timelineToday?.points,frontierFocus:timelineOn}}/>}
+        onPin={pin} svgRef={svg} onShowLinear={onChartShowLinear} overlays={chartOverlays}/>}
       {pairFirst&&pairSecond?<PinnedPair series={series} first={pairFirst} second={pairSecond} onClose={()=>setCompareId(null)} onSwap={()=>{setPinned(compareId);setCompareId(pinned);}}/>:
       <div ref={detailsRef} className="observation-dock"><ObservationDetails zoomable={view==='chart'&&series.kind==='scatter'&&displayed.points.length>0} series={series} point={pinned||series.kind!=='scatter'||view!=='chart'?active:null} pinned={Boolean(pinned)} onPin={()=>setPinned(pinned?null:active?.id??null)} onClose={()=>{setPinned(null);setHovered(null);setArmed(false);}}
         beatenBy={beatenBy} onInspect={id=>setPinned(id)} onCompare={view==='chart'&&series.kind==='scatter'?()=>setArmed(!armed):undefined} comparing={armed}/></div>}
       {active&&displayed.referenceIds.has(active.id)?<p className="reference-inspection-note">On the Pareto line for reference. Not in your selection. <button type="button" onClick={()=>toggle(active.modelId)}>Add to selection</button></p>:null}
-      <div className="source-strip"><span>{timelineOn?shownIds.size+' released by '+monthName(asOfMonth!):visibleModels.filter(model=>shownIds.has(model.id)).length+' selected'} · {plottableSeriesPoints(series).length} plotted observations{displayed.referencePoints.length?` + ${displayed.referencePoints.length} Pareto reference models`:''}{series.omittedFromLog.length?` · ${series.omittedFromLog.length} omitted on Log`:''}</span>
-        <span>{[...new Set(series.points.map(point=>point.receipt.source))].join(' · ')||'No measurements selected'}</span>
-        {series.excluded.length?<details><summary>{series.excluded.length} excluded</summary><ul>{series.excluded.map((item,index)=><li key={item.modelId+index}>
-          {models.find(model=>model.id===item.modelId)?.name??item.modelId}: {item.reason}</li>)}</ul></details>:null}</div>
+      <div className="source-strip"><span>{timelineOn?shownIds.size+' released by '+monthName(asOfMonth!):selectedModelCount+' selected'} · {plotted.length} plotted observations{displayed.referencePoints.length?` + ${displayed.referencePoints.length} Pareto reference models`:''}{series.omittedFromLog.length?` · ${series.omittedFromLog.length} omitted on Log`:''}</span>
+        <span>{sourceLabelsText}</span>
+        {series.excluded.length?<details><summary>{series.excluded.length} excluded</summary><ul>{excludedItems}</ul></details>:null}</div>
     </div><div className="desktop-family-rail" inert={!catalogReady}><ModelSelector {...selectorProps}/></div></div>
     {embed?<p className="embed-credit"><a href="/explore" target="_blank" rel="noopener" onClick={event=>{const url=new URL(window.location.href);url.searchParams.delete('embed');event.currentTarget.href=url.href;}}>AI Stats</a> · sources and exact data on the full page</p>:null}
     <details className="explorer-methodology"><summary>Sources and calculations</summary>
@@ -430,11 +475,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
     </details>
     <details className="explorer-data"><summary>Exact chart data ({displayed.points.length} observations)</summary><div className="exact-table-scroll"><table>
       <caption>{series.yLabel} · {series.xLabel}</caption><thead><tr><th>Model</th><th>Shown as</th><th>Reasoning</th><th>{series.kind==='scatter'?series.xLabel:'Series'}</th><th>{series.yLabel}</th>{epochSlug?<th>Conditions</th>:null}<th>Source</th><th>Observed</th></tr></thead>
-      <tbody>{displayed.points.map(point=><tr key={point.id} data-active={active?.id===point.id}><th scope="row"><button type="button" onClick={()=>setPinned(point.id)}>{point.label}</button></th>
-        <td>{displayed.referenceIds.has(point.id)?'Pareto reference':'Selected'}</td><td>{point.reasoning}</td><td>{series.kind==='scatter'?formatChartNumber(point.x):point.series}</td><td>{formatChartNumber(point.y)} {point.unit}</td>
-        {epochSlug?<td>{point.receipt.conditions?Object.entries(point.receipt.conditions).map(([key,value])=>key+': '+value).join(' · '):'Not recorded'}</td>:null}
-        <td>{point.receipt.sourceUrl?<a href={point.receipt.sourceUrl} target="_blank" rel="noreferrer">{point.receipt.source}</a>:point.receipt.source}</td>
-        <td>{point.receipt.observedAt?.slice(0,10)??'Not recorded'}</td></tr>)}</tbody></table></div>
+      <tbody>{exactTableRows}</tbody></table></div>
       {!series.points.length?<p>No measured rows for this selection.</p>:null}
     </details>
     <dialog className="model-filter-dialog" ref={dialog} onCancel={()=>setFiltersOpen(false)} onClose={()=>{setFiltersOpen(false);filterButton.current?.focus();}} aria-labelledby="model-picker-title">

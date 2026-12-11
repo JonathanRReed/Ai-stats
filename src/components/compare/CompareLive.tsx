@@ -28,9 +28,12 @@ export default function CompareLive({initial,picker,catalogUrl}:{initial:Compare
  }catch{ /* Keep the dated static or previously validated data. */ }
  finally{firstCheck=false;inFlight=false;}
  };
- void check();const timer=window.setInterval(()=>void check(),300000);
+ const idleId=typeof window.requestIdleCallback==='function'?window.requestIdleCallback(()=>void check(),{timeout:1500}):window.setTimeout(()=>void check(),400);
+ const timer=window.setInterval(()=>void check(),300000);
  const visible=()=>{if(!document.hidden)void check();};document.addEventListener('visibilitychange',visible);
- return()=>{cancelled=true;mounted.current=false;requestVersion.current++;controller?.abort();window.clearInterval(timer);document.removeEventListener('visibilitychange',visible);};
+ return()=>{cancelled=true;mounted.current=false;requestVersion.current++;controller?.abort();
+  if(typeof window.cancelIdleCallback==='function')window.cancelIdleCallback(idleId);else window.clearTimeout(idleId);
+  window.clearInterval(timer);document.removeEventListener('visibilitychange',visible);};
  },[]);
  const refresh=async()=>{
  if(manualRefresh.current)return;manualRefresh.current=true;setRefreshing(true);const version=++requestVersion.current;

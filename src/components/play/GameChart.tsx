@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, type CSSProperties, type PointerEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { formatChartNumber, plotGeometry } from '../../lib/compare-geometry';
 import { AXIS_LABELS, type GameAxis, type GamePoint, type Heat } from '../../lib/daily-game';
 import { cq, pct, round3, scopeClass } from '../../lib/chart-responsive';
@@ -66,13 +66,31 @@ const frame = (width: number, height: number) => {
   const left = narrow ? 40 : 56, right = width - (narrow ? 14 : 24), top = short ? 10 : 16, bottom = height - (short ? 46 : 66);
   return { narrow, left, right, top, bottom };
 };
-/** Frame sizes the label layout is worked out for. Outside them the nearest edge's layout holds. */
-const WIDTHS = { min: 240, max: 1400, step: 12 };
-const HEIGHTS = { min: 120, max: 560, step: 12 };
+/** Frame sizes the label layout is worked out for on SSR. Once mounted on the client, ResizeObserver solves for the exact box size in one pass. */
+const WIDTHS = { min: 240, max: 1400, step: 24 };
+const HEIGHTS = { min: 120, max: 560, step: 24 };
 
 export default function GameChart({ domain, background, marks, axis, indexVersion, label, guideX, guideY, beatX, beatY, unknown, onPickY, links, onScale }: Props) {
   const scope = scopeClass(useId());
+  const chartEl = useRef<HTMLDivElement>(null);
   const plotBox = useRef<HTMLDivElement>(null);
+  const [measured, setMeasured] = useState<{ width: number; height: number } | null>(null);
+  useEffect(() => {
+    const node = chartEl.current;
+    if (!node) return;
+    const sync = () => {
+      const rect = node.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        const width = Math.round(rect.width), height = Math.round(rect.height);
+        setMeasured((prev) => (prev && prev.width === width && prev.height === height ? prev : { width, height }));
+      }
+    };
+    sync();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(sync);
+    ro.observe(node);
+    return () => ro.disconnect();
+  }, []);
   // Positions as 0..1 of the plot box: x from the left, y from the top.
   const geometry = useMemo(() => plotGeometry(domain.map((point) => ({ id: point.id, x: point.x, y: point.y })), 'scatter', 'log', 1000, 1066, 0, 0, 0), [domain]);
   const xTicks = geometry.xTicks.map((tick) => ({ ...tick, position: tick.position / 1000 }));
@@ -174,19 +192,26 @@ export default function GameChart({ domain, background, marks, axis, indexVersio
   const layoutKey = JSON.stringify([marks, guideX, guideY, beatX, beatY, unknown, xTicks.length, yTicks.length, x0?.value, x1?.value, y0?.value, y1?.value]);
   const labelRules = useMemo(() => {
     if (!labelled.length) return '';
+    const declareFor = (mark: ChartMark, index: number, spot: Spot, narrow: boolean) => {
+      const t = tx(mark.x), u = ty(mark.y);
+      const half = round3(textWidthOf(mark, narrow) / 2);
+      const x = spot.anchor === 'start' ? `calc(${cq(t, 'w')} + 12px)` : spot.anchor === 'end' ? `calc(${cq(t, 'w')} - 12px)`
+        : `min(calc(100cqw - ${half}px),max(${half}px,${cq(t, 'w')}))`;
+      return `.${scope} [data-label="${index}"]{transform:translate(${x},calc(${cq(u, 'h')} + ${spot.dy}px));text-anchor:${spot.anchor}}`;
+    };
+    // On the client, solve once for the exact measured frame size instead of scanning thousands of breakpoints.
+    if (measured) {
+      const narrow = frame(measured.width, measured.height).narrow;
+      const spots = placeAt(measured.width, measured.height);
+      return labelled.map((mark, index) => declareFor(mark, index, spots[index], narrow)).join('');
+    }
     const heights: number[] = [], widths: number[] = [];
     for (let height = HEIGHTS.min; height <= HEIGHTS.max; height += HEIGHTS.step) heights.push(height);
     for (let width = WIDTHS.min; width <= WIDTHS.max; width += WIDTHS.step) widths.push(width);
     const grid = heights.map((height) => widths.map((width) => placeAt(width, height)));
     return labelled.map((mark, index) => {
-      const t = tx(mark.x), u = ty(mark.y);
       const keyOf = (spot: Spot, narrow: boolean) => `${spot.anchor}:${spot.dy}:${spot.anchor === 'middle' ? narrow : ''}`;
-      const declare = (spot: Spot, narrow: boolean) => {
-        const half = round3(textWidthOf(mark, narrow) / 2);
-        const x = spot.anchor === 'start' ? `calc(${cq(t, 'w')} + 12px)` : spot.anchor === 'end' ? `calc(${cq(t, 'w')} - 12px)`
-          : `min(calc(100cqw - ${half}px),max(${half}px,${cq(t, 'w')}))`;
-        return `.${scope} [data-label="${index}"]{transform:translate(${x},calc(${cq(u, 'h')} + ${spot.dy}px));text-anchor:${spot.anchor}}`;
-      };
+      const declare = (spot: Spot, narrow: boolean) => declareFor(mark, index, spot, narrow);
       // Runs of equal place along each sampled height, then heights with the same runs merged into bands.
       const bands: Array<{ from: number; signature: string; runs: Array<{ from: number; key: string; spot: Spot; narrow: boolean }> }> = [];
       heights.forEach((height, row) => {
@@ -211,10 +236,10 @@ export default function GameChart({ domain, background, marks, axis, indexVersio
         return `@container play ${conditions.join(' and ')}{${declare(run.spot, run.narrow)}}`;
       })).join('');
     }).join('');
-    // The layout depends only on what layoutKey lists.
-  }, [layoutKey, scope]);
+    // The layout depends only on what layoutKey lists (and the measured client box size).
+  }, [layoutKey, scope, measured]);
 
-  return <div className={'play-chart ' + scope + (onPickY ? ' is-pickable' : '')} onPointerDown={pressed} onPointerMove={dragged}>
+  return <div ref={chartEl} className={'play-chart ' + scope + (onPickY ? ' is-pickable' : '')} onPointerDown={pressed} onPointerMove={dragged}>
     {labelRules ? <style dangerouslySetInnerHTML={{ __html: labelRules }} /> : null}
     <svg className="play-frame-layer" aria-hidden="true">
       <text className="play-axis-label play-x-title" textAnchor="middle">{AXIS_LABELS[axis].axis}</text>

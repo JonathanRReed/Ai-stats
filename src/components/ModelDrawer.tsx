@@ -312,6 +312,16 @@ export default function ModelDrawer() {
     window.addEventListener('close-model-drawer', handleClose as EventListener);
     window.addEventListener('model-drawer-error', handleError as EventListener);
 
+    const pendingWin = window as Window & {
+      __aiStatsDrawerPending?: { type: 'open'; detail: ModelData } | { type: 'error'; detail: DrawerLoadError };
+    };
+    const pending = pendingWin.__aiStatsDrawerPending;
+    if (pending) {
+      delete pendingWin.__aiStatsDrawerPending;
+      if (pending.type === 'open') handleOpen(new CustomEvent('open-model-drawer', { detail: pending.detail }));
+      else handleError(new CustomEvent('model-drawer-error', { detail: pending.detail }));
+    }
+
     const handleKeyDown = (e: KeyboardEvent) => {
       if (phaseRef.current === 'closed') return;
       if (e.key === 'Escape') {

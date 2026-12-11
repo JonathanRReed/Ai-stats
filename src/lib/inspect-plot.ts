@@ -35,6 +35,16 @@ function inspect(svg: SVGSVGElement) {
   }
   select(0);
 
+  let cachedCtm: DOMMatrix | null = null;
+  let cachedInv: DOMMatrix | null = null;
+  const clearCtm = () => { cachedCtm = null; cachedInv = null; };
+  const readCtm = () => {
+    if (!cachedCtm) {
+      cachedCtm = svg.getScreenCTM();
+      cachedInv = cachedCtm ? cachedCtm.inverse() : null;
+    }
+    return cachedCtm;
+  };
   function hide() {
     pinned = false;
     guides.remove();
@@ -42,7 +52,7 @@ function inspect(svg: SVGSVGElement) {
     tip.remove();
   }
   function show(i: number) {
-    const matrix = svg.getScreenCTM();
+    const matrix = readCtm();
     if (!matrix) return;
     select(i);
     const point = points[i];
@@ -63,9 +73,9 @@ function inspect(svg: SVGSVGElement) {
     tip.style.top = scrollY + (y > tip.offsetHeight + 24 ? y - tip.offsetHeight - 16 : y + 16) + "px";
   }
   function nearest(event: MouseEvent) {
-    const matrix = svg.getScreenCTM();
-    if (!matrix) return -1;
-    const cursor = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
+    const matrix = readCtm();
+    if (!matrix || !cachedInv) return -1;
+    const cursor = new DOMPoint(event.clientX, event.clientY).matrixTransform(cachedInv);
     let distance = (28 / matrix.a) ** 2;
     let hit = -1;
     points.forEach(({ x, y }, i) => {
@@ -80,8 +90,9 @@ function inspect(svg: SVGSVGElement) {
     if (hit < 0) hide();
     else if (index !== hit || !tip.isConnected) show(hit);
   });
-  svg.addEventListener("pointerleave", () => { if (!pinned) hide(); });
+  svg.addEventListener("pointerleave", () => { clearCtm(); if (!pinned) hide(); });
   svg.addEventListener("click", event => {
+    clearCtm();
     const hit = nearest(event);
     if (hit < 0 || (pinned && hit === index)) return hide();
     svg.focus({ preventScroll: true });
@@ -89,6 +100,7 @@ function inspect(svg: SVGSVGElement) {
     show(hit);
   });
   svg.addEventListener("focus", () => {
+    clearCtm();
     if (svg.matches(":focus-visible")) { pinned = true; show(index); }
   });
   svg.addEventListener("keydown", event => {
@@ -103,7 +115,8 @@ function inspect(svg: SVGSVGElement) {
     show(Math.max(0, Math.min(points.length - 1, keys[event.key])));
   });
   svg.addEventListener("blur", hide);
-  window.addEventListener("resize", hide);
+  window.addEventListener("scroll", clearCtm, { passive: true });
+  window.addEventListener("resize", () => { clearCtm(); hide(); });
 }
 
 document.querySelectorAll<SVGSVGElement>("svg[data-inspect]").forEach(inspect);

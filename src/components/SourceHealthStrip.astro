@@ -259,6 +259,17 @@ const formatObserved = (value: Date | null): string =>
       }
     }catch{ /* Keep the dated server-rendered receipt when the cache cannot be reached. */ }
   }
-  refreshCatalogReceipts();
-  document.addEventListener("astro:page-load",refreshCatalogReceipts);
+  function bindCatalogReceipts(){
+    const section=document.querySelector<HTMLElement>(".source-health");
+    const disclosure=section?.closest<HTMLDetailsElement>("details");
+    if(disclosure&&!disclosure.open){
+      if(disclosure.dataset.receiptToggleBound==="true")return;
+      disclosure.dataset.receiptToggleBound="true";
+      disclosure.addEventListener("toggle",()=>{if(disclosure.open)void refreshCatalogReceipts();});
+      return;
+    }
+    void refreshCatalogReceipts();
+  }
+  bindCatalogReceipts();
+  document.addEventListener("astro:page-load",bindCatalogReceipts);
 </script>

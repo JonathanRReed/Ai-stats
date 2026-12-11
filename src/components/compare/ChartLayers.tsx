@@ -1,4 +1,4 @@
-import {useId} from 'react';
+import {memo,useId} from 'react';
 import type {CompareViewOptions,BlendWeights} from '../../lib/compare-view-options';
 import {BLEND_MEASURES} from '../../lib/compare-custom-axis';
 
@@ -25,7 +25,7 @@ const startingWeights=(available:ReadonlySet<keyof BlendWeights>):BlendWeights=>
 const monthLabel=(month:string)=>new Intl.DateTimeFormat('en-US',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(month));
 
 /** Optional layers and the visitor's own numbers. Every control here changes what is drawn, never what was measured. */
-export default function ChartLayers({options,onOptions,scatter,costAxis,canCostWorkload,frontier,labels,onFrontier,onLabels,budgetStart,months,timelineLoading,asOfMonth,fallbackMonth,playing,onPlay,timelineNote,zoomed,onResetZoom,scores,onScoreFile,blendMissing,blendAvailable}:Props){
+function ChartLayers({options,onOptions,scatter,costAxis,canCostWorkload,frontier,labels,onFrontier,onLabels,budgetStart,months,timelineLoading,asOfMonth,fallbackMonth,playing,onPlay,timelineNote,zoomed,onResetZoom,scores,onScoreFile,blendMissing,blendAvailable}:Props){
   const DEFAULT_WEIGHTS=startingWeights(blendAvailable);
   const id=useId();
   const shownMonth=asOfMonth?months.indexOf(asOfMonth):-1;
@@ -102,3 +102,5 @@ export default function ChartLayers({options,onOptions,scatter,costAxis,canCostW
     </div>:null}
   </>;
 }
+
+export default memo(ChartLayers);

@@ -107,12 +107,6 @@ html body[data-scroll-locked] {
   }
 }
 
-/* The desktop nav is right-aligned, so painting it half-parsed makes it jump. Show it once <main>
-   exists, which is after the header has been parsed. */
-body:not(:has(#main-content)) .desktop-nav {
-  visibility: hidden;
-}
-
 /* A section whose heading folds it. Phones start it closed (components/PhoneFold.astro). */
 details.page-fold { display: block; }
 details.page-fold > :not(summary) { margin-top: var(--space-4); }
