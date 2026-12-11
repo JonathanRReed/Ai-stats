@@ -9,6 +9,9 @@ import { forgetViewedModels, readViewedModels } from '@/lib/viewed-models';
 import { opensModelSearchOnSlash } from '@/lib/model-search-shortcut';
 import { readMatchupSearchIndex, resolveVersusQuery, type MatchupSearchIndex } from '@/lib/head-to-head-search';
 
+import { SECTION_NAV, PROJECT_NAV, POLICY_NAV } from '../lib/site-nav';
+
+const destinations = [...SECTION_NAV, ...PROJECT_NAV, ...POLICY_NAV];
 const MAX_PAGES = 12;
 const MAX_RECORDS = 6;
 const LOAD_TIMEOUT_MS = 20_000;
@@ -133,6 +136,7 @@ export default function ModelSearchPalette() {
   // Typo matching scans every entry, so results trail a fast typist instead of blocking the input.
   const searched = useDeferredValue(query);
   const trimmed = searched.trim();
+  const links = trimmed.length >= 2 ? destinations.filter(link => link.label.toLowerCase().startsWith(trimmed.toLowerCase())) : [];
   const everyPage = useMemo(
     () => groupFamilies(entries.filter(hasModelPage)).pages.sort((a, b) => (b.best ?? -1) - (a.best ?? -1)),
     [entries],
@@ -145,7 +149,7 @@ export default function ModelSearchPalette() {
   const pages = allPages.slice(0, MAX_PAGES);
   const records = found ? found.records.slice(0, MAX_RECORDS) : [];
   // With no model page for the words as typed, offer the closest names, even if another source matched.
-  const noPage = Boolean(found) && !found!.pages.length;
+  const noPage = !links.length && Boolean(found) && !found!.pages.length;
   const nothing = noPage && !found!.records.length;
   const near = useMemo(() => (noPage && state === 'ready' ? closestFamilies(everyPage, trimmed) : []), [noPage, state, everyPage, trimmed]);
   const recentEntries = useMemo(() => {
@@ -157,6 +161,7 @@ export default function ModelSearchPalette() {
   // Rows as they appear: up and down step between rows, left and right inside one.
   const rows: string[][] = [
     ...(versus ? [[`versus:${versus.url}`]] : []),
+    ...links.map(link => [`page:${link.href}`]),
     ...recentEntries.map((entry) => [`recent:${entry.u}`]),
     ...near.map((family) => [`near:${family.variants[0].entry.u}`]),
     ...[...pages, ...records].map((family) => family.variants.map((variant) => variant.entry.u)),
@@ -255,7 +260,7 @@ export default function ModelSearchPalette() {
         target?.focus();
       }}
       title="Find a model"
-      description="Search models and labs. Up and down choose a model, left and right choose a reasoning level, Enter opens it."
+      description="Search models, labs and pages. Up and down choose a result, left and right choose a reasoning level, Enter opens it."
       // Opened many times a day from the keyboard, so it appears with no animation.
       className="ms-dialog data-open:animate-none data-closed:animate-none"
     >
@@ -266,8 +271,8 @@ export default function ModelSearchPalette() {
         <div className="ms-search">
           <CommandInput
             ref={inputRef}
-            aria-label="Search models or labs"
-            placeholder="Search models or labs…"
+            aria-label="Search models, labs or pages"
+            placeholder="Search models, labs or pages…"
             value={query}
             onValueChange={setQuery}
           />
@@ -294,6 +299,11 @@ export default function ModelSearchPalette() {
                   {versus.kind === 'matchup' ? 'Head to head page' : 'No head to head page. Opens the chart with both.'}
                 </span></span>
               ))}
+            </CommandGroup>
+          )}
+          {links.length > 0 && (
+            <CommandGroup heading={heading('Pages')}>
+              {links.map(link => item(`page:${link.href}`, link.href, link.label, 'ms-row', <span className="ms-name">{link.label}</span>))}
             </CommandGroup>
           )}
           {state === 'ready' && recentEntries.length > 0 && (

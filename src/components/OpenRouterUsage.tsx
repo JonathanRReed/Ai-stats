@@ -47,7 +47,9 @@ export default function OpenRouterUsage({packed,models:initialModels,historyUrl,
  const palette=usageLabColors(series.selectedModels);
  const color=(key:string)=>palette.get(key)??'var(--ink-3)';
  const labMark=(key:string)=>{const lab=labFromOpenRouterSlug(key);return lab?providerIcon(lab.replace(/[-_]/g,' ')):null;};
- const active=series.days.find(day=>day.date===activeDate)??series.days.at(-1);
+ const selectedIndex=series.days.findIndex(day=>day.date===activeDate);
+ const activeIndex=selectedIndex<0?series.days.length-1:selectedIndex;
+ const active=series.days[activeIndex];
  const rankedParts=[...(active?.parts??[])].sort((a,b)=>{
   const aggregate=(key:string)=>key==='unselected'||key==='other';
   if(aggregate(a.key)!==aggregate(b.key))return aggregate(a.key)?1:-1;
@@ -59,7 +61,8 @@ export default function OpenRouterUsage({packed,models:initialModels,historyUrl,
  const ceiling=mode==='share'?100:Math.max(1,...series.days.map(day=>Number(day.totalTokens??0)));
  // Days are equal columns of the plot box (openrouter-usage.css), placed in percentages so the drawing holds at any width.
  const columns=Math.max(1,series.days.length),column=(index:number)=>pct(index/columns);
- const filtered=models.filter(key=>key.toLowerCase().includes(search.toLowerCase())).slice(0,30);
+ const matches=models.filter(key=>key.toLowerCase().includes(search.trim().toLowerCase()));
+ const filtered=matches.slice(0,30);
  const inspect=(index:number)=>{setActiveDate(series.days[index].date);dayRefs.current[index]?.focus();};
  const toggle=(key:string)=>setSelected(current=>current.includes(key)?current.filter(value=>value!==key):current.length<8?[...current,key]:current);
  return <section className="usage-module" aria-labelledby="usage-title">
@@ -74,7 +77,7 @@ export default function OpenRouterUsage({packed,models:initialModels,historyUrl,
     <label>Find a model<input type="search" value={search} onChange={event=>setSearch(event.target.value)} placeholder="Model or provider" /></label>
     <div className="usage-selection-actions"><button type="button" onClick={()=>setSelected(models.slice(0,4))}>Reset models</button><button type="button" onClick={()=>setSelected([])}>Clear models</button></div>
     <div className="usage-model-list">{filtered.map(key=><label key={key}><input type="checkbox" checked={selected.includes(key)} disabled={!selected.includes(key)&&selected.length>=8} onChange={()=>toggle(key)} />{key}</label>)}</div>
-    {models.length>filtered.length?<p>Showing the first {filtered.length}. Search to narrow.</p>:null}
+    {!matches.length?<p>No matching models.</p>:matches.length>filtered.length?<p>Showing {filtered.length} of {matches.length} matches.</p>:null}
    </details>
    <p>{windowLine(summary)}{needsHistory&&failed?<span role="status"> History could not load. Select 90 days to retry.</span>:null}</p>
   </div>
@@ -94,17 +97,17 @@ export default function OpenRouterUsage({packed,models:initialModels,historyUrl,
      <text x="0" dx="-10" y={pct(1-ratio)} dy="4" textAnchor="end">{mode==='share'?ratio*100+'%':compact(ceiling*ratio)}</text></g>)}
     {series.days.map((day,index)=>{
      let stack=1;
-     return <g key={day.date} ref={node=>{dayRefs.current[index]=node;}} role="button" tabIndex={0}
+     return <g key={day.date} ref={node=>{dayRefs.current[index]=node;}} role="button" tabIndex={index===activeIndex?0:-1} aria-pressed={index===activeIndex}
       aria-label={day.date+': '+(day.available?day.totalTokens+' total tokens':'No data')}
-      onFocus={()=>setActiveDate(day.date)} onPointerEnter={()=>setActiveDate(day.date)} onClick={()=>setActiveDate(day.date)}
+      onFocus={()=>setActiveDate(day.date)} onPointerEnter={event=>{if(event.pointerType==='mouse'&&!event.currentTarget.ownerSVGElement?.contains(document.activeElement))setActiveDate(day.date);}} onClick={()=>setActiveDate(day.date)}
       onKeyDown={event=>{const target=usageKeyboardIndex(event.key,index,series.days.length);
        if(target!==null){event.preventDefault();inspect(target);}}}>
       <title>{day.date+': '+(day.available?day.totalTokens+' tokens':'No data')}</title>
       <svg x={column(index)} width={pct(1/columns)} overflow="visible">
-       <rect x="1" y="0" height="100%" className={active?.date===day.date?'usage-day-hit usage-day active':'usage-day-hit usage-day'} />
        {day.available?day.parts.map(part=>{const h=part.value===null?0:Math.max(0,part.value/ceiling);stack-=h;
         return <rect key={part.key} className="usage-day" x="1" y={pct(stack)} height={pct(h)} style={{fill:color(part.key)}} pointerEvents="none"/>;}):
         <line x1="50%" x2="50%" y1="0" y2="100%" transform="translate(1 0)" className="usage-gap" />}
+       <rect x="0" width="100%" y="0" height="100%" className={active?.date===day.date?'usage-day-hit active':'usage-day-hit'} />
       </svg>
      </g>;
     })}
@@ -113,7 +116,11 @@ export default function OpenRouterUsage({packed,models:initialModels,historyUrl,
    </div></div>
   </div>
   <aside className="usage-inspector" aria-label="Usage on selected day" aria-live="polite">
-   <header><time dateTime={active?.date}>{active?.date}</time><span title={active?.totalTokens??undefined}>{active?.available?compact(BigInt(active.totalTokens!))+' total tokens':'No data for this UTC day'}</span></header>
+   <header><div className="usage-day-controls">
+    <button type="button" aria-label="Previous day" disabled={activeIndex<=0} onClick={()=>setActiveDate(series.days[activeIndex-1].date)}>‹</button>
+    <time dateTime={active?.date}>{active?.date}</time>
+    <button type="button" aria-label="Next day" disabled={activeIndex>=series.days.length-1} onClick={()=>setActiveDate(series.days[activeIndex+1].date)}>›</button>
+   </div><span title={active?.totalTokens??undefined}>{active?.available?compact(BigInt(active.totalTokens!))+' total tokens':'No data for this UTC day'}</span></header>
    {active?<dl>{inspectorParts.map(part=><div key={part.key} className={part.key==='unselected'||part.key==='other'?'usage-aggregate':''}>
     <dt><i aria-hidden="true" style={{background:color(part.key)}}/>{(()=>{const mark=labMark(part.key);return mark?<img className={'usage-lab-mark'+(mark.mono?' is-mono':'')} src={mark.src} alt="" width="14" height="14"/>:null;})()}<span title={label(part.key)}>{label(part.key)}</span></dt>
     <dd title={!active.available?'No daily snapshot was reported':part.tokens===null?'Individual traffic is unknown':part.tokens+' tokens'}>{!active.available?'No data':part.tokens===null?'Not ranked':mode==='share'?(part.value===null?'No traffic':part.value.toFixed(2)+'%'):compact(BigInt(part.tokens))}</dd>
@@ -122,10 +129,12 @@ export default function OpenRouterUsage({packed,models:initialModels,historyUrl,
   </div>
   {summary.daysWithData>0&&summary.outsideShare!==null?<section className="usage-ranked" aria-labelledby="usage-ranked-title">
    <h3 id="usage-ranked-title">Average share and change</h3>
+   {selected.length>=8?<p role="status">Eight models selected. Remove one to plot another.</p>:null}
    <div className="usage-ranked-scroll" role="region" aria-label="Ranked usage, scrolls sideways" tabIndex={0}><table>
     <thead><tr><th scope="col">Model</th><th scope="col">Average share when ranked</th><th scope="col">Days ranked</th><th scope="col">Change, first to last day</th></tr></thead>
     <tbody>{summary.rows.map(row=><tr key={row.key}>
-     <th scope="row"><span className="usage-ranked-model">{selected.includes(row.key)?<i aria-hidden="true" style={{background:color(row.key)}}/>:null}<span>{row.key}</span></span></th>
+     <th scope="row"><button type="button" className="usage-ranked-model" aria-pressed={selected.includes(row.key)}
+      aria-label={`Plot ${row.key}`} disabled={!selected.includes(row.key)&&selected.length>=8} onClick={()=>toggle(row.key)}>{selected.includes(row.key)?<i aria-hidden="true" style={{background:color(row.key)}}/>:null}<span>{row.key}</span></button></th>
      <td>{percent(row.averageShare)}</td><td>{row.daysRanked} of {summary.daysWithData}</td><td>{changeCell(row)}</td></tr>)}</tbody>
    </table></div>
    <p>A day outside the top 50 is unknown, not zero. Providers count tokens differently. <a href="/about#usage-share">How share is measured</a>.</p>

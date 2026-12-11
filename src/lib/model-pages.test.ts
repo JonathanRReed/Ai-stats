@@ -103,9 +103,9 @@ test("the record carries the receipt, the sibling routes, and only real values",
   expect(record.benchmarks.find((m) => m.key === "hle")?.value).toBeNull();
   expect(record.catalog.capabilities).toContain("Tool calls");
   expect(record.routes.promptInfo).toBe("https://prompt-info.helloworldfirm.com/?model=test-labs%2Ftest-model-1");
-  expect(record.routes.poliBench).toBe("https://polibench.jonathanrreed.com/models/test-labs/test-model-1/");
+  expect(record.routes.poliBench).toBe("https://polibench.jonathanrreed.com/v1/models/test-labs/test-model-1/");
   expect(record.routes.aiDragRace).toContain("provider=openrouter");
-  expect(record.poliBench?.url).toBe("https://polibench.jonathanrreed.com/models/test-labs/test-model-1/");
+  expect(record.poliBench?.url).toBe("https://polibench.jonathanrreed.com/v1/models/test-labs/test-model-1/");
   expect(record.aliases.map((alias) => alias.sourceKey)).toEqual([
     "artificial_analysis",
     "openrouter",

@@ -21,7 +21,10 @@ const narrow = width < 500;
 const points = chart.lines.flatMap((line) => line.points);
 const geometry = plotGeometry(points, "scatter", "log", width, height, 16, narrow ? 16 : 140, narrow ? 44 : 56);
 const position = new Map(geometry.points.map((point) => [point.id, point]));
-const reasoningLabel = (value: string) => (value === "unknown" ? "" : value === "none" ? "no reasoning" : value);
+const pointName = (name: string, reasoning: string) => {
+  const level = reasoning === "none" ? "no reasoning" : reasoning;
+  return reasoning === "unknown" || name.toLowerCase().includes(`(${level}`) ? name : `${name} · ${level}`;
+};
 const money = (value: number) => `$${formatChartNumber(value)}`;
 // Direct labels at each line's right end; a label that would collide is left to the legend.
 const placed: Array<{ x1: number; x2: number; y1: number; y2: number }> = [];
@@ -40,7 +43,7 @@ const total = points.length;
 const colorOf = (family: string) => `var(--compare-family-${Math.max(0, chart.lines.findIndex((line) => line.family === family)) % 9})`;
 ---
 
-<svg class:list={["lab-chart", className]} viewBox={`0 0 ${width} ${height}`} role="img" aria-labelledby={`${titleId} ${descId}`}>
+<svg class:list={["lab-chart", className]} viewBox={`0 0 ${width} ${height}`} data-inspect role="img" aria-labelledby={`${titleId} ${descId}`}>
   <title id={titleId}>AA Intelligence Index against {axisLabel}</title>
   <desc id={descId}>{total} models in {chart.lines.length} families. Each line joins one family's reasoning levels. The same values are in the table below.</desc>
   {geometry.yTicks.map((tick) => (
@@ -65,9 +68,8 @@ const colorOf = (family: string) => `var(--compare-family-${Math.max(0, chart.li
         {line.points.map((point) => {
           const p = position.get(point.id);
           return p ? (
-            <circle class="point-mark" cx={p.cx} cy={p.cy} r="4.5" fill="currentColor">
-              <title>{point.name}{reasoningLabel(point.reasoning) ? ` (${reasoningLabel(point.reasoning)})` : ""}: Index {point.y.toFixed(1)}, {money(point.x)}</title>
-            </circle>
+            <circle class="point-mark" cx={p.cx} cy={p.cy} r="4.5" fill="currentColor"
+              data-reading={`${pointName(point.name, point.reasoning)}\nIndex ${point.y.toFixed(1)} · ${money(point.x)} ${chart.axis === "task" ? "per task" : "per 1M tokens"}`} />
           ) : null;
         })}
       </g>
@@ -77,3 +79,5 @@ const colorOf = (family: string) => `var(--compare-family-${Math.max(0, chart.li
   <text class="plot-tick lab-axis-title" x={(geometry.left + geometry.right) / 2} y={height - 8} text-anchor="middle">{axisLabel} (log scale)</text>
   <text class="plot-tick lab-axis-title" transform={`translate(12 ${(geometry.top + geometry.bottom) / 2}) rotate(-90)`} text-anchor="middle">AA Intelligence Index</text>
 </svg>
+
+<script>import "../../lib/inspect-plot";</script>

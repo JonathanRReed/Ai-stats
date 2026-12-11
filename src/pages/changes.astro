@@ -74,7 +74,15 @@ const DAY_LEAD = 10;
     ) : null}
 
     <section class="changes-log" aria-labelledby="log-heading">
-      <h2 id="log-heading">Changes by day</h2>
+      <div class="changes-heading">
+        <h2 id="log-heading">Changes by day</h2>
+        {log.days.length > OPEN_DAYS && (
+          <select aria-label="Jump to a day" id="change-date">
+            <option value="">Jump to a day</option>
+            {log.days.map(group => <option value={`day-${group.date}`}>{formatDate(group.date)}</option>)}
+          </select>
+        )}
+      </div>
       {log.days.length ? log.days.map((group, dayIndex) => {
         // A quarter of a year of entries is far too long to read as one page: the latest week is open,
         // older days open on request, and a busy day shows its first entries with the rest one step away.
@@ -146,6 +154,16 @@ const DAY_LEAD = 10;
   </main>
 
   <script>
+    const dates = document.querySelector<HTMLSelectElement>("#change-date");
+    dates?.addEventListener("change", () => {
+      const day = document.getElementById(dates.value);
+      if (!(day instanceof HTMLDetailsElement)) return;
+      day.open = true;
+      location.hash = day.id;
+      day.querySelector("summary")?.focus({ preventScroll: true });
+      day.scrollIntoView({ block: "start" });
+      dates.value = "";
+    });
     // The method sits in a closed disclosure, so a link to it has to open it.
     const openMethod = () => {
       const method = document.getElementById("method");

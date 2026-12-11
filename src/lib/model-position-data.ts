@@ -47,7 +47,7 @@ export type SharedChart = {
   bottom: number;
   xTicks: Tick[];
   yTicks: Tick[];
-  dots: Plotted[];
+  dots: (Plotted & { name: string; score: number; cost: number })[];
   positions: Map<string, Plotted>;
   /** "x,y x,y" for the dashed Pareto polyline. */
   frontierPath: string;
@@ -105,8 +105,12 @@ function buildChart(population: PositionPoint[], frontierIds: string[], size: Ch
     s.right,
     s.left,
   );
-  const dots = geometry.points.map(({ id, cx, cy }) => ({ id, cx, cy }));
-  const positions = new Map(dots.map((dot) => [dot.id, dot]));
+  const byId = new Map(population.map(point => [point.id, point]));
+  const dots = geometry.points.map(({ id, cx, cy }) => {
+    const point = byId.get(id)!;
+    return { id, cx, cy, name: point.record.name, score: point.y, cost: point.x };
+  });
+  const positions = new Map<string, Plotted>(dots.map((dot) => [dot.id, dot]));
   const frontier = frontierIds.map((id) => positions.get(id)).filter((p): p is Plotted => p !== undefined);
   return {
     width: geometry.width,

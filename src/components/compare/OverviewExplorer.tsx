@@ -90,12 +90,12 @@ export default function OverviewExplorer({initial,catalogUrl}: Props) {
       <ul className="omitted-log-list" aria-label="Records not plotted on Log">{omitted.slice(0,12).map(item=><li key={item.id}>{item.label}: {item.valueLabel}</li>)}</ul>
       {omitted.length>12?<p>{omitted.length-12} more are listed in the exact chart data.</p>:null}
       <button type="button" className="scale-notice-action" onClick={()=>setScale('linear')}>Show all on Linear</button></div>:null}
-    <div className="overview-chart-wrap">
+    <div className="overview-chart-wrap" onKeyDown={event=>{if(event.key==='Escape'){setPinned(null);setActiveId(null);}}}>
       <ComparisonChart series={visibleSeries} labels={showLabels} endpointLane compact activeId={active?.id??null} onPreview={setActiveId}
         onPin={id=>setPinned(pinned===id?null:id)} svgRef={svg} onShowLinear={()=>setScale('linear')}/>
       <aside className="overview-family-key" aria-label="Visible model families">
         {visibleFamilies.map(family=>{const provider=providerOf.get(family),mark=providerIcon(provider,family);
-          return <span key={family} title={family}><i style={{background:labFamilyColor(family,provider)}}/>{mark?<img className={'overview-key-mark'+(mark.mono?' is-mono':'')} src={mark.src} alt="" width="14" height="14"/>:null}{family}</span>;})}
+          return <span key={family} title={family} data-active={active?.family===family||undefined}><i style={{background:labFamilyColor(family,provider)}}/>{mark?<img className={'overview-key-mark'+(mark.mono?' is-mono':'')} src={mark.src} alt="" width="14" height="14"/>:null}{family}</span>;})}
         {!visibleFamilies.length?<p>{frontierFiltered.length&&series.scale==='log'?'None of these records can be drawn on Log.':'No points match this cohort and metric.'}</p>:null}
       </aside>
       <ObservationDetails series={series} point={active} pinned={Boolean(pinned)} onPin={()=>setPinned(pinned?null:active?.id??null)} onClose={()=>{setPinned(null);setActiveId(null);}}/>

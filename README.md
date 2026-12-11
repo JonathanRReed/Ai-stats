@@ -79,7 +79,11 @@ bun run snapshot:epoch
 
 The output is `public/data/epoch-benchmark-snapshot.json`. Dashboard and comparison pages use it when it provides broader coverage than the hosted tables. Metric controls retain the full Epoch pool, beyond the benchmarks shown first in the interface.
 
-## PoliBench snapshot
+## PoliBench
+
+The experimental [PoliBench 2.1 page](https://aistats.jonathanrreed.com/benchmarks/polibench-2-1) reports forced choices across both presentation orders. Each of the 81 models contributes one outcome per question. The counts include switches and missing replies. They do not enter model rankings. Rebuild the public counts from the pinned Poli-bench commit with `node scripts/import-polibench-21.mjs ../Poli-bench`.
+
+### PoliBench V1 (legacy)
 
 [The public PoliBench snapshot](https://aistats.jonathanrreed.com/data/polibench-snapshot.json) derives from [`src/data/liveBenchmark.generated.json`](https://github.com/JonathanRReed/Poli-bench/blob/7faa5014a9942501831e50ac6588e9f519924823/src/data/liveBenchmark.generated.json) at commit `7faa5014a9942501831e50ac6588e9f519924823`. That artifact was generated at `2026-10-02T22:36:56.284Z` for the `full` suite. It contains 113 models, 113 model rows, and 118 run receipts.
 

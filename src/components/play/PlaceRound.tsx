@@ -126,20 +126,25 @@ export default function PlaceRound({ data, target, title, progress, aside, locke
       {locked === null ? <div className="play-place-controls">
         <label htmlFor="play-place-range">Your pick <strong className={`play-num${value === null ? ' play-unknown' : ''}`}>{value === null ? <><span aria-hidden="true">?</span><span className="sr-only">not placed</span></> : formatIndex(value)}</strong></label>
         <div className="play-slider">
-        <button type="button" aria-label="Half a point lower" onClick={() => choose((value ?? Math.round(yMax / 2)) - 0.5)}>−</button>
-        <input ref={slider} id="play-place-range" type="range" min={0} max={yMax} step={0.5} value={value ?? Math.round(yMax / 2)}
+        <button type="button" aria-label="Half a point lower" disabled={value === 0} onClick={() => choose((value ?? Math.round(yMax / 2)) - 0.5)}>−</button>
+        <input ref={slider} id="play-place-range" type="range" min={0} max={yMax} step={0.1} value={value ?? Math.round(yMax / 2)}
           aria-valuetext={value === null ? 'Not placed yet' : `Index ${formatIndex(value)}`}
           onChange={(event) => choose(Number(event.target.value))}
           // A tap on the resting thumb changes nothing, but it is still a pick.
           onPointerUp={(event) => choose(Number(event.currentTarget.value))}
           onKeyDown={(event) => { if (event.key === 'Enter' && !event.repeat) { event.preventDefault(); lock(); } }} />
-        <button type="button" aria-label="Half a point higher" onClick={() => choose((value ?? Math.round(yMax / 2)) + 0.5)}>+</button>
+        <button type="button" aria-label="Half a point higher" disabled={value === yMax} onClick={() => choose((value ?? Math.round(yMax / 2)) + 0.5)}>+</button>
         </div>
         <p className="play-hint-text">Drag on the chart or the slider.<span className="play-key-hint"> Enter locks it.</span></p>
         <div className="play-place-actions">
           <button type="button" className="eco-btn eco-btn-primary play-lock" disabled={value === null} onClick={lock}>{value === null ? 'Lock it in' : `Lock in ${formatIndex(value)}`}</button>
           {!mates.length || !target ? null : hinted
-            ? <span className="play-hint-done">{target.provider}’s earlier models are marked</span>
+            ? <div className="play-benchmarks" role="group" aria-label={`Set your pick to an earlier ${target.provider} Index`}>
+              {mates.slice(0, 3).map((model) => <button type="button" key={model.key}
+                aria-pressed={value === Number(formatIndex(model.index))} onClick={() => choose(model.index)}>
+                {model.family}<strong className="play-num">{formatIndex(model.index)}</strong>
+              </button>)}
+            </div>
             : <button type="button" className="play-hint-button" onClick={takeHint}>Hint: mark {target.provider}’s models</button>}
         </div>
       </div> : null}
@@ -150,7 +155,7 @@ export default function PlaceRound({ data, target, title, progress, aside, locke
         <dl className="play-readouts">
           <div><dt>Your pick</dt><dd>{formatIndex(locked)}</dd></div>
           <div><dt>Actual</dt><dd>{formatIndex(actual)}</dd></div>
-          <div><dt>Off by</dt><dd>{error.toFixed(1)}</dd></div>
+          <div><dt>{error === 0 ? 'Off by' : locked > target.index ? 'Too high' : 'Too low'}</dt><dd>{error.toFixed(1)}</dd></div>
         </dl>
         <div className="play-result-actions">
           <button ref={button} type="button" className="eco-btn eco-btn-primary" onClick={() => { if (performance.now() - lockedAt.current >= GUARD_MS) onward.go(); }}>{onward.label}</button>

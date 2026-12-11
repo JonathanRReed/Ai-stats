@@ -26,6 +26,12 @@ const rest = cohort.leaderboard.slice(visible);
 ---
 
 <div class="bench-bars-frame">
+  {rest.length > 0 && (
+    <div class="data-find bench-filter">
+      <input type="search" aria-label="Filter ranked models" placeholder="Filter by model or lab" autocomplete="off" />
+      <span role="status"></span>
+    </div>
+  )}
   <ol class="bench-bars">
     {head.map((row, index) => <BenchmarkBarRow row={row} rank={index + 1} unit={unit} min={min} max={max} showConditions={showConditions} anySpread={anySpread} mixedSpread={mixedSpread} />)}
   </ol>
@@ -43,3 +49,29 @@ const rest = cohort.leaderboard.slice(visible);
     <span></span>
   </div>
 </div>
+<script>
+  for (const frame of document.querySelectorAll(".bench-bars-frame")) {
+    const input = frame.querySelector<HTMLInputElement>(".bench-filter input");
+    const more = frame.querySelector<HTMLDetailsElement>(".bench-bars-more");
+    const count = frame.querySelector(".bench-filter span");
+    if (!input || !more || !count) continue;
+    const rows = Array.from(frame.querySelectorAll<HTMLElement>(".bench-bar-row"), row => ({
+      row, name: row.querySelector(".bench-bar-name")!.textContent.toLowerCase(),
+    }));
+    let expanded = more.open;
+    const apply = () => {
+      const terms = input.value.toLowerCase().split(/\s+/).filter(Boolean);
+      if (!frame.hasAttribute("data-filtered")) expanded = more.open;
+      frame.toggleAttribute("data-filtered", terms.length > 0);
+      more.open = terms.length > 0 || expanded;
+      let shown = 0;
+      for (const { row, name } of rows) {
+        row.hidden = !terms.every(term => name.includes(term));
+        if (!row.hidden) shown++;
+      }
+      count.textContent = !terms.length ? "" : shown ? `${shown} of ${rows.length}` : "No matches";
+    };
+    input.addEventListener("input", apply);
+    if (input.value) apply();
+  }
+</script>

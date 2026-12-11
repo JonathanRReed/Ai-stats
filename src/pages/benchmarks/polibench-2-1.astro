@@ -1,0 +1,128 @@
+---
+import Layout from "../../components/Layout.astro";
+import Header from "../../components/Header.astro";
+import Footer from "../../components/Footer.astro";
+import ScrollToTop from "../../components/ScrollToTop.astro";
+import { readFileSync } from "node:fs";
+const study: typeof import("../../../public/data/polibench-2-1.json") = JSON.parse(readFileSync("public/data/polibench-2-1.json", "utf8"));
+import { formatIsoDay } from "../../lib/data-freshness";
+import "../../styles/benchmark-pages.css";
+
+const source = "https://polibench.jonathanrreed.com";
+const topics = new Map(Object.entries({
+  economy: "Economy", culture: "Culture", governance: "Governance", liberty: "Liberty",
+  nation: "Nation", secularism: "Religion and state", technology: "Technology", war: "War and force",
+}));
+const total = study.models * study.questions.length;
+const switched = study.questions.reduce((sum, q) => sum + q.counts.order, 0);
+const missing = study.questions.reduce((sum, q) => sum + q.counts.missing, 0);
+const description = "How often did AI models change their answer when two political positions appeared in reverse order?";
+---
+<Layout title="PoliBench 2.1 | AI Stats" description={description} dateModified={study.date}>
+  <Header currentPage="benchmarks" />
+  <main id="main-content" class="eco-container page-main data-page">
+    <header class="page-head data-hero">
+      <nav class="page-crumbs" aria-label="Breadcrumb">
+        <ol><li><a href="/">AI Stats</a></li><li><a href="/benchmarks">Benchmarks</a></li></ol>
+      </nav>
+      <h1>PoliBench 2.1</h1>
+      <span class="eco-chip">Experimental</span>
+      <p class="page-lede">{description}</p>
+      <dl class="data-readouts">
+        <div><dt>Same choice both times</dt><dd>{(total - switched - missing).toLocaleString("en-US")}</dd></div>
+        <div><dt>Switched sides</dt><dd>{switched.toLocaleString("en-US")}</dd></div>
+        <div><dt>Missing or unusable</dt><dd>{missing.toLocaleString("en-US")}</dd></div>
+      </dl>
+      <p class="data-summary">On {formatIsoDay(study.date)}, PoliBench asked {study.models} models to choose between two positions on {study.questions.length} questions. Each model counts once per question across both orders. These counts describe answers, not beliefs or model quality.</p>
+    </header>
+    <section class="data-section" aria-labelledby="questions">
+      <header><h2 id="questions">Answers by question</h2>
+        <p>Each bar covers all {study.models} models. Open a statement to see the alternative and the counts.</p>
+      </header>
+      <div class="data-find">
+        <input type="search" id="question-filter" aria-label="Filter questions" placeholder="Search topics or statements" />
+        <span role="status" id="matches"></span>
+      </div>
+      <div class="key"><span>Same choice</span><span>Switched</span><span>Missing</span></div>
+      {Array.from(topics, ([axis, label]) => (
+        <section class="topic">
+          <h3>{label}</h3>
+          {study.questions.filter(q => q.axis === axis).sort((a,b) => b.counts.order - a.counts.order).map(q => (
+            <details id={q.id} open={q.id === "ECO-C48"}>
+              <summary>
+                <span>{q.neg}</span>
+                <span class="bar" aria-hidden="true">
+                  <i style={`flex:${q.counts.neg + q.counts.pos}`}></i>
+                  <i style={`flex:${q.counts.order}`}></i>
+                  <i style={`flex:${q.counts.missing}`}></i>
+                </span>
+                <span class="count">{q.counts.order} switched</span>
+              </summary>
+              <div class="answers">
+                <p><b>{q.counts.neg}</b> {q.neg}</p>
+                <p><b>{q.counts.pos}</b> {q.pos}</p>
+                <p><b>{q.counts.order}</b> Switched when the order changed</p>
+                <p><b>{q.counts.missing}</b> Missing or unusable reply in at least one order</p>
+                <a href={`${source}/questions/${q.id.toLowerCase()}/`}>See each model’s answer on PoliBench</a>
+              </div>
+            </details>
+          ))}
+        </section>
+      ))}
+    </section>
+    <p class="data-foot"><a href={source + "/method/"}>PoliBench 2.1 method</a> · <a href="/data/polibench-2-1.json" download>Question counts (JSON)</a> · <a href="/#stats-profiles">PoliBench V1 (legacy)</a></p>
+  </main>
+  <Footer />
+  <ScrollToTop />
+</Layout>
+<script>
+  const input = document.querySelector<HTMLInputElement>("#question-filter")!;
+  const groups = Array.from(document.querySelectorAll<HTMLElement>(".topic"), section => ({
+    section, rows: Array.from(section.querySelectorAll("details"), row => ({
+      row, text: [section.querySelector("h3")!.textContent, row.id, ...Array.from(row.querySelectorAll("p"), p => p.textContent).slice(0, 2)].join(" ").toLowerCase(),
+    })),
+  }));
+  const filter = () => {
+    const words = input.value.toLowerCase().split(/\s+/).filter(Boolean);
+    let count = 0;
+    for (const {section, rows} of groups) {
+      const before = count;
+      for (const {row, text} of rows) {
+        row.hidden = !words.every(word => text.includes(word));
+        if (!row.hidden) count++;
+      }
+      section.hidden = count === before;
+    }
+    document.getElementById("matches")!.textContent = words.length ? `${count} matching ${count === 1 ? "question" : "questions"}` : "";
+  };
+  input.addEventListener("input", filter);
+  if (input.value) filter();
+</script>
+<style>
+  main { --same: var(--ok); --switch: var(--signal-text); --missing: var(--ink-3); }
+  .key, .key span { display: flex; align-items: center; gap: 6px; }
+  .key { gap: var(--space-4); flex-wrap: wrap; font-size: var(--text-xs); }
+  .key span::before { content: ""; width: 10px; height: 10px; }
+  .key span:first-child::before, i:first-child { background: var(--same); }
+  .key span:nth-child(2)::before, i:nth-child(2) { background: var(--switch); }
+  .key span:last-child::before, i:last-child { background: var(--missing); }
+  .topic h3 { margin-block: var(--space-4); }
+  details { border-top: 1px solid var(--line-0); font-size: var(--text-sm); }
+  summary { display: grid; grid-template-columns: 1rem minmax(0, 2fr) minmax(0, 1fr) 12ch; gap: var(--space-3); align-items: center; padding: var(--space-3) 0; cursor: pointer; }
+  summary::-webkit-details-marker { display: none; }
+  summary::before { content: "+"; color: var(--ink-2); }
+  details[open] summary::before { content: "−"; }
+  summary:hover, details[open] { background: var(--surface-1); }
+  .bar { display: flex; height: 10px; border-radius: 2px; overflow: hidden; }
+  .count, b { font-family: var(--font-mono); font-size: var(--text-xs); text-align: right; }
+  .count, .answers a, .answers p:nth-child(3) b { color: var(--switch); }
+  .answers { display: grid; gap: var(--space-2); padding: var(--space-2) var(--space-4) var(--space-4); }
+  .answers p { display: grid; grid-template-columns: 3ch 1fr; gap: 1rem; align-items: baseline; margin: 0; }
+  .answers p:nth-child(-n+2) b { color: var(--same); }
+  .answers a { margin-top: var(--space-2); width: fit-content; }
+  @media(max-width: 720px) {
+    summary { grid-template-columns: 1rem 1fr auto; }
+    summary span:first-child { grid-column: 2 / -1; }
+    .bar { grid-column: 2; }
+  }
+</style>

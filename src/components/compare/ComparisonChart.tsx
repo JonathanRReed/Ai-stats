@@ -101,7 +101,7 @@ export default function ComparisonChart({series,referenceFrontier,scale,labels,e
   const byId=new Map(drawn.map(point=>[point.id,point]));
   const selectedIds=new Set(selectedPlottable.map(point=>point.id));
   const inspectablePoints=drawn.filter(point=>(selectedIds.has(point.id)||currentFrontierIds.has(point.id))&&inPlot(point));
-  const activePoint=activeId?byId.get(activeId)??null:null;
+  const activePoint=inspectablePoints.find(point=>point.id===activeId)??null;
   const activeFamily=activePoint?familyKey(activePoint):null;
   const focusFamily=activeFamily??soloFamily;
   const frontierFamilies=new Set(inspectablePoints.filter(point=>frontierIds.has(point.id)).map(familyKey));
@@ -186,11 +186,7 @@ export default function ComparisonChart({series,referenceFrontier,scale,labels,e
   const inspect=(point:SeriesPoint)=>point.label+': '+formatChartNumber(point.x)+' '+series.xLabel+' · '+formatChartNumber(point.y)+' '+point.unit;
   const xTitle=series.xLabel+(series.kind==='scatter'?series.higherXIsBetter?' · higher is better':' · lower is better':'')+(chartScale==='log'?' · log scale':'');
   const budgetText=budget!==null?(budgetLabel?.(budget)??formatChartNumber(budget)):'';
-  // The Pareto line in stretches, each in the colour of the model it reaches going up the vertical axis.
-  const frontierStretches=(runs:Array<typeof drawn>)=>runs.flatMap(run=>segments(run).map(([from,to])=>{
-    const end=to.y>from.y||to.y===from.y&&to.x>from.x?to:from;
-    return {from,to,color:labFamilyColor(end.family,end.provider)};
-  }));
+  const frontierStretches=(runs:Array<typeof drawn>)=>runs.flatMap(segments);
   const canvasStyle={'--lane':laneWidth!==null?laneWidth+'px':undefined,'--pt-wide':widePadding+'px',
     '--pt-mid':keyPadding(3)+'px','--pt-small':keyPadding(2)+'px'} as CSSProperties;
 
@@ -217,7 +213,7 @@ export default function ComparisonChart({series,referenceFrontier,scale,labels,e
           {ghostLine&&ghostLine.length>1&&ghostLabel?<text className="plot-legend ghost-frontier-label" x="-110" y="17" textAnchor="end">{ghostLabel}</text>:null}
         </g>
         {familyKeyItems.length?<g className="plot-family-key" data-always={showFamilyLegend||undefined} style={{'--key-y':legendStartY+'px'} as CSSProperties}>
-          {familyKeyItems.map((point,index)=><g key={familyKey(point)} className="plot-family-key-item" style={{'--c3':index%3,'--r3':Math.floor(index/3),'--c2':index%2,'--r2':Math.floor(index/2)} as CSSProperties}>
+          {familyKeyItems.map((point,index)=><g key={familyKey(point)} className="plot-family-key-item" data-emphasis={emphasis(familyKey(point))} style={{'--c3':index%3,'--r3':Math.floor(index/3),'--c2':index%2,'--r2':Math.floor(index/2)} as CSSProperties}>
             <circle cx="4" cy="-4" r="3.5" fill={labFamilyColor(point.family,point.provider)}/>
             <text className="plot-legend" x="12" y="0"><title>{`${EXPLORER_SOURCE_LABELS[point.source]} · ${point.provider} · ${point.family}`}</title>
               <tspan className="key-name-3">{clip(point.family,16)}</tspan><tspan className="key-name-2">{clip(point.family,18)}</tspan></text>
@@ -267,12 +263,12 @@ export default function ComparisonChart({series,referenceFrontier,scale,labels,e
               stroke={labFamilyColor(points[0].family,points[0].provider)}>
               {segments(points).map(([from,to])=><line key={from.id+':'+to.id} x1={at(from.cx)} y1={at(from.cy)} x2={at(to.cx)} y2={at(to.cy)}/>)}</g>)}
             {!displayReference?<g className="frontier-lines">
-              {Object.entries(series.frontierGroups).flatMap(([key,ids])=>frontierStretches(frontierSegments(ids,byId)).map(stretch=>
-                <line key={key+':'+stretch.from.id+':'+stretch.to.id} className="frontier-line" stroke={stretch.color}
-                  x1={at(stretch.from.cx)} y1={at(stretch.from.cy)} x2={at(stretch.to.cx)} y2={at(stretch.to.cy)}/>))}</g>:null}
+              {Object.entries(series.frontierGroups).flatMap(([key,ids])=>frontierStretches(frontierSegments(ids,byId)).map(([from,to])=>
+                <line key={key+':'+from.id+':'+to.id} className="frontier-line"
+                  x1={at(from.cx)} y1={at(from.cy)} x2={at(to.cx)} y2={at(to.cy)}/>))}</g>:null}
             {displayReference?<g className="frontier-lines">{Object.entries(displayReference.frontierGroups).map(([key,ids])=><g key={'reference:'+key}>
-              {frontierStretches(frontierSegments(ids,byId)).map(stretch=><line key={stretch.from.id+':'+stretch.to.id} className="current-frontier-line" stroke={stretch.color}
-                x1={at(stretch.from.cx)} y1={at(stretch.from.cy)} x2={at(stretch.to.cx)} y2={at(stretch.to.cy)}/>)}
+              {frontierStretches(frontierSegments(ids,byId)).map(([from,to])=><line key={from.id+':'+to.id} className="current-frontier-line"
+                x1={at(from.cx)} y1={at(from.cy)} x2={at(to.cx)} y2={at(to.cy)}/>)}
               {ids.map(id=>{const point=byId.get(id);return point?<circle key={id} className="current-frontier-mark" cx={at(point.cx)} cy={at(point.cy)} r="7.5"><title>{`${point.label} · Pareto line`}</title></circle>:null;})}
             </g>)}</g>:null}
           </g>
@@ -298,6 +294,7 @@ export default function ComparisonChart({series,referenceFrontier,scale,labels,e
           </g>;})}
 
           {budgetX!==null?<rect className="budget-shade" aria-hidden="true" style={{x:at(budgetX),y:'-8px',width:at(U-budgetX),height:'calc(100% + 8px)'}}/>:null}
+          {activePoint?<circle className="inspection-ring" aria-hidden="true" cx={at(activePoint.cx)} cy={at(activePoint.cy)} r={radius(activePoint)+3}/>:null}
           {brush?<rect className="zoom-brush" aria-hidden="true" x={at(Math.min(brush.x0,brush.x1))} y={at(Math.min(brush.y0,brush.y1))}
             width={at(Math.abs(brush.x1-brush.x0))} height={at(Math.abs(brush.y1-brush.y0))}/>:null}
           {laneSets.map(set=>set.hidden?<text key={'more:'+set.index} className="plot-legend plot-lane-part" data-lane-set={laneSets.length>1?set.index:undefined}
@@ -308,12 +305,13 @@ export default function ComparisonChart({series,referenceFrontier,scale,labels,e
           {laneSets.map(set=><g key={'lane:'+set.index} data-lane-set={laneSets.length>1?set.index:undefined}>
             {set.labels.map((item,index)=>{const point=byId.get(item.id);if(!point)return null;
               const mark=providerIcon(point.provider,point.family),color=labFamilyColor(point.family,point.provider),name=laneName(point);
+              const activate=()=>onSolo?onSolo(soloFamily===item.group?null:item.group):onPin(item.id);
               return <g key={item.group} className="family-endpoint" data-emphasis={emphasis(item.group)} data-reference={selectedFamilies.has(item.group)?undefined:'true'} aria-label={name+' endpoint'}
-                role={onSolo?'button':undefined} tabIndex={onSolo?0:undefined} aria-pressed={onSolo?soloFamily===item.group:undefined}
+                role="button" tabIndex={0} aria-pressed={onSolo?soloFamily===item.group:undefined}
                 style={{transform:`translate(16px,${stackedLabelY(set.fractions,index,{gap:LANE_GAP,top:LANE_TOP,bottom:LANE_BOTTOM})})`}}
                 onPointerEnter={()=>onPreview(item.id)} onPointerLeave={()=>onPreview(null)}
-                onClick={()=>onSolo?onSolo(soloFamily===item.group?null:item.group):onPin(item.id)}
-                onKeyDown={event=>{if(onSolo&&(event.key==='Enter'||event.key===' ')){event.preventDefault();onSolo(soloFamily===item.group?null:item.group);}}}>
+                onFocus={()=>onPreview(item.id)} onBlur={()=>onPreview(null)} onClick={activate}
+                onKeyDown={event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();activate();}}}>
                 <rect x="-4" y="-9" width={laneWidth!-14} height="18" fill="transparent"/>
                 {mark?<image className={'lab-mark'+(mark.mono?' is-mono':'')} href={mark.src} x="0" y="-7" width="14" height="14"/>:
                   <circle cx="7" cy="0" r="3.5" fill={color}/>}

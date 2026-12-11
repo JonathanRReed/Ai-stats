@@ -13,6 +13,6 @@ test('overview chart renders family endpoint labels without requiring an active 
     initial:buildOverviewInitial(models,'task-cost',['a','b']),
     catalogUrl:'/test.json',
   }));
-  expect(html).toContain('aria-label="Alpha endpoint"');
+  expect(html).toContain('aria-label="Alpha endpoint" role="button" tabindex="0"');
   expect(html).toContain('aria-label="Beta endpoint"');
 });

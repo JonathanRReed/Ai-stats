@@ -236,7 +236,7 @@ const links = [
   { href: record.routes.aiDragRace, label: "Race it on AI Drag Racing", external: true },
   record.routes.promptInfo ? { href: record.routes.promptInfo, label: "Cost a workload on Prompt Info", external: true } : null,
   { href: record.routes.aiNewsSearch, label: "Search AI News", external: true },
-  record.routes.poliBench ? { href: record.routes.poliBench, label: "Political profile on PoliBench", external: true } : null,
+  record.routes.poliBench ? { href: record.routes.poliBench, label: "PoliBench V1 profile (legacy)", external: true } : null,
   { href: `/api/model-pages/${record.slug}.json`, label: "Download JSON", external: false, download: true },
 ].filter((link): link is NonNullable<typeof link> => link !== null);
 
@@ -251,7 +251,7 @@ const sourceLinks = [
   record.epochRuns.length ? { name: "Epoch AI Benchmarking Hub", href: "https://epoch.ai/benchmarks", note: "Independent benchmark runs listed below." } : null,
   ...[...new Map(record.experimentalRuns.filter((run) => run.sourceLink).map((run) => [run.benchmark, run.sourceLink!]))]
     .map(([name, href]) => ({ name, href, note: "Experimental benchmark results." })),
-  record.poliBench ? { name: "PoliBench", href: record.poliBench.url, note: "Measured political-response profile, no claim about beliefs." } : null,
+  record.poliBench ? { name: "PoliBench V1 (legacy)", href: record.poliBench.url, note: "Measured political-response profile, no claim about beliefs." } : null,
 ].filter((link): link is NonNullable<typeof link> => link !== null);
 ---
 
@@ -460,7 +460,7 @@ const sourceLinks = [
       {record.poliBench ? (
         <details class="receipt-row receipt-fold" open data-fold>
           <summary>
-            <h2 id="polibench-heading">PoliBench profile</h2>
+            <h2 id="polibench-heading">PoliBench V1 profile (legacy)</h2>
             <p>Answers to political items, which don’t show beliefs</p>
           </summary>
           <div class="receipt-body">
@@ -473,7 +473,7 @@ const sourceLinks = [
                 <tr><th scope="row">Last run finished</th><td>{formatDate(record.poliBench.lastRunFinishedAt)}</td></tr>
               </tbody>
             </table></div>
-            <p class="panel-foot"><a href={record.poliBench.url} rel="noopener">Full profile and artifacts on PoliBench</a></p>
+            <p class="panel-foot"><a href={record.poliBench.url} rel="noopener">Full profile and artifacts on PoliBench V1</a></p>
           </div>
         </details>
       ) : null}

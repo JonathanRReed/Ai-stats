@@ -34,14 +34,27 @@ export default function MarketScatter({ points, xLabel, yLabel, logX, logY, labe
   const maskId = useId() + 'guide';
   const [activeId, setActiveId] = useState<string | null>(null);
   const [pinned, setPinned] = useState<string | null>(null);
-  const currentId = pinned ?? activeId;
-  const active = points.find((point) => point.id === currentId) ?? null;
+  const [comparison, setComparison] = useState<string | null>(null);
+  const [focusId, setFocusId] = useState<string | null>(null);
+  const pin = (id: string | null) => {
+    setPinned(id);
+    setComparison(null);
+    setActiveId(null);
+  };
+  const choose = (id: string) => {
+    if (!pinned || pinned === id) pin(pinned ? null : id);
+    else { setActiveId(null); setComparison(comparison === id ? null : id); }
+  };
 
   const xScale = useMemo(() => axisScale(points.map((point) => point.x), logX), [points, logX]);
   const yScale = useMemo(() => axisScale(points.map((point) => point.y), logY), [points, logY]);
   const tx = (value: number) => xScale.fraction(value) ?? 0;
   const ty = (value: number) => 1 - (yScale.fraction(value) ?? 0);
-  const drawn = points.filter((point) => xScale.fraction(point.x) !== null && yScale.fraction(point.y) !== null);
+  const drawn = useMemo(() => points.filter((point) => xScale.fraction(point.x) !== null && yScale.fraction(point.y) !== null), [points, xScale, yScale]);
+  const active = drawn.find(point => point.id === (pinned ?? activeId));
+  const second = pinned ? drawn.find(point => point.id !== pinned && point.id === (comparison ?? activeId)) : undefined;
+  const options = useMemo(() => [...drawn].sort((a, b) => a.label.localeCompare(b.label, 'en')), [drawn]);
+  const tabId = focusId ?? pinned ?? drawn[0]?.id;
   // Sparse tick labels on narrow screens so they never collide; market.css hides the rest below 600px.
   const decade = (value: number) => Math.abs(Math.log10(value) - Math.round(Math.log10(value))) < 1e-9;
   const sparse = (value: number) => xScale.ticks.length <= 6 || (logX && decade(value));
@@ -63,15 +76,16 @@ export default function MarketScatter({ points, xLabel, yLabel, logX, logY, labe
       const distance = Math.hypot(tx(point.x) * box.width - x, ty(point.y) * box.height - y);
       if (distance <= reach) { best = point.id; reach = distance; }
     }
-    setPinned(best);
-    if (!best) setActiveId(null);
+    if (best) choose(best); else pin(null);
   };
   const move = (event: KeyboardEvent<SVGGElement>, id: string) => {
-    if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setPinned(pinned === id ? null : id); return; }
-    if (event.key === 'Escape') { setPinned(null); setActiveId(null); return; }
-    if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+    if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); choose(id); return; }
+    if (event.key === 'Escape') { pin(null); return; }
+    if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
     event.preventDefault();
     const nodes = [...event.currentTarget.ownerSVGElement!.querySelectorAll<SVGGElement>('.market-point')];
+    if (event.key === 'Home') return nodes[0]?.focus();
+    if (event.key === 'End') return nodes.at(-1)?.focus();
     nodes[Math.max(0, Math.min(nodes.length - 1, nodes.indexOf(event.currentTarget) + (event.key === 'ArrowRight' ? 1 : -1)))]?.focus();
   };
 
@@ -87,7 +101,7 @@ export default function MarketScatter({ points, xLabel, yLabel, logX, logY, labe
           <text className="plot-label market-x-title" textAnchor="middle">{xLabel}{logX ? ' · log scale' : ''}</text>
         </svg>
         <div className="market-plot-box">
-          <svg className="market-plot-layer" role="group" aria-label={`${label}. Enter pins a point, arrow keys move between points.`} data-inspecting={active ? 'true' : undefined}>
+          <svg className="market-plot-layer" role="group" aria-label={`${label}. Arrow keys move between points. Enter pins the first model and compares a second. Escape clears both.`} data-inspecting={active ? 'true' : undefined}>
             <title>{label}</title>
             {active ? <defs><mask id={maskId} maskUnits="userSpaceOnUse" x="-10%" y="-10%" width="120%" height="120%">
               <rect x="-10%" y="-10%" width="120%" height="120%" fill="white" /><circle cx={pct(tx(active.x))} cy={pct(ty(active.y))} r="8" fill="black" /></mask></defs> : null}
@@ -100,16 +114,19 @@ export default function MarketScatter({ points, xLabel, yLabel, logX, logY, labe
               <line x1={pct(tx(active.x))} x2={pct(tx(active.x))} y1={pct(ty(active.y))} y2="100%" />
               <line x1="0" x2={pct(tx(active.x))} y1={pct(ty(active.y))} y2={pct(ty(active.y))} />
             </g> : null}
+            {active && second && <line className="market-comparison-link" aria-hidden="true"
+              x1={pct(tx(active.x))} y1={pct(ty(active.y))} x2={pct(tx(second.x))} y2={pct(ty(second.y))} />}
             {drawn.map((point) => {
-              const isActive = point.id === active?.id, cx = pct(tx(point.x)), cy = pct(ty(point.y));
-              return <g key={point.id} className={'market-point' + (isActive ? ' is-active' : '')} role="button" tabIndex={0}
+              const isActive = point.id === active?.id || point.id === second?.id, cx = pct(tx(point.x)), cy = pct(ty(point.y));
+              return <g key={point.id} className={'market-point' + (isActive ? ' is-active' : '')} role="button" tabIndex={tabId === point.id ? 0 : -1}
                 aria-label={`${point.label}, ${point.provider}. ${point.facts.map(([name, value]) => `${name} ${value}`).join(', ')}`}
-                aria-pressed={pinned === point.id}
+                aria-pressed={pinned === point.id || comparison === point.id}
                 data-dim={active && !isActive ? 'true' : undefined}
                 onPointerEnter={() => setActiveId(point.id)} onPointerLeave={() => setActiveId(null)}
-                onFocus={() => setActiveId(point.id)} onBlur={() => setActiveId(null)}
-                onClick={() => setPinned(pinned === point.id ? null : point.id)} onKeyDown={(event) => move(event, point.id)}>
+                onFocus={() => { setFocusId(point.id); setActiveId(point.id); }} onBlur={() => setActiveId(null)}
+                onClick={() => choose(point.id)} onKeyDown={(event) => move(event, point.id)}>
                 <circle cx={cx} cy={cy} r="10" fill="transparent" />
+                {point.id === second?.id && <circle cx={cx} cy={cy} r="10" className="market-comparison-ring" />}
                 <circle className="point-mark" cx={cx} cy={cy} r={isActive ? 6.5 : 4} fill={labFamilyColor(point.family, point.provider)} />
               </g>;
             })}
@@ -122,21 +139,24 @@ export default function MarketScatter({ points, xLabel, yLabel, logX, logY, labe
       </div>
     </div>
     <aside className="market-point-panel" aria-live="polite">
-      {active ? <section aria-label="Selected point">
-        <div className="market-point-head">
-          <strong>{active.label}</strong>
-          <div className="market-point-actions">
-            <button type="button" aria-pressed={Boolean(pinned)} onClick={() => setPinned(pinned ? null : active.id)}>{pinned ? 'Unpin' : 'Pin'}</button>
-            <button type="button" onClick={() => { setPinned(null); setActiveId(null); }}>Clear</button>
-          </div>
-        </div>
-        <p className="market-point-lab"><i style={{ background: labFamilyColor(active.family, active.provider) }} aria-hidden="true" />{active.provider} · {active.family}</p>
-        <dl>{active.facts.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
+      <select aria-label="Pinned model" value={pinned ?? ''} onChange={event => pin(event.target.value || null)}>
+        <option value="">Pin a model</option>
+        {options.map(point => <option key={point.id} value={point.id}>{point.label}</option>)}
+      </select>
+      {pinned && <select aria-label="Compare with" value={comparison ?? ''} onChange={event => setComparison(event.target.value || null)}>
+        <option value="">Compare with</option>
+        {options.filter(point => point.id !== pinned).map(point => <option key={point.id} value={point.id}>{point.label}</option>)}
+      </select>}
+      {[active, second].map(point => point && <section key={point.id} aria-label={point === second ? 'Comparison model' : 'Selected point'}>
+        <div className="market-point-head"><strong>{point === second && <i className="market-comparison-ring" aria-hidden="true" />}{point.label}</strong></div>
+        <p className="market-point-lab"><i style={{ background: labFamilyColor(point.family, point.provider) }} aria-hidden="true" />{point.provider} · {point.family}</p>
+        <dl>{point.facts.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
         <p className="market-point-links">
-          <a href={active.path}>Model page</a>
-          <a href={active.sourceUrl} rel="noopener noreferrer">{active.source}</a>
+          <a href={point.path}>Model page</a>
+          <a href={point.sourceUrl} rel="noopener noreferrer">{point.source}</a>
         </p>
-      </section> : <p className="market-point-hint">Hover or tap a point.</p>}
+      </section>)}
+      {pinned && <button type="button" onClick={() => pin(null)}>Clear selection</button>}
       <details className="market-family-key">
         <summary>Colour key ({families.length})</summary>
         <ul>{families.map(([family, count]) => <li key={family}><i style={{ background: labFamilyColor(family, providerOf.get(family)) }} aria-hidden="true" />{family} <span>{count}</span></li>)}</ul>

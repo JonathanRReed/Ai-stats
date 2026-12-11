@@ -98,3 +98,12 @@
 .usage-ranked tbody td:nth-child(4)::before{content:"Change"}
 }
 @media(pointer:coarse){.usage-model-list label{min-height:44px;align-items:center}}
+
+.usage-day-controls{display:flex;align-items:center;justify-content:space-between;gap:.25rem}
+.usage-day-controls button{justify-content:center;min-height:44px;min-width:44px;border-radius:var(--radius-sm,4px);font-size:1.25rem}
+.usage-module button:disabled{cursor:default;opacity:.55}
+.usage-module .usage-ranked-model{max-width:100%;text-align:left;overflow-wrap:anywhere;background:transparent;color:var(--ink-1);padding:0 .25rem;font:inherit;min-height:44px}
+.usage-ranked-model::before{content:"+";font-size:1rem}
+.usage-ranked-model[aria-pressed=true]::before{content:"✓"}
+.usage-ranked-model:enabled:hover span{text-decoration:underline;text-underline-offset:3px}
+.usage-module .usage-ranked-model:focus-visible,.usage-controls button:focus-visible{outline-offset:-2px}

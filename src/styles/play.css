@@ -187,10 +187,12 @@ html[data-play-hash="month"] .play-root:not([data-ready]) .play-modes button[dat
   display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); height: 3.5rem; padding: 0 var(--space-3);
   background: var(--surface-2); border: 1px solid var(--line-1); border-radius: var(--radius-md); color: var(--ink-0); font: inherit; font-size: var(--text-base); font-weight: 600; cursor: pointer;
 }
+.play-answer:not(.is-picked) b { color: var(--signal-text); }
+.play-answer:not(.is-picked):first-child b { color: var(--info); }
 .play-answer b { font-family: var(--font-mono); font-size: var(--text-lg); font-weight: 600; }
 @media (hover: hover) and (pointer: fine) {
   .play-answer:hover:not([aria-disabled="true"]) { border-color: var(--ink-1); background: var(--surface-3); }
-  .play-choices button:hover:not([aria-disabled="true"]), .play-names button:hover, .play-hint-button:hover:not(:disabled) { border-color: var(--ink-1); }
+  .play-benchmarks button:hover, .play-year-picks button:hover, .play-choices button:hover:not([aria-disabled="true"]), .play-names button:hover, .play-hint-button:hover:not(:disabled) { border-color: var(--ink-1); }
 }
 .play-answer[aria-disabled="true"] { cursor: default; opacity: 0.45; }
 .play-answer.is-picked { opacity: 1; background: var(--ink-0); border-color: var(--ink-0); color: var(--surface-0); }
@@ -209,6 +211,8 @@ html[data-play-hash="month"] .play-root:not([data-ready]) .play-modes button[dat
 .play-fact { margin: 0; font-size: var(--text-sm); line-height: var(--leading-snug); color: var(--ink-1); }
 .play-fact a { color: var(--signal-text); text-underline-offset: 3px; white-space: nowrap; }
 /* The ten pairs once they are all answered: pick one to see it again. */
+.play-pair-recap { display: grid; width: 100%; gap: var(--space-2); }
+.play-pair-recap strong { color: var(--ink-0); }
 .play-review { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; width: 100%; margin: 0; padding: 0; list-style: none; }
 .play-review button { display: grid; place-items: center; align-content: center; width: 100%; height: max(var(--control-h), 2.75rem); padding: 0; border: 1px solid; border-radius: var(--radius-sm); color: var(--ink-0); font: inherit; font-family: var(--font-mono); font-size: var(--text-xs); line-height: 1.15; cursor: pointer; }
 .play-review button.is-hit { border-color: var(--ok); background: var(--ok-soft); }
@@ -315,12 +319,12 @@ html[data-play-hash="month"] .play-root:not([data-ready]) .play-modes button[dat
 .play-combo input:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .play-options {
   position: absolute; z-index: 20; inset-inline: 0; top: calc(100% + 4px); margin: 0; padding: var(--space-1) 0; list-style: none;
-  background: var(--surface-2); border: 1px solid var(--line-1); border-radius: var(--radius-md); box-shadow: var(--shadow-2); max-height: 18rem; overflow-y: auto;
+  background: var(--surface-2); border: 1px solid var(--line-1); border-radius: var(--radius-md); box-shadow: var(--shadow-2); max-height: min(18rem, 40dvh); overflow-y: auto; overscroll-behavior: contain;
 }
 .play-options[hidden] { display: none; }
-.play-options li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--control-h); padding: var(--space-2) var(--space-3); cursor: pointer; font-size: var(--text-sm); color: var(--ink-0); }
-.play-options li small { color: var(--ink-2); font-size: var(--text-xs); white-space: nowrap; }
-.play-options li[aria-selected="true"] { background: var(--surface-3); box-shadow: inset 2px 0 0 var(--ink-0); }
+.play-options li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px var(--space-3); padding: var(--space-2) var(--space-3); cursor: pointer; font-size: var(--text-sm); color: var(--ink-0); overflow-wrap: anywhere; min-height: max(var(--control-h), 2.75rem); }
+.play-options li small { color: var(--ink-2); font-size: var(--text-xs); }
+.play-options li[aria-selected="true"] { background: var(--surface-3); box-shadow: inset 3px 0 0 var(--signal); }
 .play-guess-button { flex: 0 0 auto; }
 
 .play-tries { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); }
@@ -434,12 +438,23 @@ html[data-play-hash="month"] .play-root:not([data-ready]) .play-modes button[dat
 .play-place-controls label strong { color: var(--ink-0); font-size: var(--text-xl); }
 .play-slider { display: grid; grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem; align-items: center; gap: var(--space-2); }
 .play-slider button { height: max(var(--control-h), 2.75rem); padding: 0; background: var(--surface-2); border: 1px solid var(--line-1); border-radius: var(--radius-md); color: var(--ink-0); font: inherit; font-size: var(--text-lg); cursor: pointer; transition: transform 120ms var(--play-ease-out); }
-.play-slider button:active { transform: scale(0.95); }
+.play-slider button:disabled { cursor: default; color: var(--ink-3); }
+.play-slider button:active:not(:disabled) { transform: scale(0.95); }
 .play-place-controls input[type="range"] { width: 100%; min-height: max(var(--control-h), 2.75rem); accent-color: var(--signal); cursor: pointer; }
 /* Dragging on the chart places the pick, so a finger there must not scroll the page. */
 .play-chart.is-pickable { touch-action: none; }
 .play-lock { min-width: 10rem; font-variant-numeric: tabular-nums; }
 .play-hint-text { margin: 0; font-size: var(--text-xs); color: var(--ink-2); }
+.play-benchmarks, .play-year-picks { display: grid; width: 100%; gap: var(--space-1); }
+.play-year-picks { grid-template-columns: repeat(auto-fit, minmax(3.5rem, 1fr)); }
+.play-benchmarks button, .play-year-picks button {
+  min-height: max(var(--control-h), 2.75rem); padding: var(--space-2); border: 1px solid var(--line-1);
+  border-radius: var(--radius-sm); background: var(--surface-1); color: var(--ink-1); font: inherit; font-size: var(--text-sm); cursor: pointer;
+}
+.play-year-picks button { font-family: var(--font-mono); }
+.play-benchmarks button { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); text-align: left; overflow-wrap: anywhere; }
+.play-benchmarks strong { flex: none; color: var(--ink-0); }
+:is(.play-benchmarks, .play-year-picks) button[aria-pressed="true"] { border-color: var(--signal); color: var(--signal-text); background: var(--surface-2); }
 .play-place-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
 .play-side .play-reveal h3.play-points, .play-side .play-brief h3.play-total { display: flex; align-items: baseline; gap: var(--space-3); width: fit-content; border-radius: var(--radius-sm); }
 .play-points .play-num { font-size: var(--text-3xl); line-height: 1; }
@@ -677,3 +692,8 @@ html[data-play-hash="month"] .play-root:not([data-ready]) .play-modes button[dat
   .play-root button { transition: none !important; }
   .play-root button:active { transform: none !important; }
 }
+
+.play-hint-meter { display: flex; flex: 1; max-width: 5rem; gap: 3px; margin: calc(var(--control-h) / 2 - 2px) 0 0 var(--space-3); }
+.play-hint-meter i { flex: 1; height: 4px; background: var(--line-1); border-radius: 2px; }
+.play-hint-meter .earned { background: var(--play-streak); }
+@container play (max-width: 380px) { .play-hint-meter { display: none; } }

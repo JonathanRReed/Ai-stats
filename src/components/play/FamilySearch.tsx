@@ -1,5 +1,6 @@
-import { useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { exactCandidate, searchCandidates, type GameCandidate } from '../../lib/daily-game';
+import { labStyle } from './play-utils';
 
 type Props = {
   candidates: GameCandidate[];
@@ -37,7 +38,14 @@ export default function FamilySearch({ candidates, exclude, disabled, onGuess, o
     else input.current?.focus();
   };
   const expanded = open && options.length > 0 && !disabled;
+  const list = useRef<HTMLUListElement>(null);
+  const navigating = useRef(false);
+  useEffect(() => {
+    if (navigating.current && expanded && active >= 0) list.current?.children[active]?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+  }, [expanded, active]);
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing) return;
+    navigating.current = event.key === 'ArrowDown' || event.key === 'ArrowUp';
     if (event.key === 'ArrowDown') {
       event.preventDefault();
       setOpen(true);
@@ -65,10 +73,10 @@ export default function FamilySearch({ candidates, exclude, disabled, onGuess, o
           placeholder={disabled ? 'Game over for today' : 'Type a model name'} value={query} disabled={disabled}
           onChange={(event) => { setQuery(event.target.value); setOpen(true); setActive(-1); }}
           onFocus={() => setOpen(true)} onBlur={() => setOpen(false)} onKeyDown={onKeyDown} />
-        <ul id={listId} role="listbox" aria-label="Matching models" className="play-options" hidden={!expanded}>
+        <ul ref={list} id={listId} role="listbox" aria-label="Matching models" className="play-options" hidden={!expanded}>
           {options.map((option, index) => <li key={option.key} id={optionId(index)} role="option" aria-selected={index === active}
-            onMouseDown={(event) => { event.preventDefault(); submit(option); }} onMouseEnter={() => setActive(index)}>
-            <span>{option.family}</span><small>{option.provider}</small>
+            onMouseDown={(event) => { event.preventDefault(); submit(option); }} onMouseMove={() => { navigating.current = false; if (active !== index) setActive(index); }}>
+            <span><i className="play-lab-dot" style={labStyle(option.family, option.provider)} aria-hidden="true" />{option.family}</span><small>{option.provider}</small>
           </li>)}
         </ul>
       </div>

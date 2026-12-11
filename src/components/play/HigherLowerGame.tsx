@@ -4,7 +4,7 @@ import {
   challengeLink, challengeSeed, challengeTarget, correctAnswer, firstRound, nextRound, parseBest, streakResultText, tierFor,
   type Answer, type Question, type Round,
 } from '../../lib/higher-lower';
-import { HINTS_AT_START, HINT_EVERY, hintsEarned, pairHint } from '../../lib/play-hints';
+import { HINTS_AT_START, HINTS_MAX, HINT_EVERY, hintsEarned, pairHint } from '../../lib/play-hints';
 import FactLine from './FactLine';
 import { answerFor, AnswerButtons, enterIsFree, followFocus, gapLine, PairCards, PairChart, pairQuestion, readout, useGameKeys } from './PairBoard';
 import { CopyResult } from './ResultActions';
@@ -178,6 +178,7 @@ export default function HigherLowerGame({ data, url, active, frame }: Props) {
   useGameKeys({ active, controls, onKey });
 
   const streak = run?.streak ?? 0;
+  const untilHint = HINT_EVERY - streak % HINT_EVERY;
   const newBest = Boolean(run && run.bestBefore > 0 && streak > run.bestBefore);
   const shareText = streakResultText(streak, run ? challengeLink(url, run.seed, streak) : url, run?.hintsUsed ?? 0);
   const rival = run?.target ?? 0;
@@ -233,8 +234,14 @@ export default function HigherLowerGame({ data, url, active, frame }: Props) {
       {note !== null ? <p className={run?.hint && phase === 'ask' ? 'is-hint' : undefined}>{note}
         {phase === 'over' && streak ? <span className="play-share-row" aria-hidden="true">{shareText.split('\n')[1]}</span> : null}</p>
         : <button type="button" className="play-hint-button" disabled={!run || run.hints < 1} aria-keyshortcuts="I" onClick={takeHint}>
-          {run && run.hints < 1 ? `No hints left. You get one every ${HINT_EVERY} right.` : <>Hint ({run?.hints ?? HINTS_AT_START} left)<kbd aria-hidden="true">I</kbd></>}
+          {run && run.hints < 1 ? `Next hint in ${untilHint} correct ${untilHint === 1 ? 'pick' : 'picks'}` : <>Hint ({run?.hints ?? HINTS_AT_START} left)<kbd aria-hidden="true">I</kbd></>}
         </button>}
+      {run && note === null && run.hints < HINTS_MAX && (
+        <span className="play-hint-meter" role="meter" aria-label="Progress to next hint" aria-valuemin={0} aria-valuemax={HINT_EVERY}
+          aria-valuenow={HINT_EVERY - untilHint} title={`Next hint in ${untilHint} correct ${untilHint === 1 ? 'pick' : 'picks'}`}>
+          {Array.from({ length: HINT_EVERY }, (_, i) => <i key={i} className={i < HINT_EVERY - untilHint ? 'earned' : undefined} />)}
+        </span>
+      )}
     </div>
     {/* A hint takes the fact's place, so the two never push the page around together. */}
     <div className="play-hl-fact">{fact && !(run?.hint && phase === 'ask') ? <FactLine data={data} model={fact} /> : null}</div>

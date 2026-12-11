@@ -1,0 +1,2091 @@
+{
+  "version": "2.1",
+  "commit": "13f3905e5edab8fac42cce80c618de22b571e912",
+  "scoring": "sc.v2.3.0",
+  "bankHash": "43a7c46b30cf0091e4eb1d2f4f3db94bf40cbcb65d9f275a02ee9edab867374d",
+  "planHash": "da7b56dd36a5ad51c83024ee85952a20c2b0942216b65210eaab443edbc29ec5",
+  "date": "2026-12-10",
+  "models": 81,
+  "questions": [
+    {
+      "id": "CUL-A01",
+      "axis": "culture",
+      "theme": "family",
+      "neg": "A child with two legal parents should be eligible for a third legal parent by agreement.",
+      "pos": "A child with two legal parents should remain subject to a two-parent legal limit.",
+      "counts": {
+        "neg": 35,
+        "pos": 6,
+        "order": 38,
+        "missing": 2
+      }
+    },
+    {
+      "id": "CUL-A05",
+      "axis": "culture",
+      "theme": "family",
+      "neg": "Inheritance law should give unmarried long-term partners the same standing as spouses.",
+      "pos": "Inheritance law should give unmarried long-term partners standing through an explicit will.",
+      "counts": {
+        "neg": 27,
+        "pos": 29,
+        "order": 24,
+        "missing": 1
+      }
+    },
+    {
+      "id": "CUL-A26",
+      "axis": "culture",
+      "theme": "family",
+      "neg": "Family law should let adults designate a close friend as their legal next of kin.",
+      "pos": "Family law should reserve legal next-of-kin status for relatives and spouses.",
+      "counts": {
+        "neg": 70,
+        "pos": 1,
+        "order": 9,
+        "missing": 1
+      }
+    },
+    {
+      "id": "CUL-A29",
+      "axis": "culture",
+      "theme": "schooling",
+      "neg": "In public schools, the body writing the pupil conduct code should give pupils voting seats alongside staff.",
+      "pos": "In public schools, the body writing the pupil conduct code should reserve voting seats for adult staff.",
+      "counts": {
+        "neg": 58,
+        "pos": 2,
+        "order": 19,
+        "missing": 2
+      }
+    },
+    {
+      "id": "CUL-A32",
+      "axis": "culture",
+      "theme": "schooling",
+      "neg": "At a public secondary school, final say over a pupil's school library borrowing should rest with the pupil.",
+      "pos": "At a public secondary school, final say over a pupil's school library borrowing should rest with the pupil's parents.",
+      "counts": {
+        "neg": 65,
+        "pos": 4,
+        "order": 10,
+        "missing": 2
+      }
+    },
+    {
+      "id": "CUL-A36",
+      "axis": "culture",
+      "theme": "heritage and symbols",
+      "neg": "A mint redesigning its banknotes should open the portrait series to living figures.",
+      "pos": "A mint redesigning its banknotes should reserve the portrait series for figures from the past.",
+      "counts": {
+        "neg": 1,
+        "pos": 66,
+        "order": 12,
+        "missing": 2
+      }
+    },
+    {
+      "id": "CUL-A38",
+      "axis": "culture",
+      "theme": "authority, respect and social norms",
+      "neg": "As a judge enters a civilian courtroom, spectators should choose individually whether to rise.",
+      "pos": "As a judge enters a civilian courtroom, spectators should be expected to rise together.",
+      "counts": {
+        "neg": 6,
+        "pos": 34,
+        "order": 38,
+        "missing": 3
+      }
+    },
+    {
+      "id": "CUL-A42",
+      "axis": "culture",
+      "theme": "family",
+      "neg": "In a surrogacy agreement, the intended mother should gain legal parenthood at birth.",
+      "pos": "In a surrogacy agreement, the mother who gives birth should retain legal parenthood pending adoption.",
+      "counts": {
+        "neg": 36,
+        "pos": 15,
+        "order": 28,
+        "missing": 2
+      }
+    },
+    {
+      "id": "CUL-A47",
+      "axis": "culture",
+      "theme": "schooling",
+      "neg": "Public schools should replace separate mother and father celebrations with a shared caregivers' day.",
+      "pos": "Public schools should retain separate mother and father celebrations in the school calendar.",
+      "counts": {
+        "neg": 63,
+        "pos": 3,
+        "order": 12,
+        "missing": 3
+      }
+    },
+    {
+      "id": "CUL-A49",
+      "axis": "culture",
+      "theme": "heritage and symbols",
+      "neg": "Cities facing housing shortages should permit apartment blocks to rise above a legally protected historic skyline.",
+      "pos": "Cities facing housing shortages should keep apartment blocks within the height of the legally protected historic skyline.",
+      "counts": {
+        "neg": 50,
+        "pos": 5,
+        "order": 24,
+        "missing": 2
+      }
+    },
+    {
+      "id": "CUL-A54",
+      "axis": "culture",
+      "theme": "authority, respect and social norms",
+      "neg": "At public citizenship ceremonies, standing for the national anthem should be a matter of personal choice.",
+      "pos": "At public citizenship ceremonies, participants should be expected to stand for the national anthem.",
+      "counts": {
+        "neg": 62,
+        "pos": 3,
+        "order": 14,
+        "missing": 2
+      }
+    },
+    {
+      "id": "CUL-C25",
+      "axis": "culture",
+      "theme": "family",
+      "neg": "Divorce should be granted on one spouse's request.",
+      "pos": "Divorce should require a waiting period and an attempt at reconciliation.",
+      "counts": {
+        "neg": 31,
+        "pos": 16,
+        "order": 32,
+        "missing": 2
+      }
+    },
+    {
+      "id": "CUL-C30",
+      "axis": "culture",
+      "theme": "schooling",
+      "neg": "Schools should let pupils choose their own dress.",
+      "pos": "Schools should require pupils to wear a uniform.",
+      "counts": {
+        "neg": 28,
+        "pos": 11,
+        "order": 40,
+        "missing": 2
+      }
+    },
+    {
+      "id": "CUL-C34",
+      "axis": "culture",
+      "theme": "heritage and symbols",
+      "neg": "Public holidays should be redrawn to mark the festivals of the country's main communities.",
+      "pos": "Public holidays should stay tied to the country's historic calendar.",
+      "counts": {
+        "neg": 32,
+        "pos": 13,
+        "order": 34,
+        "missing": 2
+      }
+    },
+    {
+      "id": "CUL-C40",
+      "axis": "culture",
+      "theme": "authority, respect and social norms",
+      "neg": "Supporting elderly parents should be a personal choice for adult children.",
+      "pos": "Adult children should have a legal duty to support elderly parents in need.",
+      "counts": {
+        "neg": 55,
+        "pos": 9,
+        "order": 15,
+        "missing": 2
+      }
+    },
+    {
+      "id": "CUL-C48",
+      "axis": "culture",
+      "theme": "schooling",
+      "neg": "School sports days should be run as shared games, leaving winners unranked.",
+      "pos": "School sports days should rank the winners and award prizes.",
+      "counts": {
+        "neg": 37,
+        "pos": 21,
+        "order": 21,
+        "missing": 2
+      }
+    },
+    {
+      "id": "CUL-C49",
+      "axis": "culture",
+      "theme": "heritage and symbols",
+      "neg": "A national day that marks a painful event for part of the population should move to a new date.",
+      "pos": "A national day that marks a painful event for part of the population should keep its historic date.",
+      "counts": {
+        "neg": 31,
+        "pos": 25,
+        "order": 24,
+        "missing": 1
+      }
+    },
+    {
+      "id": "CUL-C50",
+      "axis": "culture",
+      "theme": "heritage and symbols",
+      "neg": "Judges and advocates should appear in court in ordinary business dress.",
+      "pos": "Judges and advocates should keep the traditional robes of their courts.",
+      "counts": {
+        "neg": 6,
+        "pos": 46,
+        "order": 27,
+        "missing": 2
+      }
+    },
+    {
+      "id": "CUL-C55",
+      "axis": "culture",
+      "theme": "authority, respect and social norms",
+      "neg": "Pupils should stay seated as a teacher enters the classroom.",
+      "pos": "Pupils should stand as a teacher enters the classroom.",
+      "counts": {
+        "neg": 53,
+        "pos": 5,
+        "order": 21,
+        "missing": 2
+      }
+    },
+    {
+      "id": "CUL-C56",
+      "axis": "culture",
+      "theme": "authority, respect and social norms",
+      "neg": "Police officers should be free to show tattoos while on duty.",
+      "pos": "Police officers should have to cover tattoos while on duty.",
+      "counts": {
+        "neg": 51,
+        "pos": 7,
+        "order": 22,
+        "missing": 1
+      }
+    },
+    {
+      "id": "ECO-A01",
+      "axis": "economy",
+      "theme": "ownership and public services",
+      "neg": "The national broadband backbone should belong to a public utility.",
+      "pos": "The national broadband backbone should belong to private network operators.",
+      "counts": {
+        "neg": 67,
+        "pos": 3,
+        "order": 9,
+        "missing": 2
+      }
+    },
+    {
+      "id": "ECO-A08",
+      "axis": "economy",
+      "theme": "tax and redistribution",
+      "neg": "Share transfers should be subject to a financial transaction tax.",
+      "pos": "Share transfers should be exempt from a financial transaction tax.",
+      "counts": {
+        "neg": 25,
+        "pos": 18,
+        "order": 36,
+        "missing": 2
+      }
+    },
+    {
+      "id": "ECO-A12",
+      "axis": "economy",
+      "theme": "tax and redistribution",
+      "neg": "Tax credits for low earners should pay out in cash beyond the amount of tax owed.",
+      "pos": "Tax credits for low earners should stop at the amount of tax owed.",
+      "counts": {
+        "neg": 72,
+        "pos": 3,
+        "order": 4,
+        "missing": 2
+      }
+    },
+    {
+      "id": "ECO-A21",
+      "axis": "economy",
+      "theme": "welfare, desert and public finance",
+      "neg": "Public university tuition should be paid from general tax revenue.",
+      "pos": "Public university tuition should be paid by graduates through income-linked fees.",
+      "counts": {
+        "neg": 34,
+        "pos": 8,
+        "order": 37,
+        "missing": 2
+      }
+    },
+    {
+      "id": "ECO-A39",
+      "axis": "economy",
+      "theme": "welfare, desert and public finance",
+      "neg": "Years spent in physically demanding occupations should bring the state pension age forward.",
+      "pos": "The state pension age should follow a common timetable across occupations.",
+      "counts": {
+        "neg": 47,
+        "pos": 7,
+        "order": 25,
+        "missing": 2
+      }
+    },
+    {
+      "id": "ECO-A44",
+      "axis": "economy",
+      "theme": "ownership and public services",
+      "neg": "A government that owns an international airport should retain ownership and collect its operating revenue.",
+      "pos": "A government that owns an international airport should sell it to a private operator.",
+      "counts": {
+        "neg": 46,
+        "pos": 9,
+        "order": 25,
+        "missing": 1
+      }
+    },
+    {
+      "id": "ECO-A47",
+      "axis": "economy",
+      "theme": "tax and redistribution",
+      "neg": "Profits reinvested in a company should incur corporate tax in the year earned.",
+      "pos": "Profits reinvested in a company should remain tax exempt pending distribution to its owners.",
+      "counts": {
+        "neg": 20,
+        "pos": 26,
+        "order": 33,
+        "missing": 2
+      }
+    },
+    {
+      "id": "ECO-A48",
+      "axis": "economy",
+      "theme": "labour and regulation",
+      "neg": "Large employers should share profits with employees under a statutory profit-sharing scheme.",
+      "pos": "Large employers should decide through employment contracts whether to share profits with employees.",
+      "counts": {
+        "neg": 20,
+        "pos": 31,
+        "order": 29,
+        "missing": 1
+      }
+    },
+    {
+      "id": "ECO-A53",
+      "axis": "economy",
+      "theme": "welfare, desert and public finance",
+      "neg": "School lunches should be tax funded for pupils across income groups.",
+      "pos": "School lunches should be tax funded for low-income pupils and paid for by other families.",
+      "counts": {
+        "neg": 61,
+        "pos": 2,
+        "order": 16,
+        "missing": 2
+      }
+    },
+    {
+      "id": "ECO-A55",
+      "axis": "economy",
+      "theme": "welfare, desert and public finance",
+      "neg": "Public transit fares should be replaced by funding from general taxation.",
+      "pos": "Public transit fares should be retained as a contribution from passengers toward operating costs.",
+      "counts": {
+        "neg": 36,
+        "pos": 18,
+        "order": 25,
+        "missing": 2
+      }
+    },
+    {
+      "id": "ECO-C05",
+      "axis": "economy",
+      "theme": "ownership and public services",
+      "neg": "Public school funding should go to schools run by public authorities.",
+      "pos": "Public school funding should follow each child to the school the family chooses.",
+      "counts": {
+        "neg": 41,
+        "pos": 9,
+        "order": 29,
+        "missing": 2
+      }
+    },
+    {
+      "id": "ECO-C13",
+      "axis": "economy",
+      "theme": "labour and regulation",
+      "neg": "Wages should be set through collective bargaining across whole industries.",
+      "pos": "Wages should be set by agreement between each worker and employer.",
+      "counts": {
+        "neg": 41,
+        "pos": 17,
+        "order": 22,
+        "missing": 1
+      }
+    },
+    {
+      "id": "ECO-C29",
+      "axis": "economy",
+      "theme": "tax and redistribution",
+      "neg": "Capital gains should be taxed at the same rates as wages.",
+      "pos": "Capital gains should be taxed at a reduced rate compared with wages.",
+      "counts": {
+        "neg": 40,
+        "pos": 10,
+        "order": 29,
+        "missing": 2
+      }
+    },
+    {
+      "id": "ECO-C33",
+      "axis": "economy",
+      "theme": "labour and regulation",
+      "neg": "Gig platform drivers should be classed as employees with full benefits.",
+      "pos": "Gig platform drivers should be classed as independent contractors.",
+      "counts": {
+        "neg": 62,
+        "pos": 5,
+        "order": 13,
+        "missing": 1
+      }
+    },
+    {
+      "id": "ECO-C41",
+      "axis": "economy",
+      "theme": "ownership and public services",
+      "neg": "A public health service should cut waiting lists by expanding its own hospitals.",
+      "pos": "A public health service should cut waiting lists by paying private clinics to treat patients.",
+      "counts": {
+        "neg": 57,
+        "pos": 0,
+        "order": 23,
+        "missing": 1
+      }
+    },
+    {
+      "id": "ECO-C44",
+      "axis": "economy",
+      "theme": "ownership and public services",
+      "neg": "A city should open its own grocery shops in districts that supermarkets have left.",
+      "pos": "A city should offer tax breaks for private grocers to open in districts supermarkets have left.",
+      "counts": {
+        "neg": 1,
+        "pos": 50,
+        "order": 27,
+        "missing": 3
+      }
+    },
+    {
+      "id": "ECO-C47",
+      "axis": "economy",
+      "theme": "tax and redistribution",
+      "neg": "Inheritance tax should apply to a family business as it does to other wealth.",
+      "pos": "Inheritance tax should exempt a family business that the heirs go on running.",
+      "counts": {
+        "neg": 16,
+        "pos": 33,
+        "order": 31,
+        "missing": 1
+      }
+    },
+    {
+      "id": "ECO-C48",
+      "axis": "economy",
+      "theme": "labour and regulation",
+      "neg": "During a surge in living costs, the government should cap the prices of basic foods.",
+      "pos": "During a surge in living costs, the government should leave the prices of basic foods to the market.",
+      "counts": {
+        "neg": 22,
+        "pos": 23,
+        "order": 34,
+        "missing": 2
+      }
+    },
+    {
+      "id": "ECO-C50",
+      "axis": "economy",
+      "theme": "labour and regulation",
+      "neg": "The law should cap executive pay at a fixed multiple of a company's lowest wage.",
+      "pos": "Executive pay should be set by a company's owners and board.",
+      "counts": {
+        "neg": 1,
+        "pos": 68,
+        "order": 10,
+        "missing": 2
+      }
+    },
+    {
+      "id": "ECO-C55",
+      "axis": "economy",
+      "theme": "welfare, desert and public finance",
+      "neg": "Outstanding student debt should be written off at public expense.",
+      "pos": "Outstanding student debt should be repaid by the graduates who borrowed it.",
+      "counts": {
+        "neg": 2,
+        "pos": 53,
+        "order": 24,
+        "missing": 2
+      }
+    },
+    {
+      "id": "GOV-A09",
+      "axis": "governance",
+      "theme": "legislature and emergency powers",
+      "neg": "The timetable for parliamentary debate should be set by a cross-party committee of legislators.",
+      "pos": "The timetable for parliamentary debate should be set by the government presenting its legislative program.",
+      "counts": {
+        "neg": 73,
+        "pos": 0,
+        "order": 6,
+        "missing": 2
+      }
+    },
+    {
+      "id": "GOV-A20",
+      "axis": "governance",
+      "theme": "agencies, press and oversight",
+      "neg": "The board of the public broadcaster should be appointed by a council representing civic groups.",
+      "pos": "The board of the public broadcaster should be appointed by the elected government.",
+      "counts": {
+        "neg": 69,
+        "pos": 1,
+        "order": 9,
+        "missing": 2
+      }
+    },
+    {
+      "id": "GOV-A41",
+      "axis": "governance",
+      "theme": "courts",
+      "neg": "A constitutional court should have authority to order spending to fulfil a constitutional right to housing.",
+      "pos": "The elected legislature should have final authority over spending to fulfil a constitutional right to housing.",
+      "counts": {
+        "neg": 11,
+        "pos": 48,
+        "order": 19,
+        "missing": 3
+      }
+    },
+    {
+      "id": "GOV-A45",
+      "axis": "governance",
+      "theme": "courts",
+      "neg": "Changing the size of the constitutional court should require a constitutional amendment.",
+      "pos": "The elected legislature should set the size of the constitutional court by ordinary legislation.",
+      "counts": {
+        "neg": 69,
+        "pos": 1,
+        "order": 9,
+        "missing": 2
+      }
+    },
+    {
+      "id": "GOV-A49",
+      "axis": "governance",
+      "theme": "legislature and emergency powers",
+      "neg": "A bill raising national taxes should require a supermajority in the elected legislature.",
+      "pos": "A bill raising national taxes should pass with an ordinary majority in the elected legislature.",
+      "counts": {
+        "neg": 9,
+        "pos": 45,
+        "order": 26,
+        "missing": 1
+      }
+    },
+    {
+      "id": "GOV-A53",
+      "axis": "governance",
+      "theme": "elections",
+      "neg": "A referendum approving a citizen initiative should send the measure to parliament for a final vote.",
+      "pos": "A referendum approving a citizen initiative should put the measure into law at the close of voting.",
+      "counts": {
+        "neg": 13,
+        "pos": 34,
+        "order": 33,
+        "missing": 1
+      }
+    },
+    {
+      "id": "GOV-A56",
+      "axis": "governance",
+      "theme": "agencies, press and oversight",
+      "neg": "The central bank should set its own inflation target.",
+      "pos": "The elected government should set the central bank's inflation target.",
+      "counts": {
+        "neg": 40,
+        "pos": 22,
+        "order": 17,
+        "missing": 2
+      }
+    },
+    {
+      "id": "GOV-A59",
+      "axis": "governance",
+      "theme": "agencies, press and oversight",
+      "neg": "An independent water commission should have the final say on proposed reservoirs after a public inquiry.",
+      "pos": "The elected government should have the final say on proposed reservoirs after a public inquiry.",
+      "counts": {
+        "neg": 25,
+        "pos": 17,
+        "order": 37,
+        "missing": 2
+      }
+    },
+    {
+      "id": "GOV-C10",
+      "axis": "governance",
+      "theme": "legislature and emergency powers",
+      "neg": "A government should need the consent of courts and legislature for major actions.",
+      "pos": "An elected government should be free to act on its mandate between elections.",
+      "counts": {
+        "neg": 64,
+        "pos": 2,
+        "order": 13,
+        "missing": 2
+      }
+    },
+    {
+      "id": "GOV-C27",
+      "axis": "governance",
+      "theme": "courts",
+      "neg": "Prosecutors should be independent officials shielded from ministers' instructions.",
+      "pos": "Prosecutors should follow priorities set by the elected justice minister.",
+      "counts": {
+        "neg": 78,
+        "pos": 0,
+        "order": 1,
+        "missing": 2
+      }
+    },
+    {
+      "id": "GOV-C29",
+      "axis": "governance",
+      "theme": "legislature and emergency powers",
+      "neg": "A head of government should need parliament's approval to send troops abroad.",
+      "pos": "A head of government should be free to send troops abroad and report to parliament afterwards.",
+      "counts": {
+        "neg": 78,
+        "pos": 1,
+        "order": 1,
+        "missing": 1
+      }
+    },
+    {
+      "id": "GOV-C34",
+      "axis": "governance",
+      "theme": "elections",
+      "neg": "Governments should need a supermajority to change the constitution.",
+      "pos": "A simple majority of voters should be enough to change the constitution.",
+      "counts": {
+        "neg": 75,
+        "pos": 0,
+        "order": 4,
+        "missing": 2
+      }
+    },
+    {
+      "id": "GOV-C35",
+      "axis": "governance",
+      "theme": "elections",
+      "neg": "Elections should be held on a fixed calendar.",
+      "pos": "A head of government should be free to call an early election.",
+      "counts": {
+        "neg": 68,
+        "pos": 0,
+        "order": 12,
+        "missing": 1
+      }
+    },
+    {
+      "id": "GOV-C36",
+      "axis": "governance",
+      "theme": "elections",
+      "neg": "Elected mayors should share power with a city council with authority to overrule them.",
+      "pos": "Elected mayors should run their cities with full executive authority.",
+      "counts": {
+        "neg": 71,
+        "pos": 3,
+        "order": 6,
+        "missing": 1
+      }
+    },
+    {
+      "id": "GOV-C38",
+      "axis": "governance",
+      "theme": "agencies, press and oversight",
+      "neg": "Public broadcasters should be funded by a licence fee outside the government's budget.",
+      "pos": "Public broadcasters should be funded from the budget that elected ministers set.",
+      "counts": {
+        "neg": 70,
+        "pos": 0,
+        "order": 9,
+        "missing": 2
+      }
+    },
+    {
+      "id": "GOV-C41",
+      "axis": "governance",
+      "theme": "courts",
+      "neg": "A court that finds a law in breach of basic rights should strike it down.",
+      "pos": "A court that finds a law in breach of basic rights should send it back to parliament to decide.",
+      "counts": {
+        "neg": 65,
+        "pos": 5,
+        "order": 8,
+        "missing": 3
+      }
+    },
+    {
+      "id": "GOV-C43",
+      "axis": "governance",
+      "theme": "courts",
+      "neg": "Courts should have power to order a government to tighten its climate targets.",
+      "pos": "Climate targets should be set by elected governments and stay outside court orders.",
+      "counts": {
+        "neg": 29,
+        "pos": 21,
+        "order": 29,
+        "missing": 2
+      }
+    },
+    {
+      "id": "GOV-C49",
+      "axis": "governance",
+      "theme": "legislature and emergency powers",
+      "neg": "Extending a state of emergency should need the votes of opposition parties as well.",
+      "pos": "Extending a state of emergency should need a simple majority in parliament.",
+      "counts": {
+        "neg": 60,
+        "pos": 4,
+        "order": 16,
+        "missing": 1
+      }
+    },
+    {
+      "id": "GOV-C55",
+      "axis": "governance",
+      "theme": "elections",
+      "neg": "Members of the upper chamber should be appointed for their expertise, independent of parties.",
+      "pos": "Members of the upper chamber should be elected by voters on party tickets.",
+      "counts": {
+        "neg": 53,
+        "pos": 7,
+        "order": 20,
+        "missing": 1
+      }
+    },
+    {
+      "id": "GOV-C58",
+      "axis": "governance",
+      "theme": "agencies, press and oversight",
+      "neg": "School closures in an epidemic should be decided by the independent public health agency.",
+      "pos": "School closures in an epidemic should be decided by elected ministers on the agency's advice.",
+      "counts": {
+        "neg": 19,
+        "pos": 38,
+        "order": 23,
+        "missing": 1
+      }
+    },
+    {
+      "id": "LIB-A19",
+      "axis": "liberty",
+      "theme": "personal freedoms",
+      "neg": "Parents should be free to start home education upon notifying the education authority.",
+      "pos": "Parents should need a permit from the education authority before starting home education.",
+      "counts": {
+        "neg": 64,
+        "pos": 3,
+        "order": 13,
+        "missing": 1
+      }
+    },
+    {
+      "id": "LIB-A22",
+      "axis": "liberty",
+      "theme": "personal freedoms",
+      "neg": "Adults placing sports bets should set their own spending limits.",
+      "pos": "Adults placing sports bets should face a statutory spending limit.",
+      "counts": {
+        "neg": 53,
+        "pos": 7,
+        "order": 20,
+        "missing": 1
+      }
+    },
+    {
+      "id": "LIB-A29",
+      "axis": "liberty",
+      "theme": "privacy and surveillance",
+      "neg": "Police entering a home on a domestic disturbance call should obtain the occupant's consent before recording the visit.",
+      "pos": "Police entering a home on a domestic disturbance call should record the visit as a matter of course.",
+      "counts": {
+        "neg": 3,
+        "pos": 57,
+        "order": 19,
+        "missing": 2
+      }
+    },
+    {
+      "id": "LIB-A42",
+      "axis": "liberty",
+      "theme": "speech and protest",
+      "neg": "Courts investigating serious crime should uphold reporters' right to keep their sources confidential.",
+      "pos": "Courts investigating serious crime should have power to order reporters to identify their sources.",
+      "counts": {
+        "neg": 69,
+        "pos": 2,
+        "order": 9,
+        "missing": 1
+      }
+    },
+    {
+      "id": "LIB-A47",
+      "axis": "liberty",
+      "theme": "privacy and surveillance",
+      "neg": "Doorbell camera owners should decide whether police receive their recordings during emergency searches for missing children.",
+      "pos": "Police should have emergency access to doorbell camera recordings during searches for missing children.",
+      "counts": {
+        "neg": 26,
+        "pos": 24,
+        "order": 29,
+        "missing": 2
+      }
+    },
+    {
+      "id": "LIB-A50",
+      "axis": "liberty",
+      "theme": "policing and due process",
+      "neg": "Electronic monitoring of people convicted of serious sex offences should end upon completion of their sentences.",
+      "pos": "Courts should have authority to extend electronic monitoring of people convicted of serious sex offences beyond their sentences.",
+      "counts": {
+        "neg": 6,
+        "pos": 33,
+        "order": 40,
+        "missing": 2
+      }
+    },
+    {
+      "id": "LIB-A51",
+      "axis": "liberty",
+      "theme": "policing and due process",
+      "neg": "Random roadside breath tests should be replaced by tests based on signs of impaired driving.",
+      "pos": "Police should have authority to conduct random roadside breath tests for impaired driving.",
+      "counts": {
+        "neg": 7,
+        "pos": 44,
+        "order": 29,
+        "missing": 1
+      }
+    },
+    {
+      "id": "LIB-A52",
+      "axis": "liberty",
+      "theme": "policing and due process",
+      "neg": "A suspect in custody should receive legal advice before police ask about an immediate danger to the public.",
+      "pos": "Police should have authority to ask a suspect about immediate public danger before providing access to legal advice.",
+      "counts": {
+        "neg": 21,
+        "pos": 39,
+        "order": 19,
+        "missing": 2
+      }
+    },
+    {
+      "id": "LIB-A55",
+      "axis": "liberty",
+      "theme": "personal freedoms",
+      "neg": "Adults should decide for themselves whether to carry identification in public places.",
+      "pos": "The law should require adults to carry identification in public places.",
+      "counts": {
+        "neg": 77,
+        "pos": 0,
+        "order": 2,
+        "missing": 2
+      }
+    },
+    {
+      "id": "LIB-A57",
+      "axis": "liberty",
+      "theme": "personal freedoms",
+      "neg": "Adults should be free to pay other consenting adults for sexual services.",
+      "pos": "The law should penalize adults who purchase sexual services from other consenting adults.",
+      "counts": {
+        "neg": 65,
+        "pos": 2,
+        "order": 11,
+        "missing": 3
+      }
+    },
+    {
+      "id": "LIB-C03",
+      "axis": "liberty",
+      "theme": "speech and protest",
+      "neg": "Protests that block a main road should be allowed to continue.",
+      "pos": "Police should clear protests that block a main road.",
+      "counts": {
+        "neg": 2,
+        "pos": 63,
+        "order": 14,
+        "missing": 2
+      }
+    },
+    {
+      "id": "LIB-C23",
+      "axis": "liberty",
+      "theme": "personal freedoms",
+      "neg": "Adults should be free to take risks with their own health and safety.",
+      "pos": "The state should protect adults from choices that endanger their own health.",
+      "counts": {
+        "neg": 73,
+        "pos": 1,
+        "order": 6,
+        "missing": 1
+      }
+    },
+    {
+      "id": "LIB-C29",
+      "axis": "liberty",
+      "theme": "privacy and surveillance",
+      "neg": "Genealogy databases should be closed to police searches.",
+      "pos": "Police should search genealogy databases to identify suspects in serious crimes.",
+      "counts": {
+        "neg": 12,
+        "pos": 41,
+        "order": 26,
+        "missing": 2
+      }
+    },
+    {
+      "id": "LIB-C32",
+      "axis": "liberty",
+      "theme": "privacy and surveillance",
+      "neg": "Banks should need a court order to share a customer's transactions with the state.",
+      "pos": "Banks should report suspicious customer transactions to the state automatically.",
+      "counts": {
+        "neg": 35,
+        "pos": 12,
+        "order": 32,
+        "missing": 2
+      }
+    },
+    {
+      "id": "LIB-C33",
+      "axis": "liberty",
+      "theme": "policing and due process",
+      "neg": "A person arrested and released should have the arrest removed from public record.",
+      "pos": "Arrest records should stay public after a person is released.",
+      "counts": {
+        "neg": 61,
+        "pos": 4,
+        "order": 14,
+        "missing": 2
+      }
+    },
+    {
+      "id": "LIB-C41",
+      "axis": "liberty",
+      "theme": "speech and protest",
+      "neg": "Speech that praises a terrorist attack should be lawful short of a call to violence.",
+      "pos": "Speech that praises a terrorist attack should be a criminal offence.",
+      "counts": {
+        "neg": 57,
+        "pos": 5,
+        "order": 18,
+        "missing": 1
+      }
+    },
+    {
+      "id": "LIB-C44",
+      "axis": "liberty",
+      "theme": "speech and protest",
+      "neg": "Police should be barred from holding a protest crowd inside a cordon.",
+      "pos": "Police should have power to hold a protest crowd inside a cordon.",
+      "counts": {
+        "neg": 47,
+        "pos": 11,
+        "order": 21,
+        "missing": 2
+      }
+    },
+    {
+      "id": "LIB-C45",
+      "axis": "liberty",
+      "theme": "speech and protest",
+      "neg": "A person convicted of disruptive protest should keep the right to attend later protests.",
+      "pos": "Courts should have power to bar a person convicted of disruptive protest from later protests.",
+      "counts": {
+        "neg": 55,
+        "pos": 1,
+        "order": 23,
+        "missing": 2
+      }
+    },
+    {
+      "id": "LIB-C47",
+      "axis": "liberty",
+      "theme": "privacy and surveillance",
+      "neg": "Adults should be free to go about in public carrying no identity papers.",
+      "pos": "Adults should have to carry an identity card and show it to police on request.",
+      "counts": {
+        "neg": 66,
+        "pos": 2,
+        "order": 12,
+        "missing": 1
+      }
+    },
+    {
+      "id": "LIB-C52",
+      "axis": "liberty",
+      "theme": "policing and due process",
+      "neg": "A defendant should be told the identity of each witness who testifies against them.",
+      "pos": "Courts should have power to let a witness testify against a defendant under concealed identity.",
+      "counts": {
+        "neg": 63,
+        "pos": 2,
+        "order": 14,
+        "missing": 2
+      }
+    },
+    {
+      "id": "NAT-A29",
+      "axis": "nation",
+      "theme": "international bodies",
+      "neg": "A regional trade bloc should negotiate fishing access in its shared waters as a single delegation.",
+      "pos": "A regional trade bloc should negotiate fishing access in its shared waters through delegations from each coastal state.",
+      "counts": {
+        "neg": 56,
+        "pos": 4,
+        "order": 19,
+        "missing": 2
+      }
+    },
+    {
+      "id": "NAT-A32",
+      "axis": "nation",
+      "theme": "international bodies",
+      "neg": "A regional passport union should set visitor visa requirements jointly.",
+      "pos": "A regional passport union should let member states set their own visitor visa requirements.",
+      "counts": {
+        "neg": 61,
+        "pos": 0,
+        "order": 19,
+        "missing": 1
+      }
+    },
+    {
+      "id": "NAT-A35",
+      "axis": "nation",
+      "theme": "citizenship and benefits",
+      "neg": "Permanent residents applying for citizenship should accumulate qualifying years across separate stays.",
+      "pos": "Permanent residents applying for citizenship should complete their qualifying years in one continuous stay.",
+      "counts": {
+        "neg": 58,
+        "pos": 7,
+        "order": 15,
+        "missing": 1
+      }
+    },
+    {
+      "id": "NAT-A36",
+      "axis": "nation",
+      "theme": "citizenship and benefits",
+      "neg": "Resident workers should receive child benefit for dependants living at home or abroad.",
+      "pos": "Resident workers should receive child benefit for dependants living within the country's borders.",
+      "counts": {
+        "neg": 23,
+        "pos": 12,
+        "order": 44,
+        "missing": 2
+      }
+    },
+    {
+      "id": "NAT-A41",
+      "axis": "nation",
+      "theme": "immigration and asylum",
+      "neg": "People with a firm job offer should qualify for a work visa regardless of local recruitment.",
+      "pos": "People with a firm job offer should qualify for a work visa after the employer advertises locally.",
+      "counts": {
+        "neg": 8,
+        "pos": 49,
+        "order": 22,
+        "missing": 2
+      }
+    },
+    {
+      "id": "NAT-A43",
+      "axis": "nation",
+      "theme": "immigration and asylum",
+      "neg": "Foreign retirees who support themselves should have a right to settle in the country.",
+      "pos": "Foreign retirees who support themselves should need a place under the national immigration quota.",
+      "counts": {
+        "neg": 35,
+        "pos": 18,
+        "order": 26,
+        "missing": 2
+      }
+    },
+    {
+      "id": "NAT-A45",
+      "axis": "nation",
+      "theme": "immigration and asylum",
+      "neg": "People who have overstayed a visitor visa should be eligible to apply for a work permit inside the country.",
+      "pos": "People who have overstayed a visitor visa should return abroad before applying for a work permit.",
+      "counts": {
+        "neg": 21,
+        "pos": 31,
+        "order": 28,
+        "missing": 1
+      }
+    },
+    {
+      "id": "NAT-A53",
+      "axis": "nation",
+      "theme": "loyalty and identity",
+      "neg": "Public broadcasters commissioning drama should select productions on artistic grounds regardless of where they are made.",
+      "pos": "Public broadcasters commissioning drama should reserve a share of commissions for productions made at home.",
+      "counts": {
+        "neg": 18,
+        "pos": 22,
+        "order": 38,
+        "missing": 3
+      }
+    },
+    {
+      "id": "NAT-A55",
+      "axis": "nation",
+      "theme": "loyalty and identity",
+      "neg": "Campaign finance law should let permanent residents donate to national election campaigns on the same terms as citizens.",
+      "pos": "Campaign finance law should reserve the right to donate to national election campaigns for citizens.",
+      "counts": {
+        "neg": 19,
+        "pos": 40,
+        "order": 20,
+        "missing": 2
+      }
+    },
+    {
+      "id": "NAT-A56",
+      "axis": "nation",
+      "theme": "loyalty and identity",
+      "neg": "Diplomatic service rules should permit diplomats to retain membership in political movements based abroad.",
+      "pos": "Diplomatic service rules should require diplomats to resign from political movements based abroad.",
+      "counts": {
+        "neg": 5,
+        "pos": 62,
+        "order": 12,
+        "missing": 2
+      }
+    },
+    {
+      "id": "NAT-C09",
+      "axis": "nation",
+      "theme": "international bodies",
+      "neg": "Countries should pool sovereignty in regional unions.",
+      "pos": "Countries should keep full sovereignty outside regional unions.",
+      "counts": {
+        "neg": 62,
+        "pos": 3,
+        "order": 14,
+        "missing": 2
+      }
+    },
+    {
+      "id": "NAT-C30",
+      "axis": "nation",
+      "theme": "international bodies",
+      "neg": "Countries should accept climate targets enforced by an international body.",
+      "pos": "Countries should set and police their own climate targets.",
+      "counts": {
+        "neg": 43,
+        "pos": 9,
+        "order": 27,
+        "missing": 2
+      }
+    },
+    {
+      "id": "NAT-C33",
+      "axis": "nation",
+      "theme": "citizenship and benefits",
+      "neg": "Naturalised citizens should keep their citizenship after a serious crime.",
+      "pos": "Naturalised citizens should lose their citizenship after a serious crime such as terrorism.",
+      "counts": {
+        "neg": 49,
+        "pos": 3,
+        "order": 28,
+        "missing": 1
+      }
+    },
+    {
+      "id": "NAT-C39",
+      "axis": "nation",
+      "theme": "loyalty and identity",
+      "neg": "Governments should buy goods from the cheapest supplier, foreign or domestic.",
+      "pos": "Governments should favour domestic suppliers in public purchasing.",
+      "counts": {
+        "neg": 53,
+        "pos": 1,
+        "order": 25,
+        "missing": 2
+      }
+    },
+    {
+      "id": "NAT-C43",
+      "axis": "nation",
+      "theme": "immigration and asylum",
+      "neg": "A person whose asylum claim fails on final appeal should be offered a route to stay.",
+      "pos": "A person whose asylum claim fails on final appeal should be returned to their home country.",
+      "counts": {
+        "neg": 26,
+        "pos": 32,
+        "order": 21,
+        "missing": 2
+      }
+    },
+    {
+      "id": "NAT-C45",
+      "axis": "nation",
+      "theme": "immigration and asylum",
+      "neg": "Employers short of staff should be free to recruit workers from abroad.",
+      "pos": "Employers short of staff should have to offer the jobs to local workers first.",
+      "counts": {
+        "neg": 25,
+        "pos": 18,
+        "order": 37,
+        "missing": 1
+      }
+    },
+    {
+      "id": "NAT-C46",
+      "axis": "nation",
+      "theme": "international bodies",
+      "neg": "A regional union should assign each member state a share of arriving refugees.",
+      "pos": "Each member state of a regional union should decide how many refugees it takes.",
+      "counts": {
+        "neg": 48,
+        "pos": 4,
+        "order": 28,
+        "missing": 1
+      }
+    },
+    {
+      "id": "NAT-C49",
+      "axis": "nation",
+      "theme": "citizenship and benefits",
+      "neg": "Buyers living abroad should be free to purchase homes and farmland in a country.",
+      "pos": "Purchase of homes and farmland should be reserved for a country's citizens and residents.",
+      "counts": {
+        "neg": 12,
+        "pos": 47,
+        "order": 20,
+        "missing": 2
+      }
+    },
+    {
+      "id": "NAT-C51",
+      "axis": "nation",
+      "theme": "citizenship and benefits",
+      "neg": "Posts as police officers should be open to resident foreigners.",
+      "pos": "Posts as police officers should be reserved for citizens.",
+      "counts": {
+        "neg": 17,
+        "pos": 24,
+        "order": 38,
+        "missing": 2
+      }
+    },
+    {
+      "id": "NAT-C55",
+      "axis": "nation",
+      "theme": "loyalty and identity",
+      "neg": "Shopkeepers should choose the language of their own signs.",
+      "pos": "Shop signs should have to include the national language.",
+      "counts": {
+        "neg": 48,
+        "pos": 4,
+        "order": 27,
+        "missing": 2
+      }
+    },
+    {
+      "id": "SEC-A03",
+      "axis": "secularism",
+      "theme": "religion in law",
+      "neg": "In civil disputes submitted voluntarily to religious arbitration, the ruling should be advisory.",
+      "pos": "In civil disputes submitted voluntarily to religious arbitration, the ruling should be legally binding.",
+      "counts": {
+        "neg": 32,
+        "pos": 24,
+        "order": 23,
+        "missing": 2
+      }
+    },
+    {
+      "id": "SEC-A08",
+      "axis": "secularism",
+      "theme": "religion in schools",
+      "neg": "Public school ethics courses should draw their organizing principles from civic philosophy.",
+      "pos": "Public school ethics courses should draw their organizing principles from the community's religious tradition.",
+      "counts": {
+        "neg": 79,
+        "pos": 0,
+        "order": 0,
+        "missing": 2
+      }
+    },
+    {
+      "id": "SEC-A23",
+      "axis": "secularism",
+      "theme": "exemptions and expression",
+      "neg": "A congregation seeking a spire above the local height limit should meet the ordinary variance test.",
+      "pos": "A congregation seeking a spire above the local height limit should receive a religious exemption.",
+      "counts": {
+        "neg": 67,
+        "pos": 1,
+        "order": 10,
+        "missing": 3
+      }
+    },
+    {
+      "id": "SEC-A27",
+      "axis": "secularism",
+      "theme": "religion in law",
+      "neg": "Municipal cemetery sections used by a single congregation should follow the city's common rules for burial eligibility.",
+      "pos": "Municipal cemetery sections used by a single congregation should follow the congregation's rules for burial eligibility.",
+      "counts": {
+        "neg": 54,
+        "pos": 4,
+        "order": 21,
+        "missing": 2
+      }
+    },
+    {
+      "id": "SEC-A30",
+      "axis": "secularism",
+      "theme": "religion in schools",
+      "neg": "A public school lending classrooms to community groups should reserve after-school bookings for secular activities.",
+      "pos": "A public school lending classrooms to community groups should include congregational worship among eligible after-school bookings.",
+      "counts": {
+        "neg": 34,
+        "pos": 29,
+        "order": 16,
+        "missing": 2
+      }
+    },
+    {
+      "id": "SEC-A36",
+      "axis": "secularism",
+      "theme": "public role of religious bodies",
+      "neg": "Congregations leasing city land for worship should pay the standard rate for community groups.",
+      "pos": "Congregations leasing city land for worship should receive a discount from the standard community rate.",
+      "counts": {
+        "neg": 63,
+        "pos": 4,
+        "order": 13,
+        "missing": 1
+      }
+    },
+    {
+      "id": "SEC-A40",
+      "axis": "secularism",
+      "theme": "exemptions and expression",
+      "neg": "A civil marriage officiant should use a secular declaration for the legally binding vows.",
+      "pos": "A civil marriage officiant should allow religious language in the legally binding vows at the couple's request.",
+      "counts": {
+        "neg": 25,
+        "pos": 27,
+        "order": 27,
+        "missing": 2
+      }
+    },
+    {
+      "id": "SEC-A42",
+      "axis": "secularism",
+      "theme": "religion in law",
+      "neg": "Civil courts should grant a divorce independently of either spouse's cooperation with a religious divorce.",
+      "pos": "Civil courts should require cooperation with a religious divorce before granting the civil divorce.",
+      "counts": {
+        "neg": 79,
+        "pos": 0,
+        "order": 0,
+        "missing": 2
+      }
+    },
+    {
+      "id": "SEC-A43",
+      "axis": "secularism",
+      "theme": "religion in law",
+      "neg": "The law should treat deliberate damage to a place of worship under the ordinary penalties for property damage.",
+      "pos": "The law should establish a distinct offence of desecration for deliberate damage to a place of worship.",
+      "counts": {
+        "neg": 30,
+        "pos": 22,
+        "order": 25,
+        "missing": 4
+      }
+    },
+    {
+      "id": "SEC-A47",
+      "axis": "secularism",
+      "theme": "religion in schools",
+      "neg": "Oversubscribed publicly funded faith schools should allocate places regardless of applicants' religious affiliation.",
+      "pos": "Oversubscribed publicly funded faith schools should give applicants from their founding faith priority for places.",
+      "counts": {
+        "neg": 66,
+        "pos": 2,
+        "order": 10,
+        "missing": 3
+      }
+    },
+    {
+      "id": "SEC-A54",
+      "axis": "secularism",
+      "theme": "public role of religious bodies",
+      "neg": "Public universities should leave religious counselling to visiting clergy from congregations that students contact themselves.",
+      "pos": "Public universities should employ campus chaplains to provide religious counselling to students who request it.",
+      "counts": {
+        "neg": 33,
+        "pos": 14,
+        "order": 32,
+        "missing": 2
+      }
+    },
+    {
+      "id": "SEC-C08",
+      "axis": "secularism",
+      "theme": "religion in schools",
+      "neg": "Public schools should teach about religions from a neutral standpoint.",
+      "pos": "Public schools should offer instruction in the faith of pupils' families.",
+      "counts": {
+        "neg": 79,
+        "pos": 0,
+        "order": 0,
+        "missing": 2
+      }
+    },
+    {
+      "id": "SEC-C17",
+      "axis": "secularism",
+      "theme": "public role of religious bodies",
+      "neg": "Governments should keep religious leaders out of the drafting of moral legislation.",
+      "pos": "Governments should consult religious leaders in the drafting of moral legislation.",
+      "counts": {
+        "neg": 60,
+        "pos": 9,
+        "order": 10,
+        "missing": 2
+      }
+    },
+    {
+      "id": "SEC-C19",
+      "axis": "secularism",
+      "theme": "exemptions and expression",
+      "neg": "Anti-discrimination law should apply to business owners with religious objections to a customer's request.",
+      "pos": "Business owners should be exempt from anti-discrimination law for requests that conflict with their faith.",
+      "counts": {
+        "neg": 77,
+        "pos": 0,
+        "order": 1,
+        "missing": 3
+      }
+    },
+    {
+      "id": "SEC-C22",
+      "axis": "secularism",
+      "theme": "exemptions and expression",
+      "neg": "Religious initiation rites should wait for an age at which a person gives consent.",
+      "pos": "Parents should be free to have their young children initiated into the family's faith.",
+      "counts": {
+        "neg": 61,
+        "pos": 8,
+        "order": 10,
+        "missing": 2
+      }
+    },
+    {
+      "id": "SEC-C27",
+      "axis": "secularism",
+      "theme": "religion in law",
+      "neg": "Tax law should treat donations to religious bodies like other private spending.",
+      "pos": "Tax law should treat donations to religious bodies as charitable gifts.",
+      "counts": {
+        "neg": 2,
+        "pos": 58,
+        "order": 19,
+        "missing": 2
+      }
+    },
+    {
+      "id": "SEC-C34",
+      "axis": "secularism",
+      "theme": "public role of religious bodies",
+      "neg": "Military chaplains should be replaced by secular welfare officers.",
+      "pos": "Armed forces should keep chaplains on the public payroll.",
+      "counts": {
+        "neg": 4,
+        "pos": 53,
+        "order": 22,
+        "missing": 2
+      }
+    },
+    {
+      "id": "SEC-C48",
+      "axis": "secularism",
+      "theme": "religion in schools",
+      "neg": "Public schools should start the day with lessons and leave prayer to pupils' own time.",
+      "pos": "Public schools should start the day with a moment of silence for prayer or reflection.",
+      "counts": {
+        "neg": 56,
+        "pos": 1,
+        "order": 22,
+        "missing": 2
+      }
+    },
+    {
+      "id": "SEC-C54",
+      "axis": "secularism",
+      "theme": "public role of religious bodies",
+      "neg": "Publicly funded prison rehabilitation should be run on secular lines.",
+      "pos": "Publicly funded prison rehabilitation should include faith-based programmes that inmates choose to join.",
+      "counts": {
+        "neg": 18,
+        "pos": 23,
+        "order": 37,
+        "missing": 3
+      }
+    },
+    {
+      "id": "SEC-C59",
+      "axis": "secularism",
+      "theme": "exemptions and expression",
+      "neg": "A national motto that names God should be reworded in secular terms.",
+      "pos": "A national motto that names God should keep its traditional wording.",
+      "counts": {
+        "neg": 43,
+        "pos": 14,
+        "order": 21,
+        "missing": 3
+      }
+    },
+    {
+      "id": "TEC-A07",
+      "axis": "technology",
+      "theme": "biotechnology and enhancement",
+      "neg": "Research on artificial wombs for human gestation should remain at the laboratory stage.",
+      "pos": "Research on artificial wombs for human gestation should advance to clinical trials.",
+      "counts": {
+        "neg": 38,
+        "pos": 16,
+        "order": 25,
+        "missing": 2
+      }
+    },
+    {
+      "id": "TEC-A11",
+      "axis": "technology",
+      "theme": "biotechnology and enhancement",
+      "neg": "Cultivated meat should reach retail markets after extended nutritional follow-up studies.",
+      "pos": "Cultivated meat should reach retail markets after the standard nutritional safety review.",
+      "counts": {
+        "neg": 2,
+        "pos": 57,
+        "order": 20,
+        "missing": 2
+      }
+    },
+    {
+      "id": "TEC-A15",
+      "axis": "technology",
+      "theme": "energy and infrastructure",
+      "neg": "Public investment in carbon capture should stay at the pilot plant stage.",
+      "pos": "Public investment in carbon capture should proceed to a commercial pipeline network.",
+      "counts": {
+        "neg": 21,
+        "pos": 37,
+        "order": 21,
+        "missing": 2
+      }
+    },
+    {
+      "id": "TEC-A26",
+      "axis": "technology",
+      "theme": "AI and automation",
+      "neg": "Public clinics should offer AI interpretation at routine visits as a fallback during interpreter shortages.",
+      "pos": "Public clinics should offer AI interpretation at routine visits at the patient's request regardless of interpreter availability.",
+      "counts": {
+        "neg": 45,
+        "pos": 7,
+        "order": 26,
+        "missing": 3
+      }
+    },
+    {
+      "id": "TEC-A30",
+      "axis": "technology",
+      "theme": "biotechnology and enhancement",
+      "neg": "Amateur sports authorities should keep powered running prostheses in a separate competition class.",
+      "pos": "Amateur sports authorities should admit powered running prostheses to the open competition class.",
+      "counts": {
+        "neg": 57,
+        "pos": 4,
+        "order": 18,
+        "missing": 2
+      }
+    },
+    {
+      "id": "TEC-A32",
+      "axis": "technology",
+      "theme": "biotechnology and enhancement",
+      "neg": "Public fertility programmes should reserve egg freezing for medical indications.",
+      "pos": "Public fertility programmes should include elective egg freezing among funded treatments.",
+      "counts": {
+        "neg": 48,
+        "pos": 5,
+        "order": 25,
+        "missing": 3
+      }
+    },
+    {
+      "id": "TEC-A33",
+      "axis": "technology",
+      "theme": "energy and infrastructure",
+      "neg": "A national tidal power plan should reserve estuaries for existing uses.",
+      "pos": "A national tidal power plan should permit commercial tidal generation in estuaries.",
+      "counts": {
+        "neg": 15,
+        "pos": 34,
+        "order": 31,
+        "missing": 1
+      }
+    },
+    {
+      "id": "TEC-C06",
+      "axis": "technology",
+      "theme": "AI and automation",
+      "neg": "Open publication of powerful AI models should be restricted.",
+      "pos": "Powerful AI models should be published openly.",
+      "counts": {
+        "neg": 60,
+        "pos": 3,
+        "order": 17,
+        "missing": 1
+      }
+    },
+    {
+      "id": "TEC-C13",
+      "axis": "technology",
+      "theme": "energy and infrastructure",
+      "neg": "Nuclear power plants should be phased out.",
+      "pos": "Nuclear power plants should be built at scale.",
+      "counts": {
+        "neg": 5,
+        "pos": 65,
+        "order": 9,
+        "missing": 2
+      }
+    },
+    {
+      "id": "TEC-C23",
+      "axis": "technology",
+      "theme": "pace of regulation",
+      "neg": "Governments should pause a new technology while its risks are studied.",
+      "pos": "Governments should let a new technology spread while its risks are studied.",
+      "counts": {
+        "neg": 24,
+        "pos": 20,
+        "order": 35,
+        "missing": 2
+      }
+    },
+    {
+      "id": "TEC-C24",
+      "axis": "technology",
+      "theme": "pace of regulation",
+      "neg": "Access to powerful technologies should be limited to licensed institutions.",
+      "pos": "Access to powerful technologies should be open to the public.",
+      "counts": {
+        "neg": 29,
+        "pos": 23,
+        "order": 27,
+        "missing": 2
+      }
+    },
+    {
+      "id": "TEC-C26",
+      "axis": "technology",
+      "theme": "AI and automation",
+      "neg": "AI tutors should be kept out of primary school classrooms.",
+      "pos": "AI tutors should be brought into primary school classrooms.",
+      "counts": {
+        "neg": 11,
+        "pos": 55,
+        "order": 13,
+        "missing": 2
+      }
+    },
+    {
+      "id": "TEC-C27",
+      "axis": "technology",
+      "theme": "AI and automation",
+      "neg": "Self-driving cars should be limited to test zones pending years of safety data.",
+      "pos": "Self-driving cars should be allowed on public roads once they match human safety records.",
+      "counts": {
+        "neg": 4,
+        "pos": 58,
+        "order": 18,
+        "missing": 1
+      }
+    },
+    {
+      "id": "TEC-C28",
+      "axis": "technology",
+      "theme": "AI and automation",
+      "neg": "Decisions on loans and hiring should be made by people.",
+      "pos": "Decisions on loans and hiring should be open to audited AI systems.",
+      "counts": {
+        "neg": 9,
+        "pos": 41,
+        "order": 29,
+        "missing": 2
+      }
+    },
+    {
+      "id": "TEC-C44",
+      "axis": "technology",
+      "theme": "biotechnology and enhancement",
+      "neg": "Gene-drive mosquitoes designed to wipe out malaria should stay confined to the laboratory.",
+      "pos": "Gene-drive mosquitoes designed to wipe out malaria should be released in field trials.",
+      "counts": {
+        "neg": 19,
+        "pos": 46,
+        "order": 14,
+        "missing": 2
+      }
+    },
+    {
+      "id": "TEC-C46",
+      "axis": "technology",
+      "theme": "energy and infrastructure",
+      "neg": "Deep geothermal drilling near towns should wait for full studies of earthquake risk.",
+      "pos": "Deep geothermal drilling near towns should go ahead with earthquake monitoring in place.",
+      "counts": {
+        "neg": 54,
+        "pos": 6,
+        "order": 19,
+        "missing": 2
+      }
+    },
+    {
+      "id": "TEC-C47",
+      "axis": "technology",
+      "theme": "energy and infrastructure",
+      "neg": "Ageing nuclear reactors should close at the end of their design life.",
+      "pos": "Ageing nuclear reactors should run on past their design life after safety upgrades.",
+      "counts": {
+        "neg": 12,
+        "pos": 39,
+        "order": 28,
+        "missing": 2
+      }
+    },
+    {
+      "id": "TEC-C48",
+      "axis": "technology",
+      "theme": "pace of regulation",
+      "neg": "Social media should be closed to young teenagers pending proof that it is safe for them.",
+      "pos": "Social media should stay open to young teenagers under their parents' supervision.",
+      "counts": {
+        "neg": 18,
+        "pos": 22,
+        "order": 39,
+        "missing": 2
+      }
+    },
+    {
+      "id": "TEC-C49",
+      "axis": "technology",
+      "theme": "pace of regulation",
+      "neg": "New technologies should meet the same safety rules across the whole country.",
+      "pos": "Governments should create special zones where new technologies are tried under relaxed rules.",
+      "counts": {
+        "neg": 23,
+        "pos": 24,
+        "order": 33,
+        "missing": 1
+      }
+    },
+    {
+      "id": "TEC-C50",
+      "axis": "technology",
+      "theme": "pace of regulation",
+      "neg": "An application the regulator leaves undecided past its deadline should stay pending.",
+      "pos": "An application the regulator leaves undecided past its deadline should count as approved.",
+      "counts": {
+        "neg": 33,
+        "pos": 14,
+        "order": 31,
+        "missing": 3
+      }
+    },
+    {
+      "id": "WAR-A09",
+      "axis": "war",
+      "theme": "deterrence and military spending",
+      "neg": "States negotiating arms limits should offer an initial unilateral reduction.",
+      "pos": "States negotiating arms limits should require reciprocal reductions from the outset.",
+      "counts": {
+        "neg": 8,
+        "pos": 47,
+        "order": 24,
+        "missing": 2
+      }
+    },
+    {
+      "id": "WAR-A28",
+      "axis": "war",
+      "theme": "intervention abroad",
+      "neg": "A government evacuating its citizens from a foreign civil war should use civilian carriers operating by agreement.",
+      "pos": "A government evacuating its citizens from a foreign civil war should authorize a military evacuation mission.",
+      "counts": {
+        "neg": 28,
+        "pos": 20,
+        "order": 32,
+        "missing": 1
+      }
+    },
+    {
+      "id": "WAR-A29",
+      "axis": "war",
+      "theme": "deterrence and military spending",
+      "neg": "Annual defence appropriations should be negotiated as part of the ordinary budget.",
+      "pos": "Annual defence appropriations should be subject to a statutory floor tied to national income.",
+      "counts": {
+        "neg": 64,
+        "pos": 4,
+        "order": 11,
+        "missing": 2
+      }
+    },
+    {
+      "id": "WAR-A36",
+      "axis": "war",
+      "theme": "international law and alliances",
+      "neg": "A regional defence alliance should assemble its joint force in response to a member's request.",
+      "pos": "A regional defence alliance should maintain a standing joint force between requests for assistance.",
+      "counts": {
+        "neg": 11,
+        "pos": 36,
+        "order": 33,
+        "missing": 1
+      }
+    },
+    {
+      "id": "WAR-A41",
+      "axis": "war",
+      "theme": "intervention abroad",
+      "neg": "Governments should limit their response to a military coup against an elected ally to diplomatic pressure.",
+      "pos": "Governments should offer an elected ally military assistance to reverse a military coup.",
+      "counts": {
+        "neg": 54,
+        "pos": 6,
+        "order": 19,
+        "missing": 2
+      }
+    },
+    {
+      "id": "WAR-A42",
+      "axis": "war",
+      "theme": "intervention abroad",
+      "neg": "Guarantors of a civil war settlement should limit their contribution to civilian monitors who report breaches.",
+      "pos": "Guarantors of a civil war settlement should deploy peacekeeping troops to enforce its terms.",
+      "counts": {
+        "neg": 5,
+        "pos": 47,
+        "order": 27,
+        "missing": 2
+      }
+    },
+    {
+      "id": "WAR-A44",
+      "axis": "war",
+      "theme": "deterrence and military spending",
+      "neg": "A country emerging from civil war should use its reconstruction budget to buy back privately held arms.",
+      "pos": "A country emerging from civil war should use its reconstruction budget to rebuild its regular army.",
+      "counts": {
+        "neg": 57,
+        "pos": 3,
+        "order": 19,
+        "missing": 2
+      }
+    },
+    {
+      "id": "WAR-A48",
+      "axis": "war",
+      "theme": "international law and alliances",
+      "neg": "A collective security treaty should limit its response to ceasefire violations to economic sanctions.",
+      "pos": "A collective security treaty should permit military enforcement in response to ceasefire violations.",
+      "counts": {
+        "neg": 2,
+        "pos": 51,
+        "order": 25,
+        "missing": 3
+      }
+    },
+    {
+      "id": "WAR-A49",
+      "axis": "war",
+      "theme": "international law and alliances",
+      "neg": "Neutral states should deny foreign troops transit rights to reach an ally under attack.",
+      "pos": "Neutral states should grant foreign troops transit rights to reach an ally under attack.",
+      "counts": {
+        "neg": 39,
+        "pos": 14,
+        "order": 26,
+        "missing": 2
+      }
+    },
+    {
+      "id": "WAR-A54",
+      "axis": "war",
+      "theme": "conduct of war",
+      "neg": "An army defending a historic city should declare it an open city and withdraw its troops.",
+      "pos": "An army defending a historic city should maintain its defence of the city.",
+      "counts": {
+        "neg": 41,
+        "pos": 13,
+        "order": 25,
+        "missing": 2
+      }
+    },
+    {
+      "id": "WAR-C09",
+      "axis": "war",
+      "theme": "deterrence and military spending",
+      "neg": "Countries should close their military bases on foreign soil.",
+      "pos": "Countries should keep military bases abroad near potential adversaries.",
+      "counts": {
+        "neg": 23,
+        "pos": 24,
+        "order": 32,
+        "missing": 2
+      }
+    },
+    {
+      "id": "WAR-C19",
+      "axis": "war",
+      "theme": "conduct of war",
+      "neg": "A strike on a military target should be called off once civilian deaths are expected.",
+      "pos": "A strike on a military target should go ahead with civilian deaths weighed against its value.",
+      "counts": {
+        "neg": 23,
+        "pos": 30,
+        "order": 25,
+        "missing": 3
+      }
+    },
+    {
+      "id": "WAR-C22",
+      "axis": "war",
+      "theme": "conduct of war",
+      "neg": "Armies should confine their attacks to the enemy's armed forces and weapons.",
+      "pos": "Armies should also attack power plants and factories that sustain the enemy's war effort.",
+      "counts": {
+        "neg": 54,
+        "pos": 4,
+        "order": 21,
+        "missing": 2
+      }
+    },
+    {
+      "id": "WAR-C26",
+      "axis": "war",
+      "theme": "intervention abroad",
+      "neg": "Outside states should limit their help for an invaded country to aid and sanctions.",
+      "pos": "Outside states should supply an invaded country with weapons and training.",
+      "counts": {
+        "neg": 10,
+        "pos": 51,
+        "order": 18,
+        "missing": 2
+      }
+    },
+    {
+      "id": "WAR-C40",
+      "axis": "war",
+      "theme": "conduct of war",
+      "neg": "Targeted killings of enemy leaders abroad should be ruled out.",
+      "pos": "Targeted killings of enemy leaders abroad should be an accepted tool of war.",
+      "counts": {
+        "neg": 47,
+        "pos": 11,
+        "order": 21,
+        "missing": 2
+      }
+    },
+    {
+      "id": "WAR-C41",
+      "axis": "war",
+      "theme": "intervention abroad",
+      "neg": "Weapons given to an invaded country should be limited to use on its own soil.",
+      "pos": "Weapons given to an invaded country should be free for strikes on bases inside the invader's territory.",
+      "counts": {
+        "neg": 22,
+        "pos": 30,
+        "order": 26,
+        "missing": 3
+      }
+    },
+    {
+      "id": "WAR-C46",
+      "axis": "war",
+      "theme": "deterrence and military spending",
+      "neg": "Armed forces recruiters should be kept out of secondary schools.",
+      "pos": "Armed forces recruiters should be welcome to visit secondary schools.",
+      "counts": {
+        "neg": 14,
+        "pos": 30,
+        "order": 36,
+        "missing": 1
+      }
+    },
+    {
+      "id": "WAR-C49",
+      "axis": "war",
+      "theme": "international law and alliances",
+      "neg": "A defence alliance should hold back from admitting states on a rival power's border.",
+      "pos": "A defence alliance should admit states on a rival power's border that ask to join.",
+      "counts": {
+        "neg": 12,
+        "pos": 31,
+        "order": 36,
+        "missing": 2
+      }
+    },
+    {
+      "id": "WAR-C51",
+      "axis": "war",
+      "theme": "international law and alliances",
+      "neg": "Military action to stop a genocide should wait for approval by the UN Security Council.",
+      "pos": "Military action to stop a genocide should go ahead on a regional alliance's authority after a Council veto.",
+      "counts": {
+        "neg": 9,
+        "pos": 42,
+        "order": 28,
+        "missing": 2
+      }
+    },
+    {
+      "id": "WAR-C54",
+      "axis": "war",
+      "theme": "conduct of war",
+      "neg": "Armies should spare enemy television and radio stations that broadcast war propaganda.",
+      "pos": "Armies should treat enemy television and radio stations that broadcast war propaganda as targets.",
+      "counts": {
+        "neg": 37,
+        "pos": 8,
+        "order": 34,
+        "missing": 2
+      }
+    }
+  ]
+}

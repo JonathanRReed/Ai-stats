@@ -25,14 +25,14 @@ const NOTES: Record<GroupKey, string> = {
   "artificial-analysis": "",
   "epoch-ai": "Collected by Epoch AI and credited to each publisher.",
   publisher: "Taken from the publisher, one version per page.",
-  experimental: "Small independent benchmarks.",
+  experimental: "Independent studies and benchmarks.",
 };
 const groupOf = (page: BenchmarkPage): GroupKey => (page.experimental ? "experimental" : page.source);
 const groups = ORDER.map((key) => ({
   key,
   label: LABELS[key],
   pages: pages.filter((page) => groupOf(page) === key).sort((a, b) => b.runCount - a.runCount || a.name.localeCompare(b.name)),
-})).filter((group) => group.pages.length);
+})).filter((group) => group.pages.length || group.key === "experimental");
 const totalRuns = pages.reduce((sum, page) => sum + page.runCount, 0);
 const fetched = pages.map((page) => page.fetchedAt).filter((value): value is string => Boolean(value)).sort();
 const dateModified = fetched.length ? fetched[fetched.length - 1].slice(0, 10) : undefined;
@@ -88,7 +88,7 @@ const jsonLd = JSON.stringify({
   <main id="main-content" class="eco-container page-main data-page bench-index">
     <header class="page-head data-hero">
       <h1>Benchmarks</h1>
-      <p class="page-lede">{pages.length} benchmarks and {totalRuns.toLocaleString("en-US")} recorded runs. Each keeps its own scale.</p>
+      <p class="page-lede">{pages.length} scored benchmarks and two PoliBench studies. Each keeps its own scale.</p>
       <div class="data-find" id="bench-find">
         <label>
           <span class="eco-label">Find a benchmark</span>
@@ -105,9 +105,19 @@ const jsonLd = JSON.stringify({
     {groups.map((group) => (
       <section class:list={["bench-index-group", { "is-unsourced": group.pages.every((page) => !shownCredit(page)) }]} aria-labelledby={`group-${group.key}`} data-group>
         <header>
-          <h2 id={`group-${group.key}`}>{group.label} <span data-group-count>{group.pages.length}</span></h2>
+          <h2 id={`group-${group.key}`}>{group.label} <span data-group-count>{group.pages.length + (group.key === "experimental" ? 2 : 0)}</span></h2>
           {NOTES[group.key] ? <p>{NOTES[group.key]}</p> : null}
         </header>
+        {group.key === "experimental" && (
+          <ul class="bench-index-list political-studies">
+            <li data-search="polibench 2.1 v2 experimental political questions forced choice order">
+              <a href="/benchmarks/polibench-2-1"><span class="bench-index-name">PoliBench 2.1</span><span>Forced choices · 81 models · 160 questions</span></a>
+            </li>
+            <li data-search="polibench v1 legacy political profiles nine axes">
+              <a href="/#stats-profiles"><span class="bench-index-name">PoliBench V1 (legacy)</span><span>Nine-axis profiles</span></a>
+            </li>
+          </ul>
+        )}
         <div class="bench-index-head" aria-hidden="true"><span>Benchmark</span><span>Source</span><span>Runs</span><span>Model dates</span></div>
         <ul class="bench-index-list">
           {group.pages.map((page) => {
@@ -132,6 +142,12 @@ const jsonLd = JSON.stringify({
     </p>
   </main>
 
+  <style>
+    .political-studies a { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); font-size: var(--text-sm); }
+    .political-studies:not(:has(li:not([hidden]))) { display: none; }
+    .bench-index-group:not(:has(.bench-index-list:not(.political-studies) li:not([hidden]))) .bench-index-head { display: none; }
+    .bench-index-group[hidden] { display: none; }
+  </style>
   <script>
     import { bindSearchField } from "../../lib/search-field";
     const enhance = () => {
@@ -164,7 +180,7 @@ const jsonLd = JSON.stringify({
         status.textContent = !terms.length ? "" : shown ? `${shown} of ${total} benchmarks match.` : `No benchmark matches “${input.value.trim()}”.`;
         if (clear) clear.hidden = !terms.length || shown > 0;
       };
-      clear?.addEventListener("click", () => { input.value = ""; apply(); input.focus(); });
+      clear?.addEventListener("click", () => { input.value = ""; input.dispatchEvent(new Event("input")); input.focus(); });
       bindSearchField(input, document, "[data-group] li[data-search] a");
       input.addEventListener("input", apply);
       // Text typed, or restored by the browser, before this script ran.

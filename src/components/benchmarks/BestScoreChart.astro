@@ -35,13 +35,14 @@ records.forEach((point, index) => {
   path += index === 0 ? `M${px.toFixed(1)},${py.toFixed(1)}` : `H${px.toFixed(1)}V${py.toFixed(1)}`;
 });
 path += `H${right.toFixed(1)}`;
+const recordsById = new Set(records.map(point => point.runId));
 const last = records[records.length - 1];
 const lastX = x(Date.parse(last.date)), lastY = y(last.value);
 const labelLeft = lastX > right - 160;
 const basis = steps.evaluationDated === 0 ? "Model release date" : steps.releaseDated === 0 ? "Evaluation date" : "Release date (evaluation date where no release date is recorded)";
 ---
 
-<svg class:list={["bench-step-chart", className]} viewBox={`0 0 ${width} ${height}`} role="img" aria-labelledby={`${titleId} ${descId}`}>
+<svg class:list={["bench-step-chart", className]} viewBox={`0 0 ${width} ${height}`} data-inspect role="img" aria-labelledby={`${titleId} ${descId}`}>
   <title id={titleId}>Best recorded {metric ?? "score"} over time</title>
   <desc id={descId}>
     Step line of the best recorded score ({higherIsBetter ? "higher is better" : "lower is better"}) across {steps.dated.length} dated runs.
@@ -61,7 +62,7 @@ const basis = steps.evaluationDated === 0 ? "Model release date" : steps.release
   ))}
   <line class="plot-axis" x1={left} x2={right} y1={bottom} y2={bottom} />
   <line class="plot-axis" x1={left} x2={left} y1={top} y2={bottom} />
-  {steps.dated.map((point) => <circle class="bench-step-run" cx={x(Date.parse(point.date))} cy={y(point.value)} r="2.5" />)}
+  {steps.dated.map((point) => <circle class="bench-step-run" data-reading={`${point.modelName}\n${formatScore(point.value, unit)} · ${point.basis === "release" ? "Released" : "Evaluated"} ${point.date}${recordsById.has(point.runId) ? " · Record" : ""}`} cx={x(Date.parse(point.date))} cy={y(point.value)} r="2.5" />)}
   <path class="bench-step-line" d={path} />
   {records.map((point) => <circle class="bench-step-record" cx={x(Date.parse(point.date))} cy={y(point.value)} r="4" />)}
   <text class="plot-label bench-step-callout" x={labelLeft ? lastX - 8 : lastX + 8} y={Math.max(top + 10, lastY - 8)} text-anchor={labelLeft ? "end" : "start"}>
@@ -70,3 +71,5 @@ const basis = steps.evaluationDated === 0 ? "Model release date" : steps.release
   <text class="plot-tick bench-axis-title" x={(left + right) / 2} y={height - 6} text-anchor="middle">{basis}</text>
   <text class="plot-tick bench-axis-title" transform={`translate(12 ${(top + bottom) / 2}) rotate(-90)`} text-anchor="middle">{unitLabel(unit, metric).replace(/^./, (c) => c.toUpperCase())}</text>
 </svg>
+
+<script>import "../../lib/inspect-plot";</script>

@@ -49,3 +49,7 @@
   color: var(--ink-1);
 }
 
+
+.profile-links { display: flex; flex-wrap: wrap; gap: 0 var(--space-5); border-top: 1px solid var(--line-0); }
+.profile-links a { display: inline-flex; align-items: center; min-height: 44px; font-size: var(--text-sm); color: var(--signal-text); }
+.profile-links a:last-child { color: var(--ink-1); }

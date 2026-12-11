@@ -127,6 +127,10 @@ for (const [cohortKey, attributionKey] of Object.entries(leaderboard.cohortAttri
     </section>
     <section id="stats-benchmarks" class="stats-section" aria-label="Benchmarks">
       <LeaderboardSection leaderboard={leaderboard} dataUrl={leaderboardAsset.url} benchmarkAttributions={benchmarkAttributions} catalogRecords={catalog.records} />
+      <nav class="profile-links" aria-label="Political response studies">
+        <a href="/benchmarks/polibench-2-1">PoliBench 2.1 (experimental)</a>
+        <a href="#stats-profiles">PoliBench V1 (legacy)</a>
+      </nav>
     </section>
     <section id="stats-usage" class="stats-section" aria-label="Usage">
       <OpenRouterUsage packed={dailyUsage.packed} models={dailyUsage.models} historyUrl={dailyUsage.history?.url} receipt={dailyUsage.receipt} client:visible />
@@ -136,7 +140,7 @@ for (const [cohortKey, attributionKey] of Object.entries(leaderboard.cohortAttri
       <div class="stats-disclosure-content"><TaskWorkbench models={workbenchModels} reasoningHighlights={buildReasoningHighlights(epochRuns, epochModels)} /></div>
     </details>
     <details class="stats-disclosure" id="stats-profiles">
-      <summary><span>PoliBench political profiles</span><small>Where models land on political questions, and how stable that is</small></summary>
+      <summary><span>PoliBench V1 (legacy)</span><small>Nine-axis political profiles</small></summary>
       <div class="stats-disclosure-content"><PoliBenchLab snapshot={publicPoliBenchSnapshot} /></div>
     </details>
     <details class="stats-disclosure" id="stats-models">

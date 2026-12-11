@@ -6,7 +6,7 @@ import {buildRangeRows,hasRange,type RangeLevel,type RangeRow} from '../../lib/r
 import {plottableSeriesPoints,type CompareSeries} from '../../lib/compare-series';
 import {cq,inRun,pct,scopeClass,widthRuns} from '../../lib/chart-responsive';
 
-type Props={series:CompareSeries;scale:'linear'|'log';activeId:string|null;onPreview:(id:string|null)=>void;onPin:(id:string)=>void;svgRef:RefObject<SVGSVGElement|null>;onShowLinear?:()=>void};
+type Props={series:CompareSeries;scale:'linear'|'log';activeId:string|null;onPreview:(id:string|null)=>void;onPin:(id:string,extend?:boolean)=>void;svgRef:RefObject<SVGSVGElement|null>;onShowLinear?:()=>void};
 
 const money=(value:number)=>{
  const digits=value>=100?0:value>=1?2:value>=.01?3:4;
@@ -74,7 +74,7 @@ export default function RangeBars({series,scale,activeId,onPreview,onPin,svgRef,
    const own=`.${scope} [data-row="${rowIndex}"]`,{place,folded,crowded}=run.value;
    return inRun('chart',run,[
     place!=='right'?`${own} .rv-right{display:none}${own} .rv-${place}{display:inline}`:'',
-    folded?`${own}{--fold-min:8px}${own} .range-tick:not(.is-active) .range-tick-mark{opacity:0}${own} .range-initial{visibility:hidden}`:'',
+    folded?`${own}{--fold-min:8px}${own} .range-tick:not(.is-active):not(:focus-visible):not(:hover) .range-tick-mark{opacity:0}${own} .range-initial{visibility:hidden}`:'',
     crowded.length?crowded.map(index=>`${own} [data-range-tick="${index}"] .range-initial`).join(',')+'{visibility:hidden}':'',
    ].join(''));
   }).join('')),
@@ -82,7 +82,7 @@ export default function RangeBars({series,scale,activeId,onPreview,onPin,svgRef,
 
  const focusTick=(target:Element|null|undefined)=>{if(target instanceof SVGGElement)target.focus();};
  const move=(event:KeyboardEvent<SVGGElement>,rowIndex:number,tickIndex:number,level:RangeLevel)=>{
-  if(event.key==='Enter'||event.key===' '){event.preventDefault();onPin(level.id);return;}
+  if(event.key==='Enter'||event.key===' '){event.preventDefault();onPin(level.id,event.shiftKey);return;}
   const root=event.currentTarget.closest('[data-chart-canvas]');if(!root)return;
   const find=(row:number,tick:number)=>root.querySelector(`[data-range-row="${row}"][data-range-tick="${tick}"]`);
   if(event.key==='ArrowRight'||event.key==='ArrowLeft'){
@@ -105,6 +105,8 @@ export default function RangeBars({series,scale,activeId,onPreview,onPin,svgRef,
  const renderRow=(row:RangeRow,rowIndex:number)=>{
   const color=labFamilyColor(row.family,row.provider);
   const start=at(row.min),end=at(row.max);
+  // Split the bar at cost midpoints. Reasoning order can differ from price order.
+  const costs=[...new Set(row.levels.map(level=>level.x))].sort((a,b)=>a-b);
   const {valueText,noteText,width:textWidth}=texts[rowIndex];
   const value=(place:Place)=><text className={'bar-value range-value rv-'+place} textAnchor={place==='right'?'start':'end'}
    x={place==='right'?pct(end):place==='left'?pct(start):0} dx={place==='right'?10:place==='left'?-10:0}
@@ -117,14 +119,19 @@ export default function RangeBars({series,scale,activeId,onPreview,onPin,svgRef,
     {row.single?null:<rect className="range-bar" x={pct(start)} y="-4" height="8" rx="2" fill={color} style={{width:`max(var(--fold-min,2px),${pct(end-start)})`}}/>}
     {value('right')}{value('left')}{value('under')}
     {row.levels.map((level,tickIndex)=>{
+     const index=costs.indexOf(level.x),x=at(level.x);
+     const left=index===0?'-12px':cq((at(costs[index-1])-x)/2,'w');
+     const right=index===costs.length-1?'12px':cq((at(costs[index+1])-x)/2,'w');
+     const tied=row.levels.filter(other=>other.x===level.x),height=44/tied.length;
      const name=`${level.label}, ${level.levelLabel}: ${money(level.x)} ${series.xLabel}, ${series.yLabel} ${level.y}`;
      return <g key={level.id} className={'chart-point range-tick'+(activeId===level.id?' is-active':'')} role="button" tabIndex={0} aria-label={name}
       data-range-row={rowIndex} data-range-tick={tickIndex}
-      onPointerEnter={()=>onPreview(level.id)} onPointerLeave={()=>onPreview(null)} onFocus={()=>onPreview(level.id)} onBlur={()=>onPreview(null)} onClick={()=>onPin(level.id)}
+      onPointerEnter={()=>onPreview(level.id)} onPointerLeave={()=>onPreview(null)} onFocus={()=>onPreview(level.id)} onBlur={()=>onPreview(null)} onClick={event=>onPin(level.id,event.shiftKey)}
       onKeyDown={event=>move(event,rowIndex,tickIndex,level)}>
       <title>{name}</title>
       <svg x={pct(at(level.x))} overflow="visible">
-       <rect x="-12" y="-22" width="24" height="44" fill="transparent"/>
+       <rect className="range-hit" y={-22+tied.indexOf(level)*height} height={height} fill="transparent"
+        style={{x:left,width:`calc(${right} - ${left})`}}/>
        <rect className="point-mark range-tick-mark" x="-1.75" y="-9" width="3.5" height="18" rx="1" fill={color}/>
        <text className="range-initial" x="0" y="-13" textAnchor="middle" aria-hidden="true">{level.initial==='?'?'':level.initial}</text>
       </svg>

@@ -42,7 +42,7 @@ const usagePoints: MarketPoint[] = usageScore.points.map((point) => ({
 
 const routeListDate = newest(routes.rows.map((row) => row.listFetchedAt)) ?? data.listFetchedAt;
 const routeFetchDate = newest(routes.rows.map((row) => row.routeFetchedAt));
-const routesWithGap = routes.rows.filter((row) => (row.input.gap ?? 0) !== 0 || (row.output.gap ?? 0) !== 0).length;
+const discountedRoutes = routes.rows.filter((row) => (row.input.gap ?? 0) > 0 || (row.output.gap ?? 0) > 0).length;
 
 const latencyPoints: MarketPoint[] = latency.points.map((point) => ({
   id: point.id, label: point.name, family: point.family, provider: point.provider, x: point.ttft, y: point.speed,
@@ -135,7 +135,7 @@ const jsonLd = JSON.stringify({
       <section class="market-section" id="routes" aria-labelledby="routes-heading">
         <header class="market-section-head">
           <h2 id="routes-heading">List price and cheapest route</h2>
-          <p>{routesWithGap} of {routes.rows.length} models have a route below list price.</p>
+          <p>{discountedRoutes} of {routes.rows.length} models have a route below list price.</p>
         </header>
         <RouteDumbbells rows={routes.rows} />
         <p class="market-sources">

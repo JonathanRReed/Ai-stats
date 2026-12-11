@@ -5,7 +5,7 @@ import {labFamilyColor} from '../../lib/family-color';
 import {providerIcon} from '../../lib/provider-icons';
 import {EXPLORER_SOURCE_LABELS,type CompareSeries,type SeriesPoint} from '../../lib/compare-series';
 import {inRun,pct,round3,scopeClass,widthRuns} from '../../lib/chart-responsive';
-type Props={series:CompareSeries;points:SeriesPoint[];scale:'linear'|'log';activeId:string|null;onPreview:(id:string|null)=>void;onPin:(id:string)=>void;svgRef:RefObject<SVGSVGElement|null>};
+type Props={series:CompareSeries;points:SeriesPoint[];scale:'linear'|'log';activeId:string|null;onPreview:(id:string|null)=>void;onPin:(id:string,extend?:boolean)=>void;svgRef:RefObject<SVGSVGElement|null>};
 
 /** The bar axis starts after the label column and stops 48px short of the right edge. Keep in step with compare-explorer.css. */
 const labelColumn=(width:number)=>Math.min(280,Math.max(125,width*.38));
@@ -37,7 +37,7 @@ export default function HorizontalBars({series,points,scale,activeId,onPreview,o
   return inRun('bars',run,hidden.map(index=>`.${scope} [data-tick="${index}"]`).join(',')+(hidden.length?'{display:none}':''));
  }).join(''):'';
  const move=(event:React.KeyboardEvent<SVGGElement>,id:string)=>{
-  if(event.key==='Enter'||event.key===' '){event.preventDefault();onPin(id);}
+  if(event.key==='Enter'||event.key===' '){event.preventDefault();onPin(id,event.shiftKey);}
   if(event.key==='ArrowDown'||event.key==='ArrowUp'){
    event.preventDefault();
    const nodes=[...(event.currentTarget.closest('[data-chart-canvas]')?.querySelectorAll<SVGGElement>('.chart-point')??[])];
@@ -67,14 +67,14 @@ export default function HorizontalBars({series,points,scale,activeId,onPreview,o
      <span className="bar-identity" aria-label={identity(member)} title={identity(member)}>{wordsKeptWhole(row.label)}</span>
      <div className="hbars-plot">
       <svg>
-       {row.members.map(member=>{const point=layout.points.find(item=>item.id===member.id)!,span=whisker(point),
+       {row.members.map((member,index)=>{const point=layout.points.find(item=>item.id===member.id)!,span=whisker(point),
         reach=Math.max(layout.baseline,point.end,span?.high??0);
         return <g key={point.id} role="button" tabIndex={0} aria-label={inspect(point)} className={'chart-point'+(activeId===point.id?' is-active':'')}
-         onPointerEnter={()=>onPreview(point.id)} onPointerLeave={()=>onPreview(null)} onFocus={()=>onPreview(point.id)} onBlur={()=>onPreview(null)} onClick={()=>onPin(point.id)}
+         onPointerEnter={()=>onPreview(point.id)} onPointerLeave={()=>onPreview(null)} onFocus={()=>onPreview(point.id)} onBlur={()=>onPreview(null)} onClick={event=>onPin(point.id,event.shiftKey)}
          onKeyDown={event=>move(event,point.id)}>
          <title>{inspect(point)}</title>
-         <svg y="50%" overflow="visible">
-          <rect className="hbars-hit" x="-4" y={point.offset-9} height="18" fill="transparent"/>
+         <rect className="hbars-hit" x="-4" y={pct(index/row.members.length)} height={pct(1/row.members.length)} fill="transparent"/>
+         <svg y="50%" overflow="visible" pointerEvents="none">
           <rect className="point-mark" x={pct(Math.min(layout.baseline,point.end))} y={point.offset-6} width={pct(Math.abs(point.end-layout.baseline))} height="12" rx="2"
            fill={labFamilyColor(point.family,point.provider)} opacity={point.series==='input'?.5:1}/>
           {span?<g className="bar-whisker" aria-hidden="true" style={{'--low':round3(span.low),'--high':round3(span.high)} as CSSProperties}>

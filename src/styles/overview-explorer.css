@@ -7,6 +7,7 @@
 .overview-explorer .observation-details{position:relative;inset:auto;width:auto;max-width:none;margin:.5rem 0}
 .overview-family-key{display:flex;flex-wrap:wrap;gap:.35rem .9rem;padding:.5rem 0 0}
 .overview-family-key>span{display:flex;align-items:center;gap:.45rem;color:var(--ink-1);font-size:12px;line-height:1.35;overflow-wrap:anywhere}
+.overview-family-key>span[data-active]{color:var(--ink-0);text-decoration:underline;text-underline-offset:3px}
 .overview-family-key i{width:.5rem;height:.5rem;border-radius:50%;flex:0 0 auto}
 .overview-key-mark{width:14px;height:14px;flex:none;object-fit:contain}
 .overview-key-mark.is-mono{filter:var(--mark-filter)}

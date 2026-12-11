@@ -1,4 +1,5 @@
 ---
+import { FILTERING_FLAG, PREFILL_SEARCH } from "../../lib/search-field";
 import CohortNotice from "../../components/CohortNotice.astro";
 import { scriptSafeJson } from "../../lib/script-json";
 import Layout from "../../components/Layout.astro";
@@ -20,6 +21,12 @@ export const prerender = true;
 const labs = await getLabPageData();
 const modelCount = labs.reduce((sum, lab) => sum + lab.models.length, 0);
 const versions = [...new Set(labs.flatMap((lab) => lab.indexVersions))];
+// Keep the same domain when filtering. Never draw different Index versions on one scale.
+const sharedScale = versions.length === 1 && labs.every(lab =>
+  lab.models.every(model => model.index === null || model.indexVersion === versions[0]));
+const floor = Math.min(0, ...labs.map(lab => lab.indexRange?.min ?? 0));
+const ceiling = Math.max(1, ...labs.map(lab => lab.indexRange?.max ?? 0));
+const at = (score: number) => (score - floor) / (ceiling - floor) * 100;
 const lastSeen = labs.map((lab) => lab.lastSeenDate).filter((value): value is string => Boolean(value)).sort();
 const dateModified = lastSeen[lastSeen.length - 1];
 const range = (lab: (typeof labs)[number]) =>
@@ -53,6 +60,7 @@ const jsonLd = JSON.stringify({
 ---
 
 <Layout title={title} description={description} dateModified={dateModified}>
+  {labs.length > 0 && <script is:inline slot="head" set:html={FILTERING_FLAG} />}
   <Fragment slot="head">
     <script type="application/ld+json" is:inline set:html={scriptSafeJson(jsonLd)} />
   </Fragment>
@@ -66,6 +74,16 @@ const jsonLd = JSON.stringify({
           ? `${labs.length} labs and ${modelCount.toLocaleString("en-US")} models in the current Artificial Analysis list${versions.length === 1 ? `, AA Index v${versions[0]}` : ""}.`
           : "Lab data is temporarily unavailable."}
       </p>
+      {labs.length > 0 && (
+        <div class="data-find">
+          <label>
+            <span class="eco-label">Find a lab</span>
+            <input id="lab-search" type="search" placeholder="Lab or model name" autocomplete="off" spellcheck="false" aria-describedby="lab-count" />
+          </label>
+          <script is:inline set:html={PREFILL_SEARCH} />
+          <p role="status" id="lab-count"></p>
+        </div>
+      )}
     </header>
     <CohortNotice />
 
@@ -76,14 +94,21 @@ const jsonLd = JSON.stringify({
           {labs.map((lab) => {
             const indexRange = range(lab);
             return (
-              <li>
+              <li data-search={[lab.provider, ...lab.models.map(model => model.name)].join(" ").toLowerCase()}>
                 <a href={lab.path} style={`--lab:${labFamilyColor("", lab.provider)}`}>
                   <LabMark class="lab-index-mark" provider={lab.provider} size={20} lazy>
                     <span class="lab-index-mark-empty" aria-hidden="true">{lab.provider.charAt(0)}</span>
                   </LabMark>
                   <span class="lab-index-name">{lab.provider}</span>
                   <span class="lab-index-count">{lab.models.length}<span class="lab-index-unit"> {lab.models.length === 1 ? "model" : "models"}</span></span>
-                  <span class="lab-index-range">{indexRange ? <><span class="sr-only">AA Index </span>{indexRange}</> : <span class="data-missing">No Index recorded</span>}</span>
+                  <span class="lab-index-range">
+                    {sharedScale && lab.indexRange && (
+                      <span class="lab-spread" aria-hidden="true">
+                        <span style={`left:${at(lab.indexRange.min).toFixed(2)}%; right:${(100 - at(lab.indexRange.max)).toFixed(2)}%`}></span>
+                      </span>
+                    )}
+                    {indexRange ? <><span class="sr-only">AA Index </span>{indexRange}</> : <span class="data-missing">No Index recorded</span>}
+                  </span>
                   <span class="lab-index-date">{lab.newestRelease ? <><span class="sr-only">newest release </span>{formatIsoDay(lab.newestRelease)}</> : <span class="data-missing">No date</span>}</span>
                 </a>
               </li>
@@ -96,6 +121,26 @@ const jsonLd = JSON.stringify({
     <p class="data-foot"><a href="/models">Every model</a> · <a href="/about">How the data is gathered</a></p>
   </main>
 
+  <script>
+    import { bindSearchField } from "../../lib/search-field";
+    const input = document.querySelector<HTMLInputElement>("#lab-search");
+    const count = document.getElementById("lab-count");
+    if (input && count) {
+      const labs = Array.from(document.querySelectorAll<HTMLLIElement>(".lab-index-list li"));
+      const apply = () => {
+        const terms = input.value.toLowerCase().split(/\s+/).filter(Boolean);
+        let shown = 0;
+        for (const lab of labs) {
+          lab.hidden = !terms.every(term => lab.dataset.search!.includes(term));
+          if (!lab.hidden) shown++;
+        }
+        count.textContent = !terms.length ? "" : shown ? `${shown} of ${labs.length} labs` : "No matching labs";
+      };
+      bindSearchField(input, document, ".lab-index-list a");
+      input.addEventListener("input", apply);
+      apply();
+    }
+  </script>
   <Footer />
   <ScrollToTop />
 </Layout>

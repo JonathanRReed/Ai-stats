@@ -61,7 +61,7 @@ const wide = render(1120, 440, 220);
 const narrow = render(360, 300, 14);
 const summary = `${chart.yLabel} against ${chart.xLabel}. ${a.name}: ${chart.points.filter((p) => p.side === "a").length} plotted levels. ${b.name}: ${chart.points.filter((p) => p.side === "b").length} plotted levels. Every value is listed in the tables below.`;
 const pointTitle = (point: H2HChart["points"][number]) =>
-  `${point.name}: ${point.y.toFixed(1)} points, ${money(point.x)} ${chart.axis === "task-cost" ? "per task" : "per 1M tokens"}`;
+  `${point.name}\n${point.y.toFixed(1)} points, ${money(point.x)} ${chart.axis === "task-cost" ? "per task" : "per 1M tokens"}`;
 ---
 
 <figure class="h2h-chart compare-explorer" aria-labelledby={`${id}-caption`}>
@@ -80,7 +80,7 @@ const pointTitle = (point: H2HChart["points"][number]) =>
   {[{view: wide, kind: "wide"}, {view: narrow, kind: "narrow"}].map(({view, kind}) => {
     const g = view.geometry;
     return (
-      <svg class={`h2h-plot h2h-plot-${kind}`} viewBox={`0 0 ${g.width} ${g.height}`} role="img" aria-labelledby={`${id}-${kind}-title ${id}-${kind}-desc`}>
+      <svg class={`h2h-plot h2h-plot-${kind}`} viewBox={`0 0 ${g.width} ${g.height}`} data-inspect role="img" aria-labelledby={`${id}-${kind}-title ${id}-${kind}-desc`}>
         <title id={`${id}-${kind}-title`}>{a.name} vs {b.name}: {chart.yLabel} by {chart.axis === "task-cost" ? "cost per task" : "blended price"}</title>
         <desc id={`${id}-${kind}-desc`}>{summary}</desc>
         {g.yTicks.map((tick) => (
@@ -114,10 +114,9 @@ const pointTitle = (point: H2HChart["points"][number]) =>
         )) : null}
         {view.lines.flatMap((line) => line.points.map((point) => (
           <g class="chart-point">
-            <title>{pointTitle(point)}</title>
             {line.side === "a"
-              ? <circle class="point-mark" cx={point.cx} cy={point.cy} r={kind === "wide" ? 5.5 : 4.5} fill={color.a} />
-              : <rect class="point-mark" x={point.cx - (kind === "wide" ? 5 : 4)} y={point.cy - (kind === "wide" ? 5 : 4)} width={kind === "wide" ? 10 : 8} height={kind === "wide" ? 10 : 8} fill={color.b} />}
+              ? <circle class="point-mark" data-reading={pointTitle(point)} cx={point.cx} cy={point.cy} r={kind === "wide" ? 5.5 : 4.5} fill={color.a} />
+              : <rect class="point-mark" data-reading={pointTitle(point)} x={point.cx - (kind === "wide" ? 5 : 4)} y={point.cy - (kind === "wide" ? 5 : 4)} width={kind === "wide" ? 10 : 8} height={kind === "wide" ? 10 : 8} fill={color.b} />}
             {kind === "wide" && view.levelTags.has(point.id) ? <text class="h2h-point-level" x={view.levelTags.get(point.id)!.x} y={view.levelTags.get(point.id)!.y} text-anchor="middle">{levelLabel(point.level)}</text> : null}
           </g>
         )))}
@@ -136,3 +135,5 @@ const pointTitle = (point: H2HChart["points"][number]) =>
     ) : null}
   </figcaption>
 </figure>
+
+<script>import "../../lib/inspect-plot";</script>

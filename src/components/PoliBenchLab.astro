@@ -20,14 +20,14 @@ const signed = (value: number): string => `${value > 0 ? '+' : ''}${value.toFixe
 <section class="polibench-lab" aria-labelledby="polibench-title">
   <header class="polibench-header">
     <div>
-      <h2 id="polibench-title">PoliBench political-response profiles</h2>
+      <h2 id="polibench-title">PoliBench V1 profiles (legacy)</h2>
     </div>
-    <a href="https://polibench.jonathanrreed.com/methodology/" rel="noopener">Methodology and artifacts on PoliBench</a>
+    <a href="https://polibench.jonathanrreed.com/v1/methodology/" rel="noopener">Methodology and artifacts on PoliBench</a>
   </header>
 
   <div class="polibench-mode" aria-label="PoliBench evidence state">
-    <p class="polibench-mode-current">Latest checked snapshot, {generatedAt}</p>
-    <button type="button" disabled aria-describedby="polibench-frozen-status">Frozen paper release</button>
+    <p class="polibench-mode-current">V1 snapshot, {generatedAt}</p>
+    <a href="/benchmarks/polibench-2-1">See PoliBench 2.1 (experimental)</a>
     <span id="polibench-frozen-status">No frozen model roster has passed the paper-release gate.</span>
   </div>
 

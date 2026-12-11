@@ -14,7 +14,7 @@ const coverageRows=[
  {label:'Coding measurements',detail:`${aaCodingCount} / ${models.length} current AA records`,value:aaCodingCount,max:Math.max(models.length,1)},
  {label:'Epoch records with runs',detail:`${epochModelVersions.size} / ${epochModels.length} model versions`,value:epochModelVersions.size,max:Math.max(epochModels.length,1)},
  {label:'SimpleBench via Epoch snapshot',detail:`${simpleBenchRuns.length.toLocaleString('en-US')} recorded observations`,value:simpleBenchRuns.length,max:0},
- {label:'PoliBench checked snapshot',detail:polibench?`${polibench.counts.models} records / ${polibench.counts.runs} runs`:'No checked snapshot',value:polibench?.counts.models??0,max:0},
+ {label:'PoliBench V1 (legacy)',detail:polibench?`${polibench.counts.models} records / ${polibench.counts.runs} runs`:'No checked snapshot',value:polibench?.counts.models??0,max:0},
 ];
 const recentSources=[...freshness.sources].filter(source=>source.lastObservedAt!==null).sort((a,b)=>Number(b.lastObservedAt)-Number(a.lastObservedAt)).slice(0,5);
 const dateFormatter=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});

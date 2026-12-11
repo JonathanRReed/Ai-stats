@@ -91,7 +91,7 @@ export function buildPassportRoutes(
     aiNewsSearch: route('https://ai-news.helloworldfirm.com/?q=', displayName),
     promptInfo: openRouterKey ? route('https://prompt-info.helloworldfirm.com/?model=', openRouterKey) : null,
     poliBench: poliBenchKey
-      ? `https://polibench.jonathanrreed.com/models/${poliBenchKey.split('/').map(encodeURIComponent).join('/')}/`
+      ? `https://polibench.jonathanrreed.com/v1/models/${poliBenchKey.split('/').map(encodeURIComponent).join('/')}/`
       : null,
   };
 }

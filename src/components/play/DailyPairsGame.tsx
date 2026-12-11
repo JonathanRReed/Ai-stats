@@ -193,14 +193,17 @@ export default function DailyPairsGame({ data, day, archive, url, active, next, 
     </div>
 
     <div className="play-hl-note">
-      {done ? <ol className="play-review" aria-label="Review the pairs">
-        {play!.pairs.map((item, step) => <li key={step}>
-          <button type="button" className={`is-${play!.marks[step]}`} aria-pressed={step === index} onClick={() => review(step)}>
-            {step + 1}<b aria-hidden="true">{play!.marks[step] === 'hit' ? '✓' : '✗'}</b>
-            <span className="sr-only">, {play!.marks[step] === 'hit' ? 'right' : 'missed'}: {byKey.get(item.right)?.family}</span>
-          </button>
-        </li>)}
-      </ol> : showing !== null && judged && left && right ? <p>{missed ? gapLine(left, right, question) : runAt(play!.marks, showing) > 1 ? `Right, ${runAt(play!.marks, showing)} in a row.` : 'Right.'}</p>
+      {done ? <div className="play-pair-recap">
+        <ol className="play-review" aria-label="Review the pairs">
+          {play!.pairs.map((item, step) => <li key={step}>
+            <button type="button" className={`is-${play!.marks[step]}`} aria-pressed={step === index} onClick={() => review(step)}>
+              {step + 1}<b aria-hidden="true">{play!.marks[step] === 'hit' ? '✓' : '✗'}</b>
+              <span className="sr-only">, {play!.marks[step] === 'hit' ? 'right' : 'missed'}: {byKey.get(item.right)?.family}</span>
+            </button>
+          </li>)}
+        </ol>
+        {left && right ? <p role="status"><strong>You picked {play!.picks[index]}.</strong> {gapLine(left, right, question)}</p> : null}
+      </div> : showing !== null && judged && left && right ? <p>{missed ? gapLine(left, right, question) : runAt(play!.marks, showing) > 1 ? `Right, ${runAt(play!.marks, showing)} in a row.` : 'Right.'}</p>
         : play && !answered ? <p>Everyone gets these ten. A miss doesn’t end it.</p> : null}
     </div>
     <div className="play-hl-fact">{taught ? <FactLine data={data} model={taught} /> : null}</div>

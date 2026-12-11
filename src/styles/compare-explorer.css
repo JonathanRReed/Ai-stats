@@ -91,9 +91,7 @@ html[data-shared-view]:not([data-embed]) .explorer-workspace{min-height:min(calc
 .variant-link[data-emphasis="rest"]{opacity:.45}
 .variant-link[data-emphasis="dim"]{opacity:.12}
 .variant-link[data-emphasis="focus"]{stroke-width:2.5}
-/* Each stretch of the Pareto line takes its model's colour from the markup; the key stays neutral. */
-.frontier-line,.current-frontier-line,.frontier-key{fill:none;stroke-width:1.75;stroke-dasharray:5 5;stroke-linecap:round}
-.frontier-key{stroke:var(--ink-0)}
+.frontier-line,.current-frontier-line,.frontier-key{stroke:var(--ink-0);fill:none;stroke-width:1.75;stroke-dasharray:5 5;stroke-linecap:round}
 .frontier-lines{transition:opacity var(--dur-base) var(--ease-standard)}
 [data-inspecting] .frontier-lines{opacity:.3}
 .current-frontier-mark{fill:none;stroke:var(--ink-0);stroke-width:1.25;opacity:.75;pointer-events:none}
@@ -103,6 +101,9 @@ html[data-shared-view]:not([data-embed]) .explorer-workspace{min-height:min(calc
 .chart-point[data-emphasis="rest"] .point-mark{opacity:.55}
 .chart-point[data-emphasis="dim"] .point-mark{opacity:.14}
 .chart-point:focus-visible .point-mark,.chart-point.is-active .point-mark{stroke:var(--ink-0);stroke-width:2.25;opacity:1}
+.inspection-ring{fill:none;stroke:var(--signal-text);stroke-width:1.5;pointer-events:none}
+.plot-layer .chart-point:focus-visible .point-mark{stroke:var(--signal-text);stroke-width:3}
+.plot-family-key-item[data-emphasis="focus"] text,.family-endpoint[data-emphasis="focus"] .family-endpoint-label{text-decoration:underline;text-underline-offset:3px}
 .point-guide line{stroke:var(--ink-3);stroke-width:1;stroke-dasharray:2 3}
 .point-label{fill:var(--ink-0);font:600 12px var(--font-sans);paint-order:stroke;stroke:var(--surface-0);stroke-width:4px;stroke-linejoin:round}
 .family-endpoint-leader{opacity:.3;transition:opacity var(--dur-base) var(--ease-standard)}
@@ -139,7 +140,10 @@ html[data-shared-view]:not([data-embed]) .explorer-workspace{min-height:min(calc
 /* An SVG name sat with its first baseline on the row's middle; the HTML block keeps that. */
 .hbars .bar-identity{display:block;box-sizing:border-box;margin-left:32px;width:calc(clamp(125px,38cqw,280px) - 38px);transform:translateY(-4.5px)}
 .hbars .bar-word{white-space:nowrap}
-.hbars-hit{width:calc(100% + 38px)}
+.hbars-hit{width:calc(100% + 48px)}
+.hbars-row:has(.chart-point:is(.is-active,:focus-visible,:hover)){background:var(--signal-soft);box-shadow:inset 2px 0 var(--signal)}
+.hbars .chart-point:is(.is-active,:focus-visible,:hover) .hbars-hit{fill:var(--signal-soft)}
+.hbars .chart-point:focus-visible .hbars-hit{stroke:var(--signal-text);stroke-width:1.5}
 .hbars .bar-value{transform:translateX(min(calc(100cqw + 40px),calc(var(--reach) * 100cqw + 5px)))}
 .bar-whisker rect{fill:var(--ink-0)}
 .bar-whisker-span{x:calc(var(--low) * 100%);width:calc(min(var(--high) * 100%,100% + 44px) - var(--low) * 100%)}
@@ -173,6 +177,10 @@ html[data-shared-view]:not([data-embed]) .explorer-workspace{min-height:min(calc
 }
 .range-view-note{margin:0 0 6px;max-width:70ch;color:var(--ink-2);font-size:12px;line-height:1.5}
 .range-bar{opacity:.45}
+.range-tick-mark,.range-initial{pointer-events:none}
+.range-row:has(.range-tick:is(.is-active,:focus-visible,:hover)) .range-bar{opacity:.8}
+.range-row:has(.range-tick:is(.is-active,:focus-visible,:hover)) .range-value{fill:var(--signal-text)}
+.range-tick:focus-visible .range-hit{stroke:var(--signal-text);stroke-width:1.5}
 .range-tick-mark{stroke:var(--surface-0);stroke-width:1}
 .range-initial{fill:var(--ink-1);font:600 10px var(--font-mono)}
 .range-value{fill:var(--ink-0)}
@@ -239,6 +247,7 @@ html[data-shared-view]:not([data-embed]) .explorer-workspace{min-height:min(calc
 .ghost-frontier-label{fill:var(--ink-2)}
 .size-key{fill:none;stroke:var(--ink-2);stroke-width:1}
 .family-endpoint{outline:none}
+.family-endpoint:focus-visible,.family-endpoint:hover{opacity:1}
 .family-endpoint:focus-visible .family-endpoint-label,.family-endpoint[aria-pressed="true"] .family-endpoint-label{text-decoration:underline;text-underline-offset:3px}
 
 .point-tip{pointer-events:none}

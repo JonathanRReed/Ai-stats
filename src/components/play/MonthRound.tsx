@@ -24,6 +24,12 @@ const missLine = (pick: number, actual: number): string => {
   return miss === 0 ? 'The right month.' : `${miss} ${miss === 1 ? 'month' : 'months'} too ${pick > actual ? 'late' : 'early'}.`;
 };
 
+/** Keep the chosen month across years. Start halfway through the available months on a first pick. */
+export function monthInYear(span: { first: number; last: number }, year: number, pick: number | null): number {
+  const first = Math.max(span.first, year * 12), last = Math.min(span.last, year * 12 + 11);
+  return pick === null ? middleMonth({ first, last }) : Math.min(last, Math.max(first, year * 12 + pick % 12));
+}
+
 type Props = {
   pool: Release[];
   /** Null in the server HTML: the same boxes, empty, until the browser knows the day. */
@@ -45,6 +51,7 @@ export default function MonthRound({ pool, target, title, progress, aside, locke
   const [value, setValue] = useState<number | null>(null);
   const [message, setMessage] = useState('');
   const span = timelineFor(pool);
+  const firstYear = Math.floor(span.first / 12), lastYear = Math.floor(span.last / 12);
   const actual = target ? monthOf(target.date) : 0;
   const done = locked !== null;
   const score = done ? monthScore(Math.abs(locked - actual)) : 0;
@@ -106,10 +113,10 @@ export default function MonthRound({ pool, target, title, progress, aside, locke
 
       <div className="play-month-actions">
         {/* The row keeps its shape after the lock, so the way on appears exactly under the finger. */}
-        <button type="button" className="play-step" aria-label="A month earlier" disabled={done} onClick={() => step(-1)}>−</button>
+        <button type="button" className="play-step" aria-label="A month earlier" disabled={done || pick === span.first} onClick={() => step(-1)}>−</button>
         {done ? <button key="next" ref={button} type="button" className="eco-btn eco-btn-primary play-month-next" onClick={() => { if (performance.now() - lockedAt.current >= GUARD_MS) onward.go(); }}>{onward.label}</button>
           : <button key="lock" type="button" className="eco-btn eco-btn-primary play-lock" disabled={value === null} onClick={lock}>{value === null ? 'Lock it in' : `Lock in ${shortMonth(value)}`}</button>}
-        <button type="button" className="play-step" aria-label="A month later" disabled={done} onClick={() => step(1)}>+</button>
+        <button type="button" className="play-step" aria-label="A month later" disabled={done || pick === span.last} onClick={() => step(1)}>+</button>
       </div>
     </div>
     <p className="sr-only" role="status" aria-live="polite">{message}</p>
@@ -126,7 +133,17 @@ export default function MonthRound({ pool, target, title, progress, aside, locke
           {index ? ', ' : ''}<span className="play-lab-name" style={labStyle(item.name, item.lab)}>{item.name}</span>
         </span>)}.</p> : null}
         {target.path ? <p className="play-fact"><a href={target.path}>{target.name} page</a></p> : null}
-      </section> : <p className="play-month-help">Tap or drag the line to the month you think it came out.<span className="play-key-hint"> Arrow keys move a month, Page Up and Page Down a year, Enter locks it.</span> Within a month scores 1,000.</p>}
+      </section> : <>
+        {lastYear > firstYear ? <div className="play-year-picks" role="group" aria-label="Choose a release year">
+          {Array.from({ length: lastYear - firstYear + 1 }, (_, index) => {
+            const year = firstYear + index;
+            const month = monthInYear(span, year, pick);
+            return <button key={year} type="button" aria-pressed={pick === month} aria-label={monthName(month)}
+              onClick={() => choose(month)}>{year}</button>;
+          })}
+        </div> : null}
+        <p className="play-month-help">Drag the line or use + and − to adjust the month.<span className="play-key-hint"> Press Enter to lock it in.</span> Within a month scores 1,000.</p>
+      </>}
     </div>
   </div>;
 }

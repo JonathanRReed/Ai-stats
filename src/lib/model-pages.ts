@@ -255,7 +255,7 @@ const findPoliBenchModel = (
 };
 
 const poliBenchModelUrl = (slug: string): string =>
-  `https://polibench.jonathanrreed.com/models/${slug.split('/').map(encodeURIComponent).join('/')}/`;
+  `https://polibench.jonathanrreed.com/v1/models/${slug.split('/').map(encodeURIComponent).join('/')}/`;
 
 const metric = (
   key: string,
@@ -495,7 +495,7 @@ const SOURCE_URLS = {
   LiteLLM: 'https://github.com/BerriAI/litellm',
   'Hugging Face Hub': 'https://huggingface.co/',
   'Epoch AI': 'https://epoch.ai/benchmarks',
-  PoliBench: 'https://polibench.jonathanrreed.com/',
+  PoliBench: 'https://polibench.jonathanrreed.com/v1/',
 } as const;
 
 export const modelPageTitle = (name: string, catalogSlug?: string): string => {
@@ -636,7 +636,7 @@ export const modelRecordToText = (record: ModelPageRecord): string => {
       return `${run.benchmark} ${formatExperimentalScore(run)}${details ? ` (${details})` : ''}`;
     }).join(', ')}`);
   }
-  if (record.poliBench) lines.push(`- PoliBench profile: ${record.poliBench.url} (${record.poliBench.evidenceLabel})`);
+  if (record.poliBench) lines.push(`- PoliBench V1 profile (legacy): ${record.poliBench.url} (${record.poliBench.evidenceLabel})`);
   if (record.firstSeen || record.lastSeen) {
     lines.push(`- Observed: first ${record.firstSeen?.slice(0, 10) ?? 'n/a'}, last ${record.lastSeen?.slice(0, 10) ?? 'n/a'}`);
   }

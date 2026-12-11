@@ -16,9 +16,13 @@ export const pairQuestion = (left: GameCandidate, right: GameCandidate, question
 export function gapLine(left: GameCandidate, right: GameCandidate, question: Question): string {
   const direction = correctAnswer(left, right, question);
   const gap = gapBetween(left, right, question);
-  return question === 'index'
-    ? `${readout(right, question)} is ${Number(gap.toFixed(1))} ${gap === 1 ? 'point' : 'points'} ${direction} than ${readout(left, question)}.`
-    : `${readout(right, question)} is ${direction} than ${readout(left, question)}, by ${gap >= 2 ? `${gap.toFixed(1)} times` : `${Math.round((gap - 1) * 100)}%`}.`;
+  const value = readout(right, question), base = readout(left, question);
+  if (question === 'index') return `${value} is ${gap} ${gap === 1 ? 'point' : 'points'} ${direction} than ${base}.`;
+  if (direction === 'higher' && gap >= 2) return `${value} is ${gap.toFixed(1)} times as much as ${base}.`;
+  // gapBetween always divides the larger cost by the smaller one.
+  const percent = Math.round((direction === 'lower' ? 1 - 1 / gap : gap - 1) * 100);
+  const change = percent === 0 ? 'less than 1%' : percent === 100 ? 'nearly 100%' : `${percent}%`;
+  return `${value} is ${change} ${direction} than ${base}.`;
 }
 
 type CardsProps = {

@@ -4,6 +4,7 @@ import {
   COMPARE_PATH,
   EXPLORE_PATH,
   LABS_INDEX_PATH,
+  MARKET_PATH,
   PLAY_PATH,
 } from './site-routes';
 
@@ -44,6 +45,7 @@ export const PRIMARY_NAV: NavLink[] = [
 
 /** Further data sections, under the header's "More" disclosure. */
 export const SECONDARY_NAV: NavLink[] = [
+  { href: MARKET_PATH, label: 'Market', key: 'market' },
   { href: CHANGES_PATH, label: 'Changes', key: 'changes' },
 ];
 

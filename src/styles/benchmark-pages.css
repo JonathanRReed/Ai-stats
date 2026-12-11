@@ -232,3 +232,8 @@ th[aria-sort] .bench-sort { color: var(--ink-0); }
   .bench-sort { min-width: 44px; }
   .bench-bar-name > a { padding-block: 12px; margin-block: -12px; }
 }
+
+.bench-filter { grid-template-columns: minmax(0, 1fr) auto; align-items: center; margin-bottom: var(--space-3); }
+.bench-filter span { color: var(--ink-1); font-size: var(--text-sm); }
+.bench-bars-frame[data-filtered] .bench-bars-more > summary,
+.bench-bar-row[hidden] { display: none; }

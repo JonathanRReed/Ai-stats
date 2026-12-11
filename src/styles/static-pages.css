@@ -137,3 +137,9 @@
 
 /* The 404 page while it checks whether a pair address has a page under another order. */
 html[data-checking-pair] :is(.static-actions, .static-sections) { visibility: hidden; }
+
+.static-section h2 a { color: inherit; text-decoration: none; }
+.static-section h2 a::after { content: "#"; margin-left: 0.4em; color: var(--signal-text); opacity: 0; }
+.static-section h2:is(:hover, :focus-within, :target) a::after { opacity: 1; }
+.static-section:has(h2:target) { border-color: var(--signal); }
+.static-section h2:target { color: var(--signal-text); }

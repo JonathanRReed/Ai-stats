@@ -12,7 +12,7 @@
 .changes-warning { margin: 0; max-width: 70ch; padding: var(--space-3) var(--space-4); border-left: 2px solid var(--warn); background: var(--surface-1); color: var(--ink-1); font-size: var(--text-sm); }
 
 .changes-log { display: grid; gap: var(--space-5); min-width: 0; }
-.changes-log > h2, .changes-method h2 { margin: 0; font-size: var(--text-lg); font-weight: 600; color: var(--ink-0); }
+.changes-heading h2, .changes-method h2 { margin: 0; font-size: var(--text-lg); font-weight: 600; color: var(--ink-0); }
 .changes-tag { display: inline-block; padding: 1px var(--space-2); border: 1px solid var(--line-1); border-radius: var(--radius-sm); font-size: var(--text-xs); line-height: 1.5; color: var(--ink-1); white-space: nowrap; }
 /* Green is something new, amber a number that moved, blue a first result. */
 .changes-tag.kind-model-release, .changes-tag.kind-model-added { color: var(--ink-0); background: var(--ok-soft); border-color: color-mix(in srgb, var(--ok) 45%, transparent); }
@@ -78,3 +78,7 @@ details.changes-day:not([open]) { padding-top: var(--space-1); gap: 0; }
 .changes-method > summary::before { content: ""; box-sizing: border-box; width: 7px; height: 7px; flex: none; border-right: 1.5px solid var(--ink-2); border-bottom: 1.5px solid var(--ink-2); transform: rotate(-45deg); }
 .changes-method[open] > summary::before { transform: rotate(45deg) translate(-2px, -2px); }
 .changes-method[open] > * + * { margin-top: var(--space-4); }
+.changes-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.changes-heading select { min-height: 40px; padding-inline: var(--space-3); background: var(--surface-1); color: var(--ink-0); border: 1px solid var(--line-1); border-radius: var(--radius-sm); font-size: var(--text-sm); }
+.changes-day:target { border-color: var(--signal); }
+@media (scripting: none) { .changes-heading select { display: none; } }

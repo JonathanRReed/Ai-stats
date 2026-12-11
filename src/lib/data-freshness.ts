@@ -229,7 +229,7 @@ const readStaticSources = async (
     }),
     resolveSourceFreshness({
       sourceKey: 'polibench',
-      displayName: 'PoliBench',
+      displayName: 'PoliBench V1 (legacy)',
       lastObservedAt: polibench?.freshness.generatedAt ?? null,
       lastSuccessfulRunAt: polibench?.freshness.generatedAt ?? null,
       coverageLabel: polibench

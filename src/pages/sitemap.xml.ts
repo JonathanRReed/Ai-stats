@@ -33,6 +33,7 @@ export const prerender = true;
  * ---------------------------------------------------------------------------
  */
 const EXTRA_ROUTE_LOADERS: ExtraRouteLoader[] = [
+  { name: 'polibench', changefreq: 'monthly', priority: '0.6', load: async () => [{ path: '/benchmarks/polibench-2-1', lastmod: '2026-12-10' }] },
   { name: 'labs', changefreq: 'weekly', priority: '0.6', load: async () => (await getLabPages()).map((page) => ({ path: page.path })) },
   { name: 'benchmarks', changefreq: 'weekly', priority: '0.6', load: async () => (await getBenchmarkPages()).map((page) => ({ path: page.path })) },
   { name: 'matchups', changefreq: 'weekly', priority: '0.5', load: async () => (await getMatchups()).map((matchup) => ({ path: matchup.path })) },
