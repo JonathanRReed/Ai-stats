@@ -317,8 +317,8 @@ const workbenchPayloadJson = JSON.stringify({
     }
   };
 
-  const workbenchPayload = parseWorkbenchPayload();
-  const { serializeModels, taskPresets, defaultBudget } = workbenchPayload;
+  let cachedPayload: WorkbenchPayload | null = null;
+  const getWorkbenchPayload = (): WorkbenchPayload => (cachedPayload ??= parseWorkbenchPayload());
 
   const root = document.querySelector<HTMLElement>(".task-workbench");
   const form = root?.querySelector<HTMLFormElement>("[data-task-form]");
@@ -349,7 +349,8 @@ const workbenchPayloadJson = JSON.stringify({
     typeof value === "number" && Number.isFinite(value) ? `$${value.toFixed(2)}` : "Missing";
   const metric = (value: unknown): string =>
     typeof value === "number" && Number.isFinite(value) ? value.toFixed(1) : "Missing";
-  const getPreset = () => taskPresets.find((preset) => preset.id === presetSelect?.value) ?? taskPresets[0];
+  const getPreset = (taskPresets: TaskPreset[]) =>
+    taskPresets.find((preset) => preset.id === presetSelect?.value) ?? taskPresets[0];
   const weightedKeysFor = (preset: TaskPreset): string[] =>
     Object.keys(preset.weights).filter((key) => preset.weights[key] > 0);
 
@@ -369,7 +370,8 @@ const workbenchPayloadJson = JSON.stringify({
 
   const renderShortlist = () => {
     if (!root || !rows || !rowTemplate || !presetSelect || !budgetSelect || !frame) return;
-    const preset = getPreset();
+    const { serializeModels, taskPresets } = getWorkbenchPayload();
+    const preset = getPreset(taskPresets);
     const isReasoning = preset.id === 'reasoning';
     const reasoning = root.querySelector<HTMLElement>('[data-reasoning-evidence]');
     const weights = root.querySelector<HTMLElement>('.weights-disclosure');
@@ -452,6 +454,7 @@ const workbenchPayloadJson = JSON.stringify({
   form?.addEventListener("change", scheduleRender);
   form?.addEventListener("reset", () => {
     window.setTimeout(() => {
+      const { taskPresets, defaultBudget } = getWorkbenchPayload();
       if (presetSelect) presetSelect.value = taskPresets[0].id;
       if (budgetSelect) budgetSelect.value = String(defaultBudget);
       scheduleRender();

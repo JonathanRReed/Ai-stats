@@ -129,7 +129,7 @@ export default function OpenRouterUsage({packed,models:initialModels,historyUrl,
     <button type="button" aria-label="Next day" disabled={activeIndex>=series.days.length-1} onClick={()=>setActiveDate(series.days[activeIndex+1].date)}>›</button>
    </div><span title={active?.totalTokens??undefined}>{active?.available?compact(BigInt(active.totalTokens!))+' total tokens':'No data for this UTC day'}</span></header>
    {active?<dl>{inspectorParts.map(part=><div key={part.key} className={part.key==='unselected'||part.key==='other'?'usage-aggregate':''}>
-    <dt><i aria-hidden="true" style={{background:color(part.key)}}/>{(()=>{const mark=labMark(part.key);return mark?<img className={'usage-lab-mark'+(mark.mono?' is-mono':'')} src={mark.src} alt="" width="14" height="14"/>:null;})()}<span title={label(part.key)}>{label(part.key)}</span></dt>
+    <dt><i aria-hidden="true" style={{background:color(part.key)}}/>{(()=>{const mark=labMark(part.key);return mark?<img className={'usage-lab-mark'+(mark.mono?' is-mono':'')} src={mark.src} alt="" width="14" height="14" loading="lazy" decoding="async"/>:null;})()}<span title={label(part.key)}>{label(part.key)}</span></dt>
     <dd title={!active.available?'No daily snapshot was reported':part.tokens===null?'Individual traffic is unknown':part.tokens+' tokens'}>{!active.available?'No data':part.tokens===null?'Not ranked':mode==='share'?(part.value===null?'No traffic':part.value.toFixed(2)+'%'):compact(BigInt(part.tokens))}</dd>
    </div>)}</dl>:null}
   </aside>
