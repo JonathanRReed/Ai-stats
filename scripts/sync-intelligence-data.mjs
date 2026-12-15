@@ -13,6 +13,8 @@ const PRODUCTION_SUPABASE_HOST = "bgbqdzmgxkwstjihgeef.supabase.co";
 /** @type {FetchLike} */
 const defaultFetch = (input, init) => globalThis.fetch(input, init);
 
+const POLIBENCH_METHODS = "https://polibench.jonathanrreed.com/v1/methodology/";
+
 const SOURCE_CATALOG = [
   {
     source_key: "artificial-analysis",
@@ -35,7 +37,7 @@ const SOURCE_CATALOG = [
   {
     source_key: "polibench",
     display_name: "PoliBench",
-    homepage_url: "https://github.com/JonathanRReed/Poli-bench",
+    homepage_url: POLIBENCH_METHODS,
     description: "Live operational model-output evidence with directional political profiles.",
   },
 ];
@@ -697,7 +699,7 @@ export function buildIntelligencePayloads(value) {
           source_key: "polibench",
           benchmark_key: benchmarkKey,
           version_key: versionKey,
-          methodology_url: `${input.polibench.source.repository}/tree/${input.polibench.source.commit}`,
+          methodology_url: POLIBENCH_METHODS,
           published_at: input.polibench.freshness.generatedAt,
           metadata: { paperReleaseVersion: asOptionalText(model.releases.paperReleaseVersion) },
           updated_at: input.polibench.freshness.generatedAt,
@@ -717,7 +719,7 @@ export function buildIntelligencePayloads(value) {
         source_model_key: model.modelSlug,
         value: metricValue,
         observed_at: modelObservedAt,
-        source_url: `${input.polibench.source.repository}/tree/${input.polibench.source.commit}`,
+        source_url: POLIBENCH_METHODS,
         metadata: { evidenceLevel: model.evidenceLevel, evidenceLabel: model.evidenceLabel },
         updated_at: input.polibench.freshness.generatedAt,
       });
@@ -750,7 +752,7 @@ export function buildIntelligencePayloads(value) {
           source_key: "polibench",
           benchmark_key: benchmarkKey,
           version_key: versionKey,
-          methodology_url: `${input.polibench.source.repository}/tree/${input.polibench.source.commit}`,
+          methodology_url: POLIBENCH_METHODS,
           published_at: input.polibench.freshness.generatedAt,
           metadata: { evidenceType: "directional_profile" },
           updated_at: input.polibench.freshness.generatedAt,
@@ -768,7 +770,7 @@ export function buildIntelligencePayloads(value) {
           model.lastRunFinishedAt,
           `PoliBench ${model.modelSlug} lastRunFinishedAt`,
         ),
-        source_url: `${input.polibench.source.repository}/tree/${input.polibench.source.commit}`,
+        source_url: POLIBENCH_METHODS,
         metadata: { answeredItems: axis.answeredItems, evidenceType: "directional_profile" },
         updated_at: input.polibench.freshness.generatedAt,
       });

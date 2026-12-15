@@ -21,7 +21,7 @@ beforeAll(async () => {
     JSON.stringify({
       schemaVersion: "1.0",
       source: {
-        repository: "https://github.com/JonathanRReed/Poli-bench",
+        repository: "https://polibench.jonathanrreed.com/v1/downloads/",
         commit: "f49763cdbca9387d823ba19578992434b5ac04b0",
         artifactPath: "src/data/liveBenchmark.generated.json",
       },

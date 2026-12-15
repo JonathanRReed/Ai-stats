@@ -67,9 +67,7 @@ const formatObserved = (value: Date | null): string =>
       <h2>Source health</h2>
       <p>Last fetch and observation dates, in UTC.</p>
     </div>
-    <p class="fallback-mode">
-      <span class="eco-label">Data sources</span>
-    </p>
+    <a class="source-methods" href="/about#about-sources-heading">Data sources and methods</a>
   </header>
   <div class="source-health-grid">
     {sources.map((source) => (
@@ -122,15 +120,14 @@ const formatObserved = (value: Date | null): string =>
 </section>
 
 <style>
-  .fallback-mode {
-    display: grid;
-    gap: 0.1rem;
-    text-align: right;
-  }
-  .fallback-mode b {
-    color: var(--ink-0);
+  .source-methods {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--signal-text);
     font-size: var(--text-sm);
-    font-weight: 500;
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
   /* Flat inside the Sources disclosure: the joined grid draws its own hairlines, so a short last row leaves no grey block. */
   .source-health.eco-panel {
@@ -217,7 +214,6 @@ const formatObserved = (value: Date | null): string =>
     .source-health-grid article:nth-child(2n) { padding-left: var(--space-4); }
   }
   @media (max-width: 580px) {
-    .fallback-mode { text-align: left; }
     .source-health-grid { grid-template-columns: 1fr; }
     .source-health-grid article:nth-child(2n) { padding-left: 0; }
   }

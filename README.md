@@ -15,7 +15,7 @@ Popularity, route availability, benchmark results, and political profiles measur
 | [Artificial Analysis](https://artificialanalysis.ai) | Pricing, its benchmark scores, speed, and latency |
 | [Epoch AI Benchmarking Hub](https://epoch.ai/benchmarks) | Published benchmark runs |
 | LiveBench v1, LiveBench 2.0, WeirdML, PostTrainBench, Terminal-Bench, OSWorld, ProofBench, Blueprint-Bench, APEX-Agents, GDP.pdf, GoBench, BullshitBench, LLM Chess, LMArena Text, LMArena Vision, Vectara Hallucination Leaderboard, Vals AI Vibe Code Bench, Vals AI Finance Agent, DeepSWE, MathArena ArXivMath, MathArena BrokenArXiv | Benchmark results collected from the publishers |
-| [PoliBench](https://github.com/JonathanRReed/Poli-bench) | Model-output measurements and directional political profiles, not quality scores |
+| [PoliBench](https://polibench.jonathanrreed.com/v1/methodology/) | Model-output measurements and directional political profiles, not quality scores |
 | [OpenRouter](https://openrouter.ai/) | Models, providers, routes, modalities, context limits, daily token usage, and route prices |
 | [Hugging Face Hub](https://huggingface.co/docs/hub/api) | Repository popularity and model tags |
 | [LiteLLM](https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json) | Additional pricing, context, and capability metadata |
@@ -85,7 +85,7 @@ The experimental [PoliBench 2.1 page](https://aistats.jonathanrreed.com/benchmar
 
 ### PoliBench V1 (legacy)
 
-[The public PoliBench snapshot](https://aistats.jonathanrreed.com/data/polibench-snapshot.json) derives from [`src/data/liveBenchmark.generated.json`](https://github.com/JonathanRReed/Poli-bench/blob/7faa5014a9942501831e50ac6588e9f519924823/src/data/liveBenchmark.generated.json) at commit `7faa5014a9942501831e50ac6588e9f519924823`. That artifact was generated at `2026-10-02T22:36:56.284Z` for the `full` suite. It contains 113 models, 113 model rows, and 118 run receipts.
+[The public PoliBench snapshot](https://aistats.jonathanrreed.com/data/polibench-snapshot.json) derives from `src/data/liveBenchmark.generated.json` at commit `7faa5014a9942501831e50ac6588e9f519924823`. That artifact was generated at `2026-10-02T22:36:56.284Z` for the `full` suite. It contains 113 models, 113 model rows, and 118 run receipts.
 
 Refresh from a sibling `../Poli-bench` checkout:
 
@@ -95,7 +95,7 @@ bun run sync:polibench
 
 The transform preserves source model slugs, providers, and labels without matching models across sources. Robustness, completion and parse validity, stability, contradiction consistency, resolution, cost per completed response, p95 latency, and political axes stay in separate fields.
 
-These are live model-output measurements, not human validation, external validation, or a frozen paper release. Cite PoliBench's [`CITATION.cff`](https://github.com/JonathanRReed/Poli-bench/blob/7faa5014a9942501831e50ac6588e9f519924823/CITATION.cff) with the exact source commit. That checkout states no dataset license for the artifact.
+These are live model-output measurements, not human validation, external validation, or a frozen paper release. Follow PoliBench's [V1 citation instructions](https://polibench.jonathanrreed.com/v1/downloads/) with the exact source commit. That checkout states no dataset license for the artifact.
 
 ## Credits and licensing
 

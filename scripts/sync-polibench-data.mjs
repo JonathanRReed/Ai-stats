@@ -4,7 +4,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const POLIBENCH_REPOSITORY = "https://github.com/JonathanRReed/Poli-bench";
+export const POLIBENCH_REPOSITORY = "https://polibench.jonathanrreed.com/v1/downloads/";
 export const POLIBENCH_COMMIT = "7faa5014a9942501831e50ac6588e9f519924823";
 export const POLIBENCH_ARTIFACT_PATH = "src/data/liveBenchmark.generated.json";
 

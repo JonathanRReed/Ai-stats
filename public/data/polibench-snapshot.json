@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0",
   "source": {
-    "repository": "https://github.com/JonathanRReed/Poli-bench",
+    "repository": "https://polibench.jonathanrreed.com/v1/downloads/",
     "commit": "7faa5014a9942501831e50ac6588e9f519924823",
     "artifactPath": "src/data/liveBenchmark.generated.json"
   },

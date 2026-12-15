@@ -53,7 +53,11 @@ const description =
 			</section>
 
 			<section class="static-section" aria-labelledby="about-sources-heading">
-				<h2 id="about-sources-heading"><a href="#about-sources-heading">Sources</a></h2>
+				<div class="source-links">
+					<h2 id="about-sources-heading"><a href="#about-sources-heading">Sources</a></h2>
+					<a href="/#stats-sources">Collection dates</a>
+					<a href="/changes">Results and revisions</a>
+				</div>
 				<dl class="about-sources">
 					<div>
 						<dt><a href="https://artificialanalysis.ai/" target="_blank" rel="noopener noreferrer">Artificial Analysis</a></dt>
@@ -74,6 +78,14 @@ const description =
 					<div>
 						<dt><a href="https://github.com/BerriAI/litellm" target="_blank" rel="noopener noreferrer">LiteLLM</a></dt>
 						<dd>Catalog prices, context and capabilities.</dd>
+					</div>
+					<div>
+						<dt><a href="/benchmarks/polibench-2-1">PoliBench 2.1</a></dt>
+						<dd>How often models changed their answers when the order of two political positions reversed.</dd>
+					</div>
+					<div>
+						<dt><a href="https://polibench.jonathanrreed.com/v1/methodology/">PoliBench V1 methods</a></dt>
+						<dd>The <a href="/#stats-profiles">archived profiles</a> measure political leanings in model answers. AI Stats excludes them from quality rankings.</dd>
 					</div>
 					<div>
 						<dt>GoBench, BullshitBench, LLM Chess</dt>
@@ -145,6 +157,18 @@ const description =
 		grid-column: 1;
 	}
 
+	.source-links {
+		display: grid;
+		align-content: start;
+		gap: var(--space-2);
+		font-size: var(--text-sm);
+	}
+
+	.source-links > a {
+		color: var(--signal-text);
+		text-underline-offset: 3px;
+	}
+
 	.about-sources {
 		display: grid;
 		gap: var(--space-3);
@@ -175,6 +199,22 @@ const description =
 	}
 
 	@media (max-width: 640px) {
+		.source-links {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 0 var(--space-4);
+		}
+
+		.source-links h2 {
+			flex-basis: 100%;
+		}
+
+		.source-links > a {
+			display: inline-flex;
+			align-items: center;
+			min-height: 44px;
+		}
+
 		.about-portrait {
 			grid-row: 1 / span 2;
 			width: 64px;

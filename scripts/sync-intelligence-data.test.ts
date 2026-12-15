@@ -89,7 +89,7 @@ const createInput = (explicitAliases: unknown[] = []) => ({
   polibench: {
     schemaVersion: "1.0",
     source: {
-      repository: "https://github.com/JonathanRReed/Poli-bench",
+      repository: "https://example.org/legacy",
       commit: "f49763cdbca9387d823ba19578992434b5ac04b0",
       artifactPath: "src/data/liveBenchmark.generated.json",
     },
@@ -278,6 +278,16 @@ test("payload builders preserve benchmark values, directional axes, and snapshot
     observation_key: "polibench:polibench-run-1:axis:economy",
     value: -13.3,
   }));
+  for (const [rows, field] of [
+    [payloads.benchmarkVersions, "methodology_url"],
+    [payloads.observations, "source_url"],
+  ] as const) {
+    const records = rows.filter((row: { source_key: string }) => row.source_key === "polibench");
+    expect(records.length).toBeGreaterThan(0);
+    for (const record of records) {
+      expect(record).toHaveProperty(field, "https://polibench.jonathanrreed.com/v1/methodology/");
+    }
+  }
   expect(payloads.polibenchSnapshots).toEqual([
     expect.objectContaining({
       source_key: "polibench",
