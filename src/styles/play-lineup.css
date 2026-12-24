@@ -54,7 +54,7 @@ html[data-play-started] .play-panel[data-frame] .lu { visibility: hidden; }
 
 /* The open gap: the card's own outline, already in the line. */
 .lu-slot { position: absolute; z-index: 1; left: 4.25rem; right: 0; top: calc((var(--places) - var(--cards) - 1) / 2 * var(--place) + var(--g) * var(--place)); height: var(--place); padding: 2px 0; transition: top var(--slide); pointer-events: none; }
-.lu-slot span { display: flex; align-items: center; height: 100%; padding: 0 var(--space-3); overflow: hidden; border: 1.5px dashed var(--lab); border-radius: var(--radius-md); background: color-mix(in srgb, var(--lab) 8%, transparent); font-size: var(--text-sm); font-weight: 600; line-height: 1.2; color: color-mix(in srgb, var(--lab) 85%, var(--ink-0)); }
+.lu-slot span { display: flex; align-items: center; height: 100%; padding: 0 var(--space-3); overflow: hidden; border: 1.5px dashed var(--lab); border-radius: var(--radius-md); background: color-mix(in srgb, var(--lab) 8%, transparent); font-size: var(--text-sm); font-weight: 600; line-height: 1.2; color: color-mix(in srgb, var(--lab) 70%, var(--ink-0)); }
 .lu-hint { position: absolute; left: 4.25rem; right: 0; display: grid; place-items: center; height: calc(var(--place) - 4px); border: 1.5px dashed var(--line-1); border-radius: var(--radius-md); font-size: var(--text-sm); font-weight: 600; color: var(--ink-1); }
 .lu-hint.is-before { top: calc(50% - 1.5 * var(--place) + 2px); }
 .lu-hint.is-after { top: calc(50% + var(--half) + 2px); }
@@ -82,7 +82,7 @@ html[data-play-started] .play-panel[data-frame] .lu { visibility: hidden; }
 .lu-note span { color: var(--ink-2); }
 .lu-note strong.is-hit { color: var(--ok); }
 .lu-note strong.is-miss { color: var(--bad); }
-.lu-note b, .lu-tight b { color: color-mix(in srgb, var(--lab) 85%, var(--ink-0)); font-weight: 600; }
+.lu-note b, .lu-tight b { color: color-mix(in srgb, var(--lab) 70%, var(--ink-0)); font-weight: 600; }
 .lu-note .lu-ask { font-size: var(--text-base); font-weight: 600; }
 .lu-seat { min-width: 0; border: 1px dashed var(--line-1); border-radius: var(--radius-md); }
 .lu-hand {
