@@ -301,4 +301,7 @@
   #models-find select { padding: 0 18px 0 var(--space-2); font-size: .8125rem; background-position: right 10px center, right 6px center; }
 }
 /* Benchmarks: the whole search hint fits. What a visitor types keeps its size. */
-@media (max-width: 379.98px) { #bench-search::placeholder { font-size: var(--text-sm); } }
+@media (max-width: 379.98px) {
+  #bench-search { padding-inline: var(--space-2); }
+  #bench-search::placeholder { font-size: .8125rem; }
+}
