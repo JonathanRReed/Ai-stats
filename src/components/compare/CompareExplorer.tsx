@@ -16,8 +16,8 @@ import {choosesByCost,droppedNote,lineOutside,modelsFrom,openingModels} from '..
 import {displayName} from '../../lib/model-name-parts';
 import {hiddenRuns,recordRow,runLevels} from '../../lib/benchmark-suggestions';
 import {DEFAULT_OFF,levelRow,NONE_OFF,TOP_LEVELS,type LevelsOff} from '../../lib/levels';
-import {editSelection,levelsOf,levelView,stillTaken,readLevelPool,MOST_SELECTED,type LevelPool,type LevelView,type MeasureLevels} from '../../lib/level-view';
-import {isOwnChoice,keepMax,levelsOff,onLevelPress,showLevels,writeLevels} from '../../lib/max-reasoning-setting';
+import {benchmarkOpening,editSelection,levelsOf,levelView,restoreSelection,stillTaken,readLevelPool,MOST_SELECTED,type LevelPool,type LevelView,type MeasureLevels} from '../../lib/level-view';
+import {isOwnChoice,keepMax,levelsOff,markEntry,onLevelPress,showLevels,writeLevels} from '../../lib/max-reasoning-setting';
 import {maxState,useLate,useLevelsOff,useTakeOver} from '../../lib/use-max-reasoning';
 import {usePageData} from '../../lib/use-page-data';
 import {toggleCompareFamilySelection,type FamilyBrowseSort} from '../../lib/compare-families';
@@ -101,13 +101,14 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   const presets=useMemo(()=>delivery?.presets??buildComparePresets(models),[delivery,models]);
   const [presetDescription,setPresetDescription]=useState('');
   // What "Clear selection" removed, so one press puts it back.
-  const [cleared,setCleared]=useState<{modelIds:string[];missingModelIds:string[]}|null>(null);
+  const [cleared,setCleared]=useState<{modelIds:string[];missingModelIds:string[];taken:ReadonlySet<string>}|null>(null);
   // Scatter views open on the Pareto line and the leading model lines, each with its reasoning levels.
   const chosenFor=(chart:CompareChart)=>modelsFrom(chart,choosesByCost(delivery));
   const suggestedFor=(chart:CompareChart)=>openingModels(chart,applied.view,models);
-  const defaultIdsFor=(chart:CompareChart,metric:string,history:boolean)=>chart==='benchmark'?delivery?.aaBenchmarkSelections?.[metric]?.[history?'historical':'current']??defaultModelIds:suggestedFor(chart)??defaultModelIds;
+  const defaultIdsFor=(chart:CompareChart,metric:string,history:boolean)=>chart==='benchmark'?benchmarkOpening(delivery,fullDelivery,metric,history)??defaultModelIds:suggestedFor(chart)??defaultModelIds;
   const pendingBenchmarkChoice=useRef<string|null>(null);
-  const aaMetrics=useMemo(()=>delivery?.aaBenchmarkSelections?Object.entries(delivery.aaBenchmarkSelections).filter(([,groups])=>(state.includeHistory?groups.historical:groups.current).length).map(([key])=>[key,AA_METRIC_LABELS[key]] as [string,string]):delivery?.aaMetrics??availableAaMetrics(models,state.includeHistory),[delivery,models,state.includeHistory]);
+  // Every benchmark stays in the menu, also one the levels leave nothing of.
+  const aaMetrics=useMemo(()=>fullDelivery?.aaBenchmarkSelections?Object.entries(fullDelivery.aaBenchmarkSelections).filter(([,groups])=>(state.includeHistory?groups.historical:groups.current).length).map(([key])=>[key,AA_METRIC_LABELS[key]] as [string,string]):fullDelivery?.aaMetrics??availableAaMetrics(models,state.includeHistory),[fullDelivery,models,state.includeHistory]);
   const [benchmarkCache,setBenchmarkCache]=useState<Record<string,EpochObservation[]>>({});
   const [loadState,setLoadState]=useState('');const [loadFailed,setLoadFailed]=useState(false);const [retryAttempt,setRetryAttempt]=useState(0);const [notice,setNotice]=useState('');const [linkCopied,setLinkCopied]=useState(false);const copiedTimer=useRef<number|undefined>(undefined);
   useEffect(()=>()=>window.clearTimeout(copiedTimer.current),[]);
@@ -131,7 +132,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   const filterButton=useRef<HTMLButtonElement>(null);const svg=useRef<SVGSVGElement>(null);
   const customSelection=useRef(false);
   // Before the paint, so new levels never show with the last ones' models.
-  useLayoutEffect(()=>{if(!catalogReady)return;const read=(moved?:Event)=>{if(moved)taken.current=new Set();pendingBenchmarkChoice.current=null;setPresetDescription('');const params=new URLSearchParams(window.location.search),auto=usesSuggestedCompareSelection(params);if(params.get('auto')==='1'){params.delete('m');params.delete('models');}const defaults=auto?defaultIdsFor((params.get('chart') as CompareChart|null)??defaultChart,params.get('metric')??'aa_intelligence_index',params.get('history')==='1'):defaultModelIds;customSelection.current=hasExplicitCompareSelection(new URLSearchParams(window.location.search))&&!auto;if(auto&&params.get('chart')==='benchmark'&&params.get('metric')?.startsWith('epoch_'))pendingBenchmarkChoice.current=params.get('metric')!.slice(6);setState(parseCompareState(params,models,defaults,defaultChart));
+  useLayoutEffect(()=>{if(!catalogReady)return;const read=(moved?:Event)=>{if(moved){taken.current=new Set();pressed.current=null;}pendingBenchmarkChoice.current=null;setPresetDescription('');const params=new URLSearchParams(window.location.search),auto=usesSuggestedCompareSelection(params);if(params.get('auto')==='1'){params.delete('m');params.delete('models');}const defaults=auto?defaultIdsFor((params.get('chart') as CompareChart|null)??defaultChart,params.get('metric')??'aa_intelligence_index',params.get('history')==='1'):defaultModelIds;customSelection.current=hasExplicitCompareSelection(new URLSearchParams(window.location.search))&&!auto;if(auto&&params.get('chart')==='benchmark'&&params.get('metric')?.startsWith('epoch_'))pendingBenchmarkChoice.current=params.get('metric')!.slice(6);setState(parseCompareState(params,models,defaults,defaultChart));
       const viewOptions=parseViewOptions(params);optionsRef.current=viewOptions;setOptions(viewOptions);embedRef.current=params.get('embed')==='1';setEmbed(embedRef.current);setZoom(null);setSolo(null);setCompareId(null);setArmed(false);setPlaying(false);};
     read();setReadFor(applied);window.addEventListener('popstate',read);return()=>window.removeEventListener('popstate',read);},[catalogReady,models,defaultModelIds,defaultChart,applied]);
   const [readFor,setReadFor]=useState<typeof applied|null>(null);
@@ -242,7 +243,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   useEffect(()=>{
     const menus=()=>[...(root.current?.querySelectorAll<HTMLDetailsElement>('details.export-menu[open],details.axis-menu[open],details.family-filter-options[open],details.rail-presets[open]')??[])];
     const onKey=(event:KeyboardEvent)=>{
-      if(event.key!=='Escape')return;
+      if(event.key!=='Escape'||event.defaultPrevented)return;
       const open=menus();
       if(open.length){open.forEach(menu=>{menu.open=false;menu.querySelector('summary')?.focus();});return;}
       if(dialog.current?.open)return;
@@ -305,7 +306,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
     const url=new URL(window.location.href);url.search=writeViewOptions(new URLSearchParams(url.search),next).toString();window.history.replaceState(null,'',url);
   };
   // The records a level took out of the visitor's own selection, which come back with it.
-  const pressed=useRef<ReadonlySet<string>|null>(null),taken=useRef<ReadonlySet<string>>(new Set<string>());
+  const pressed=useRef<{leftOut:ReadonlySet<string>;off:LevelsOff}|null>(null),taken=useRef<ReadonlySet<string>>(new Set<string>());
   const [unfit,setUnfit]=useState<{count:number;ids:readonly string[]}|null>(null);
   const update=(patch:Partial<CompareState>,automatic=false)=>{
     if(patch.modelIds)taken.current=automatic?new Set():stillTaken(taken.current,state.modelIds,patch.modelIds,modelById);
@@ -313,8 +314,9 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
     if(patch.chart&&patch.chart!==state.chart&&optionsRef.current.budget!==null){const cleared={...optionsRef.current,budget:null};optionsRef.current=cleared;setOptions(cleared);}if(Object.hasOwn(patch,'modelIds'))customSelection.current=!automatic;if(['modelIds','metricId','scoreMetricKey','conditionKey','chart','includeHistory'].some(key=>Object.hasOwn(patch,key)))pendingBenchmarkChoice.current=null;setPresetDescription('');const next={...state,...patch,...(patch.chart&&patch.chart!==state.chart&&['price','benchmark'].includes(patch.chart)&&patch.scale===undefined?{scale:'linear' as const}:{})};setState(next);setPinned(null);setHovered(null);
     const keepAutomatic=automatic||(!Object.hasOwn(patch,'modelIds')&&!customSelection.current);const url=new URL(window.location.href);url.search=linkParams(next,keepAutomatic).toString();window.history.pushState(null,'',url);setZoom(null);setCompareId(null);setArmed(false);if(Object.hasOwn(patch,'chart')||Object.hasOwn(patch,'modelIds'))setSolo(null);};
   // A press on a level edits the visitor's own selection: its records at that level go, or the models in it bring theirs.
-  const ownSelection=customSelection.current&&!timelineOn;
-  useEffect(()=>onLevelPress(()=>{if(customSelection.current)pressed.current??=actionsRef.current.leftOut;}),[]);
+  // The same while the timeline shows other models, or the selection would come back at the old levels.
+  const ownSelection=customSelection.current;
+  useEffect(()=>onLevelPress(()=>{if(customSelection.current)pressed.current??={leftOut:actionsRef.current.leftOut,off:actionsRef.current.off};}),[]);
   useEffect(()=>{
     // Not before the address has been read for these levels: on Back and Forward the levels come first, and the selection is still the last one.
     if(!levelsReady||readFor!==applied||(epochSlug&&!observations.length))return;
@@ -325,12 +327,12 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
       const rows=new Set(state.modelIds.filter(id=>leftOut.has(id)).flatMap(id=>rowOf(id)??[]));
       if(!rows.size)return;
       showLevels(rows);
-      const url=new URL(window.location.href);
-      if(url.searchParams.has('max')){writeLevels(url.searchParams);window.history.replaceState(window.history.state,'',url);}
+      if(new URLSearchParams(window.location.search).has('max'))markEntry(levelsOff());
       return;
     }
-    const edit=editSelection({selected:state.modelIds,models,was,out:leftOut,taken:taken.current,rowOf,includeHistory:state.includeHistory});
-    if(edit.changed)update({modelIds:edit.modelIds});
+    const edit=editSelection({selected:state.modelIds,models,was:was.leftOut,out:leftOut,taken:taken.current,rowOf,includeHistory:state.includeHistory});
+    // The press wrote the new levels into this entry. When another one follows, Back has to find the old ones here.
+    if(edit.changed){markEntry(was.off);update({modelIds:edit.modelIds});}
     taken.current=edit.taken;setUnfit(edit.unfit?{count:edit.unfit,ids:edit.changed?edit.modelIds:state.modelIds}:null);
   },[applied,readFor,leftOut,levelsReady,ownSelection,state.modelIds]);
   // Nothing for the button to do: a benchmark that ran no Max, or a view where it stands for nothing lower.
@@ -340,11 +342,11 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   const toggle=(id:string)=>update({modelIds:state.modelIds.includes(id)?state.modelIds.filter(value=>value!==id):[...state.modelIds,id].slice(0,100)});
   const chooseSuggested=(chart:CompareChart)=>{
     const ids=chart==='benchmark'?(epochSlug?benchmarkStartingSelection(models,observations,state.scoreMetricKey,applied.off).modelIds:
-      delivery?.aaBenchmarkSelections?.[state.metricId]?.[state.includeHistory?'historical':'current']??selectAaBenchmarkModels(measuredModels,state.metricId,8,state.includeHistory)):
+      benchmarkOpening(delivery,fullDelivery,state.metricId,state.includeHistory)??selectAaBenchmarkModels(measuredModels,state.metricId,8,state.includeHistory)):
       suggestedFor(chart);
     if(ids){update({chart,modelIds:ids,missingModelIds:[]},true);setPresetDescription(chosenFor(chart)!==chart?'Automatic selection: the same models as Cost per task. Free models are left out.':SCATTER_CHARTS.includes(chart)?'Automatic selection: the models on the Pareto line and the strongest current models. Free models are left out.':'Automatic selection. Free models are left out.');}
   };
-  const changeChart=(chart:CompareChart)=>{if(!catalogReady)return;if(customSelection.current){update({chart});return;}if(chart==='benchmark'){const metric='aa_intelligence_index';const ids=delivery?.aaBenchmarkSelections?.[metric]?.[state.includeHistory?'historical':'current']??selectAaBenchmarkModels(measuredModels,metric,8,state.includeHistory);update({chart,metricId:metric,modelIds:ids,missingModelIds:[]},true);return;}if(delivery?.suggestedModelIds?.[chart])chooseSuggested(chart);else update({chart});};
+  const changeChart=(chart:CompareChart)=>{if(!catalogReady)return;if(customSelection.current){update({chart});return;}if(chart==='benchmark'){const metric='aa_intelligence_index';const ids=benchmarkOpening(delivery,fullDelivery,metric,state.includeHistory)??selectAaBenchmarkModels(measuredModels,metric,8,state.includeHistory);update({chart,metricId:metric,modelIds:ids,missingModelIds:[]},true);return;}if(delivery?.suggestedModelIds?.[chart])chooseSuggested(chart);else update({chart});};
   // Phones swap the tab row for a menu; arrows and a sideways swipe on the heading move one view at a time.
   // The levels left nothing, as opposed to a selection the visitor cleared.
   const noneLeft=!displayed.points.length&&!pendingIds.length&&leftOut.size>0&&!state.modelIds.length&&(!ownSelection||taken.current.size>0);
@@ -361,20 +363,22 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   const browseRanking=useMemo(()=>pickerPreview?{keys:pickerPreview.browseOrder,basis:pickerPreview.browseBasis}:browseRankingFor({models,ranks:delivery?.catalog?.browseRanks??null,chart:state.chart,metricId:state.metricId,
     observations:loadedEpochRows,scoreMetricKey:state.scoreMetricKey,conditionKey:state.conditionKey,benchmarkName:epochBenchmarkName}),
     [pickerPreview,models,delivery,state.chart,state.metricId,loadedEpochRows,state.scoreMetricKey,state.conditionKey,epochBenchmarkName]);
-  const actionsRef=useRef({update,toggle,chooseSuggested,defaultIdsFor,setCleared,setPresetDescription,cleared,state,leftOut});
-  actionsRef.current={update,toggle,chooseSuggested,defaultIdsFor,setCleared,setPresetDescription,cleared,state,leftOut};
+  const undoClear=()=>{
+    if(!cleared)return;
+    const back=restoreSelection(cleared,{models,out:leftOut,rowOf,includeHistory:state.includeHistory});
+    update({modelIds:back.modelIds,missingModelIds:cleared.missingModelIds});taken.current=back.taken;setCleared(null);
+  };
+  const actionsRef=useRef({update,toggle,chooseSuggested,defaultIdsFor,setCleared,setPresetDescription,undoClear,state,leftOut,off});
+  actionsRef.current={update,toggle,chooseSuggested,defaultIdsFor,setCleared,setPresetDescription,undoClear,state,leftOut,off};
   const onSelectorHistory=useCallback((includeHistory:boolean)=>{
     const {update:u,defaultIdsFor:d,state:s}=actionsRef.current;
     u({includeHistory,...(!customSelection.current&&s.chart==='benchmark'&&!s.metricId.startsWith('epoch_')?{modelIds:d(s.chart,s.metricId,includeHistory)}:{})},!customSelection.current);
   },[]);
   const onSelectorReset=useCallback(()=>{
     const {update:u,setCleared:sc,state:s}=actionsRef.current;
-    sc({modelIds:s.modelIds,missingModelIds:s.missingModelIds});u({modelIds:[],missingModelIds:[]});
+    sc({modelIds:s.modelIds,missingModelIds:s.missingModelIds,taken:taken.current});u({modelIds:[],missingModelIds:[]});
   },[]);
-  const onSelectorUndoClear=useCallback(()=>{
-    const {update:u,setCleared:sc,cleared:c}=actionsRef.current;
-    if(c){u(c);sc(null);}
-  },[]);
+  const onSelectorUndoClear=useCallback(()=>actionsRef.current.undoClear(),[]);
   const onSelectorSuggested=useCallback(()=>{actionsRef.current.chooseSuggested(actionsRef.current.state.chart);},[]);
   const onSelectorPreset=useCallback((preset:typeof presets[number])=>{
     const {update:u,setPresetDescription:spd}=actionsRef.current;
@@ -396,7 +400,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
     onSelectorHistory,familyQuery,presets,onSelectorReset,cleared,onSelectorUndoClear,onSelectorSuggested,presetDescription,
     onSelectorPreset,onSelectorToggleFamily,onSelectorToggle]);
   const chooseMeasured=()=>update(benchmarkStartingSelection(visibleModels,observations.filter(row=>!state.conditionKey||epochConditionKey(row.conditions, row.sourceKey)===state.conditionKey),state.scoreMetricKey,applied.off),true);
-  const chooseBenchmark=(metricId:string)=>{const slug=metricId.startsWith('epoch_')?metricId.slice(6):null;const rows=slug?readBenchmarkCache(benchmarkCache,slug):null;if(!slug){update({metricId,conditionKey:null,scoreMetricKey:null,modelIds:delivery?.aaBenchmarkSelections?.[metricId]?.[state.includeHistory?'historical':'current']??selectAaBenchmarkModels(measuredModels,metricId,8,state.includeHistory),missingModelIds:[]},true);return;}update({metricId,conditionKey:null,scoreMetricKey:null,...(rows?{...benchmarkStartingSelection(models,rows,null,applied.off),missingModelIds:[]}: {})},true);pendingBenchmarkChoice.current=rows?null:slug;};
+  const chooseBenchmark=(metricId:string)=>{const slug=metricId.startsWith('epoch_')?metricId.slice(6):null;const rows=slug?readBenchmarkCache(benchmarkCache,slug):null;if(!slug){update({metricId,conditionKey:null,scoreMetricKey:null,modelIds:benchmarkOpening(delivery,fullDelivery,metricId,state.includeHistory)??selectAaBenchmarkModels(measuredModels,metricId,8,state.includeHistory),missingModelIds:[]},true);return;}update({metricId,conditionKey:null,scoreMetricKey:null,...(rows?{...benchmarkStartingSelection(models,rows,null,applied.off),missingModelIds:[]}: {})},true);pendingBenchmarkChoice.current=rows?null:slug;};
   // A shared link names the choice, so it opens on this chart whatever the other person last picked.
   const sharedParams=()=>{const params=writeViewOptions(comparisonParams(state,!customSelection.current),optionsRef.current);return writeLevels(params);};
   const share=async()=>{try{const url=new URL(window.location.href);url.search=sharedParams().toString();
@@ -500,14 +504,16 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   ].filter((note):note is string=>Boolean(note));
   // Every publisher benchmark with runs, and every AA measure with a current value, has its own page.
   const benchmarkPage=state.chart!=='benchmark'?null:epochSlug?(benchmarks.some(item=>item.slug===epochSlug)?benchmarkPath(epochSlug):null):!state.includeHistory&&aaMetrics.some(([key])=>key===state.metricId)?benchmarkPath(state.metricId):null;
+  // While the numbers for new levels are away, or did not come, what is held here is the last choice's chart.
+  const nothingToExport=waitsForLevels||!displayed.points.length||pendingIds.length>0;
   const exportPng=async()=>{if(!svg.current){setNotice('No chart can be exported in this state. Switch to Linear or choose measured models.');return;}try{await atRest(()=>downloadChartPng(svg.current!,chartCaption()));}
     catch{setNotice('Image export is unavailable in this browser. CSV export is still available.');}};
   return <section ref={root} className="compare-explorer" aria-label="Model explorer" data-embed={embed?'true':undefined} data-view={view}>
     <div className="explorer-title"><h1>Explore</h1><span className="chart-actions"><button type="button" className="copy-link" onClick={share}><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d={linkCopied?'m3 8.5 3.2 3.2L13 4.8':'M6.7 9.3a2.7 2.7 0 0 0 3.9 0l2.1-2.1a2.7 2.7 0 0 0-3.9-3.9l-.7.7M9.3 6.7a2.7 2.7 0 0 0-3.9 0L3.3 8.8a2.7 2.7 0 0 0 3.9 3.9l.7-.7'} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg><span>{linkCopied?'Link copied':'Copy link'}</span></button>
-        <details className="export-menu"><summary>Export</summary><div>{byTaskSource?<button type="button" onClick={()=>{if(taskCsv.current)downloadText(taskCsv.current(),'ai-stats-per-task-by-source.csv');}}>CSV with sources</button>:<><button type="button" disabled={!displayed.points.length||pendingIds.length>0} onClick={()=>downloadText(seriesCsv(displayed.points,{includeX:series.kind==='scatter',xLabel:series.xLabel,yLabel:series.yLabel,metricId:state.chart==='benchmark'?state.metricId:state.chart,metricName,scale:series.scale,omittedIds:series.omittedFromLog.map(point=>point.id),referenceIds:[...displayed.referenceIds]}),'ai-stats-comparison.csv')}>CSV with sources</button>
-          <button type="button" disabled={!displayed.points.length||pendingIds.length>0||view==='table'} onClick={exportPng}>PNG chart</button>
-          <button type="button" disabled={!displayed.points.length||pendingIds.length>0||view==='table'} onClick={()=>void exportSvg(false)}>SVG chart</button>
-          <button type="button" disabled={!displayed.points.length||pendingIds.length>0||view==='table'} onClick={()=>void exportSvg(true)}>Copy SVG</button></>}
+        <details className="export-menu"><summary>Export</summary><div>{byTaskSource?<button type="button" onClick={()=>{if(taskCsv.current)downloadText(taskCsv.current(),'ai-stats-per-task-by-source.csv');}}>CSV with sources</button>:<><button type="button" disabled={nothingToExport} onClick={()=>downloadText(seriesCsv(displayed.points,{includeX:series.kind==='scatter',xLabel:series.xLabel,yLabel:series.yLabel,metricId:state.chart==='benchmark'?state.metricId:state.chart,metricName,scale:series.scale,omittedIds:series.omittedFromLog.map(point=>point.id),referenceIds:[...displayed.referenceIds]}),'ai-stats-comparison.csv')}>CSV with sources</button>
+          <button type="button" disabled={nothingToExport||view==='table'} onClick={exportPng}>PNG chart</button>
+          <button type="button" disabled={nothingToExport||view==='table'} onClick={()=>void exportSvg(false)}>SVG chart</button>
+          <button type="button" disabled={nothingToExport||view==='table'} onClick={()=>void exportSvg(true)}>Copy SVG</button></>}
           <button type="button" onClick={()=>void copyEmbed()}>Copy chart-only link</button></div></details></span>{byTaskSource?null:<button type="button" className="add-models-button" inert={!catalogReady} ref={filterButton} onClick={()=>setFiltersOpen(true)}>Models · {state.modelIds.length}</button>}</div>
     <div className="mobile-chart-row" inert={!catalogReady}>
     <label className="mobile-chart-choice"><span className="sr-only">Compare by</span><select value={charts.some(chart=>chart.id===state.chart)?state.chart:''} onChange={event=>changeChart(event.target.value as CompareChart)}>{!charts.some(chart=>chart.id===state.chart)?<option value="">Choose a chart</option>:null}{charts.map(chart=><option key={chart.id} value={chart.id}>{chart.label}</option>)}</select></label>
@@ -545,7 +551,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
           <button type="button" aria-pressed={view==='table'} onClick={()=>updateOptions({view:'table'})}>Table</button></div>
         <div className="scale-buttons" role="group" aria-label="Horizontal axis scale"><button type="button" aria-pressed={displayedScale==='linear'} onClick={()=>update({scale:'linear'})}>Linear</button>
           <button type="button" aria-pressed={displayedScale==='log'} onClick={()=>update({scale:'log'})}>Log</button></div>
-        {state.chart==='price'?null:<div className="level-tools"><MaxReasoningButton pressed={maxPressed} disabled={catalogReady&&maxIdle} newEntry={ownSelection}/>{levelRows.length>1?<LevelsMenu rows={levelRows} onOpen={()=>setMenuOpened(true)}/>:null}</div>}
+        {state.chart==='price'?null:<div className="level-tools"><MaxReasoningButton pressed={maxPressed} disabled={catalogReady&&maxIdle}/>{levelRows.length>1?<LevelsMenu rows={levelRows} onOpen={()=>setMenuOpened(true)}/>:null}</div>}
       </div>
       {view==='chart'?<ChartLayers options={options} onOptions={patch=>{if(catalogReady||!patch.asOf)updateOptions(patch);}} scatter={series.kind==='scatter'} costAxis={costAxis} canCostWorkload={state.chart==='cost-intelligence'}
         frontier={state.frontier} labels={state.labels} onFrontier={()=>update({frontier:!state.frontier})} onLabels={()=>update({labels:!state.labels})}

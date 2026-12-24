@@ -181,7 +181,7 @@ const fetched = page.fetchedAt ? page.fetchedAt.slice(0, 10) : null;
             </header>
             <details class="bench-all-runs" open={cohort.runs.length <= 15}>
               <summary>Table of {plural(cohort.runs.length, "run")}</summary>
-              <BenchmarkRunsTable cohort={cohort} caption={`Every recorded ${page.name} run${multi ? `, ${cohortTitle(cohort)}` : ""}`} showConditions={cohort.conditionCount > 1 || cohort.runs.some((run) => run.conditions !== null)} />
+              <BenchmarkRunsTable cohort={cohort} caption={`Every recorded ${page.name} run${multi ? `, ${cohortTitle(cohort)}` : ""}`} />
             </details>
           </section>
         </section>

@@ -1,3 +1,4 @@
+import { benchmarkName } from './benchmark-names';
 import type { EpochBenchmark, EpochBenchmarkRun } from './supabase';
 
 export type BenchmarkAttribution = {
@@ -99,60 +100,8 @@ export const sortEpochBenchmarksByValue = (
   });
 };
 
-export const EPOCH_BENCHMARK_LABELS: Record<string, string> = {
-  adversarial_nli_external: 'Adversarial NLI',
-  aider_polyglot_external: 'Aider Polyglot',
-  apex_agents_external: 'APEX-Agents',
-  arc_agi_2_external: 'ARC-AGI-2',
-  arc_agi_external: 'ARC-AGI',
-  arc_ai2_external: 'ARC-AI2',
-  balrog_external: 'BALROG',
-  bbh_external: 'Big-Bench Hard',
-  bool_q_external: 'BoolQ',
-  cad_eval_external: 'CAD Eval',
-  chess_puzzles: 'Chess Puzzles',
-  common_sense_qa_2_external: 'CommonsenseQA 2',
-  cybench_external: 'CyBench',
-  deepresearchbench_external: 'DeepResearchBench',
-  fictionlivebench_external: 'FictionLiveBench',
-  frontiermath: 'FrontierMath',
-  frontiermath_tier_4: 'FrontierMath Tier 4',
-  gdpval_external: 'GDPval',
-  geobench_external: 'GeoBench',
-  gpqa_diamond: 'GPQA Diamond',
-  gsm8k_external: 'GSM8K',
-  gso_external: 'GSO',
-  hella_swag_external: 'HellaSwag',
-  hle_external: 'HLE',
-  lambada_external: 'LAMBADA',
-  lech_mazur_writing_external: 'Lech Mazur Writing',
-  live_bench_external: 'LiveBench',
-  math_level_5: 'MATH Level 5',
-  metr_time_horizons_external: 'METR Time Horizons',
-  mmlu_external: 'MMLU',
-  open_book_qa_external: 'OpenBookQA',
-  os_world_external: 'OSWorld',
-  otis_mock_aime_2024_2025: 'OTIS Mock AIME 2024-2025',
-  piqa_external: 'PIQA',
-  posttrainbench_external: 'PostTrainBench',
-  science_qa_external: 'ScienceQA',
-  simplebench_external: 'SimpleBench',
-  simpleqa_verified: 'SimpleQA Verified',
-  superglue_external: 'SuperGLUE',
-  swe_bench_bash: 'SWE-bench Bash',
-  swe_bench_verified: 'SWE-bench Verified',
-  terminalbench_external: 'TerminalBench',
-  the_agent_company_external: 'The Agent Company',
-  trivia_qa_external: 'TriviaQA',
-  video_mme_external: 'Video-MME',
-  vpct_external: 'VPCT',
-  webdev_arena_external: 'WebDev Arena',
-  weirdml_external: 'WeirdML',
-  wino_grande_external: 'WinoGrande',
-};
-
 export const getEpochBenchmarkLabel = (benchmark: EpochBenchmark): string =>
-  EPOCH_BENCHMARK_LABELS[benchmark.slug] ?? benchmark.name;
+  benchmarkName(benchmark.slug, benchmark.metadata?.benchmark, benchmark.name);
 
 export const AA_BENCHMARK_ATTRIBUTION: BenchmarkAttribution = {
   sourceName: 'Artificial Analysis',

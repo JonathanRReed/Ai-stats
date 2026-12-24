@@ -32,7 +32,7 @@ const {initialModels, tableColumns, totalModels, initialVisibleModels: INITIAL_V
     <p class="text-xs text-subtle">
       Showing <span id="visible-model-count">{INITIAL_VISIBLE_MODELS}</span>
       of
-      <span id="total-models-count">{totalModels}</span> models
+      <span id="total-models-count">{totalModels}</span> results
     </p>
   </header>
 
@@ -236,10 +236,10 @@ const {initialModels, tableColumns, totalModels, initialVisibleModels: INITIAL_V
                 </td>
               )}
               <td class="px-4 py-3 text-right font-mono text-text">
-                {formatPrice(model.price_1m_input_tokens, 3)}
+                {formatPrice(model.price_1m_input_tokens)}
               </td>
               <td class="px-4 py-3 text-right font-mono text-text">
-                {formatPrice(model.price_1m_output_tokens, 3)}
+                {formatPrice(model.price_1m_output_tokens)}
               </td>
               {tableColumns.mmlu && (
                 <td class={`px-4 py-3 text-right font-semibold ${getScoreClass(model.mmlu_pro)}`}>

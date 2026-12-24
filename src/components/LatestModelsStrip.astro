@@ -53,7 +53,7 @@ const read = (model: AaModel) => {
     href: compareRecordHref(model.id, "benchmark", false, "aa_intelligence_index"),
     index: number(model.aa_intelligence_index) ? formatIndex(model.aa_intelligence_index) : null,
     taskCost: number(record?.aaTaskCost) ? axisValue(record.aaTaskCost, "USD / AA Index task") : null,
-    price: number(model.price_1m_blended_3_to_1) ? formatPrice(model.price_1m_blended_3_to_1, 2) : null,
+    price: number(model.price_1m_blended_3_to_1) ? formatPrice(model.price_1m_blended_3_to_1) : null,
     speed: number(model.median_output_tokens_per_second) ? formatTPS(model.median_output_tokens_per_second) : null,
   };
 };

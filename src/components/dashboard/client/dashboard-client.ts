@@ -434,9 +434,9 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
         0,
       ) / total;
     if (summaryAvgInputEl)
-      summaryAvgInputEl.textContent = formatPrice(avgInput, 3);
+      summaryAvgInputEl.textContent = formatPrice(avgInput);
     if (summaryAvgOutputEl)
-      summaryAvgOutputEl.textContent = formatPrice(avgOutput, 3);
+      summaryAvgOutputEl.textContent = formatPrice(avgOutput);
   };
 
   const updateTopStrip = (models, epochModels, epochBenchmarks, epochRuns) => {
@@ -479,7 +479,7 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
         : "-";
     if (cheapestPriceEl) {
       cheapestPriceEl.textContent = cheapestBlended
-        ? formatPrice(cheapestBlended.price_1m_blended_3_to_1, 3)
+        ? formatPrice(cheapestBlended.price_1m_blended_3_to_1)
         : "";
     }
 

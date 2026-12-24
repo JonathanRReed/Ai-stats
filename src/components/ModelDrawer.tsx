@@ -2,7 +2,7 @@ import type { CSSProperties, TransitionEvent } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { parseFiniteMetricValue } from '../lib/metric-values';
 import { getModelContextLength } from '../lib/dashboard-format';
-import { formatIndex, formatPoints } from '../lib/format-utils';
+import { formatIndex, formatPoints, formatPrice } from '../lib/format-utils';
 import { aaAdditionalMetricEntries, type AaAdditionalMetrics } from '../lib/aa-metrics';
 import { displayName } from '../lib/model-name-parts';
 
@@ -57,11 +57,6 @@ function formatScore(value: number | null | undefined): string {
   if (num === null) return 'N/A';
   if (num <= 1) return (num * 100).toFixed(1) + '%';
   return formatPoints(num);
-}
-
-function formatPrice(value: number, decimals = 2): string {
-  if (!value || value <= 0) return '-';
-  return '$' + value.toFixed(decimals);
 }
 
 function hasPositiveNumber(value: number | null | undefined): boolean {
@@ -587,23 +582,23 @@ export default function ModelDrawer() {
             <dl className="grid gap-3 sm:grid-cols-3">
               <div>
                 <dt className="font-mono text-xs text-subtle">Input, 1M tokens</dt>
-                <dd className="font-mono text-lg font-semibold text-text">{formatPrice(model.price_1m_input_tokens, 3)}</dd>
+                <dd className="font-mono text-lg font-semibold text-text">{formatPrice(model.price_1m_input_tokens)}</dd>
               </div>
               <div>
                 <dt className="font-mono text-xs text-subtle">Output, 1M tokens</dt>
-                <dd className="font-mono text-lg font-semibold text-text">{formatPrice(model.price_1m_output_tokens, 3)}</dd>
+                <dd className="font-mono text-lg font-semibold text-text">{formatPrice(model.price_1m_output_tokens)}</dd>
               </div>
               <div>
                 <dt className="font-mono text-xs text-subtle">Blended, 3:1</dt>
-                <dd className="font-mono text-lg font-semibold text-text">{formatPrice(model.price_1m_blended_3_to_1, 3)}</dd>
+                <dd className="font-mono text-lg font-semibold text-text">{formatPrice(model.price_1m_blended_3_to_1)}</dd>
               </div>
             </dl>
             {hasOpenRouterData && (
               <div className="mt-4 border border-highlight-med bg-overlay px-3 py-2 font-mono text-xs text-subtle">
                 {showOpenRouterPricing ? (
                   <span>
-                    OpenRouter catalog: {formatPrice(model.openrouter_prompt_price_1m ?? 0, 3)} input,{' '}
-                    {formatPrice(model.openrouter_completion_price_1m ?? 0, 3)} output.
+                    OpenRouter catalog: {formatPrice(model.openrouter_prompt_price_1m)} input,{' '}
+                    {formatPrice(model.openrouter_completion_price_1m)} output.
                   </span>
                 ) : (
                   <span>OpenRouter catalog pricing matches the AA pricing shown above.</span>

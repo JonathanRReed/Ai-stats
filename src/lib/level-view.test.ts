@@ -6,7 +6,7 @@ import LevelsNotice from '../components/compare/LevelsNotice';
 import {compactCatalog,expandCatalog,type CompareDelivery} from './compare-delivery';
 import {buildComparePresets} from './compare-presets';
 import type {ExplorerModel} from './compare-series';
-import {allLevels,chooseModels,editSelection,levelView,stillTaken,measuredBy,packLevelPool,readLevelPool} from './level-view';
+import {allLevels,benchmarkOpening,chooseModels,editSelection,levelView,restoreSelection,stillTaken,measuredBy,packLevelPool,readLevelPool} from './level-view';
 import {DEFAULT_OFF,LEVEL_ROWS,NONE_OFF,type LevelRow} from './levels';
 import {catalogLevel,hiddenMax,levelsHidden} from './max-reasoning';
 import {overviewHidden,overviewLevels} from './overview-series';
@@ -53,6 +53,14 @@ describe('the levels of a chart',()=>{
   expect(levelView(release,NONE_OFF)!.delivery).toBe(release);
   expect(levelView(release,DEFAULT_OFF)).not.toBeNull();
  });
+ test('a benchmark with every level off opens on nothing, and one the release has no list for says so',()=>{
+  const read=readLevelPool(file(),catalog,'r')!,open=(off:ReadonlySet<LevelRow>,metric='aa_intelligence_index')=>benchmarkOpening(levelView(release,off,read)!.delivery,release,metric,false);
+  expect(open(new Set(LEVEL_ROWS))).toEqual([]);
+  expect(open(NONE_OFF)).toEqual(release.aaBenchmarkSelections!.aa_intelligence_index.current);
+  expect(open(new Set<LevelRow>(['low']))!.length).toBeGreaterThan(0);
+  expect(open(NONE_OFF,'aa_legal_index')).toBeUndefined();
+  expect(benchmarkOpening(undefined,undefined,'aa_intelligence_index',false)).toBeUndefined();
+ });
  test('Home\'s chart and Explore count and leave out the same records',()=>{
   expect(overviewLevels(rows,'task-cost','5.1')).toEqual(allLevels(rows)['task-cost']);
   for(const off of [DEFAULT_OFF,NONE_OFF,new Set<LevelRow>(['high','max']),new Set(LEVEL_ROWS)])
@@ -83,6 +91,19 @@ describe('a press on a level, on the visitor\'s own selection',()=>{
  test('what does not fit is counted, and what the visitor chose goes first and is still owed',()=>{
   const taken=new Set(['F59-high','F58-high']),on=press([...at('low'),...at('high').slice(0,39)],taken,['F59-high','F58-high'],[]);
   expect(on.modelIds).toHaveLength(100);expect(on.modelIds).toContain('F59-high');expect(on.unfit).toBe(1);expect([...on.taken]).toEqual(['F58-high']);
+ });
+ test('Undo clear follows the levels that are on now, and a level that comes back on brings the rest',()=>{
+  const cleared={modelIds:['F1-high','F1-low'],taken:new Set<string>()},undo=(from:typeof cleared,out:string[])=>restoreSelection(from,{models:many,out:new Set(out),rowOf,includeHistory:false});
+  expect(undo(cleared,[]).modelIds).toEqual(cleared.modelIds);
+  const back=undo(cleared,at('low'));
+  expect([back.modelIds,[...back.taken]]).toEqual([['F1-high'],['F1-low']]);
+  expect(press(back.modelIds,back.taken,at('low'),[]).modelIds).toEqual(['F1-high','F1-low']);
+  // What a level had taken before the selection was cleared is still owed.
+  expect(undo({modelIds:['F1-high'],taken:new Set(['F1-low'])},[]).modelIds).toEqual(['F1-high','F1-low']);
+ });
+ test('a press edits the selection while the timeline runs too, or the level would come back on when it closes',()=>{
+  const source=readFileSync('src/components/compare/CompareExplorer.tsx','utf8');
+  expect(/const ownSelection=([^;]*);/.exec(source)![1]).toBe('customSelection.current');
  });
  test('a model the visitor takes out, or a selection they replace, is not brought back',()=>{
   const taken=new Set(['F1-high','F2-high']);
