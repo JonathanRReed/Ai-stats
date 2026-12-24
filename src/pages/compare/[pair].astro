@@ -14,6 +14,7 @@ import TaskTimeNote from "../../components/models/TaskTimeNote.astro";
 import LabMark from "../../components/LabMark.astro";
 import { getHeadToHeadData } from "../../lib/head-to-head-data";
 import { getModelCatalogData } from "../../lib/model-catalog-data";
+import { comparedContext } from "../../lib/context-length";
 import { getModelPageRecords } from "../../lib/model-pages-data";
 import { advantage, ANSWER_WAIT_NOTE, answerWait, benchmarkMeasure, changeText, DUEL_MEASURES, duelRow, leadOf, measureValues, ratioScale, RIVAL_MEASURES, tradeOff } from "../../lib/compare-measures";
 import { rivalsPath } from "../../lib/rival-list";
@@ -57,9 +58,7 @@ export const getStaticPaths = (async () => {
   const facts = (page: ModelPageRecord | undefined): PageFacts | null => {
     if (!page) return null;
     const answer = answerWait(page.speed);
-    const context = page.context.find((m) => m.key === "openrouter_context_length" && m.value !== null)
-      ?? page.context.find((m) => m.key === "litellm_max_input_tokens" && m.value !== null);
-    return { answer, context: context?.value != null ? { value: context.value, source: context.source } : null, path: page.path };
+    return { answer, context: comparedContext(page.context), path: page.path };
   };
   const pageFor = (record: ExplorerModel) => pageById.get(record.id) ?? (record.slug ? pageBySlug.get(record.slug) : undefined);
   const others = (family: H2HFamily, matchup: Matchup): Other[] => matchupsFor(family.slug, matchups, families, matchup.path).slice(0, 6)
