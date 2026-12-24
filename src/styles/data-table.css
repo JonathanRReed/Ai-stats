@@ -295,3 +295,8 @@
   .lb-table tbody tr { column-gap: var(--space-2); }
   .lb-pace svg { display: none; }
 }
+/* Models: a long level name wraps before it meets the date, and each filter shows its whole label. */
+@media (max-width: 379.98px) {
+  .ml-lab > summary .ml-lead { padding-right: 38px; }
+  #models-find select { padding: 0 18px 0 var(--space-2); font-size: .8125rem; background-position: right 10px center, right 6px center; }
+}
