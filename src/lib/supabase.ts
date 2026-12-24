@@ -140,6 +140,7 @@ export type AaModel = AaAdditionalMetrics & {
   first_seen: string;
   last_seen: string;
   // From Artificial Analysis' public pages, see aa-pages.ts
+  aa_context_window?: number | null;
   aa_task_seconds?: number | null;
   aa_task_input_tokens?: number | null;
   aa_task_output_tokens?: number | null;

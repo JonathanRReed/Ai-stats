@@ -1,3 +1,4 @@
+import { contextReadings } from './context-length';
 import { formatPoints } from './format-utils';
 import { publisherRunDates, runMeasurements, type PublisherRunDates, type RunMeasurements } from './epoch-observations';
 import type {BoundSource,VerifiedBindings} from './catalog-bindings';
@@ -392,6 +393,7 @@ export const buildModelPageRecord = (
       metric('aa_task_input_tokens', 'Input tokens per Index task', positive(model.aa_task_input_tokens), 'tokens', 'Artificial Analysis'),
     ],
     context: [
+      metric('aa_context_window', 'Context length', positive(model.aa_context_window), 'tokens', 'Artificial Analysis'),
       metric('openrouter_context_length', 'Context length', positive(model.openrouter_context_length), 'tokens', 'OpenRouter'),
       metric('litellm_max_input_tokens', 'Max input tokens', positive(model.litellm_max_input_tokens), 'tokens', 'LiteLLM'),
       metric('litellm_max_output_tokens', 'Max output tokens', positive(model.litellm_max_output_tokens), 'tokens', 'LiteLLM'),
@@ -628,8 +630,7 @@ export const modelRecordToText = (record: ModelPageRecord): string => {
     `- AA indexes: intelligence ${score(get(record.indexes, 'aa_intelligence_index'))}, coding ${score(get(record.indexes, 'aa_coding_index'))}, math ${score(get(record.indexes, 'aa_math_index'))}${capabilityIndexes.length ? ', ' + capabilityIndexes.join(', ') : ''}`,
     `- Benchmarks (Artificial Analysis): ${record.benchmarks.filter(m => m.value !== null || !isAaAdditionalMetric(m.key)).map(m => `${m.label} ${score(m.value)}`).join(', ')}`,
   ];
-  const contextLength = get(record.context, 'openrouter_context_length');
-  if (contextLength) lines.push(`- Context length (OpenRouter): ${contextLength.toLocaleString('en-US')} tokens`);
+  for (const { value, sources } of contextReadings(record.context)) lines.push(`- Context length (${sources.join(' and ')}): ${value.toLocaleString('en-US')} tokens`);
   if (record.catalog.openRouterId) lines.push(`- OpenRouter id: ${record.catalog.openRouterId}`);
   if (record.catalog.huggingFaceId) lines.push(`- Hugging Face: ${record.catalog.huggingFaceId}`);
   if (record.epochRuns.length) {

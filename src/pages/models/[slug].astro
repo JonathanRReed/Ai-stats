@@ -21,6 +21,9 @@ import { getModelCatalogData } from "../../lib/model-catalog-data";
 import { modelDisplayFacets } from "../../lib/compare-catalog";
 import LabMark from "../../components/LabMark.astro";
 import { receiptLabel, sharedSource } from "../../lib/model-receipt";
+import { contextReadings } from "../../lib/context-length";
+import { formatIsoDay } from "../../lib/data-freshness";
+import { AA_LEADERBOARD_URL } from "../../../scripts/aa-pages.mjs";
 import { labPath } from "../../lib/site-routes";
 import { getModelPosition } from "../../lib/model-position-data";
 import ModelPosition from "../../components/models/ModelPosition.astro";
@@ -171,7 +174,13 @@ const routePricing = published(
 const allMeasures = [...record.pricing, ...record.speed, ...record.context, ...record.benchmarks, ...record.indexes];
 
 const metricValue = (group: ModelPageMetric[], key: string): number | null => group.find((m) => m.key === key)?.value ?? null;
-const contextLength = metricValue(record.context, "openrouter_context_length") ?? metricValue(record.context, "litellm_max_input_tokens");
+const contexts = contextReadings(record.context);
+const maxInput = metricValue(record.context, "litellm_max_input_tokens");
+const tokenCount = (value: number): string => new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: value >= 1e6 ? 2 : 0 }).format(value);
+/** One figure when the sources agree. Otherwise each source's own, named. */
+const contextValues = contexts.length > 1
+  ? contexts.map(({ value, sources }) => ({ value: tokenCount(value), unit: sources[0] === "Artificial Analysis" ? "AA" : sources[0] }))
+  : [contexts[0]?.value ?? maxInput].flatMap((value) => value === null ? [] : [{ value: tokenCount(value), unit: "tokens" }]);
 // What people come to look up. A reading that was not measured is left out, never shown as zero.
 const best = results.find((row) => row.standing === results[0]?.standing && row.place !== null);
 const firsts = results.filter((row) => row.place === 1).length;
@@ -183,9 +192,9 @@ const readouts = [
   { label: "Input", hint: "US dollars per million input tokens", value: aaPrice("price_1m_input_tokens") === null ? null : money(aaPrice("price_1m_input_tokens")), unit: "/1M" },
   { label: "Output", hint: "US dollars per million output tokens", value: aaPrice("price_1m_output_tokens") === null ? null : money(aaPrice("price_1m_output_tokens")), unit: "/1M" },
   { label: "Speed", hint: "Output tokens per second, as Artificial Analysis reports it", value: pointsOrNull(metricValue(record.speed, "median_output_tokens_per_second")), unit: "tokens/s" },
-  { label: "Context", hint: "Longest input a public catalog lists, in tokens", value: contextLength === null ? null : compact(contextLength), unit: "tokens" },
+  { label: "Context", hint: `Longest input in tokens, from ${contexts.length ? contexts.flatMap(({ sources }) => sources).join(" and ") : "LiteLLM"}`, value: contextValues[0]?.value ?? null, unit: contextValues[0]?.unit ?? "", also: contextValues[1] },
   { label: "Released", hint: "Release date Artificial Analysis records", value: releaseDate ? formatDate(releaseDate) : null, unit: "" },
-].filter((item): item is { label: string; hint: string; value: string; unit: string; href?: string } => item.value !== null);
+].filter((item): item is { label: string; hint: string; value: string; unit: string; href?: string; also?: { value: string; unit: string } } => item.value !== null);
 const modelId = record.aaSlug ?? record.slug;
 const family = modelDisplayFacets(record.name).family;
 const indexPanel = panels.find((panel) => panel.slug === "aa_intelligence_index");
@@ -213,7 +222,6 @@ const unmatchedCatalogs = [openRouterBound ? null : "OpenRouter", liteLlmBound ?
 const capabilitiesText = (): string => {
   if (record.catalog.capabilities.length) return record.catalog.capabilities.join(", ");
   if (!unmatchedCatalogs.length) return "Not listed";
-  if (unmatchedCatalogs.length === 2) return "No reviewed match to OpenRouter or LiteLLM yet";
   const listed = unmatchedCatalogs[0] === "OpenRouter" ? "LiteLLM" : "OpenRouter";
   return `Not listed by ${listed}. No reviewed match to ${unmatchedCatalogs[0]} yet`;
 };
@@ -224,7 +232,7 @@ const missingSource = ({ key, source }: ModelPageMetric): string =>
 // When the first token back is already the answer, the second reading is the same number twice.
 const ttft = metricValue(record.speed, "median_time_to_first_token_seconds");
 const receiptSpeed = published(record.speed).filter((m) => m.key !== "median_time_to_first_answer_token" || m.value !== ttft);
-const receiptContext = published(record.context);
+const tokenLimits = published(record.context).filter((m) => m.source === "LiteLLM");
 const missingGroups = [
   { title: "Pricing", metrics: record.pricing },
   { title: "Speed and latency", metrics: record.speed },
@@ -234,8 +242,8 @@ const missingGroups = [
 ].map((group) => ({ ...group, metrics: group.metrics.filter((m) => m.value === null) })).filter((group) => group.metrics.length);
 
 // The spec sheet: one band per question, so no band ends short of its neighbor. A source is named once, beside the title when a band has only one.
-type Spec = { label: string; value: string; source?: ModelPageMetric["source"]; hint?: string };
-const spec = (m: ModelPageMetric): Spec => ({ label: receiptLabel(m.label), value: formatMetric(m), source: m.source });
+type Spec = { label: string; value: string; sources?: ModelPageMetric["source"][]; hint?: string };
+const spec = (m: ModelPageMetric): Spec => ({ label: receiptLabel(m.label), value: formatMetric(m), sources: [m.source] });
 /** Input and output of one OpenRouter price, as one reading. Its label names the source. */
 const routePrice = (label: string, inputKey: string, outputKey: string): Spec[] => {
   const input = metricValue(routePricing, inputKey), output = metricValue(routePricing, outputKey);
@@ -243,7 +251,6 @@ const routePrice = (label: string, inputKey: string, outputKey: string): Spec[] 
   return value ? [{ label, value }] : [];
 };
 const { inputModalities, outputModalities } = record.catalog;
-const hasContext = receiptContext.length > 0 || record.catalog.capabilities.length > 0 || inputModalities.length > 0;
 type Band = { id: string; title: string; note: string; hint?: string; items: Spec[] };
 const allBands: Band[] = [
   { id: "pricing-heading", title: "Price", note: "USD per 1M tokens", items: [
@@ -252,15 +259,16 @@ const allBands: Band[] = [
     ...routePrice("Cheapest OpenRouter route", "openrouter_endpoint_prompt_price_1m", "openrouter_endpoint_completion_price_1m"),
   ] },
   { id: "speed-heading", title: "Speed", note: "", hint: record.aaEvidenceNote, items: receiptSpeed.map(spec) },
-  { id: "context-heading", title: "Context", note: "", items: hasContext ? [
-    ...receiptContext.map(spec),
-    { label: "Capabilities", value: capabilitiesText() },
-    ...(inputModalities.length ? [{ label: "Takes", value: inputModalities.join(", "), source: "OpenRouter" as const }] : []),
-    ...(outputModalities.length ? [{ label: "Returns", value: outputModalities.join(", "), source: "OpenRouter" as const }] : []),
-  ] : [] },
+  { id: "context-heading", title: "Context", note: "", items: [
+    ...contexts.map(({ value, sources }): Spec => ({ label: "Context length", value: `${value.toLocaleString("en-US")} tokens`, sources })),
+    ...tokenLimits.map(spec),
+    ...(openRouterBound || liteLlmBound ? [{ label: "Capabilities", value: capabilitiesText() }] : []),
+    ...(inputModalities.length ? [{ label: "Takes", value: inputModalities.join(", "), sources: ["OpenRouter" as const] }] : []),
+    ...(outputModalities.length ? [{ label: "Returns", value: outputModalities.join(", "), sources: ["OpenRouter" as const] }] : []),
+  ] },
 ];
 const bands = allBands.filter((band) => band.items.length)
-  .map((band) => ({ ...band, source: sharedSource(band.items.flatMap(({ source }) => source ? [{ source }] : [])) }));
+  .map((band) => ({ ...band, source: sharedSource(band.items.flatMap(({ sources = [] }) => sources.map((source) => ({ source })))) }));
 // The Artificial Analysis ID is already in the header, so the table appears only when another catalog adds a name.
 const showCatalog = record.aliases.length > 1 || Boolean(record.catalog.usageRank || record.catalog.endpointProviderCount || record.catalog.huggingFaceDownloads);
 
@@ -328,7 +336,7 @@ const sourceLinks = [
       </div>
       {readouts.length ? (
         <dl class="model-readouts">
-          {readouts.map((item) => <div><dt title={item.hint}>{item.label}</dt><dd>{item.href ? <a href={item.href}>{item.value}</a> : item.value}{item.unit ? <span> {item.unit}</span> : null}</dd></div>)}
+          {readouts.map((item) => <div><dt title={item.hint}>{item.label}</dt><dd>{item.href ? <a href={item.href}>{item.value}</a> : item.value}{item.unit ? <span> {item.unit}</span> : null}</dd>{item.also ? <dd>{item.also.value}<span> {item.also.unit}</span></dd> : null}</div>)}
         </dl>
       ) : null}
       {position ? (
@@ -422,9 +430,10 @@ const sourceLinks = [
             {band.source || band.note ? <p>{[band.source, band.note].filter(Boolean).join(", ")}</p> : null}
           </header>
           <dl>
-            {band.items.map((item) => <div><dt>{item.label}{item.source && !band.source ? <small> {item.source}</small> : null}</dt><dd>{item.value}</dd></div>)}
+            {band.items.map((item) => <div><dt>{item.label}{item.sources && !band.source ? <small> {item.sources.join(" and ")}</small> : null}</dt><dd>{item.value}</dd></div>)}
           </dl>
           {band.id === "speed-heading" && metricValue(record.speed, "aa_task_seconds") !== null ? <p class="list-foot"><TaskTimeNote readAt={aaPagesReadAt} /></p> : null}
+          {band.id === "context-heading" && metricValue(record.context, "aa_context_window") !== null ? <p class="list-foot">Context length from <a href={AA_LEADERBOARD_URL} rel="noopener noreferrer">Artificial Analysis</a>{aaPagesReadAt ? `, read ${formatIsoDay(aaPagesReadAt.slice(0, 10))}` : ""}</p> : null}
         </section>
       ))}
     </div> : null}
