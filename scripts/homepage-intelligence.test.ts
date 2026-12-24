@@ -85,3 +85,9 @@ test('first-paint preloads and closed disclosures skip off-screen work', () => {
   // The five faces come in one stylesheet (font-ranges.test.ts). A preload would fetch a face twice.
   expect(layoutSource).not.toContain('as="font"');
 });
+
+test('the box around the header on Home does not scroll by itself, so the header stays on screen', () => {
+  const shell = readFileSync('src/components/dashboard/styles/shell.css', 'utf8').match(/\.site-shell \{[^}]*\}/)?.[0] ?? '';
+  expect(shell).toContain('overflow-x: clip;');
+  expect(shell).not.toMatch(/overflow(-[xy])?: *(hidden|auto|scroll)/);
+});
