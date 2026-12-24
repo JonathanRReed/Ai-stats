@@ -1,5 +1,5 @@
 const FAMILY_HUES:Array<[RegExp,number]>=[
- [/^Claude/i,1],[/^(GPT|o[1-9])/i,8],[/^(Gemini|Gemma)/i,0],[/^(Muse|Llama)/i,2],
+ [/^(Claude|Opus|Sonnet|Haiku|Fable)\b/i,1],[/^(GPT|o[1-9])/i,8],[/^(Gemini|Gemma)/i,0],[/^(Muse|Llama)/i,2],
  [/^Grok/i,3],[/^MiMo/i,4],[/^Qwen/i,5],[/^Kimi/i,6],[/^GLM/i,7],[/^DeepSeek/i,5],
 ];
 /** The same hues, keyed on the lab, so a lab's other families share the hue its named family already has. */

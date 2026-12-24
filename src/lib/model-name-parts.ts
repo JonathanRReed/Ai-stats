@@ -25,11 +25,13 @@ const NO_REASONING = /^(non-reasoning|no thinking|none)$/i;
 const REASONING = /^(reasoning|thinking)$/i;
 /** A thinking budget sets the effort without naming a level, so there is no step to draw. */
 const BUDGET = /^\d+k thinking$/i;
+/** PostTrainBench writes "GPT 6.3 (Astra)". The bracket holds the rest of the name, not a setting. */
+const NAME_IN_BRACKETS = /^(GPT[ -][\d.]+) \((Astra|Sol|Terra|Luna)\)/i;
 /** "Max". "xhigh" is a setting's name, not a word. */
 const levelWord = (key: string) => key === 'xhigh' ? 'Extra high' : key.charAt(0).toUpperCase() + key.slice(1);
 
 export function modelNameParts(name: string): ModelNameParts {
-  let model = name.trim();
+  let model = name.trim().replace(NAME_IN_BRACKETS, '$1 $2');
   const groups: string[] = [];
   for (let match; (match = model.match(/\s*\(([^()]*)\)$/)); ) {
     groups.unshift(match[1]);
