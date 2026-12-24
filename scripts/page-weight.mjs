@@ -6,6 +6,10 @@ const compressed = body => brotliCompressSync(body, { params: { [constants.BROTL
 /** Googlebot reads the first 2 MB of a page and drops the rest without a word. */
 const MOST_HTML_BYTES = 1_500_000;
 const LOADED_ISLAND = /<astro-island\b[^>]*\bclient="load"[^>]*>/g;
+/** The tags of the charts and games that run as soon as the page opens. @param {string} html */
+const loadedIslands = html => [...html.matchAll(LOADED_ISLAND)].map(match => match[0]);
+/** @param {string[]} islands */
+const islandScripts = islands => islands.flatMap(tag => [...tag.matchAll(/\b(?:component|renderer)-url="([^"]+)"/g)].map(match => match[1]));
 
 /**
  * The scripts and all they import.
@@ -23,6 +27,18 @@ export function importedFiles(entries, read) {
   };
   entries.forEach(visit);
   return [...found];
+}
+
+/**
+ * The page, asking for its chart's scripts once the font file is in. On its own a chart finds them in steps, and
+ * React, the largest, came last. They wait for the fonts, because the first paint waits for those.
+ * @param {string} html @param {(url: string) => {text?: string} | undefined} read
+ */
+export function askForChartScripts(html, read) {
+  const scripts = importedFiles(islandScripts(loadedIslands(html)), url => read(url)?.text);
+  if (!scripts.length) return html;
+  const ask = `for(const u of '${scripts.join(' ')}'.split(' '))document.head.append(Object.assign(document.createElement('link'),{rel:'modulepreload',href:u}))`;
+  return html.replace(/<link id="faces"[^>]*?(?=\s*\/?>)/, link => `${link} onload="${ask}"`);
 }
 
 /** Reads each file of a build once, so a check of every model page stays quick. */
@@ -44,8 +60,7 @@ export function siteReader(root) {
  */
 export function pageWeight(html, read) {
   const linked = [...html.matchAll(/<(?:link|script)\b[^>]*\b(?:href|src)="(\/[^"]+\.(?:css|js|woff2))"/g)].map(match => match[1]);
-  const islands = [...html.matchAll(LOADED_ISLAND)].map(match => match[0]);
-  const entries = islands.flatMap(tag => [...tag.matchAll(/\b(?:component|renderer)-url="([^"]+)"/g)].map(match => match[1]));
+  const islands = loadedIslands(html), entries = islandScripts(islands);
   const data = islands.flatMap(tag => [...tag.matchAll(/&quot;catalogUrl&quot;:\[0,&quot;([^&]+)&quot;/g)].map(match => match[1]));
   const scripts = importedFiles([...linked.filter(url => url.endsWith('.js')), ...entries], url => read(url)?.text);
   const files = new Set([...linked, ...scripts, ...data]);
