@@ -400,9 +400,8 @@ html.light {
     z-index: 100;
     height: var(--header-h);
     border-bottom: 1px solid var(--line-0);
-    background: color-mix(in srgb, var(--surface-0) 88%, transparent);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
+    /* Solid: seen through, the text that scrolls under it can be read behind the menu. */
+    background: var(--surface-0);
   }
 
   .eco-header-inner {

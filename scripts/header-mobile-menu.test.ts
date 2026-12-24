@@ -42,3 +42,32 @@ test("the mobile navigation keeps the primary links in the same order as desktop
   expect(source).toContain('nav id="mobile-nav" class="mobile-nav" inert');
   expect(source).toContain('tabindex="-1"');
 });
+
+// As a deferred file it came after the first paint, and on a slow phone the first tap on the menu was lost.
+test("the header's script is in the page, ahead of the mark the first paint waits for", () => {
+  const script = source.indexOf("<script is:inline set:html={headerScript + earlyTaps} />");
+  expect(script).toBeGreaterThan(source.indexOf("</header>"));
+  expect(script).toBeLessThan(source.indexOf('id="header-end"'));
+});
+
+// Safari does not focus a tapped button, so closing search had nothing to hand focus back to and it went to the page.
+test("a search button has the focus when it opens search, even where a tap does not focus it", () => {
+  const listeners: Record<string, (event: { target: unknown }) => void> = {}, body = {}, header = { classList: { toggle() {} }, querySelectorAll: () => [], querySelector: () => null };
+  const page = { body, activeElement: body as unknown, documentElement: { dataset: {} }, getElementById: () => null, querySelector: () => header, addEventListener: (type: string, run: (event: { target: unknown }) => void) => { listeners[type] = run; } };
+  const view = Object.assign(new EventTarget(), { scrollY: 0 });
+  new Function("document", "window", readFileSync("scripts/static-js/header.js", "utf8"))(page, view);
+  const button = { closest: () => button, getAttribute: () => "", focus: () => { page.activeElement = button; } };
+  let focused: unknown;
+  view.addEventListener("ai-stats:open-model-search", () => { focused = page.activeElement; });
+  listeners.click({ target: button });
+  expect(focused).toBe(button);
+  const field = page.activeElement = {};
+  listeners.click({ target: button });
+  expect(focused).toBe(field);
+});
+
+// It was 88% solid with a blur. The build dropped the blur for Chrome and Firefox, and the page could be read behind the menu.
+test("the header is solid, so nothing that scrolls under it shows", () => {
+  const rule = readFileSync("src/styles/ecosystem.css", "utf8").match(/\.eco-header \{[^}]*\}/)![0];
+  expect(rule).toContain("background: var(--surface-0);");
+});

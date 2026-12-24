@@ -78,10 +78,10 @@ test('first-paint preloads and closed disclosures skip off-screen work', () => {
   const usageSource = readFileSync('src/components/OpenRouterUsage.tsx', 'utf8');
   const layoutSource = readFileSync('src/components/Layout.astro', 'utf8');
   expect(usageSource).toContain('loading="lazy" decoding="async"');
-  expect(workbenchSource).not.toContain('const workbenchPayload = parseWorkbenchPayload();');
-  expect(workbenchSource).toContain('const getWorkbenchPayload = ()');
-  expect(layoutSource).toContain('preloadMono = true');
-  for (const page of ['about.astro', 'privacy.astro', 'contact.astro', 'subprocessors.astro', '404.astro']) {
-    expect(readFileSync(`src/pages/${page}`, 'utf8')).toContain('preloadMono={false}');
-  }
+  // Data for a closed or far-down section comes as a file when it is needed, not inside every visitor's page.
+  expect(workbenchSource).toContain('data-models={dataUrl}');
+  expect(workbenchSource).not.toContain('application/json');
+  expect(readFileSync('src/components/Dashboard.astro', 'utf8')).not.toContain('client:');
+  // The five faces come in one stylesheet (font-ranges.test.ts). A preload would fetch a face twice.
+  expect(layoutSource).not.toContain('as="font"');
 });

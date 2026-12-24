@@ -1,0 +1,29 @@
+---
+import { createElement } from "react";
+import { renderToString } from "react-dom/server";
+import { getUsagePageData } from "../lib/page-data-server";
+import OpenRouterUsage from "./OpenRouterUsage";
+import "../styles/openrouter-usage.css";
+
+// The page holds the finished drawing. Its 17 kB of data and its script come when the chart is near the screen
+// (src/lib/live-usage.ts); as an island's props they would come with every visit.
+const { props, asset } = await getUsagePageData();
+// `ssr` marks a drawing whose buttons don't work yet, as on an Astro island (src/lib/early-taps.ts).
+const waiting = asset ? { "data-usage-live": asset.url, ssr: "" } : {};
+---
+
+<div class="usage-live" {...waiting} set:html={renderToString(createElement(OpenRouterUsage, props))} />
+{asset ? <p class="usage-live-failed" role="status" data-usage-failed hidden><span>The chart's controls could not load.</span> <button type="button">Try again</button></p> : null}
+
+<script>
+  import { bindLiveUsage } from "../lib/live-usage";
+  bindLiveUsage();
+</script>
+
+<style>
+  .usage-live { min-width: 0; }
+  .usage-live-failed { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin: var(--space-3) 0 0; color: var(--ink-1); font-size: var(--text-sm); }
+  .usage-live-failed[hidden] { display: none; }
+  .usage-live-failed button { min-height: 44px; padding: 0 var(--space-3); border: 1px solid var(--line-1); border-radius: var(--radius-md); background: transparent; color: var(--ink-0); font: inherit; cursor: pointer; }
+  .usage-live-failed button:hover { background: var(--surface-2); }
+</style>

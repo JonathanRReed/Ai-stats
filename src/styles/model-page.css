@@ -329,6 +329,12 @@
   .dt.vt tbody td::before { content: attr(data-label); display: block; font: 400 11px var(--font-sans); color: var(--ink-2); }
   .dt.vt tbody td:empty::after { content: "–"; color: var(--ink-3); }
 }
+/* Three columns are too narrow for a release date here, and it pushed the page wider than the screen. */
+@media (max-width: 345px) {
+  .model-readouts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .model-readouts div:nth-child(n):last-child { grid-column: auto; }
+  .model-readouts div:nth-child(odd):last-child { grid-column: 1 / -1; }
+}
 @media (max-width: 860px) and (scripting: enabled) {
   .vt-tabs > .vt-pick { display: flex; }
   .vt-tabs > input, .vt-tabs > input + label { display: none; }

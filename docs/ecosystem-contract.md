@@ -66,7 +66,7 @@ accessibility, switched by the header toggle, stored in
 ### Chrome anatomy
 
 - Skip link as the first focusable element, targeting the main landmark.
-- Header: 56px, sticky, hairline bottom border, translucent surface with blur.
+- Header: 56px, sticky, hairline bottom border, solid surface.
   Left, the site's own mark at 24px beside its name in Semibold. Center or
   right, the nav in sentence case with a 2px signal underline on the current
   page. Right, the theme toggle at 36px and, under 768px, a 44px menu button.

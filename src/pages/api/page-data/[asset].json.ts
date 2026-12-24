@@ -4,7 +4,7 @@ import {getComparePageData,getDashboardPageData,getUsagePageData} from '../../..
 export const prerender=true;
 export const getStaticPaths:GetStaticPaths=async()=>{
  const [compare,dashboard,usage]=await Promise.all([getComparePageData(),getDashboardPageData(),getUsagePageData()]);
- const assets=[compare.catalogAsset,compare.taskAsset,dashboard.overviewAsset,dashboard.leaderboardAsset,...(usage.history?[usage.history]:[])];
+ const assets=[compare.catalogAsset,compare.taskAsset,dashboard.overviewAsset,dashboard.leaderboardAsset,dashboard.taskModelsAsset,...[usage.asset,usage.history].filter(asset=>asset!==null)];
  return assets.map(({asset,body})=>({params:{asset},props:{body}}));
 };
 
