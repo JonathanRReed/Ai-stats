@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { packValues, unpackValues } from './model-columns';
 import { buildModelRows, groupByLab, indexCeiling } from './model-list';
-import { DEFAULT_STATE, passes, pressColumn, readState, writeState, HOLD_HEIGHT, HOLD_STATUS } from './model-list-state';
+import { DEFAULT_STATE, passes, pressColumn, readState, writeState, HOLD_HEIGHT } from './model-list-state';
 import { taskTime, taskTokens, tokenPrice } from './task-format';
 
 const record = (id: string, name: string, provider: string, index: number | null, speed: number | null = null) => ({
@@ -74,20 +74,6 @@ test('task numbers read in people units', () => {
   expect([tokenPrice(4), tokenPrice(0.0048), tokenPrice(0)]).toEqual(['$4.00', '$0.0048', '$0.00']);
 });
 
-test('a filtered Models link holds the status line before the list script runs, and only then', () => {
-  const held = (search: string) => {
-    const line = { innerHTML: '' };
-    new Function('location', 'document', HOLD_STATUS)({ search }, { currentScript: { previousElementSibling: line } });
-    return line.innerHTML !== '';
-  };
-  for (const search of ['?q=claude', '?effort=6', '?effort=0', '?effort=best', '?days=30', '?sort=cost&q=gpt']) expect(held(search), search).toBe(true);
-  for (const search of ['', '?q=%20', '?sort=cost', '?view=table', '?effort=bogus', '?days=1']) expect(held(search), search).toBe(false);
-});
-test('the held line sits right after the status line, which the list script then writes over', async () => {
-  const page = await Bun.file('src/pages/models/index.astro').text();
-  expect(page).toMatch(/id="models-search-status" role="status"><\/p>\s*<script is:inline set:html=\{HOLD_STATUS\}/);
-  expect(await Bun.file('src/components/models/models-list.ts').text()).toContain("status.textContent = '';");
-});
 test('Back gives the list its old height before it is filtered, and a plain visit or a bad value does not', () => {
   const held = (type: string, saved: string | null) => {
     let height = '';

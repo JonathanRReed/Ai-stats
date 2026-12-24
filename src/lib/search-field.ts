@@ -11,6 +11,14 @@ export const FILTERING_FLAG = `try{if(new URLSearchParams(location.search).get("
 /** Inline snippet placed right after a list page's search label: fills the box from ?q= before first paint. */
 export const PREFILL_SEARCH = `try{var q=new URLSearchParams(location.search).get("${SEARCH_PARAM}"),box=document.currentScript.previousElementSibling.querySelector("input");if(q&&q.trim()&&!box.value)box.value=q.trim()}catch{}`;
 
+/**
+ * Inline snippet placed right after a list's status line. A link that filters gets that line's height before first paint,
+ * so nothing moves when the count arrives. WebKit restores the scroll position in between, and Back landed too far down.
+ * `menus` names the select each other filter in the address belongs to; a value it does not offer filters nothing.
+ */
+export const holdStatus = (menus: Record<string, string> = {}): string =>
+  `try{var s=new URLSearchParams(location.search),m=${JSON.stringify(menus)};if((s.get("${SEARCH_PARAM}")||"").trim()||Object.keys(m).some(function(k){var v=s.get(k);return v&&Array.from(document.getElementById(m[k]).options).some(function(o){return o.value===v})}))document.currentScript.previousElementSibling.innerHTML='<button type="button" class="text-button" style="visibility:hidden">Clear</button>'}catch{}`;
+
 /** The query to restore from a URL, or null. */
 export function queryFromUrl(href: string): string | null {
   const value = new URL(href).searchParams.get(SEARCH_PARAM)?.trim();
