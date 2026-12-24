@@ -8,12 +8,13 @@
 import { getModelCatalogData } from "./model-catalog-data";
 import { getModelPageRecords } from "./model-pages-data";
 import { plotGeometry } from "./compare-geometry";
-import { frontierBoundary } from "./frontier-boundary";
+import { paretoLine } from "./pareto-line";
 import { lineLabels, type LineLabel } from "./line-labels";
 import { modelPagePath } from "./model-pages";
 import {
   chooseCostMeasure,
   COST_MEASURES,
+  familyKey,
   familyLine,
   findDominators,
   paretoIds,
@@ -51,9 +52,10 @@ export type SharedChart = {
   bottom: number;
   xTicks: Tick[];
   yTicks: Tick[];
-  dots: (Plotted & { name: string; score: number; cost: number })[];
+  /** Points on the Pareto line come last, so they are drawn over the rest. */
+  dots: (Plotted & { name: string; score: number; cost: number; /** The same number for every level of one model. */ line: number; onFrontier: boolean })[];
   positions: Map<string, Plotted>;
-  /** "x,y x,y" corners of the Pareto line, drawn as a step like every other chart's. */
+  /** "x,y x,y" points of the Pareto line, from the cheapest to the best score. */
   frontierPath: string;
 };
 
@@ -97,7 +99,7 @@ const isoDay = (value: string | null): string | null => {
   return Number.isNaN(date.getTime()) ? null : date.toISOString().slice(0, 10);
 };
 
-const path = (points: Plotted[]): string => points.map((p) => `${p.cx.toFixed(1)},${p.cy.toFixed(1)}`).join(" ");
+const path = (points: { cx: number; cy: number }[]): string => points.map((p) => `${p.cx.toFixed(1)},${p.cy.toFixed(1)}`).join(" ");
 
 function buildChart(population: PositionPoint[], frontierIds: string[], size: ChartSize): SharedChart {
   const s = CHART_SIZES[size];
@@ -112,12 +114,13 @@ function buildChart(population: PositionPoint[], frontierIds: string[], size: Ch
     s.left,
   );
   const byId = new Map(population.map(point => [point.id, point]));
+  const onLine = new Set(frontierIds), lines = [...new Set(population.map((point) => familyKey(point.record)))];
   const dots = geometry.points.map(({ id, cx, cy }) => {
     const point = byId.get(id)!;
-    return { id, cx, cy, name: point.record.name, score: point.y, cost: point.x };
-  });
+    return { id, cx, cy, name: point.record.name, score: point.y, cost: point.x, line: lines.indexOf(familyKey(point.record)), onFrontier: onLine.has(id) };
+  }).sort((a, b) => Number(a.onFrontier) - Number(b.onFrontier));
   const positions = new Map<string, Plotted>(dots.map((dot) => [dot.id, dot]));
-  const frontier = frontierIds.map((id) => positions.get(id)).filter((p): p is Plotted => p !== undefined);
+  const frontier = frontierIds.map((id) => byId.get(id)!);
   return {
     width: geometry.width,
     height: geometry.height,
@@ -129,9 +132,7 @@ function buildChart(population: PositionPoint[], frontierIds: string[], size: Ch
     yTicks: geometry.yTicks,
     dots,
     positions,
-    frontierPath: frontierBoundary(frontier.map(({ cx, cy }) => ({ x: cx, y: -cy })), {
-      higherXIsBetter: false, xPixel: (x) => x, yPixel: (y) => -y, left: geometry.left, right: geometry.right, floor: geometry.bottom,
-    }).map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" "),
+    frontierPath: path(paretoLine(frontier, { xPixel: geometry.xPixel, yPixel: geometry.yPixel }).map(([cx, cy]) => ({ cx, cy }))),
   };
 }
 
@@ -144,11 +145,11 @@ function chartNames(chart: SharedChart, target: PositionPoint, line: Plotted[], 
     const held = best.get(point.record.family);
     if (!held || point.y > held.y) best.set(point.record.family, point);
   }
-  const corners = chart.frontierPath.split(" ").filter(Boolean).map((pair) => { const [cx, cy] = pair.split(",").map(Number); return { cx, cy }; });
+  const joined = chart.frontierPath.split(" ").filter(Boolean).map((pair) => { const [cx, cy] = pair.split(",").map(Number); return { cx, cy }; });
   const placed = lineLabels([
     { name: own, end: chart.positions.get(target.id)! },
     ...[...best].sort(([, a], [, b]) => b.y - a.y).map(([name, point]) => ({ name, end: chart.positions.get(point.id)! })),
-  ], chart.dots, chart.right, 7, chart.bottom, [corners, line]);
+  ], chart.dots, chart.right, 7, chart.bottom, [joined, line]);
   return { label: placed.find(({ name }) => name === own) ?? null, names: placed.filter(({ name, leader }) => best.has(name) && !leader) };
 }
 

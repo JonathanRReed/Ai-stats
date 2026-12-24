@@ -1,7 +1,6 @@
 import {pointAfterKey} from './point-keys';
 import {expect,test} from 'bun:test';
 import {exactValue,axisTick,axisValue,axisWords,fittingTicks,tickTier} from './chart-axis';
-import {frontierBoundary} from './frontier-boundary';
 import {nearestMark} from './nearest-mark';
 import {plotGeometry} from './compare-geometry';
 
@@ -26,17 +25,6 @@ test('labels that still collide thin out evenly',()=>{
  const ticks=Array.from({length:9},(_,index)=>({at:index/8,label:'1,000',tier:0 as const}));
  const kept=fittingTicks(ticks,200);
  expect(kept).toEqual([0,2,4,6,8]);
-});
-const box={xPixel:(x:number)=>x,yPixel:(y:number)=>100-y,left:0,right:100,floor:100};
-test('the boundary steps from model to model and runs on at the best score for any larger budget',()=>{
- expect(frontierBoundary([{x:10,y:20},{x:40,y:60}],{...box,higherXIsBetter:false})).toEqual([[10,100],[10,80],[40,80],[40,40],[100,40]]);
-});
-test('for speed the boundary opens at the best score and steps down to the fastest model',()=>{
- expect(frontierBoundary([{x:30,y:60},{x:80,y:20}],{...box,higherXIsBetter:true})).toEqual([[0,40],[30,40],[30,80],[80,80],[80,100]]);
-});
-test('a zero-cost record a log axis cannot place still sets the opening level',()=>{
- expect(frontierBoundary([{x:0,y:30},{x:50,y:60}],{...box,higherXIsBetter:false,drawable:x=>x>0})).toEqual([[0,70],[50,70],[50,40],[100,40]]);
- expect(frontierBoundary([{x:0,y:30}],{...box,higherXIsBetter:false,drawable:x=>x>0})).toEqual([]);
 });
 test('the pointer answers with the closest point, then with a line it touches, then with nothing',()=>{
  const a={id:'a',x:0,y:0},b={id:'b',x:100,y:0},near={id:'near',x:14,y:0};

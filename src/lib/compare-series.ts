@@ -165,13 +165,6 @@ export function paretoFrontiers<T extends {id:string;x:number;y:number;cohortKey
     !group.some(other=>other.id!==point.id&&(direction==='min'?other.x<=point.x:other.x>=point.x)&&other.y>=point.y&&
       (other.x!==point.x||other.y!==point.y))).sort((a,b)=>a.x-b.x||a.id.localeCompare(b.id)).map(point=>point.id)]));
 }
-/** Split a frontier into drawable runs; never bridge across a member that has no plotted position. */
-export function frontierSegments<T>(ids:string[],positions:Map<string,T>):T[][]{
-  const runs:T[][]=[];let run:T[]=[];
-  for(const id of ids){const position=positions.get(id);if(position)run.push(position);else{if(run.length)runs.push(run);run=[];}}
-  if(run.length)runs.push(run);
-  return runs;
-}
 export const epochScoreKey=(row:Pick<EpochObservation,'metricKey'|'unit'|'benchmarkVersion'>)=>JSON.stringify([row.metricKey??'Unknown metric',row.unit==='fraction'?'percent':row.unit,...(row.benchmarkVersion?[row.benchmarkVersion]:[])]);
 /** A monthly token volume, used to turn list prices into a cost for one workload. */
 export type CompareWorkload={inputTokensPerDay:number;outputTokensPerDay:number};
