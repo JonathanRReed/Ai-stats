@@ -10,6 +10,12 @@
 /* A shared link's view is still on its way: keep the room, draw nothing that would be swapped. */
 html[data-view-pending] .compare-page :is(.chart-tabs,.mobile-chart-row,.explorer-workspace){visibility:hidden}
 html[data-view-pending] .compare-page *{transition:none!important}
+/* On a slow connection the wait gets a word, and so does the default chart when it has to stand in. Neither moves anything. */
+html:is([data-view-pending],[data-view-late]) .explorer-workspace{position:relative}
+html:is([data-view-pending],[data-view-late]) .explorer-workspace::before{position:absolute;z-index:5;top:0;left:0;max-width:100%;box-sizing:border-box;padding:8px 12px;border-radius:var(--radius-md);background:linear-gradient(var(--warn-soft),var(--warn-soft)) var(--surface-1);color:var(--ink-1);font-size:13px;line-height:1.5;pointer-events:none}
+html[data-view-pending] .explorer-workspace::before{content:"Loading the chart in this link…";visibility:hidden;animation:view-wait 0s linear 1s forwards}
+html[data-view-late] .explorer-workspace::before{content:"The chart in this link has not loaded yet. This is the default one."}
+@keyframes view-wait{to{visibility:visible}}
 /* Bars, range and table are not as tall as the default scatter. This floor reaches past the first screen
    (or past the tallest view on a tall one), so what follows stays put when the link's view arrives. */
 html[data-shared-view]:not([data-embed]) .explorer-workspace{min-height:min(calc(100svh - 160px),900px)}

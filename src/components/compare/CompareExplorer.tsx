@@ -149,7 +149,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   useEffect(()=>{if(viewDrawn)onDrawn?.();},[viewDrawn,onDrawn]);
   useEffect(()=>{if(onDrawn||(!viewDrawn&&!catalogError))return;
     // Settle the new view's styles while its transitions are still off, so nothing fades from the default view.
-    root.current?.getBoundingClientRect();delete document.documentElement.dataset.viewPending;},[viewDrawn,catalogError,onDrawn]);
+    root.current?.getBoundingClientRect();const page=document.documentElement.dataset;delete page.viewPending;delete page.viewLate;},[viewDrawn,catalogError,onDrawn]);
   // Without the catalog this drawing has no Max to show, but it does have the notice and the Retry button.
   useTakeOver(maxOn,!onDrawn&&(viewDrawn||catalogError));
   const failedReferenceIds=frontierUnresolvedIds.filter(id=>failedMeasurementIds.includes(id));
