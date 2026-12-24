@@ -49,3 +49,19 @@ test("the header's script is in the page, ahead of the mark the first paint wait
   expect(script).toBeGreaterThan(source.indexOf("</header>"));
   expect(script).toBeLessThan(source.indexOf('id="header-end"'));
 });
+
+// Safari does not focus a tapped button, so closing search had nothing to hand focus back to and it went to the page.
+test("a search button has the focus when it opens search, even where a tap does not focus it", () => {
+  const listeners: Record<string, (event: { target: unknown }) => void> = {}, body = {}, header = { classList: { toggle() {} }, querySelectorAll: () => [], querySelector: () => null };
+  const page = { body, activeElement: body as unknown, documentElement: { dataset: {} }, getElementById: () => null, querySelector: () => header, addEventListener: (type: string, run: (event: { target: unknown }) => void) => { listeners[type] = run; } };
+  const view = Object.assign(new EventTarget(), { scrollY: 0 });
+  new Function("document", "window", readFileSync("scripts/static-js/header.js", "utf8"))(page, view);
+  const button = { closest: () => button, getAttribute: () => "", focus: () => { page.activeElement = button; } };
+  let focused: unknown;
+  view.addEventListener("ai-stats:open-model-search", () => { focused = page.activeElement; });
+  listeners.click({ target: button });
+  expect(focused).toBe(button);
+  const field = page.activeElement = {};
+  listeners.click({ target: button });
+  expect(focused).toBe(field);
+});

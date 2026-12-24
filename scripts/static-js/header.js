@@ -30,6 +30,8 @@
     document.addEventListener("click", function (event) {
       var trigger = marked(event);
       if (!trigger) return;
+      // Safari does not focus a tapped button, and closing search hands focus back to whatever had it.
+      if (document.activeElement === document.body) trigger.focus({ preventScroll: true });
       var query = trigger.getAttribute("data-model-search-query") || "";
       window.__aiStatsSearchRequest = { query: query };
       window.dispatchEvent(new CustomEvent("ai-stats:open-model-search", { detail: { query: query } }));
