@@ -1,15 +1,17 @@
 ---
 /**
  * AA Intelligence Index against cost for every family of one lab, one line per family joining
- * its reasoning levels. Static SVG on a log cost axis, drawn at a wide and a narrow width.
+ * its reasoning levels, in the color that model has on every page. Static SVG on a log cost axis, drawn at a wide and a narrow width.
  */
 import { reasoningLabel } from "../../lib/compare-family-lines";
 import { formatPoints } from '../../lib/format-utils';
 import { plotGeometry, formatChartNumber } from "../../lib/compare-geometry";
 import { lineLabels } from "../../lib/line-labels";
+import { labFamilyColor } from "../../lib/family-color";
 import type { LabChart } from "../../lib/lab-pages";
 
 interface Props {
+  provider: string;
   chart: LabChart;
   width: number;
   height: number;
@@ -19,7 +21,7 @@ interface Props {
   axisLabel: string;
 }
 
-const { chart, width, height, class: className, titleId, descId, axisLabel } = Astro.props;
+const { provider, chart, width, height, class: className, titleId, descId, axisLabel } = Astro.props;
 const narrow = width < 500;
 const points = chart.lines.flatMap((line) => line.points);
 const geometry = plotGeometry(points, "scatter", "log", width, height, 16, narrow ? 16 : 140, narrow ? 44 : 56);
@@ -29,16 +31,17 @@ const pointName = (name: string, reasoning: string) => {
   return reasoning === "unknown" || name.toLowerCase().includes(`(${level}`) ? name : `${name} · ${reasoning === "none" ? level : reasoningLabel(reasoning).toLowerCase()}`;
 };
 const money = (value: number) => `$${formatChartNumber(value)}`;
-const labels = narrow ? [] : lineLabels(chart.lines.flatMap((line) => {
-  const end = position.get([...line.points].sort((a, b) => b.x - a.x)[0].id);
-  return end ? [{ name: line.family, end }] : [];
-}), geometry.points, width);
-// The wide chart names its own lines, so the key below it only needs the ones that found no room.
+/** A phone has no room for a word every name on the chart starts with. */
+const firstWords = new Set(chart.lines.map((line) => line.family.split(" ")[0]));
+const shortName = (family: string) => narrow && chart.lines.length > 1 && firstWords.size === 1 ? family.replace(/^\S+ (?=\S*[^\W\d])/, "") : family;
+const labels = lineLabels(chart.lines.map((line) => {
+  const path = line.points.filter((point) => point.reasoning !== "none").map((point) => position.get(point.id)!);
+  return { name: line.family, shown: shortName(line.family), end: position.get([...line.points].sort((a, b) => b.x - a.x)[0].id)!, path };
+}), geometry.points, width, narrow ? 6.4 : 6.8, geometry.bottom);
 const unnamed = chart.lines.filter((line) => !labels.some(({ name }) => name === line.family));
 const hollow = points.some((point) => point.reasoning === "none") && points.some((point) => point.reasoning !== "none");
 const total = points.length;
-// familyColor() keys on the brand prefix, so every family of one lab would share a colour; use line order instead.
-const colorOf = (family: string) => `var(--compare-family-${Math.max(0, chart.lines.findIndex((line) => line.family === family)) % 9})`;
+const colorOf = (family: string) => labFamilyColor(family, provider);
 ---
 
 <svg class:list={["lab-chart", className]} viewBox={`0 0 ${width} ${height}`} data-inspect role="img" aria-labelledby={`${titleId} ${descId}`}>
@@ -74,7 +77,8 @@ const colorOf = (family: string) => `var(--compare-family-${Math.max(0, chart.li
       </g>
     );
   })}
-  {labels.map((label) => <text class="plot-label lab-chart-label" x={label.x} y={label.y} text-anchor={label.anchor} style={`fill:${colorOf(label.name)}`}>{label.name}</text>)}
+  {labels.map((label) => label.leader ? <line class="lab-leader" x1={label.leader.x.toFixed(1)} y1={label.leader.y.toFixed(1)} x2={(label.x + (label.anchor === "start" ? -3 : 3)).toFixed(1)} y2={(label.y - 4).toFixed(1)} style={`stroke:${colorOf(label.name)}`} /> : null)}
+  {labels.map((label) => <text class="plot-label lab-chart-label" x={label.x.toFixed(1)} y={label.y.toFixed(1)} text-anchor={label.anchor}>{label.shown ?? label.name}</text>)}
   <text class="plot-tick lab-axis-title" x={(geometry.left + geometry.right) / 2} y={height - 8} text-anchor="middle">{axisLabel} (log scale)</text>
   <text class="plot-tick lab-axis-title" transform={`translate(12 ${(geometry.top + geometry.bottom) / 2}) rotate(-90)`} text-anchor="middle">AA Intelligence Index</text>
 </svg>

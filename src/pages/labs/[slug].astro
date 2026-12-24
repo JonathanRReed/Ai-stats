@@ -20,10 +20,11 @@ import "../../styles/benchmark-pages.css";
 import "../../styles/lab-pages.css";
 import LabKey from "../../components/LabKey.astro";
 import ModelLabel from "../../components/models/ModelLabel.astro";
-import ModelTable from "../../components/models/ModelTable.astro";
+import LabModels from "../../components/labs/LabModels.astro";
 import TaskTimeNote from "../../components/models/TaskTimeNote.astro";
 import { labFamilyColor } from "../../lib/family-color";
 import { labRow } from "../../lib/lab-list";
+import { groupLabModels } from "../../lib/lab-models";
 import { modelNameParts } from "../../lib/model-name-parts";
 import { indexCeiling, MODEL_COLUMNS, type ModelRow } from "../../lib/model-list";
 import { getModelRows } from "../../lib/model-rows-data";
@@ -51,9 +52,13 @@ const indexed = page.models.filter((model) => model.index !== null);
 const compareHref = indexed.length
   ? `/explore?${new URLSearchParams([["chart", "cost-intelligence"], ...indexed.slice(0, 100).map((model) => ["m", model.id])]).toString()}`
   : null;
-const axisLabel = page.chart?.axis === "task" ? "USD per AA Index task" : "USD per 1M tokens, 3:1 blended";
 const indexTop = Math.max(0, ...indexed.map((model) => model.index ?? 0));
-const held = indexed.length ? page.models.length - indexed.length : 0;
+const groups = groupLabModels(rows);
+const withIndex = groups.filter((group) => group.lead.index !== null).length;
+const held = withIndex ? groups.length - withIndex : 0;
+// One point shows nothing the table below it does not.
+const chart = page.chart && page.chart.lines.flatMap((line) => line.points).length > 1 ? page.chart : null;
+const axisLabel = chart?.axis === "task" ? "USD per AA Index task" : "USD per 1M tokens, 3:1 blended";
 /** The timeline opens on this many releases; the rest wait behind "Show". */
 const FOLD = 12;
 const years = page.timeline.map((year) => ({ ...year, releases: groupReleases(year.models) }));
@@ -93,26 +98,26 @@ const monthDay = (date: string | null) => date ? formatIsoDay(date)?.replace(/, 
         ) : null}
         <div><dt>Releases in a year</dt><dd>{best.releases}</dd></div>
         {page.newestRelease ? <div><dt>Newest release</dt><dd>{formatIsoDay(page.newestRelease)}</dd></div> : null}
-        <div><dt>Models</dt><dd>{page.models.length} <span>{indexed.length ? `${indexed.length} with an Index` : "none with an Index"}</span></dd></div>
+        <div><dt>Models</dt><dd>{groups.length} <span>{withIndex ? withIndex === groups.length ? "with an Index" : `${withIndex} with an Index` : "none with an Index"}</span></dd></div>
       </dl>
       <div class="data-actions">
-        {compareHref ? <a class="eco-btn eco-btn-primary" href={compareHref} rel="nofollow">Chart {plural(Math.min(indexed.length, 100), "indexed model")}</a> : null}
+        {compareHref ? <a class="eco-btn eco-btn-primary" href={compareHref} rel="nofollow">Open in Explore</a> : null}
         <a class="eco-btn eco-btn-secondary" href={LABS_INDEX_PATH}>Every lab</a>
       </div>
     </header>
     <CohortNotice />
 
-    {page.chart ? (
+    {chart ? (
     <section class="data-section" aria-labelledby="chart-heading">
-      <h2 id="chart-heading">Index against {page.chart.axis === "task" ? "cost per task" : "price"}</h2>
+      <h2 id="chart-heading">Index against {chart.axis === "task" ? "cost per task" : "price"}</h2>
       <figure class="lab-figure compare-explorer">
-        <LabCostChart chart={page.chart} width={960} height={420} class="bench-chart-wide" titleId="chart-t" descId="chart-d" axisLabel={axisLabel} />
-        <LabCostChart chart={page.chart} width={360} height={320} class="bench-chart-narrow" titleId="chart-tn" descId="chart-dn" axisLabel={axisLabel} />
-        {page.chart.omitted.length ? (
+        <LabCostChart provider={page.provider} chart={chart} width={960} height={420} class="bench-chart-wide" titleId="chart-t" descId="chart-d" axisLabel={axisLabel} />
+        <LabCostChart provider={page.provider} chart={chart} width={360} height={320} class="bench-chart-narrow" titleId="chart-tn" descId="chart-dn" axisLabel={axisLabel} />
+        {chart.omitted.length ? (
           <figcaption>
             <details class="lab-omitted">
-              <summary>{plural(page.chart.omitted.length, "model")} not plotted</summary>
-              <ul>{page.chart.omitted.map((row) => <li><a href={row.model.path}><ModelLabel parts={modelNameParts(row.model.name)} /></a><span>{row.reason}</span></li>)}</ul>
+              <summary>{plural(chart.omitted.length, "model")} not plotted</summary>
+              <ul>{chart.omitted.map((row) => <li><a href={row.model.path}><ModelLabel parts={modelNameParts(row.model.name)} /></a><span>{row.reason}</span></li>)}</ul>
             </details>
           </figcaption>
         ) : null}
@@ -125,13 +130,13 @@ const monthDay = (date: string | null) => date ? formatIsoDay(date)?.replace(/, 
       <div class="ml" data-view="table" style={`--lab:${labFamilyColor("", page.provider)}`}>
         <div class="ml-flat lab-models">
           <select id="lab-models-sort" class="ml-phone" aria-label="Sort models by">{MODEL_COLUMNS.map(({ key, label }) => <option value={key}>Sort: {label}</option>)}</select>
-          <ModelTable rows={rows} top={top} caption={`${page.provider} models`} fold={held > 0} sortable />
+          <LabModels groups={groups} provider={page.provider} top={top} caption={`${page.provider} models`} fold={held > 0} />
           <label class="show-rest" hidden={held === 0}><input type="checkbox" /><span class="if-off">Show </span><span class="if-on">Hide </span><span data-rest>{held} with no Index</span></label>
         </div>
       </div>
     </section>
 
-    <details class="data-section page-fold" aria-labelledby="timeline-heading" open data-fold>
+    {releaseCount > 1 ? <details class="data-section page-fold" aria-labelledby="timeline-heading" open data-fold>
       <summary>
         <h2 id="timeline-heading">Release timeline</h2>
       </summary>
@@ -139,7 +144,7 @@ const monthDay = (date: string | null) => date ? formatIsoDay(date)?.replace(/, 
       <div class="lab-timeline">
         {years.map((year, index) => (
           <section class:list={["lab-year", { u: folded && before[index] >= FOLD }]} aria-label={`Released in ${year.year}`}>
-            <h3>{year.year} <span>{plural(year.models.length, "model")}</span></h3>
+            <h3>{year.year} <span>{plural(year.releases.length, "release")}</span></h3>
             <ol class="lab-release-list">
               {year.releases.map(({ date, name, settings, best }, place) => (
                 <li class={folded && before[index] + place >= FOLD ? "u" : undefined}>
@@ -173,7 +178,7 @@ const monthDay = (date: string | null) => date ? formatIsoDay(date)?.replace(/, 
       </div>
       {folded ? <label class="show-rest"><input type="checkbox" /><span class="if-off">Show the other {releaseCount - FOLD}</span><span class="if-on">Show fewer</span></label> : null}
       </div>
-    </details>
+    </details> : null}
 
     <section class="data-section data-sources" aria-labelledby="sources-heading">
       <header><h2 id="sources-heading">Sources</h2></header>
@@ -189,7 +194,7 @@ const monthDay = (date: string | null) => date ? formatIsoDay(date)?.replace(/, 
     import { bindValueTable } from "../../components/labs/value-table";
     import { MODEL_COLUMNS } from "../../lib/model-list";
     const table = document.querySelector<HTMLTableElement>(".lab-models table");
-    if (table) bindValueTable({ table, columns: MODEL_COLUMNS, rest: document.querySelector<HTMLLabelElement>(".lab-models .show-rest"), sortBox: document.querySelector<HTMLSelectElement>("#lab-models-sort") });
+    if (table) bindValueTable({ table, grouped: true, columns: MODEL_COLUMNS, rest: document.querySelector<HTMLLabelElement>(".lab-models .show-rest"), sortBox: document.querySelector<HTMLSelectElement>("#lab-models-sort") });
   </script>
   <PhoneFold />
   <Footer />
