@@ -1,6 +1,7 @@
 /** Who leads a benchmark and by how much, for the list and the head of each benchmark's page. Pure. */
 import { formatScore, type BenchmarkCohort, type LeaderRow } from './benchmark-pages';
 import { formatPoints } from './format-utils';
+import { runLevel, withoutMax } from './max-reasoning';
 import { modelNameParts, modelTitle, type ModelNameParts } from './model-name-parts';
 
 export type BenchmarkLead = {
@@ -29,6 +30,12 @@ export function leadingLab(lab: string | null, model: string): string | null {
 
 /** The model without its lab's prefix, effort level or punctuation: "openai/gpt-6-astra" is "GPT-6 Astra (max)". */
 const identity = (name: string) => modelTitle(modelNameParts(name)).toLowerCase().replace(/^[a-z-]+\//, '').replace(/[^a-z0-9.+]+/g, ' ').trim();
+
+/** The leaderboard with "Max reasoning" off: a Max run steps aside for a lower level of the same model. */
+export function leaveOutMaxRuns<T extends Pick<BenchmarkCohort, 'leaderboard'>>(cohort: T): T {
+  const effort = (row: LeaderRow) => typeof row.conditions?.reasoningEffort === 'string' ? row.conditions.reasoningEffort.toLowerCase() : 'unknown';
+  return { ...cohort, leaderboard: withoutMax(cohort.leaderboard, (row) => runLevel({ name: row.modelName, reasoning: effort(row) })) };
+}
 
 export function benchmarkLead(cohort: Pick<BenchmarkCohort, 'leaderboard'> | undefined): BenchmarkLead | null {
   const leader = cohort?.leaderboard[0];

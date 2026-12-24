@@ -1,4 +1,5 @@
 /** Search, filters and sorting for the Benchmarks list. Every row is in the page already, so it reads without this. */
+import { maxShown, onMaxChange } from '../../lib/max-reasoning-setting';
 import { bindSearchField } from '../../lib/search-field';
 import { sortByMeasure } from '../models/model-table-sort';
 
@@ -6,6 +7,13 @@ type Key = 'name' | 'released' | 'runs';
 type Direction = 'asc' | 'desc';
 const FIRST: Record<Key, Direction> = { name: 'asc', released: 'desc', runs: 'desc' };
 const isKey = (value: string | null): value is Key => value !== null && Object.hasOwn(FIRST, value);
+
+/** A row whose leader differs with Max on holds both versions. This reads one of them. */
+const version = (tr: HTMLTableRowElement, withMax: boolean) => {
+  const own = withMax && tr.dataset.lm !== undefined, lab = own ? tr.dataset.lm! : tr.dataset.l ?? '', day = own ? tr.dataset.dm : tr.dataset.d;
+  const words = [...tr.cells].filter((cell) => !cell.classList.contains(withMax ? 'without-max' : 'with-max')).map((cell) => cell.textContent);
+  return { lab, released: day ? Number(day) : null, text: `${words.join(' ')} ${tr.dataset.s}`.toLowerCase().replace(/\s+/g, ' ') };
+};
 
 const input = document.getElementById('bench-search') as HTMLInputElement | null;
 const status = document.getElementById('bench-search-status');
@@ -15,13 +23,21 @@ if (input && status) {
   const groups = [...document.querySelectorAll<HTMLElement>('[data-group]')].map((box) => {
     const body = box.querySelector('tbody')!;
     const rows = [...body.rows].map((tr) => ({
-      tr, name: tr.cells[0].querySelector('a')!.textContent!, text: `${tr.textContent} ${tr.dataset.s}`.toLowerCase().replace(/\s+/g, ' '),
-      released: tr.dataset.d ? Number(tr.dataset.d) : null, runs: tr.dataset.n ? Number(tr.dataset.n) : null,
+      tr, name: tr.cells[0].querySelector('a')!.textContent!, ...version(tr, maxShown()),
+      runs: tr.dataset.n ? Number(tr.dataset.n) : null,
     }));
     return { box, body, count: box.querySelector('[data-group-count]')!, rows, rest: box.querySelector<HTMLLabelElement>('.show-rest'), kept: rows.filter(({ tr }) => !tr.classList.contains('u')).length };
   });
   const total = groups.reduce((sum, group) => sum + group.rows.length, 0);
   let sort: Key = 'runs', dir: Direction = 'desc';
+  /** The choices name each leading lab and how often it leads, which Max can change. */
+  const countLabs = () => {
+    const counts = new Map<string, number>(), chosen = labBox.value;
+    for (const { rows } of groups) for (const { lab } of rows) if (lab) counts.set(lab, (counts.get(lab) ?? 0) + 1);
+    labBox.replaceChildren(labBox.options[0], ...[...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([lab, count]) => new Option(`Led by ${lab} (${count})`, lab)));
+    labBox.value = chosen;
+    if (labBox.selectedIndex < 0) labBox.value = '';
+  };
 
   const read = () => {
     const search = new URLSearchParams(location.search);
@@ -50,8 +66,8 @@ if (input && status) {
       const sorted = [...studies, ...(sort === 'name'
         ? [...scored].sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }) * (dir === 'asc' ? 1 : -1))
         : sortByMeasure(scored, (row) => row[sort as 'released' | 'runs'], dir))];
-      const hits = sorted.filter(({ tr, text }) => {
-        const hit = terms.every((term) => text.includes(term)) && (!subjectBox.value || tr.dataset.c === subjectBox.value) && (!labBox.value || tr.dataset.l === labBox.value);
+      const hits = sorted.filter(({ tr, text, lab }) => {
+        const hit = terms.every((term) => text.includes(term)) && (!subjectBox.value || tr.dataset.c === subjectBox.value) && (!labBox.value || lab === labBox.value);
         tr.hidden = !hit;
         return hit;
       });
@@ -93,7 +109,12 @@ if (input && status) {
     header.replaceChildren(button);
   }
   bindSearchField(input, document, '.bl-table tbody th a');
+  if (maxShown()) countLabs();
   read();
+  onMaxChange(() => {
+    for (const { rows } of groups) for (const row of rows) Object.assign(row, version(row.tr, maxShown()));
+    countLabs(); save(); show();
+  });
   input.addEventListener('input', show);
   for (const box of [subjectBox, labBox]) box.addEventListener('change', () => { save(); show(); });
   sortBox.addEventListener('change', () => { sort = sortBox.value as Key; dir = FIRST[sort]; save(); show(); });

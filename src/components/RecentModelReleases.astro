@@ -7,19 +7,24 @@ import {recentModelReleases} from '../lib/recent-models';
 import {formatIndex} from '../lib/format-utils';
 import LabKey from './LabKey.astro';
 import {displayName} from '../lib/model-name-parts';
+import {catalogLevel,hiddenMax} from '../lib/max-reasoning';
 interface Props {models:AaModel[]}
 const {models}=Astro.props;
 const identities=new Map(buildExplorerCatalog(models,[]).map(model=>[model.id,model]));
-const releases=recentModelReleases(models.map(model=>({id:model.id,name:model.name,family:identities.get(model.id)?.family??model.name??model.id,
+const hidden=new Set([...hiddenMax([...identities.values()],catalogLevel(model=>typeof model.intelligence==='number'))].map(model=>model.id));
+const candidates=models.map(model=>({id:model.id,name:model.name,family:identities.get(model.id)?.family??model.name??model.id,
  provider:model.company_name??model.creator_name??'Unknown provider',releaseDate:model.source_metadata?.release_date??null,
- current:model.current_source_member??null,score:model.aa_intelligence_index})));
+ current:model.current_source_member??null,score:model.aa_intelligence_index}));
+const releases=recentModelReleases(candidates.filter(model=>!hidden.has(model.id))),withMax=recentModelReleases(candidates);
+/** The order is by date, so only a model whose best level is Max needs a second version. */
+const versions=releases.flatMap((model,index)=>withMax[index]?.id===model.id?[{model,shown:undefined}]:[{model,shown:'without-max'},...(withMax[index]?[{model:withMax[index],shown:'with-max'}]:[])]);
 const dateFormat=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
 /** The level the score was measured at, when the record names one. */
 const level=(id:string)=>{const reasoning=identities.get(id)?.reasoning;return !reasoning||reasoning==='unknown'?null:reasoningLabel(reasoning);};
 ---
 {releases.length>0?<section class="recent-releases" aria-labelledby="recent-release-heading">
  <header><h2 id="recent-release-heading">Latest releases</h2><span>Intelligence Index, <a href="https://artificialanalysis.ai/" target="_blank" rel="noreferrer">Artificial Analysis</a></span></header>
- <ul>{releases.map(model=><li data-family={model.family}><a href={compareRecordHref(model.id,'benchmark',false,'aa_intelligence_index')} rel="nofollow" title={displayName(model.name??model.id)}>
+ <ul>{versions.map(({model,shown})=><li class={shown} data-family={model.family}><a href={compareRecordHref(model.id,'benchmark',false,'aa_intelligence_index')} rel="nofollow" title={displayName(model.name??model.id)}>
   <strong><LabKey provider={model.provider} family={model.family} />{model.family}</strong>
   <b>{typeof model.score==='number'&&Number.isFinite(model.score)?formatIndex(model.score):<span class="release-missing">No score</span>}</b>
   <span><time datetime={model.releaseDate!}>{dateFormat.format(new Date(model.releaseDate!))}</time><em>{model.provider}</em></span>

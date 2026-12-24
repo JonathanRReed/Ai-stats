@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { logOmissions, logOmissionHeading, type ExplorerModel } from '../../lib/compare-series';
-import { buildOverviewSeries, overviewSuggestions, overviewObservationDate, retainAvailableProvider, UNKNOWN_VERSION, type OverviewInitial, type OverviewMetric } from '../../lib/overview-series';
+import { buildOverviewSeries, overviewHiddenMax, overviewSelection, overviewObservationDate, retainAvailableProvider, UNKNOWN_VERSION, type OverviewInitial, type OverviewMetric } from '../../lib/overview-series';
 import ComparisonChart from './ComparisonChart';
 import ObservationDetails from './ObservationDetails';
-import { expandSelectionToFamilies } from '../../lib/compare-family-lines';
+import {compareFamilyKey} from '../../lib/compare-families';
+import {maxDrawn,setMaxShown} from '../../lib/max-reasoning-setting';
+import {useMaxShown} from '../../lib/use-max-reasoning';
+import MaxReasoningButton from '../MaxReasoningButton';
 import {usePageData} from '../../lib/use-page-data';
 import {useFamilyLink} from '../../lib/use-family-link';
 
@@ -19,7 +22,7 @@ const dateLabel = (value: string | null) => value && Number.isFinite(Date.parse(
 
 export default function OverviewExplorer({initial,catalogUrl}: Props) {
   const {data: remaining,failed,retry}=usePageData<Array<[number,ExplorerModel]>>(catalogUrl);
-  const models=useMemo(()=>{
+  const everyLevel=useMemo(()=>{
     if(!remaining?.length)return initial.models;
     const total=initial.models.length+remaining.length;
     const rows=new Array<ExplorerModel>(total);
@@ -30,7 +33,6 @@ export default function OverviewExplorer({initial,catalogUrl}: Props) {
     }
     return rows;
   },[initial.models,remaining]);
-  const modelById=useMemo(()=>new Map(models.map(model=>[model.id,model])),[models]);
   const {cohorts}=initial;
   const [metric, setMetric] = useState<OverviewMetric>(initial.metric);
   const [cohort, setCohort] = useState(cohorts[0]??UNKNOWN_VERSION);
@@ -41,14 +43,24 @@ export default function OverviewExplorer({initial,catalogUrl}: Props) {
   const [showPareto,setShowPareto]=useState(true);
   const [showLabels,setShowLabels]=useState(true);
   const [showAllMeasured,setShowAllMeasured]=useState(false);
-  const [selectedIds,setSelectedIds]=useState(initial.selectedIds);
-  const customSelection=useRef(false);
+  // The visitor's own selection, or null while the chart keeps the suggested one.
+  const [chosenIds,setChosenIds]=useState<string[]|null>(null);
   const [activeId, setActiveId] = useState<string|null>(null);
   const [pinned, setPinned] = useState<string|null>(null);
   const svg = useRef<SVGSVGElement>(null);
-  // Same rule as Compare: the Pareto line plus every reasoning level of the families on it.
-  const suggestionsFor=(selectedMetric:OverviewMetric,selectedCohort:string,selectedProvider:string)=>expandSelectionToFamilies(models,overviewSuggestions(models,selectedMetric,selectedCohort,selectedProvider));
-  const suggestionIds=(selectedMetric:OverviewMetric,selectedCohort:string)=>suggestionsFor(selectedMetric,selectedCohort,provider);
+  const maxOn=useMaxShown();
+  useEffect(()=>{if(maxOn)maxDrawn();},[maxOn]);
+  const hiddenMax=useMemo(()=>overviewHiddenMax(everyLevel,metric,cohort),[everyLevel,metric,cohort]);
+  const models=useMemo(()=>maxOn?everyLevel:everyLevel.filter(model=>!hiddenMax.has(model)),[maxOn,everyLevel,hiddenMax]);
+  const modelById=useMemo(()=>new Map(models.map(model=>[model.id,model])),[models]);
+  const suggestedIds=useMemo(()=>remaining?overviewSelection(models,metric,cohort,provider):maxOn?initial.selectedWithMax:initial.selectedIds,[remaining,models,metric,cohort,provider,maxOn,initial]);
+  const selectedIds=chosenIds??suggestedIds;
+  const toggleMax=()=>{
+    // A model already on the chart brings its Max level along.
+    if(!maxOn&&chosenIds){const shown=new Set(chosenIds.flatMap(id=>modelById.get(id)??[]).map(compareFamilyKey));
+      setChosenIds([...new Set([...chosenIds,...[...hiddenMax].filter(model=>shown.has(compareFamilyKey(model))).map(model=>model.id)])]);}
+    setMaxShown(!maxOn);
+  };
 
   const cohortRows = useMemo(() => models.filter(model => model.source === 'aa' && model.current === true &&
     (cohort === UNKNOWN_VERSION ? !model.indexVersion || !/^\d+(?:\.\d+)*$/.test(model.indexVersion) : model.indexVersion === cohort)), [models,cohort]);
@@ -70,8 +82,7 @@ export default function OverviewExplorer({initial,catalogUrl}: Props) {
   const active = pointById.get(pinned ?? activeId ?? '') ?? null;
   const source=series.points[0]?.receipt;
   const linkedFamily=useFamilyLink(active?.family??null);
-  const suggestedNow = useMemo(()=>remaining?suggestionIds(metric,cohort):initial.selectedIds,[models,metric,cohort,provider,remaining,initial.selectedIds]);
-  const atSuggestion = !showAllMeasured && selectedIds.length===suggestedNow.length && suggestedNow.every(id=>selectedSet.has(id));
+  const atSuggestion = !showAllMeasured && selectedIds.length===suggestedIds.length && suggestedIds.every(id=>selectedSet.has(id));
   const costAvailable = useMemo(()=>remaining?cohort !== UNKNOWN_VERSION && buildOverviewSeries(models,'task-cost',cohort).points.length>0:initial.costAvailable,[remaining,cohort,models,initial.costAvailable]);
   const comparisonUrl = useCallback((id:string) => `/explore?${new URLSearchParams({chart:metric,m:id,metric:'aa_intelligence_index',scale:series.scale}).toString()}`,[metric,series.scale]);
   const handlePin = useCallback((id:string)=>setPinned(current=>current===id?null:id),[]);
@@ -82,9 +93,9 @@ export default function OverviewExplorer({initial,catalogUrl}: Props) {
     <td>{dateLabel(point.receipt.observedAt)}</td><td>{point.receipt.sourceUrl?<a href={point.receipt.sourceUrl} target="_blank" rel="noreferrer">{point.receipt.source}</a>:point.receipt.source}</td>
   </tr>),[series.points,pinned,comparisonUrl,modelById]);
   const excludedItems = useMemo(()=>series.excluded.map(item=><li key={item.modelId}>{displayName(modelById.get(item.modelId)?.name??item.modelId)}: {item.reason}</li>),[series.excluded,modelById]);
-  const pickerItems = useMemo(()=>remaining?matchingRows.slice(0,40).map(model=><li key={model.id}><label><input type="checkbox" checked={selectedSet.has(model.id)} onChange={()=>{customSelection.current=true;setSelectedIds(old=>old.includes(model.id)?old.filter(id=>id!==model.id):[...old,model.id]);setShowAllMeasured(false);}}/>{displayName(model.name)} · {model.provider??'Unknown provider'}</label></li>):null,[remaining,matchingRows,selectedSet]);
+  const pickerItems = useMemo(()=>remaining?matchingRows.slice(0,40).map(model=><li key={model.id}><label><input type="checkbox" checked={selectedSet.has(model.id)} onChange={()=>{setChosenIds(selectedSet.has(model.id)?selectedIds.filter(id=>id!==model.id):[...selectedIds,model.id]);setShowAllMeasured(false);}}/>{displayName(model.name)} · {model.provider??'Unknown provider'}</label></li>):null,[remaining,matchingRows,selectedSet,selectedIds]);
 
-  const chooseMetric=(next:OverviewMetric)=>{setMetric(next);if(!customSelection.current)setSelectedIds(suggestionIds(next,cohort));setActiveId(null);setPinned(null);};
+  const chooseMetric=(next:OverviewMetric)=>{setMetric(next);setActiveId(null);setPinned(null);};
   return <section className="overview-explorer compare-explorer" aria-label="AA Intelligence Index cost comparison">
     <header className="overview-chart-heading">
       <div className="chart-heading"><h2>Cost and Intelligence Index</h2></div>
@@ -99,6 +110,7 @@ export default function OverviewExplorer({initial,catalogUrl}: Props) {
         </div>
         <button type="button" className="toggle-check pareto-toggle" aria-pressed={showPareto} onClick={()=>setShowPareto(!showPareto)}>Pareto line</button>
         <button type="button" className="toggle-check labels-toggle" aria-pressed={showLabels} onClick={()=>setShowLabels(!showLabels)}>Labels</button>
+        <MaxReasoningButton pressed={maxOn} onPress={toggleMax}/>
       </div>
     </header>
     {omitted.length?<div className="explorer-warning" role="status"><p>{logOmissionHeading(omitted,series.xLabel)}:</p>
@@ -117,15 +129,15 @@ export default function OverviewExplorer({initial,catalogUrl}: Props) {
     {failed?<p role="status">Model catalog could not load. <button type="button" onClick={retry}>Retry</button></p>:null}
     <details className="overview-model-picker"><summary>Choose models</summary>
       <div className="overview-chart-controls" aria-label="Overview chart filters">
-        <label>AA Index version<select value={cohort} inert={!remaining} onChange={event=>{setCohort(event.target.value);if(!customSelection.current)setSelectedIds(suggestionIds(metric,event.target.value));setActiveId(null);setPinned(null);}}>
+        <label>AA Index version<select value={cohort} inert={!remaining} onChange={event=>{setCohort(event.target.value);setActiveId(null);setPinned(null);}}>
           {!cohorts.length?<option value={UNKNOWN_VERSION}>No recorded version</option>:null}
           {cohorts.map(version=><option key={version} value={version}>{version===UNKNOWN_VERSION?'Unknown version':version}</option>)}
         </select></label>
-        <label>Lab<select value={provider} inert={!remaining} onChange={event=>{setProvider(event.target.value);if(!customSelection.current)setSelectedIds(suggestionsFor(metric,cohort,event.target.value));setPinned(null);setActiveId(null);}}><option value="">All labs</option>
+        <label>Lab<select value={provider} inert={!remaining} onChange={event=>{setProvider(event.target.value);setPinned(null);setActiveId(null);}}><option value="">All labs</option>
           {provider&&!providers.includes(provider)?<option value={provider}>Unavailable: {provider}</option>:null}{providers.map(value=><option key={value}>{value}</option>)}</select></label>
         <label className="overview-check"><input type="checkbox" checked={frontierOnly} onChange={event=>setFrontierOnly(event.target.checked)}/>Pareto line only</label>
         <label className="overview-check"><input type="checkbox" checked={showAllMeasured} inert={!remaining} onChange={event=>setShowAllMeasured(event.target.checked)}/>All measured models</label>
-        <button type="button" inert={!remaining} disabled={atSuggestion} onClick={()=>{customSelection.current=false;setSelectedIds(suggestedNow);setShowAllMeasured(false);}}>Reset</button>
+        <button type="button" inert={!remaining} disabled={atSuggestion} onClick={()=>{setChosenIds(null);setShowAllMeasured(false);}}>Reset</button>
       </div>
       <label>Find a model<input type="search" inert={!remaining} value={search} onChange={event=>setSearch(event.target.value)} placeholder="Search full model name"/></label>
       <ul>{pickerItems}</ul>

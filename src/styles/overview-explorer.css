@@ -55,11 +55,13 @@
  .compare-explorer .overview-exact-data tbody th button,.overview-exact-data .overview-compare-link,.overview-exact-data td a{display:inline-flex;align-items:center;min-width:44px;min-height:44px}
 }
 
-/* Phones: the line toggle shares the title's row, so the plot starts a row higher. */
+/* Phones: the title, the two switches, then the two checkboxes side by side. */
 @media(max-width:600px){
 .overview-chart-heading{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px}
 .overview-chart-heading>.chart-controls{display:contents}
-.overview-chart-heading .pareto-toggle{grid-area:1/2;padding-right:0}
+.overview-chart-heading>.chart-heading{grid-column:1/-1}
+.overview-chart-heading .toggle-check{justify-self:start;margin-left:-8px}
+.overview-chart-heading .max-toggle{justify-self:end;margin:0;padding-right:0}
 .overview-chart-heading .overview-metric-switch{justify-self:start}
 .overview-chart-heading .overview-scale{justify-self:end}
 .overview-chart-heading h2{font-size:1rem}

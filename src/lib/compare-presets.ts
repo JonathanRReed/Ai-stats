@@ -37,20 +37,21 @@ const diverse=(models:ExplorerModel[])=>{
  if(providers.has(key)||providers.size>=6)return false;providers.add(key);return true;}).map(model=>model.id);
 };
 /** Presets use explicit measured criteria; they do not infer licenses or benchmark missing records. */
-export function buildComparePresets(models:ExplorerModel[]):ComparePreset[]{
+/** `rowsFor` narrows the records a preset may rank, by the measure it ranks them on. */
+export function buildComparePresets(models:ExplorerModel[],rowsFor:(measure:string)=>ExplorerModel[]=()=>models):ComparePreset[]{
  const current=models.filter(model=>model.source==='aa'&&model.current===true&&model.indexVersion);
  const versions=[...new Set(current.map(model=>model.indexVersion!))].filter(version=>/^\d+(?:\.\d+)*$/.test(version));
  const orderedVersions=versions.sort((a,b)=>{
  const left=a.split('.').map(Number),right=b.split('.').map(Number);
  for(let i=0;i<Math.max(left.length,right.length);i++){const difference=(right[i]??0)-(left[i]??0);if(difference)return difference;}return 0;
  });
- const eligibleCohort=(eligible:(model:ExplorerModel)=>boolean)=>{
- const candidates=current.filter(eligible);
+ const eligibleCohort=(measure:string,eligible:(model:ExplorerModel)=>boolean)=>{
+ const allowed=new Set(rowsFor(measure)),candidates=current.filter(model=>allowed.has(model)&&eligible(model));
  const version=orderedVersions.find(value=>candidates.some(model=>model.indexVersion===value));
  return {version,models:candidates.filter(model=>model.indexVersion===version)};
  };
- const coding=eligibleCohort(model=>finite(model.coding));
- const budget=eligibleCohort(model=>finite(model.intelligence)&&finite(model.priceBlended)&&model.priceBlended>0&&model.priceBlended<=1);
+ const coding=eligibleCohort('aa_coding_index',model=>finite(model.coding));
+ const budget=eligibleCohort('cost-intelligence',model=>finite(model.intelligence)&&finite(model.priceBlended)&&model.priceBlended>0&&model.priceBlended<=1);
  const byId=(a:ExplorerModel,b:ExplorerModel)=>a.id.localeCompare(b.id);
  const presets:ComparePreset[]=[
  {id:'coding',label:'Coding',description:'Highest recorded AA Coding scores · index '+coding.version+' · one per provider, up to six',
@@ -63,8 +64,9 @@ export function buildComparePresets(models:ExplorerModel[]):ComparePreset[]{
  ];return presets.filter(preset=>preset.modelIds.length);
 }
 
+export const benchmarkValue=(model:ExplorerModel,metricId:string)=>metricId==='aa_intelligence_index'?model.intelligence:metricId==='aa_coding_index'?model.coding:model.metrics?.[metricId];
 export function selectAaBenchmarkModels(models:ExplorerModel[],metricId:string,limit=8,includeHistory=false):string[]{
- const value=(model:ExplorerModel)=>metricId==='aa_intelligence_index'?model.intelligence:metricId==='aa_coding_index'?model.coding:model.metrics?.[metricId];
+ const value=(model:ExplorerModel)=>benchmarkValue(model,metricId);
  const eligible=models.filter(model=>model.source==='aa'&&(includeHistory||model.current===true)&&isAutomaticCandidate(model)&&finite(value(model))&&
   Boolean(model.indexVersion&&/^\d+(?:\.\d+)*$/.test(model.indexVersion)));
  const latest=eligible.map(model=>model.indexVersion!).sort((a,b)=>{
@@ -92,6 +94,6 @@ export function selectTokenPriceModels(models:ExplorerModel[],limit=8):string[]{
   .slice(0,Math.max(0,limit)).map(model=>model.id);
 }
 
-export function buildAaBenchmarkSelections(models:ExplorerModel[]){
- return Object.fromEntries(Object.keys(AA_METRIC_LABELS).map(key=>[key,{current:selectAaBenchmarkModels(models,key),historical:selectAaBenchmarkModels(models,key,8,true)}] as const).filter(([,value])=>value.historical.length));
+export function buildAaBenchmarkSelections(rowsFor:(metricId:string)=>ExplorerModel[]){
+ return Object.fromEntries(Object.keys(AA_METRIC_LABELS).map(key=>[key,{current:selectAaBenchmarkModels(rowsFor(key),key),historical:selectAaBenchmarkModels(rowsFor(key),key,8,true)}] as const).filter(([,value])=>value.historical.length));
 }

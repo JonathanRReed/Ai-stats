@@ -15,6 +15,49 @@ const text=(value:unknown):value is string=>typeof value==='string'&&value.lengt
 const date=(value:unknown)=>value===null||typeof value==='string'&&Number.isFinite(Date.parse(value));
 const nullableText=(value:unknown)=>value===null||text(value);
 const sources=new Set(['artificial-analysis','epoch-ai','openrouter','huggingface','litellm','polibench','openrouter-usage','livebench','livebench-v2','weirdml','posttrainbench','terminal-bench','osworld','proofbench','blueprint-bench','apex-agents','gdp-pdf','vectara-hallucination','deepswe','lmarena-text','lmarena-vision','vals-vibe-code','vals-finance-agent',...EXPERIMENTAL_SOURCES]);
+/** What each chart and benchmark opens on, checked against the catalog it names. */
+function checkSelections(part:Record<string,unknown>,rows:unknown[][],schema:unknown){
+ if(part.aaBenchmarkSelections!==undefined){
+  if(!object(part.aaBenchmarkSelections))throw new Error('Invalid AA benchmark selections');
+  for(const [key,groups] of Object.entries(part.aaBenchmarkSelections)){
+   if(!Object.hasOwn(AA_METRIC_LABELS,key)||!object(groups))throw new Error('Invalid AA benchmark selections');
+   for(const mode of ['current','historical']){const list=groups[mode];if(!Array.isArray(list)||list.length>8||new Set(list).size!==list.length||!list.every(id=>typeof id==='string'&&rows.some(row=>row[0]===id&&row[3]===0&&(mode==='historical'||row[4]!==false))))throw new Error('Invalid AA benchmark selection identity');}
+  }
+ }
+ if(part.suggestedModelIds!==undefined){
+  if(!object(part.suggestedModelIds))throw new Error('Invalid suggested model selections');
+  for(const [chart,list] of Object.entries(part.suggestedModelIds)){
+   if(!COMPARE_CHARTS.includes(chart as typeof COMPARE_CHARTS[number])||!Array.isArray(list)||list.length>(schema===RELEASE_SCHEMA?100:8)||new Set(list).size!==list.length||!list.every(id=>typeof id==='string'&&rows.some(row=>row[0]===id&&row[4]===true&&(chart==='price'?Boolean(Number(row[9])&1):row[3]===0&&Boolean(Number(row[9])&2)))))throw new Error('Invalid suggested model selection');
+  }
+ }
+ if(part.leadingModelIds!==undefined&&(!object(part.leadingModelIds)||!Object.entries(part.leadingModelIds).every(([chart,list])=>
+  (FRONTIER_CHARTS as readonly string[]).includes(chart)&&Array.isArray(list)&&list.length<=20&&new Set(list).size===list.length&&list.every(id=>typeof id==='string'&&rows.some(row=>row[0]===id)))))throw new Error('Invalid leading model selection');
+ if(schema===RELEASE_SCHEMA){
+  const suggestions=part.suggestedModelIds;
+  if(!object(suggestions)||!REQUIRED_SUGGESTION_CHARTS.every(chart=>Array.isArray(suggestions[chart])))throw new Error('Current releases require complete chart suggestion metadata');
+  const coverage=part.suggestionFrontierCounts;
+  if(!object(coverage)||!FRONTIER_CHARTS.every(chart=>object(coverage[chart])))throw new Error('Current releases require complete frontier coverage metadata');
+  for(const chart of FRONTIER_CHARTS){const entry=coverage[chart] as Record<string,unknown>;const total=entry.total;const truncated=entry.truncated;const ids=suggestions[chart];
+   if(!Array.isArray(ids)||!Number.isInteger(total)||Number(total)<0||typeof truncated!=='boolean'||truncated!==(Number(total)>100)||ids.length!==Math.min(Number(total),100))throw new Error('Invalid frontier coverage metadata');}
+  if(part.suggestionFrontierCounts!==undefined){
+   if(!object(part.suggestionFrontierCounts))throw new Error('Invalid frontier coverage metadata');
+   for(const [chart,coverage] of Object.entries(part.suggestionFrontierCounts))if(!REQUIRED_SUGGESTION_CHARTS.includes(chart as typeof REQUIRED_SUGGESTION_CHARTS[number])||!object(coverage)||!Number.isInteger(coverage.total)||Number(coverage.total)<0||typeof coverage.truncated!=='boolean'||coverage.truncated!==(Number(coverage.total)>100))throw new Error('Invalid frontier coverage metadata');
+  }
+ }
+}
+/** The same for the choice without Max, and every record it hides must be a current or past Artificial Analysis one. */
+function checkWithoutMax(part:unknown,rows:unknown[][],schema:unknown){
+ if(!object(part)||!Array.isArray(part.records)||new Set(part.records).size!==part.records.length||!part.records.every(id=>rows.some(row=>row[0]===id&&row[3]===0))||!object(part.hidden))throw new Error('Invalid Max records');
+ const count=part.records.length;
+ if(!Object.values(part.hidden).every(list=>Array.isArray(list)&&new Set(list).size===list.length&&list.every(index=>Number.isInteger(index)&&index>=0&&index<count)))throw new Error('Invalid Max records');
+ checkSelections(part,rows,schema);checkPresets(part.presets,rows);
+}
+function checkPresets(presets:unknown,rows:unknown[][]){
+ const ids=new Set(rows.map(row=>row[0]));
+ if(!Array.isArray(presets)||!presets.every(preset=>object(preset)&&text(preset.id)&&text(preset.label)&&text(preset.description)&&
+ COMPARE_CHARTS.includes(preset.chart as typeof COMPARE_CHARTS[number])&&typeof preset.metricId==='string'&&Object.hasOwn(AA_METRIC_LABELS,preset.metricId)&&
+ Array.isArray(preset.modelIds)&&preset.modelIds.length>0&&preset.modelIds.length<=100&&preset.modelIds.every(id=>text(id)&&ids.has(id))))throw new Error('Invalid release controls');
+}
 export function readCompareRelease(value:unknown):CompareReleaseManifest{
  if(!object(value)||!ACCEPTED_SCHEMAS.includes(value.schemaVersion as typeof ACCEPTED_SCHEMAS[number])||typeof value.datasetRevision!=='string'||!/^[a-f0-9]{64}$/.test(value.datasetRevision)||!text(value.generatedAt)||!date(value.generatedAt)||!object(value.delivery))throw new Error('Invalid release manifest');
  const delivery=value.delivery,catalog=delivery.catalog;
@@ -34,37 +77,12 @@ export function readCompareRelease(value:unknown):CompareReleaseManifest{
  value.defaultModelIds.length<minSeedSize||value.defaultModelIds.length!==value.models.length||new Set(value.defaultModelIds).size!==value.defaultModelIds.length||
  !value.defaultModelIds.every(id=>text(id)&&ids.has(id))||!value.models.every(row=>object(row)&&text(row.id)&&(value.defaultModelIds as unknown[]).includes(row.id))||
  new Set(value.models.map(row=>row.id)).size!==value.models.length)throw new Error('Invalid release seed');
- if(delivery.aaBenchmarkSelections!==undefined){
-  if(!object(delivery.aaBenchmarkSelections))throw new Error('Invalid AA benchmark selections');
-  const catalogRows=catalog.rows as unknown[][];
-  for(const [key,groups] of Object.entries(delivery.aaBenchmarkSelections)){
-   if(!Object.hasOwn(AA_METRIC_LABELS,key)||!object(groups))throw new Error('Invalid AA benchmark selections');
-   for(const mode of ['current','historical']){const list=groups[mode];if(!Array.isArray(list)||list.length>8||new Set(list).size!==list.length||!list.every(id=>typeof id==='string'&&catalogRows.some(row=>row[0]===id&&row[3]===0&&(mode==='historical'||row[4]!==false))))throw new Error('Invalid AA benchmark selection identity');}
-  }
- }
- if(delivery.suggestedModelIds!==undefined){
-  if(!object(delivery.suggestedModelIds))throw new Error('Invalid suggested model selections');
-  const compactRows=catalog.rows as unknown[][];
-  for(const [chart,list] of Object.entries(delivery.suggestedModelIds)){
-   if(!COMPARE_CHARTS.includes(chart as typeof COMPARE_CHARTS[number])||!Array.isArray(list)||list.length>(value.schemaVersion===RELEASE_SCHEMA?100:8)||new Set(list).size!==list.length||!list.every(id=>typeof id==='string'&&compactRows.some(row=>row[0]===id&&row[4]===true&&(chart==='price'?Boolean(Number(row[9])&1):row[3]===0&&Boolean(Number(row[9])&2)))))throw new Error('Invalid suggested model selection');
-  }
- }
- if(delivery.leadingModelIds!==undefined&&(!object(delivery.leadingModelIds)||!Object.entries(delivery.leadingModelIds).every(([chart,list])=>
-  (FRONTIER_CHARTS as readonly string[]).includes(chart)&&Array.isArray(list)&&list.length<=20&&new Set(list).size===list.length&&list.every(id=>typeof id==='string'&&ids.has(id)))))throw new Error('Invalid leading model selection');
+ checkSelections(delivery,catalog.rows,value.schemaVersion);
+ if(delivery.withoutMax!==undefined)checkWithoutMax(delivery.withoutMax,catalog.rows,value.schemaVersion);
  if(value.schemaVersion===RELEASE_SCHEMA){
   if(delivery.frontierPolicy!=='compatible-cohort-frontier.v1')throw new Error('Current releases require a compatible frontier policy');
-  const suggestions=delivery.suggestedModelIds;
-  if(!object(suggestions)||!REQUIRED_SUGGESTION_CHARTS.every(chart=>Array.isArray(suggestions[chart])))throw new Error('Current releases require complete chart suggestion metadata');
-  const coverage=delivery.suggestionFrontierCounts;
-  if(!object(coverage)||!FRONTIER_CHARTS.every(chart=>object(coverage[chart])))throw new Error('Current releases require complete frontier coverage metadata');
-  for(const chart of FRONTIER_CHARTS){const entry=coverage[chart] as Record<string,unknown>;const total=entry.total;const truncated=entry.truncated;const ids=suggestions[chart];
-   if(!Array.isArray(ids)||!Number.isInteger(total)||Number(total)<0||typeof truncated!=='boolean'||truncated!==(Number(total)>100)||ids.length!==Math.min(Number(total),100))throw new Error('Invalid frontier coverage metadata');}
   const seedIds=new Set(value.models.map(model=>model.id));
   if(seedIds.size!==value.defaultModelIds.length||value.defaultModelIds.some(id=>!seedIds.has(id)))throw new Error('Current release seed must match default model identities');
-  if(delivery.suggestionFrontierCounts!==undefined){
-   if(!object(delivery.suggestionFrontierCounts))throw new Error('Invalid frontier coverage metadata');
-   for(const [chart,coverage] of Object.entries(delivery.suggestionFrontierCounts))if(!REQUIRED_SUGGESTION_CHARTS.includes(chart as typeof REQUIRED_SUGGESTION_CHARTS[number])||!object(coverage)||!Number.isInteger(coverage.total)||Number(coverage.total)<0||typeof coverage.truncated!=='boolean'||coverage.truncated!==(Number(coverage.total)>100))throw new Error('Invalid frontier coverage metadata');
-  }
  }
  const typed=value as unknown as CompareReleaseManifest,expanded=expandCatalog(typed.delivery.catalog);
  // Rank metadata is optional for older v4 releases, but when present it must be a valid,
@@ -77,10 +95,8 @@ export function readCompareRelease(value:unknown):CompareReleaseManifest{
  validateMeasurementChunk({schemaVersion:1,revision:delivery.revision,bucket,records:rows},String(delivery.revision),bucket,expanded.filter(model=>typed.defaultModelIds.includes(model.id)));
  }
  if(!Array.isArray(delivery.charts)||!delivery.charts.length||!delivery.charts.every(chart=>object(chart)&&COMPARE_CHARTS.includes(chart.id as typeof COMPARE_CHARTS[number])&&text(chart.label))||
- !Array.isArray(delivery.aaMetrics)||!delivery.aaMetrics.every(metric=>Array.isArray(metric)&&metric.length===2&&typeof metric[0]==='string'&&Object.hasOwn(AA_METRIC_LABELS,metric[0])&&text(metric[1]))||
- !Array.isArray(delivery.presets)||!delivery.presets.every(preset=>object(preset)&&text(preset.id)&&text(preset.label)&&text(preset.description)&&
- COMPARE_CHARTS.includes(preset.chart as typeof COMPARE_CHARTS[number])&&typeof preset.metricId==='string'&&Object.hasOwn(AA_METRIC_LABELS,preset.metricId)&&
- Array.isArray(preset.modelIds)&&preset.modelIds.length>0&&preset.modelIds.length<=100&&preset.modelIds.every(id=>text(id)&&ids.has(id))))throw new Error('Invalid release controls');
+ !Array.isArray(delivery.aaMetrics)||!delivery.aaMetrics.every(metric=>Array.isArray(metric)&&metric.length===2&&typeof metric[0]==='string'&&Object.hasOwn(AA_METRIC_LABELS,metric[0])&&text(metric[1])))throw new Error('Invalid release controls');
+ checkPresets(delivery.presets,catalog.rows);
  if(!Array.isArray(value.benchmarks)||!value.benchmarks.every(row=>object(row)&&text(row.slug)&&/^[a-z0-9_-]{1,120}$/.test(row.slug)&&text(row.name)&&(row.experimental===undefined||typeof row.experimental==='boolean'))||
  new Set(value.benchmarks.map(row=>row.slug)).size!==value.benchmarks.length)throw new Error('Invalid release benchmarks');
  if(!Array.isArray(value.sources)||!value.sources.length||!value.sources.every(row=>object(row)&&typeof row.sourceKey==='string'&&sources.has(row.sourceKey)&&

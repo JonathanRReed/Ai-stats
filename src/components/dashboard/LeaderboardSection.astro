@@ -8,6 +8,7 @@ import type {ExplorerModel} from "../../lib/compare-series";
 import {modelDisplayFacets,qualifierParts} from "../../lib/model-name";
 import {displayName} from "../../lib/model-name-parts";
 import LabKey from "../LabKey.astro";
+import MaxReasoningToggle from "../MaxReasoningToggle.astro";
 
 // Render the default panel and AA variants. Other benchmarks load on interaction.
 interface Props {
@@ -24,6 +25,7 @@ const {availableBenchmarkConfigs, defaultBenchmarkKey, topByBenchmark, topBenchm
   <article class="brutalist-card leaderboard-card">
     <header class="leaderboard-head">
       <h2>Benchmarks</h2>
+      <MaxReasoningToggle />
       <a id="leaderboard-compare-link" href="/explore" class="leaderboard-compare-link">Open in Explore</a>
     </header>
     <div class="leaderboard-controls" role="group" aria-label="Leaderboard controls">
@@ -145,7 +147,7 @@ const {availableBenchmarkConfigs, defaultBenchmarkKey, topByBenchmark, topBenchm
                 })}
               </ul>
               <div class="flex items-center justify-between gap-3 px-3 py-2 text-xs text-muted">
-                <span>{list.length} of {totalCount}</span>
+                <span>{list.length} of {totalCount}{isEpoch ? " runs, every reasoning level" : ""}</span>
                 {list.length < totalCount && <button type="button" class="underline underline-offset-2" data-leaderboard-more={key}>Show more</button>}
               </div>
             </div>

@@ -1,7 +1,7 @@
 import {epochScoreKey} from './compare-series';
 import {benchmarkHigherIsBetter,type EpochObservation} from './epoch-observations';
 import {SOURCE_RECORD_TYPES} from './model-identity';
-import {benchmarkConditionKey,mostCoveredBenchmarkCondition,rankedBenchmarkModels} from './benchmark-suggestions';
+import {benchmarkConditionKey,hiddenMaxRuns,mostCoveredBenchmarkCondition,rankedBenchmarkModels} from './benchmark-suggestions';
 import {AA_ADDITIONAL_METRICS} from './aa-metrics';
 export const AA_METRIC_LABELS:Record<string,string> = {
  aa_intelligence_index:'Intelligence Index',aa_coding_index:'Coding Index',aa_agentic_index:'Agentic Index',aa_math_index:'Math Index',
@@ -143,7 +143,7 @@ export function selectBenchmarkModels(catalog:CompareCatalogEntry[],observations
 }
 
 /** A deliberate benchmark change starts with one explicit version/metric cohort. Saved links are left untouched. */
-export function benchmarkStartingSelection(catalog:CompareCatalogEntry[],observations:EpochObservation[],requestedMetric?:string|null){
+export function benchmarkStartingSelection(catalog:CompareCatalogEntry[],observations:EpochObservation[],requestedMetric?:string|null,withMax=true){
  const scored=observations.filter(row=>typeof row.value==='number'&&Number.isFinite(row.value));
  const groups=[...new Set(scored.map(epochScoreKey))].sort((a,b)=>{
   const va=JSON.parse(a)[2]??'',vb=JSON.parse(b)[2]??'';
@@ -154,5 +154,6 @@ export function benchmarkStartingSelection(catalog:CompareCatalogEntry[],observa
  const conditionKey=mostCoveredBenchmarkCondition(catalog,scoreRows);
  const matching=conditionKey===null?[]:scoreRows.filter(row=>benchmarkConditionKey(row)===conditionKey);
  const higherIsBetter=benchmarkHigherIsBetter(matching[0]);
- return {modelIds:rankedBenchmarkModels(catalog,matching,8,higherIsBetter),scoreMetricKey,conditionKey};
+ const hidden=withMax?null:hiddenMaxRuns(catalog,matching);
+ return {modelIds:rankedBenchmarkModels(hidden?.size?catalog.filter(model=>!hidden.has(model.id)):catalog,matching,8,higherIsBetter),scoreMetricKey,conditionKey};
 }

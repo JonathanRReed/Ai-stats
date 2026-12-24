@@ -1,5 +1,6 @@
 ---
 import { EXPLORE_HOLD } from "../lib/explore-link";
+import { MAX_BOOT } from "../lib/max-reasoning-setting";
 import CohortNotice from "../components/CohortNotice.astro";
 import Layout from "../components/Layout.astro";
 import Header from "../components/Header.astro";
@@ -21,6 +22,7 @@ const dateModified=manifest.generatedAt;
   <Header currentPage="explore" />
   <!-- Chart-only view (?embed=1): hide the site chrome before first paint. -->
   <script is:inline>if(new URLSearchParams(location.search).get("embed")==="1")document.documentElement.dataset.embed="1";</script>
+  <script is:inline set:html={MAX_BOOT} />
   <script is:inline set:html={EXPLORE_HOLD} />
   <main id="main-content" class="compare-page">
     {unavailableSources.length?<p role="status">Partial catalog. Could not load: {unavailableSources.join(', ')}.</p>:null}

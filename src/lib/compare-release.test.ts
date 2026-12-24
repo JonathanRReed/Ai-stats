@@ -40,3 +40,14 @@ test('generated token-price suggestions round-trip without a retired cheap model
  expect(priceIds).toEqual(['a','b']);
  expect(readCompareRelease(release).delivery.suggestedModelIds?.price).toEqual(['a','b']);
 });
+
+test('the choice without Max is checked like the full one, and may only hide Artificial Analysis records',()=>{
+ const value=fixture(),{suggestedModelIds,leadingModelIds,suggestionFrontierCounts,aaBenchmarkSelections,presets}=value.delivery as typeof value.delivery&{leadingModelIds?:unknown;aaBenchmarkSelections?:unknown};
+ const withoutMax={suggestedModelIds,leadingModelIds,suggestionFrontierCounts,aaBenchmarkSelections,presets,records:['a'],hidden:{'task-cost':[0]}};
+ const read=(part:object)=>readCompareRelease({...value,delivery:{...value.delivery,withoutMax:{...withoutMax,...part}}});
+ expect(read({}).delivery.withoutMax?.records).toEqual(['a']);
+ expect(()=>read({records:['missing']})).toThrow(/Max records/);
+ expect(()=>read({hidden:{'task-cost':[1]}})).toThrow(/Max records/);
+ expect(()=>read({suggestedModelIds:{...suggestedModelIds,'task-cost':['missing']}})).toThrow();
+ expect(()=>read({presets:[]})).not.toThrow();
+});

@@ -12,7 +12,7 @@ import {buildOverviewInitial} from './overview-series';
 import {enrichModelsWithPublicCatalogData,getPublicCatalogModels} from './supabase';
 import {memoizeBuildRead} from './build-read';
 import {AA_LEADERBOARD_CONFIGS} from './dashboard-leaderboard';
-import {expandCatalog,pickCatalogRows} from './compare-delivery';
+import {expandCatalog,leaveOutMax,pickCatalogRows} from './compare-delivery';
 import {parseCompareState} from './compare-state';
 import {getTaskSources} from './task-sources-data';
 import type {TaskData} from './task-view';
@@ -53,8 +53,8 @@ export const getDashboardPageData=memoizeBuildRead(async()=>{
 
  const overviewModels=buildExplorerCatalog(currentMeasuredModels,[]);
  const overviewInitial=buildOverviewInitial(overviewModels);
- const selected=new Set(overviewInitial.selectedIds);
- const overviewAsset=pageDataAsset('overview',overviewModels.flatMap((model,index)=>selected.has(model.id)?[]:[[index,model]]));
+ const sent=new Set(overviewInitial.models.map(model=>model.id));
+ const overviewAsset=pageDataAsset('overview',overviewModels.flatMap((model,index)=>sent.has(model.id)?[]:[[index,model]]));
  return {catalog,publicCatalogs,models,currentMeasuredModels,epoch,benchmarkAttributions,leaderboardAsset,overviewInitial,overviewAsset};
 });
 
@@ -70,7 +70,7 @@ export const getUsagePageData=memoizeBuildRead(async()=>{
 
 export const getComparePageData=memoizeBuildRead(async()=>{
  const [manifest,tasks]=await Promise.all([getCompareReleaseManifest(),getTaskSources()]);
- const {delivery,benchmarks}=manifest;
+ const {delivery,benchmarks}=manifest,opening=leaveOutMax(delivery);
  const {catalog}=delivery;
  const models=expandCatalog(catalog);
  const defaultChart=delivery.charts.some(chart=>chart.id==='task-cost')?'task-cost':'cost-intelligence';
@@ -78,7 +78,7 @@ export const getComparePageData=memoizeBuildRead(async()=>{
  const selected=new Set(state.modelIds);
  const searchable=compareCatalogScope(models,state.chart,state.metricId,state.modelIds).filter(model=>model.current!==false||selected.has(model.id));
  const ranking=browseRankingFor({models,ranks:catalog.browseRanks,chart:state.chart,metricId:state.metricId});
- const groups=groupCompareFamilies(searchable,state.modelIds,'',delivery.suggestedModelIds?.[state.chart],{browseOrder:ranking.keys});
+ const groups=groupCompareFamilies(searchable,state.modelIds,'',opening.suggestedModelIds?.[state.chart],{browseOrder:ranking.keys});
  const browse=groups.filter(group=>!group.selectedIds.length&&!group.suggested);
  const shown=[...groups.filter(group=>group.selectedIds.length||group.suggested),...browse.slice(0,COMPARE_FAMILY_PAGE_SIZE)];
  const shownModels=new Set(shown.flatMap(group=>group.records.map(model=>model.id)));
@@ -97,9 +97,9 @@ export const getComparePageData=memoizeBuildRead(async()=>{
   benchmarks:[],
   delivery:{
    revision:delivery.revision,charts:delivery.charts,aaMetrics:[],
-   suggestedModelIds:{[state.chart]:delivery.suggestedModelIds?.[state.chart]},
-   leadingModelIds:{[state.chart]:delivery.leadingModelIds?.[state.chart]},
-   suggestionFrontierCounts:{[state.chart]:delivery.suggestionFrontierCounts?.[state.chart]},
+   suggestedModelIds:{[state.chart]:opening.suggestedModelIds?.[state.chart]},
+   leadingModelIds:{[state.chart]:opening.leadingModelIds?.[state.chart]},
+   suggestionFrontierCounts:{[state.chart]:opening.suggestionFrontierCounts?.[state.chart]},
    presets:delivery.presets.map(preset=>({...preset,modelIds:[]})),
    catalog:pickCatalogRows(catalog,id=>selected.has(id)||shownModels.has(id)),
   },
