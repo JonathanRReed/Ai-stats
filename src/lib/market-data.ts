@@ -11,6 +11,7 @@
 import type {ModelPageRecord} from './model-pages';
 import type {UsageSnapshot} from './openrouter-usage';
 import {modelDisplayFacets} from './compare-catalog';
+import {reasoningRank} from './model-name';
 import {modelNameParts, modelTitle} from './model-name-parts';
 import {blendedPrice, type PricedRoute} from './openrouter-routes';
 import {CHANGES_PATH, MARKET_PATH} from './site-routes';
@@ -81,13 +82,14 @@ export type UsageScoreResult = {
   window: {startDate: string; endDate: string; asOf: string; missingDays: number} | null;
 };
 
-/** The best-scoring level of each model, keyed by lab and name. */
+/** The best-scoring level of each model, keyed by lab and name. A tie goes to the lower level. */
 function bestLevels(records: MarketRecord[]): MarketRecord[] {
   const best = new Map<string, MarketRecord>();
   const index = (record: MarketRecord) => metricValue(record.indexes, 'aa_intelligence_index');
+  const level = (record: MarketRecord) => reasoningRank(modelDisplayFacets(record.name).reasoning);
   for (const record of records) {
     const own = index(record), key = `${record.provider}\n${modelTitle(modelNameParts(record.name))}`, held = best.get(key);
-    if (own !== null && (!held || own > index(held)!)) best.set(key, record);
+    if (own !== null && (!held || own > index(held)! || (own === index(held) && level(record) < level(held)))) best.set(key, record);
   }
   return [...best.values()];
 }

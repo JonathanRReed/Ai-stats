@@ -1,0 +1,120 @@
+/* Compare: one model against every rival, and a grid of every pair. */
+.rivals-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+.list-count a { color: var(--ink-1); }
+.rv { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); scroll-margin-top: var(--header-h); }
+.rv-table { table-layout: fixed; }
+.rv-table thead th { width: 15%; }
+.rv-table thead th:is(:nth-child(2), :nth-child(5)) { width: 14%; }
+.rv-table thead th:last-child { width: 16%; }
+.rv-table thead th:first-child { width: auto; }
+.rv .list-search { flex: 0 1 20rem; }
+.rv-table thead th:not(:first-child) { padding-left: 0; }
+.rv-table .dt-sort::before { position: absolute; right: calc(100% + 4px); }
+.rv-table tbody :is(th, td) { height: 38px; }
+.rv-table tbody th a { display: inline-flex; vertical-align: middle; align-items: center; gap: 10px; min-height: 38px; line-height: 1.3; }
+.rv-x { margin-left: var(--space-2); color: var(--ink-3); font-size: 11px; white-space: nowrap; }
+.rv-mark { flex: none; width: 16px; height: 16px; object-fit: contain; }
+.rv-table .lab-key { width: 10px; height: 10px; margin: 0 3px; }
+
+/* Value, difference, bar. The bars of a column grow from one line, which is the chosen model. */
+.rv-cell { --at: 50%; white-space: nowrap; }
+.rv-table td.rv-cell { padding: 0; text-align: left; }
+.rv-cell[data-k="index"] { --at: var(--at-index); } .rv-cell[data-k="cost"] { --at: var(--at-cost); } .rv-cell[data-k="seconds"] { --at: var(--at-seconds); }
+.rv-cell[data-k="speed"] { --at: var(--at-speed); } .rv-cell[data-k="price"] { --at: var(--at-price); }
+.rv-cell > span { display: inline-block; vertical-align: middle; }
+.rv-v { width: 4.4rem; color: var(--ink-0); }
+.rv-cell:is([data-k="index"], [data-k="speed"]) .rv-v { width: 2.4rem; }
+.rv-cell[data-k="price"] .rv-v { width: 5.9rem; }
+.rv-d { width: 3.4rem; color: var(--ink-2); font-size: 0.75rem; }
+.rv-d[data-tone="better"] { color: var(--ok); }
+.rv-d[data-tone="worse"] { color: var(--bad); }
+.rv-bar { position: relative; width: calc(100% - 7.8rem - 22px); height: 38px; }
+.rv-cell:is([data-k="index"], [data-k="speed"]) .rv-bar { width: calc(100% - 5.8rem - 22px); }
+.rv-cell[data-k="price"] .rv-bar { width: calc(100% - 9.3rem); }
+.rv-bar::before { content: ""; position: absolute; inset-block: 0; left: var(--at); width: 1px; background: var(--ink-3); }
+.rv-bar i { position: absolute; top: calc(50% - 4px); height: 8px; min-width: 1px; background: var(--ok); }
+.rv-bar i[data-tone="worse"] { background: var(--bad); }
+.rv-bar i:not([data-tone]) { display: none; }
+.rv-v:empty::before { content: "–"; content: "–" / "not recorded"; color: var(--ink-3); }
+
+/* The chosen model: the picker is its name, and it stays in view under the header. */
+.rv-base :is(th, td) { position: sticky; top: calc(var(--header-h) + 36px); z-index: 2; background: var(--surface-2); border-bottom-color: var(--line-1); }
+.rv-table .rv-base :is(th, td) { height: 48px; }
+.rv-table .rv-base tr:hover > * { background: var(--surface-2); }
+.rv-base .rv-v { color: var(--ink-0); font-weight: 600; }
+.rv-base .rv-bar { height: 48px; }
+.rv-base select { width: calc(100% - var(--space-3)); min-height: 36px; margin-left: 6px; padding: 0 1.9rem 0 var(--space-2); appearance: none; border: 1px solid var(--line-1); border-radius: var(--radius-sm); cursor: pointer;
+  background: linear-gradient(45deg, transparent 50%, var(--ink-1) 50%) right 14px center / 4px 4px no-repeat, linear-gradient(-45deg, transparent 50%, var(--ink-1) 50%) right 10px center / 4px 4px no-repeat, var(--surface-1);
+  color: var(--ink-0); font: 600 var(--text-sm) var(--font-sans); text-overflow: ellipsis; }
+.rv-base select:hover { border-color: var(--ink-3); }
+.rv-base select:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.rv-static { display: none; padding-left: var(--space-2); font-weight: 600; }
+@media (scripting: none) { .rv-static { display: inline; } .rv-table .dt-sort { pointer-events: none; } .rv-table .dt-sort::before { content: none; } }
+.rv:not(:has(.show-rest :checked)) .rv-rows tr.u { display: none; }
+
+/* Every pair ------------------------------------------------------------- */
+.pg { min-width: 0; margin-top: var(--space-5); }
+.pg > summary h2 { font-size: var(--text-lg); font-weight: 600; }
+.pg-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
+.pg-key { margin: 0; color: var(--ink-2); font-size: var(--text-xs); }
+.pg-scroll { overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--line-1) transparent; }
+.pg-scroll:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.pg-table { width: 100%; min-width: 60rem; border-collapse: separate; border-spacing: 1px; table-layout: fixed; }
+.pg-table :is(th, td) { padding: 0; font-weight: 400; }
+.pg-table thead td, .pg-table tbody th { position: sticky; left: 0; z-index: 1; width: 11.5rem; background: var(--surface-0); }
+.pg-table thead th { height: 11rem; vertical-align: bottom; color: var(--ink-2); font-size: var(--text-xs); }
+.pg-table thead th span { display: inline-block; writing-mode: vertical-rl; rotate: 180deg; white-space: nowrap; line-height: 1.2; }
+.pg-table thead th[data-on] { color: var(--ink-0); }
+.pg-table tbody th { padding-right: var(--space-2); text-align: left; font-size: 0.8125rem; line-height: 1.15; }
+.pg-table tbody th a { display: flex; align-items: center; min-height: 26px; color: var(--ink-1); text-decoration: none; }
+.pg-table tbody tr:hover th a, .pg-table tbody th a:hover { color: var(--ink-0); }
+.pg-table tbody th a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.pg-table td a { display: grid; place-items: center; height: 26px; color: var(--ink-0); background: var(--surface-1); font: 11px var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: -0.04em; text-decoration: none; }
+.pg-table td a[data-tone] { color: var(--ink-0); --tone: var(--bad); background: color-mix(in srgb, var(--tone) calc(8% + 40% * var(--t)), var(--surface-0)); }
+.pg-table td a[data-tone="better"] { --tone: var(--ok); }
+.pg-table td a:hover { box-shadow: inset 0 0 0 1px var(--ink-0); }
+.pg-table a:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
+.pg-more { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); gap: var(--space-1) var(--space-6); margin: 0; font-size: 0.8125rem; }
+.pg-more div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-3); padding: var(--space-1) 0; border-top: 1px solid var(--line-0); }
+.pg-more dt { color: var(--ink-2); }
+.pg-more dd { display: contents; }
+.pg-more a { display: inline-flex; align-items: center; min-height: 28px; color: var(--ink-1); text-decoration: none; }
+.pg-more a:hover { color: var(--ink-0); text-decoration: underline; text-underline-offset: 3px; }
+.pg-more a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (pointer: coarse) { .pg-table td a, .pg-table tbody th a { height: 44px; } .pg-table { min-width: 78rem; } .pg-more a { min-height: 44px; } }
+
+/* Tablets and small windows: the numbers carry it, without the bars. */
+@media (max-width: 1120px) {
+  .rv-table .rv-bar { display: none; }
+  .rv-table thead th { width: 15%; }
+  .rv-table thead th:is(:nth-child(2), :nth-child(5)) { width: 11.5%; }
+}
+@media (max-width: 860px) {
+  .rv-table, .rv-table tbody { display: block; }
+  .rv-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  /* The Sort menu stands in for these, so a hidden button never takes the focus. */
+  .rv-table thead .dt-sort { display: none; }
+  .rv-table tbody tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: start; gap: 0 var(--space-2); position: relative; padding: 7px 0 8px; border-bottom: 1px solid var(--line-0); }
+  .rv-table tbody tr[hidden] { display: none; }
+  .rv-table tbody tr:hover > * { background: none; }
+  .rv-table tbody :is(th, td), .rv-table .rv-base :is(th, td) { height: auto; border: 0; padding: 0; }
+  .rv .list-search { flex-basis: 100%; }
+  .rv-table tbody th { grid-column: 1 / 4; }
+  .rv-table tbody th a { min-height: 26px; }
+  .rv-table tbody th a::after { content: ""; position: absolute; inset: 0; }
+  .rv-table .rv-cell > span { display: block; width: auto; line-height: 1.35; }
+  .rv-table .rv-cell .rv-v, .rv-table .rv-cell .rv-d { font-size: 11.5px; letter-spacing: -0.03em; }
+  .rv-table .rv-v { color: var(--ink-1); }
+  .rv-table .rv-bar { display: none !important; }
+  .rv-table td[data-k="index"] { grid-area: 1 / 4; display: flex; align-items: baseline; justify-content: flex-end; gap: 6px; align-self: center; }
+  .rv-table .rv-cell[data-k="index"] .rv-d { min-width: 3ch; text-align: right; }
+  .rv-table .rv-cell[data-k="index"] .rv-v { color: var(--ink-0); font-size: var(--text-base); font-weight: 600; }
+  .rv-cell[data-k="cost"] .rv-v:not(:empty)::after { content: "/task"; } .rv-cell[data-k="speed"] .rv-v:not(:empty)::after { content: " tok/s"; }
+  .rv-cell .rv-v::after { color: var(--ink-2); font-family: var(--font-sans); }
+  /* The chosen model rides along under the site header. */
+  .rv-base { position: sticky; top: var(--header-h); z-index: 3; }
+  .rv-table .rv-base tr { margin-inline: calc(var(--gutter) * -1); padding: 8px var(--gutter); background: var(--surface-2); border-bottom-color: var(--line-1); }
+  .rv-table .rv-base :is(th, td) { position: static; }
+  .rv-table .rv-base select { width: 100%; min-height: 44px; margin: 0 0 4px; }
+  .rv-table .rv-base .rv-cell:not([data-k="index"]) .rv-d { display: none; }
+}

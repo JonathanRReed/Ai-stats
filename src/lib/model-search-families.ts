@@ -15,7 +15,7 @@ export type ModelFamily = {
   source: string | null;
   /** Qualifier every variant carries, said once for the family, e.g. "Preview". */
   shared: string;
-  /** Best first: highest AA Index, then highest reasoning effort. */
+  /** Best first: highest AA Index, a tie going to the lower level. With no Index, highest reasoning effort first. */
   variants: FamilyVariant[];
   best: number | null;
 };
@@ -32,7 +32,7 @@ function build(key: string, entries: ModelSearchEntry[]): ModelFamily {
   const { family } = modelDisplayFacets(first.n);
   const sorted = [...entries].sort((a, b) =>
     (b.i ?? -1) - (a.i ?? -1) ||
-    reasoningRankOrLast(b.n) - reasoningRankOrLast(a.n) ||
+    (a.i === null ? reasoningRankOrLast(b.n) - reasoningRankOrLast(a.n) : reasoningRank(modelDisplayFacets(a.n).reasoning) - reasoningRank(modelDisplayFacets(b.n).reasoning)) ||
     a.n.localeCompare(b.n, 'en', { numeric: true }));
   const parts = sorted.map((entry) => (entry.n === family ? [] : qualifierParts(entry.n)));
   const shared = sharedQualifiers(sorted.map((entry) => (entry.n === family ? family : entry.n)));

@@ -1,0 +1,28 @@
+---
+/** Two models' numbers either side of one line. Each bar grows toward the better model, in its colour. */
+import type { DuelRow, Measure } from "../../lib/compare-measures";
+
+interface Props { rows: { measure: Measure; row: DuelRow; note?: string | null }[]; names: { a: string; b: string }; caption: string; class?: string }
+const { rows, names, caption, class: className } = Astro.props;
+---
+<table class:list={["duel", className]} data-duel>
+  <caption class="sr-only">{caption}</caption>
+  <thead>
+    <tr>
+      <th scope="col"><span class="sr-only">Measure</span></th>
+      <th scope="col"><div><slot name="a">{names.a}</slot></div></th>
+      <td></td>
+      <th scope="col"><div><slot name="b">{names.b}</slot></div></th>
+    </tr>
+  </thead>
+  <tbody>
+    {rows.map(({ measure, row, note }) => (
+      <tr data-row={measure.key} hidden={row.a === null && row.b === null}>
+        <th scope="row">{measure.label}</th>
+        <td class="duel-v" data-side="a" data-behind={row.side === "b" ? "" : undefined}>{row.a}</td>
+        <td class="duel-lead" data-side={row.side ?? undefined}><span class="duel-text">{note ?? row.text}</span><i style={`--w:${row.share.toFixed(3)}`}></i></td>
+        <td class="duel-v" data-side="b" data-behind={row.side === "a" ? "" : undefined}>{row.b}</td>
+      </tr>
+    ))}
+  </tbody>
+</table>
