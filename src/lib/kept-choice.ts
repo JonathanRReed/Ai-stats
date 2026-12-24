@@ -38,27 +38,26 @@ export function keepChoice(name: string, value: string, fallback: string): void 
 /** For inline scripts: what this history entry keeps. */
 export const KEPT = '((history.state||{}).kept||{})';
 /**
- * Inline snippet placed before a [data-hold] block and its controls. WebKit may paint what it has read just before it
- * runs a script, so without this the default shows for a moment. `when` reads `kept` and `search`. What follows the
- * snippet stays out of sight (page.css) until `holdBlock` has set the controls.
+ * Inline snippet placed before a [data-hold] block, which the server drew at its defaults, and before its controls. It
+ * sets the controls and hides what has to wait as the browser reads them, so no paint in between shows the default.
+ * `pending` is an expression that reads `block`, `kept` (what the history entry keeps) and `search` (the address), once
+ * the block has the element `after`, which follows its controls. It gives null when the default is what the visitor
+ * wants, or else [parts, buttons, undo]: the parts that wait, as words in data-keeping (page.css), the buttons to press,
+ * and what else to put back. The rest of the block stays in sight. Its script calls `drawn`, and if that never comes,
+ * the controls go back and the default shows. `when` is a cheap look at `kept` and `search`: most visits stop there.
  */
-export const holdSoon = (when: string): string =>
-  `try{(function(script,kept,search){if(${when})script.dataset.holding=""})(document.currentScript,${KEPT},new URLSearchParams(location.search))}catch(e){}`;
-/**
- * Inline snippet placed right after a [data-hold] block, which the server drew at its defaults. `pending` is an
- * expression that reads `block`, `kept` (what the history entry keeps) and `search` (the address). It gives null when
- * the default is what the visitor wants, or else [parts, buttons, undo]: the parts that wait, as words in data-keeping
- * (page.css), the buttons to press at once, and what else to put back. The rest of the block stays in sight. Its script
- * calls `drawn`, and if that never comes, the controls go back and the default shows.
- */
-export const holdBlock = (pending: string): string =>
-  `document.querySelectorAll("[data-holding]").forEach(function(s){delete s.dataset.holding});try{(function(block,kept,search){var wait=${pending};if(!wait)return;var press=wait[1].map(function(b){return [b,b.parentElement.querySelector('[aria-pressed="true"]')]});
+export const holdBlock = (when: string, pending: string, after?: string): string =>
+  `try{(function(script,kept,search){if(!(${when}))return;var block,reading=new MutationObserver(function(){
+block=block||script.parentNode.querySelector("[data-hold]");if(!block)return;
+${after ? `if(!block.querySelector("${after}")){block.dataset.keeping="soon";return}delete block.dataset.keeping;` : ''}reading.disconnect();
+var wait=${pending};if(!wait)return;
+var press=wait[1].map(function(b){return [b,b.parentElement.querySelector('[aria-pressed="true"]')]});
 function set(on){press.forEach(function(p){if(p[1])p[1].setAttribute("aria-pressed",String(!on));p[0].setAttribute("aria-pressed",String(on))})}
 set(true);block.dataset.keeping=wait[0];
 var n=performance.getEntriesByType("navigation")[0].type==="navigate"?0:Number(sessionStorage.getItem("${HEIGHT_KEY}"+location.pathname+":"+block.dataset.hold));if(n>0&&n<20000)block.style.minHeight=n+"px";
 block.addEventListener("${GIVE_UP}",function(){if(!("keeping" in block.dataset))return;set(false);if(wait[2])wait[2]();delete block.dataset.keeping;block.style.minHeight=""});
 new IntersectionObserver(function(e,o){if(!e.some(function(x){return x.isIntersecting}))return;o.disconnect();setTimeout(function(){block.dispatchEvent(new Event("${GIVE_UP}"))},${HOLD_MS})}).observe(block)
-})(document.currentScript.previousElementSibling,${KEPT},new URLSearchParams(location.search))}catch(e){}`.replaceAll('\n', '');
+});reading.observe(script.parentNode,{childList:true,subtree:true})})(document.currentScript,${KEPT},new URLSearchParams(location.search))}catch(e){}`.replaceAll('\n', '');
 /** The held choice cannot be drawn, so the block shows the default, buttons included. */
 export const giveUp = (block: Element): void => { block.dispatchEvent(new Event(GIVE_UP)); };
 

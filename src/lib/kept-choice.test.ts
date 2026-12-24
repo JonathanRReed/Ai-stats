@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { barFilterParam, barFilterScript } from './bar-filter';
-import { holdBlock, holdSoon, KEPT } from './kept-choice';
+import { holdBlock, KEPT } from './kept-choice';
 import { parse, type TinyElement } from './tiny-dom';
 
 /** A page's history entry, as the browser keeps it. The module is loaded anew for each visit. */
@@ -46,19 +46,22 @@ describe('a choice kept in the history entry', () => {
 });
 
 describe('a block that waits for a kept choice', () => {
-  /** A block with two buttons, the first one pressed, whose inline script asks for `pending`. */
-  const open = (pending: string, { type = 'back_forward', saved = '640', search = '', kept = {} as unknown } = {}) => {
-    const block = parse('<div data-hold="latency"><p><button aria-pressed="true">Some</button><button aria-pressed="false">All</button></p></div>').children[0], timers: (() => void)[] = [], undone: string[] = [];
+  /** A block with two buttons, the first one pressed, after an inline script that asks for `pending`. `read` is the browser reading on. */
+  const open = (pending: string, { type = 'back_forward', saved = '640', search = '', kept = {} as unknown, when = 'true', after = undefined as string | undefined } = {}) => {
+    const section = parse('<section></section>').children[0], timers: (() => void)[] = [], undone: string[] = [];
+    const block = parse('<div data-hold="latency"><p><button aria-pressed="true">Some</button><button aria-pressed="false">All</button></p></div>').children[0];
     const style = { minHeight: '' };
     Object.assign(block, { style });
-    let seen: (isIntersecting: boolean) => void = () => {};
+    let seen: (isIntersecting: boolean) => void = () => {}, changed: (() => void) | null = null;
     class Observer { constructor(run: (entries: { isIntersecting: boolean }[], observer: Observer) => void) { seen = (isIntersecting) => run([{ isIntersecting }], this); } observe() {} disconnect() {} }
-    const early = parse('<script></script>').children[0];
-    early.dataset.holding = '';
-    new Function('document', 'history', 'location', 'performance', 'sessionStorage', 'IntersectionObserver', 'setTimeout', 'undone', holdBlock(pending))(
-      { currentScript: { previousElementSibling: block }, querySelectorAll: () => [early] }, { state: { kept } }, { search, pathname: '/market' }, { getEntriesByType: () => [{ type }] },
-      { getItem: (key: string) => key.endsWith('/market:latency') ? saved : null }, Observer, (run: () => void) => { timers.push(run); }, undone);
-    return { block, early, timers, undone, scroll: (isIntersecting: boolean) => seen(isIntersecting),
+    class Reading { constructor(private run: () => void) {} observe() { changed = this.run; } disconnect() { changed = null; } }
+    new Function('document', 'history', 'location', 'performance', 'sessionStorage', 'IntersectionObserver', 'MutationObserver', 'setTimeout', 'undone', holdBlock(when, pending, after))(
+      { currentScript: { parentNode: section } }, { state: { kept } }, { search, pathname: '/market' }, { getEntriesByType: () => [{ type }] },
+      { getItem: (key: string) => key.endsWith('/market:latency') ? saved : null }, Observer, Reading, (run: () => void) => { timers.push(run); }, undone);
+    const read = (element: TinyElement, into = section) => { into.append(element); changed?.(); };
+    read(parse('<p>Before</p>').children[0]);
+    read(block);
+    return { block, read, reading: () => changed !== null, timers, undone, scroll: (isIntersecting: boolean) => seen(isIntersecting),
       now: () => [block.dataset.keeping, style.minHeight, block.querySelectorAll('button').map((button) => button.getAttribute('aria-pressed')).join()] };
   };
   const ALL = 'search.get("records")==="all"?["chart key",[block.querySelectorAll("button")[1]],function(){undone.push("menu")}]:null';
@@ -88,16 +91,21 @@ describe('a block that waits for a kept choice', () => {
     page.timers[0]();
     expect([page.now()[2], page.undone]).toEqual(['false,true', []]);
   });
-  test('is out of sight before its controls are set, only when something was asked for', () => {
-    const early = (search: string, state: unknown) => {
-      const script = parse('<script></script>').children[0];
-      new Function('document', 'history', 'location', holdSoon('kept.board||search.get("records")==="all"'))({ currentScript: script }, { state }, { search });
-      return script.dataset.holding;
-    };
-    expect([early('', { kept: { board: 'gpqa' } }), early('?records=all', null)]).toEqual(['', '']);
-    expect([early('', null), early('?records=junk', { kept: {} }), early('?utm=x', { kept: 'gpqa' })]).toEqual([undefined, undefined, undefined]);
-    // The script after the block always ends it, also when nothing has to wait or it fails.
-    for (const pending of [ALL, 'null', 'nothing.here']) expect(open(pending, { search: '?records=all' }).early.dataset.holding, pending).toBeUndefined();
+  test('looks no further when nothing was asked for', () => {
+    const when = 'kept.board||search.get("records")==="all"';
+    for (const [search, kept] of [['', null], ['?records=junk', {}], ['?utm=x', 'gpqa']] as const) {
+      const page = open(ALL, { when, search, kept });
+      expect([page.reading(), page.now()]).toEqual([false, DEFAULT]);
+    }
+    expect(open(ALL, { when, search: '?records=all' }).now()).toEqual(HELD);
+  });
+  test('waits while its controls are still being read, then sets them and stops looking', () => {
+    for (const [search, end] of [['?records=all', HELD], ['?records=junk', DEFAULT]] as const) {
+      const page = open(ALL, { search, after: '.legend' });
+      expect([page.now()[0], page.reading()]).toEqual(['soon', true]);
+      page.read(parse('<ul class="legend"></ul>').children[0], page.block);
+      expect([page.now(), page.reading()]).toEqual([[...end], false]);
+    }
   });
   test('reads an entry with no state', () => {
     expect(new Function('history', `return ${KEPT}`)({ state: null })).toEqual({});

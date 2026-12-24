@@ -130,9 +130,10 @@ html[data-filtering] :is(.ml, .rv, .pg-scroll, .bl, .lb, .cl-days) {
   to { visibility: visible; }
 }
 /* The parts of a block that wait for its script to draw what the visitor chose (kept-choice.ts, which also ends the wait).
-   Headings and buttons stay in sight and already say the choice. The words come only when it takes long. */
-[data-holding] ~ *,
+   Headings and buttons stay in sight and already say the choice; "soon" is a block still being read, up to its buttons.
+   The words come only when it takes long. */
 #leaderboard-panels[data-keeping], #leaderboard-panels[data-keeping] ~ #leaderboard-attribution,
+[data-keeping~="soon"] :is(.usage-controls, .market-canvas, .market-panel),
 [data-keeping~="chart"] :is(.market-canvas, .market-legend, .usage-plot, .usage-inspector),
 [data-keeping~="key"] .market-key,
 [data-keeping~="figures"] :is(.usage-settings > p, .usage-movers, .usage-ranked) { visibility: hidden; }

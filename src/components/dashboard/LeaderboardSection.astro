@@ -5,7 +5,7 @@ import LeaderboardOpening from "./LeaderboardOpening.astro";
 import MaxReasoningToggle from "../MaxReasoningToggle.astro";
 import LevelsMenu from "../LevelsMenu.astro";
 import {LEVELS_DRAWN} from "../../lib/max-reasoning-setting";
-import {holdBlock,holdSoon} from "../../lib/kept-choice";
+import {holdBlock} from "../../lib/kept-choice";
 import {setLeaderboardFamilyControlsDisabled} from "../../lib/leaderboard-panels";
 
 interface Props {
@@ -30,7 +30,7 @@ if(!next||next.value===was)return null;choose(next.value);return ["rows",[],func
       <div class="level-tools"><MaxReasoningToggle /><LevelsMenu rows={levels} /></div>
       <a id="leaderboard-compare-link" href="/explore" class="leaderboard-compare-link">Open in Explore</a>
     </header>
-    <script is:inline set:html={holdSoon("kept.board")} />
+    <script is:inline set:html={holdBlock("kept.board",KEPT_METRIC)} />
     <div class="leaderboard-controls" role="group" aria-label="Leaderboard controls">
       <div class="leaderboard-field">
         <label for="leaderboard-metric" class="leaderboard-filter-label">Metric</label>
@@ -68,7 +68,6 @@ if(!next||next.value===was)return null;choose(next.value);return ["rows",[],func
     >
       <LeaderboardOpening leaderboard={leaderboard} catalogRecords={catalogRecords} />
     </div>
-    <script is:inline set:html={holdBlock(KEPT_METRIC)} />
     <script is:inline set:html={LEVELS_DRAWN} />
     <p
       id="leaderboard-attribution"
