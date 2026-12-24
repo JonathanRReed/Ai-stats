@@ -4,13 +4,14 @@ import {
 } from "./market-data";
 import type { UsageSnapshot } from "./openrouter-usage";
 
-const record = (id: string, name: string, options: { index?: number | null; openRouterId?: string | null; ttft?: number | null; speed?: number | null } = {}): MarketRecord => ({
+const record = (id: string, name: string, options: { index?: number | null; openRouterId?: string | null; answer?: number | null; firstToken?: number | null; speed?: number | null } = {}): MarketRecord => ({
   id, name, provider: "Lab", path: `/models/${id}`, aaSlug: id, lastSeen: "2026-11-18T13:00:00Z",
   aaEvidenceNote: "AA Index v5. Speed and latency use the AA API default, 10,000 input tokens.",
   indexes: [{ key: "aa_intelligence_index", label: "", value: options.index ?? null, unit: "points", source: "Artificial Analysis" }],
   speed: [
     { key: "median_output_tokens_per_second", label: "", value: options.speed ?? null, unit: "tokens per second", source: "Artificial Analysis" },
-    { key: "median_time_to_first_token_seconds", label: "", value: options.ttft ?? null, unit: "seconds", source: "Artificial Analysis" },
+    { key: "median_time_to_first_token_seconds", label: "", value: options.firstToken ?? null, unit: "seconds", source: "Artificial Analysis" },
+    { key: "median_time_to_first_answer_token", label: "", value: options.answer ?? null, unit: "seconds", source: "Artificial Analysis" },
   ],
   catalog: { openRouterId: options.openRouterId ?? null },
 });
@@ -109,11 +110,13 @@ test("the shared log axis gives no position to zero or missing prices", () => {
 
 test("latency and speed need both medians; missing values are counted, not zeroed", () => {
   const result = buildLatencySpeed([
-    record("slow", "Slow", { ttft: 4, speed: 40 }), record("fast", "Fast", { ttft: 0.4, speed: 200 }),
-    record("half", "Half", { ttft: 0.5 }), record("none", "None"),
+    record("slow", "Slow", { answer: 4, firstToken: 0.1, speed: 40 }), record("fast", "Fast", { answer: 0.4, firstToken: 0.4, speed: 200 }),
+    record("half", "Half", { answer: 0.5 }), record("thinking", "Thinking", { firstToken: 0.2, speed: 90 }), record("none", "None"),
   ]);
   expect(result.points.map((point) => point.id)).toEqual(["fast", "slow"]);
-  expect(result.missing).toBe(2);
+  expect(result.points.map((point) => point.answerSeconds)).toEqual([0.4, 4]);
+  // "Thinking" has only a first token, which may be its reasoning, so it has no wait to plot.
+  expect(result.missing).toBe(3);
   expect(result.notes).toHaveLength(1);
 });
 

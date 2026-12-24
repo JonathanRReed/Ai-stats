@@ -15,7 +15,7 @@ import LabMark from "../../components/LabMark.astro";
 import { getHeadToHeadData } from "../../lib/head-to-head-data";
 import { getModelCatalogData } from "../../lib/model-catalog-data";
 import { getModelPageRecords } from "../../lib/model-pages-data";
-import { advantage, benchmarkMeasure, changeText, DUEL_MEASURES, duelRow, leadOf, measureValues, ratioScale, RIVAL_MEASURES, tradeOff } from "../../lib/compare-measures";
+import { advantage, ANSWER_WAIT_NOTE, answerWait, benchmarkMeasure, changeText, DUEL_MEASURES, duelRow, leadOf, measureValues, ratioScale, RIVAL_MEASURES, tradeOff } from "../../lib/compare-measures";
 import { rivalsPath } from "../../lib/rival-list";
 import { qualifierParts, sharedQualifiers } from "../../lib/model-name";
 import { displayLevel, isNoise, levelName, modelNameParts } from "../../lib/model-name-parts";
@@ -47,7 +47,7 @@ import "../../styles/head-to-head.css";
 
 export const prerender = true;
 
-type PageFacts = { ttft: number | null; context: { value: number; source: string } | null; path: string };
+type PageFacts = { answer: number | null; context: { value: number; source: string } | null; path: string };
 type Other = { path: string; name: string; index: number | null };
 
 export const getStaticPaths = (async () => {
@@ -56,10 +56,10 @@ export const getStaticPaths = (async () => {
   const pageBySlug = new Map(pages.filter((page) => page.aaSlug).map((page) => [page.aaSlug!, page]));
   const facts = (page: ModelPageRecord | undefined): PageFacts | null => {
     if (!page) return null;
-    const ttft = page.speed.find((m) => m.key === "median_time_to_first_token_seconds")?.value ?? null;
+    const answer = answerWait(page.speed);
     const context = page.context.find((m) => m.key === "openrouter_context_length" && m.value !== null)
       ?? page.context.find((m) => m.key === "litellm_max_input_tokens" && m.value !== null);
-    return { ttft, context: context?.value != null ? { value: context.value, source: context.source } : null, path: page.path };
+    return { answer, context: context?.value != null ? { value: context.value, source: context.source } : null, path: page.path };
   };
   const pageFor = (record: ExplorerModel) => pageById.get(record.id) ?? (record.slug ? pageBySlug.get(record.slug) : undefined);
   const others = (family: H2HFamily, matchup: Matchup): Other[] => matchupsFor(family.slug, matchups, families, matchup.path).slice(0, 6)
@@ -95,7 +95,7 @@ const levelsOf = (family: H2HFamily) => {
     const facts = recordFacts[record.id], values = measureValues(record);
     return {
       record, label, key: count === 1 ? base : `${base}-${count}`, catalog: facts?.context?.source ?? null, path: facts?.path ?? null,
-      values: [values.index, values.cost, values.seconds, values.speed, values.input, values.output, facts?.ttft || null, facts?.context?.value ?? null, ...benchmarks.map((row) => benchmarkScore(record, row))],
+      values: [values.index, values.cost, values.seconds, values.speed, values.input, values.output, facts?.answer ?? null, facts?.context?.value ?? null, ...benchmarks.map((row) => benchmarkScore(record, row))],
     };
   });
 };
@@ -294,6 +294,7 @@ const jsonLd = JSON.stringify({
     <p class="h2h-foot">
       <span><a href="https://artificialanalysis.ai/" rel="noopener noreferrer">Artificial Analysis</a>{[topA, topB].map((record, index) => record?.sourceUrl ? <>, <a href={record.sourceUrl} rel="noopener noreferrer">{names[index ? "b" : "a"]}</a></> : null)}, <time datetime={dataDate ?? undefined}>{formatIsoDay(dataDate) ?? "date not recorded"}</time>{indexVersions.length ? `, Index v${indexVersions.join(", v")}` : ""}</span>
       {catalogs.length ? <span>Context window: {catalogs.join(" and ")}</span> : null}
+      {duelRows.some(({ measure }) => measure.key === "answer") ? <span>{ANSWER_WAIT_NOTE}</span> : null}
       <TaskTimeNote readAt={aaPagesReadAt} />
       <a href="/about">How the data is gathered</a>
     </p>

@@ -3,7 +3,7 @@ import { labFamilyColor } from './family-color';
 import { hits, type Box, type LineLabel } from './line-labels';
 import { standsFirst } from './standing-level';
 
-/** `ttft` runs from sooner to later, so its line holds the fastest model at each wait. `usage` has no better end. */
+/** `latency` runs from sooner to later, so its line holds the fastest model at each wait. `usage` has no better end. */
 export type MarketKind = 'latency' | 'usage';
 /** `id` is the slug of the model's page. `model` is set on the one record that stands for its model, and is the name without the setting. */
 export type MarketPoint = { id: string; label: string; provider: string; x: number; y: number; index: number | null; model?: string };
