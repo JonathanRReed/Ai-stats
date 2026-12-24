@@ -1,5 +1,4 @@
 ---
-import { formatPoints } from '../../lib/format-utils';
 import CohortNotice from "../../components/CohortNotice.astro";
 import { scriptSafeJson } from "../../lib/script-json";
 import { datasetMetadata, ARTIFICIAL_ANALYSIS_DATA_TERMS } from "../../lib/dataset-metadata";
@@ -9,46 +8,50 @@ import Header from "../../components/Header.astro";
 import Footer from "../../components/Footer.astro";
 import ScrollToTop from "../../components/ScrollToTop.astro";
 import VersusChart from "../../components/versus/VersusChart.astro";
-import { getHeadToHeadData } from "../../lib/head-to-head-data";
-import { getModelPageRecords } from "../../lib/model-pages-data";
-import PhoneFold from "../../components/PhoneFold.astro";
+import DuelTable from "../../components/versus/DuelTable.astro";
+import type { DuelData } from "../../components/versus/duel";
+import TaskTimeNote from "../../components/models/TaskTimeNote.astro";
 import LabMark from "../../components/LabMark.astro";
-import H2HDifference from "../../components/versus/H2HDifference.astro";
+import { getHeadToHeadData } from "../../lib/head-to-head-data";
+import { getModelCatalogData } from "../../lib/model-catalog-data";
+import { getModelPageRecords } from "../../lib/model-pages-data";
+import { benchmarkMeasure, changeText, DUEL_MEASURES, duelRow, leadOf, measureValues, ratioScale, RIVAL_MEASURES, tradeOff } from "../../lib/compare-measures";
+import { rivalsPath } from "../../lib/rival-list";
 import { qualifierParts, sharedQualifiers } from "../../lib/model-name";
-import { displayLevel, displayName, isNoise } from "../../lib/model-name-parts";
+import { displayLevel, isNoise, levelName, modelNameParts } from "../../lib/model-name-parts";
+import { formatPoints } from "../../lib/format-utils";
+import { formatIsoDay } from "../../lib/data-freshness";
+import { taskCost, taskTime } from "../../lib/task-format";
 import { familyColor } from "../../lib/family-color";
 import { AUTHOR_REF } from "../../lib/author";
-import { SITE_ORIGIN, type ModelPageRecord } from "../../lib/model-pages";
+import { SITE_ORIGIN, slugify, type ModelPageRecord } from "../../lib/model-pages";
 import { COMPARE_PATH } from "../../lib/site-routes";
 import type { ExplorerModel } from "../../lib/compare-series";
 import {
+  benchmarkScore,
   buildH2HChart,
   compareHrefFor,
-  gapDifference,
   latestObservation,
   levelLabel,
-  matchLevels,
+  levelRows,
   matchupParam,
   matchupTitle,
   matchupsFor,
-  ratioDifference,
   sharedBenchmarks,
-  strongestRecord,
-  type Difference,
+  topRecord,
   type H2HFamily,
   type Matchup,
-  type UnmatchedRecord,
 } from "../../lib/head-to-head";
 import { fitDescription } from "../../lib/meta-description";
 import "../../styles/head-to-head.css";
 
 export const prerender = true;
 
-type PageLink = { id: string; path: string; name: string };
-type PageFacts = { ttft: number | null; context: { value: number; source: string } | null; path: string; name: string };
+type PageFacts = { ttft: number | null; context: { value: number; source: string } | null; path: string };
+type Other = { path: string; name: string; index: number | null };
 
 export const getStaticPaths = (async () => {
-  const [{ matchups, bySlug, families }, pages] = await Promise.all([getHeadToHeadData(), getModelPageRecords()]);
+  const [{ matchups, bySlug, families }, pages, { aaPagesReadAt }] = await Promise.all([getHeadToHeadData(), getModelPageRecords(), getModelCatalogData()]);
   const pageById = new Map(pages.map((page) => [page.id, page]));
   const pageBySlug = new Map(pages.filter((page) => page.aaSlug).map((page) => [page.aaSlug!, page]));
   const facts = (page: ModelPageRecord | undefined): PageFacts | null => {
@@ -56,116 +59,92 @@ export const getStaticPaths = (async () => {
     const ttft = page.speed.find((m) => m.key === "median_time_to_first_token_seconds")?.value ?? null;
     const context = page.context.find((m) => m.key === "openrouter_context_length" && m.value !== null)
       ?? page.context.find((m) => m.key === "litellm_max_input_tokens" && m.value !== null);
-    return { ttft, context: context?.value != null ? { value: context.value, source: context.source } : null, path: page.path, name: page.name };
+    return { ttft, context: context?.value != null ? { value: context.value, source: context.source } : null, path: page.path };
   };
   const pageFor = (record: ExplorerModel) => pageById.get(record.id) ?? (record.slug ? pageBySlug.get(record.slug) : undefined);
+  const others = (family: H2HFamily, matchup: Matchup): Other[] => matchupsFor(family.slug, matchups, families, matchup.path).slice(0, 6)
+    .map(({ path, opponent }) => ({ path, name: opponent.name, index: bySlug.get(opponent.slug)!.topIndex }));
   return matchups.map((matchup) => {
     const a = bySlug.get(matchup.a.slug)!;
     const b = bySlug.get(matchup.b.slug)!;
     const recordFacts = Object.fromEntries([...a.records, ...b.records].map((record) => [record.id, facts(pageFor(record))]));
-    return {
-      params: { pair: matchupParam(matchup) },
-      props: {
-        matchup, a, b, recordFacts,
-        othersA: matchupsFor(a.slug, matchups, families, matchup.path).slice(0, 8),
-        othersB: matchupsFor(b.slug, matchups, families, matchup.path).slice(0, 8),
-      },
-    };
+    return { params: { pair: matchupParam(matchup) }, props: { matchup, a, b, recordFacts, othersA: others(a, matchup), othersB: others(b, matchup), aaPagesReadAt } };
   });
 }) satisfies GetStaticPaths;
 
-type Other = { path: string; opponent: { slug: string; name: string; provider: string } };
-type Props = {
-  matchup: Matchup;
-  a: H2HFamily;
-  b: H2HFamily;
-  recordFacts: Record<string, PageFacts | null>;
-  othersA: Other[];
-  othersB: Other[];
-};
+type Props = { matchup: Matchup; a: H2HFamily; b: H2HFamily; recordFacts: Record<string, PageFacts | null>; othersA: Other[]; othersB: Other[]; aaPagesReadAt: string | null };
 
-const { matchup, a, b, recordFacts, othersA, othersB } = Astro.props as Props;
+const { matchup, a, b, recordFacts, othersA, othersB, aaPagesReadAt } = Astro.props as Props;
 const names = { a: a.name, b: b.name };
 const chart = buildH2HChart(a, b);
-const levels = matchLevels(a.records, b.records);
-const topA = strongestRecord(a.records);
-const topB = strongestRecord(b.records);
-const benchmarks = topA && topB ? sharedBenchmarks(topA, topB, names) : [];
+const topA = topRecord(a), topB = topRecord(b);
+const benchmarks = sharedBenchmarks(a.records, b.records);
 const dataDate = latestObservation([...a.records, ...b.records]);
 const indexVersions = [...new Set([...a.records, ...b.records].filter((r) => r.intelligence != null && r.indexVersion).map((r) => r.indexVersion!))];
-const compareHref = compareHrefFor([...a.records, ...b.records].map((r) => r.id), chart.axis === "task-cost" ? "task-cost" : "cost-intelligence");
+const exploreHref = compareHrefFor([...a.records, ...b.records].map((r) => r.id), chart.axis === "task-cost" ? "task-cost" : "cost-intelligence");
 const pageUrl = `${SITE_ORIGIN}${matchup.path}`;
 
-const dateFormatter = new Intl.DateTimeFormat("en-US", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
-const formatDate = (value: string | null | undefined) => {
-  if (!value) return "Not recorded";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "Not recorded" : dateFormatter.format(date);
-};
-const NA = "Not available";
-const money = (value: number | null | undefined) => (value == null || !Number.isFinite(value) ? NA : `$${value.toFixed(value !== 0 && value < 0.01 ? 4 : 2)}`);
-const points = (value: number | null | undefined) => (value == null ? NA : formatPoints(value));
-const speed = (value: number | null | undefined) => (value == null ? NA : `${formatPoints(value)} tokens/s`);
-const seconds = (value: number | null | undefined) => (value == null ? NA : value < 1 ? `${(value * 1000).toFixed(0)} ms` : `${value.toFixed(2)} s`);
-const tokens = (value: number | null | undefined) => (value == null ? NA : `${value.toLocaleString("en-US")} tokens`);
-// A qualifier every setting of a family carries is said once under the family name.
-const sharedA = sharedQualifiers(a.records.map((record) => record.name));
-const sharedB = sharedQualifiers(b.records.map((record) => record.name));
-const toldA = sharedA.filter((part) => !isNoise(part)), toldB = sharedB.filter((part) => !isNoise(part));
-const shared = new Map([...a.records.map((r) => [r.id, sharedA] as const), ...b.records.map((r) => [r.id, sharedB] as const)]);
-const ownParts = (record: ExplorerModel) => qualifierParts(record.name).filter((part) => !shared.get(record.id)?.includes(part));
-const variantName = (record: ExplorerModel) =>
-  displayLevel(ownParts(record).join(", ")) || (record.reasoning && record.reasoning !== "unknown" ? levelLabel(record.reasoning) : "level not recorded");
-// Inside a level's rows the heading already names the level, so only the rest is repeated.
-const beyondLevel = (record: ExplorerModel) => ownParts(record).filter((part) => !/^(non-reasoning|reasoning|xhigh|high|medium|low|minimal|max)$/i.test(part)).join(", ");
-const whyText: Record<UnmatchedRecord["why"], string> = {
-  "level-only-here": "Only this family has this level",
-  "extra-variant": "A second variant at a level already compared above",
-  "level-not-recorded": "Reasoning level not recorded by the source",
-};
-
-const ttftA = topA ? recordFacts[topA.id]?.ttft ?? null : null;
-const ttftB = topB ? recordFacts[topB.id]?.ttft ?? null : null;
-const ctxA = topA ? recordFacts[topA.id]?.context ?? null : null;
-const ctxB = topB ? recordFacts[topB.id]?.context ?? null : null;
-// Context limits are compared only when both come from the same catalog.
-const ctxComparable = ctxA && ctxB && ctxA.source === ctxB.source;
-const strongestRows: { label: string; unit?: string; a: string; b: string; diff: Difference | null; note?: string; source?: string }[] = topA && topB ? [
-  { label: "AA Intelligence Index", a: points(topA.intelligence), b: points(topB.intelligence), diff: gapDifference(topA.intelligence, topB.intelligence, names) },
-  { label: "Input price", unit: "per 1M tokens", a: money(topA.priceInput), b: money(topB.priceInput), diff: ratioDifference(topA.priceInput, topB.priceInput, names, "price") },
-  { label: "Output price", unit: "per 1M tokens", a: money(topA.priceOutput), b: money(topB.priceOutput), diff: ratioDifference(topA.priceOutput, topB.priceOutput, names, "price") },
-  { label: "Blended price", unit: "per 1M tokens, 3:1 input to output", a: money(topA.priceBlended), b: money(topB.priceBlended), diff: ratioDifference(topA.priceBlended, topB.priceBlended, names, "price") },
-  { label: "Cost per AA Index task", a: money(topA.aaTaskCost), b: money(topB.aaTaskCost), diff: ratioDifference(topA.aaTaskCost, topB.aaTaskCost, names, "cost") },
-  { label: "Output speed", a: speed(topA.outputSpeed), b: speed(topB.outputSpeed), diff: ratioDifference(topA.outputSpeed, topB.outputSpeed, names, "speed") },
-  { label: "Time to first token", a: seconds(ttftA), b: seconds(ttftB), diff: ratioDifference(ttftA, ttftB, names, "latency") },
-  {
-    label: "Context window", unit: "as listed",
-    a: ctxA ? tokens(ctxA.value) : NA, b: ctxB ? tokens(ctxB.value) : NA,
-    diff: ctxComparable ? ratioDifference(ctxA!.value, ctxB!.value, names, "context") : null,
-    note: ctxA && ctxB && !ctxComparable ? "Listed by different catalogs, so not compared" : undefined,
-    source: [...new Set([ctxA?.source, ctxB?.source].filter(Boolean))].join(", ") || "OpenRouter, LiteLLM",
-  },
-].filter((row) => row.label !== "Context window" || Boolean(ctxA || ctxB)) : [];
-
-const mixedScales = new Set(benchmarks.map((row) => row.scale)).size > 1;
-const title = matchupTitle(a.name, b.name);
-const description = topA && topB
-  ? fitDescription(
-      `${a.name} vs ${b.name}: highest AA Index ${points(topA.intelligence)} vs ${points(topB.intelligence)}.`,
-      ["Cost per task, token prices, speed and latency at each reasoning level.", "Cost, speed and latency at each reasoning level.", "With sources."],
-    )
-  : fitDescription(
-      `${a.name} vs ${b.name}.`,
-      ["AA Index, cost per task, token prices, speed and latency at each reasoning level.", "AA Index, cost, speed and latency."],
-    );
-
-const modelLinks = (family: H2HFamily): PageLink[] =>
-  family.records.flatMap((record) => {
-    const fact = recordFacts[record.id];
-    return fact ? [{ id: record.id, path: fact.path, name: record.reasoning === "unknown" ? displayName(record.name) : variantName(record) }] : [];
+/** Every level of one family, in the order of DUEL_MEASURES and then the benchmarks. */
+const levelsOf = (family: H2HFamily) => {
+  const shared = sharedQualifiers(family.records.map((record) => record.name)), seen = new Map<string, number>();
+  return family.records.map((record) => {
+    const parts = modelNameParts(record.name), own = levelName({ ...parts, qualifiers: parts.qualifiers.filter((part) => !shared.includes(part)) });
+    const label = own === parts.model ? levelLabel(record.reasoning) : own;
+    const base = slugify(label) || "level", count = (seen.get(base) ?? 0) + 1;
+    seen.set(base, count);
+    const facts = recordFacts[record.id], values = measureValues(record);
+    return {
+      record, label, key: count === 1 ? base : `${base}-${count}`, catalog: facts?.context?.source ?? null, path: facts?.path ?? null,
+      values: [values.index, values.cost, values.seconds, values.speed, values.input, values.output, facts?.ttft || null, facts?.context?.value ?? null, ...benchmarks.map((row) => benchmarkScore(record, row))],
+    };
   });
-const linksA = modelLinks(a);
-const linksB = modelLinks(b);
+};
+const levels = { a: levelsOf(a), b: levelsOf(b) };
+const topLevel = { a: levels.a.find(({ record }) => record === topA) ?? levels.a[0], b: levels.b.find(({ record }) => record === topB) ?? levels.b[0] };
+const measures = [...DUEL_MEASURES, ...benchmarks.map((row) => benchmarkMeasure(row.key, row.label, row.scale))];
+const leads = measures.map((measure, index) => leadOf(measure, topLevel.a.values[index], topLevel.b.values[index]));
+const largest = ratioScale(leads.flatMap((lead, index) => (lead && measures[index].kind === "ratio" ? [lead.amount] : [])));
+// Context limits are compared only when both come from the same catalog.
+const mixedCatalogs = topLevel.a.catalog !== null && topLevel.b.catalog !== null && topLevel.a.catalog !== topLevel.b.catalog;
+const drawn = measures.map((measure, index) => {
+  const row = duelRow(measure, topLevel.a.values[index], topLevel.b.values[index], largest);
+  return measure.key === "context" && mixedCatalogs ? { measure, row: { ...row, side: null, share: 0 }, note: "different catalogs" } : { measure, row };
+});
+// A measure neither family has at any level gets no row.
+const everRecorded = (index: number) => [...levels.a, ...levels.b].some((level) => level.values[index] !== null);
+const duelRows = drawn.slice(0, DUEL_MEASURES.length).filter((_, index) => everRecorded(index));
+const benchmarkRows = drawn.slice(DUEL_MEASURES.length);
+const trade = tradeOff(measureValues(topLevel.a.record), measureValues(topLevel.b.record));
+const duelData: DuelData = {
+  names, benchmarks, top: { a: topLevel.a.key, b: topLevel.b.key },
+  a: levels.a.map(({ key, record, values, catalog }) => ({ key, id: record.id, values, catalog })),
+  b: levels.b.map(({ key, record, values, catalog }) => ({ key, id: record.id, values, catalog })),
+};
+
+const byRecord = new Map([...levels.a, ...levels.b].map((level) => [level.record.id, level]));
+/** What a row says beyond its level: a variant's own qualifier. */
+const beyondLevel = (record: ExplorerModel) => {
+  const family = a.records.includes(record) ? a : b, shared = sharedQualifiers(family.records.map((r) => r.name));
+  return qualifierParts(record.name).filter((part) => !shared.includes(part) && !isNoise(part) && !/^(non-reasoning|reasoning|xhigh|high|medium|low|minimal|max)$/i.test(part)).map(displayLevel).join(", ");
+};
+const levelTable = levelRows(a.records, b.records).map(({ level, rows }) => {
+  const cells = rows.map(({ side, record }) => ({ side, record, values: measureValues(record), path: byRecord.get(record.id)!.path, extra: beyondLevel(record) }));
+  const pair = cells.length === 2 && cells[0].side !== cells[1].side ? cells : null;
+  /** Whether the other model does better on this measure at the same level. */
+  const behind = (key: "index" | "cost" | "seconds" | "speed", index: number) => {
+    const lead = pair && leadOf(RIVAL_MEASURES.find((measure) => measure.key === key)!, pair[0].values[key], pair[1].values[key]);
+    return lead?.side === (index ? "a" : "b") ? "" : undefined;
+  };
+  return { level, cells, behind };
+});
+
+const title = matchupTitle(a.name, b.name);
+const points = (value: number | null | undefined) => (value == null ? "not recorded" : formatPoints(value));
+const description = fitDescription(
+  `${a.name} vs ${b.name}: highest AA Index ${points(topA?.intelligence)} vs ${points(topB?.intelligence)}.`,
+  ["Cost and time per task, token prices and speed at each reasoning level.", "Cost, time and speed at each reasoning level.", "With sources."],
+);
+const catalogs = [...new Set([topLevel.a.catalog, topLevel.b.catalog].filter(Boolean))];
 
 const measured = topA && topB ? [
   ...[[a, topA], [b, topB]].flatMap(([family, record]) => {
@@ -190,8 +169,8 @@ const jsonLd = JSON.stringify({
       ...datasetMetadata(SITE_ORIGIN, ARTIFICIAL_ANALYSIS_DATA_TERMS),
       isBasedOn: ["https://artificialanalysis.ai/", ...[topA, topB].map((r) => r?.sourceUrl).filter((u): u is string => Boolean(u))],
       about: [a, b].map((family) => {
-        const link = (family === a ? linksA : linksB)[0];
-        return { "@type": "Thing", name: family.name, ...(link ? { url: `${SITE_ORIGIN}${link.path}` } : {}) };
+        const path = family.records.map((record) => recordFacts[record.id]?.path).find(Boolean);
+        return { "@type": "Thing", name: family.name, ...(path ? { url: `${SITE_ORIGIN}${path}` } : {}) };
       }),
       ...(dataDate ? { dateModified: dataDate } : {}),
       variableMeasured: measured,
@@ -208,10 +187,6 @@ const jsonLd = JSON.stringify({
     },
   ],
 });
-const sideRows = (row: { level: string; a: ExplorerModel; b: ExplorerModel }) => [
-  { side: "a" as const, family: a, record: row.a },
-  { side: "b" as const, family: b, record: row.b },
-];
 ---
 
 <Layout title={title} description={description} dateModified={dataDate ?? undefined}>
@@ -220,7 +195,7 @@ const sideRows = (row: { level: string; a: ExplorerModel; b: ExplorerModel }) =>
   </Fragment>
   <Header currentPage="compare" />
 
-  <main id="main-content" class="eco-container page-main h2h-page compare-explorer" style={`--h2h-a:${familyColor(a.name)};--h2h-b:${familyColor(b.name)}`}>
+  <main id="main-content" class="eco-container page-main h2h-page" style={`--h2h-a:${familyColor(a.name)};--h2h-b:${familyColor(b.name)}`}>
     <header class="page-head h2h-hero">
       <nav class="page-crumbs" aria-label="Breadcrumb">
         <ol>
@@ -233,217 +208,96 @@ const sideRows = (row: { level: string; a: ExplorerModel; b: ExplorerModel }) =>
         <span class="h2h-vs">vs</span>
         <span class="h2h-name"><LabMark class="h2h-mark" provider={b.provider} family={b.name} size={22} />{b.name}</span>
       </h1>
-      <p class="page-lede">
-        Data observed <time datetime={dataDate ?? undefined}>{formatDate(dataDate)}</time>{indexVersions.length === 1 ? `, AA Index v${indexVersions[0]}` : ""}.
-      </p>
-      <dl class="h2h-labs">
-        <div><dt><span class="h2h-swatch" data-side="a" aria-hidden="true"></span>{a.name}</dt><dd>{a.provider} · {a.records.length} {a.records.length === 1 ? "setting" : "settings"}{toldA.length ? `, all ${toldA.join(", ")}` : ""} · {a.rank ? `#${a.rank} by highest AA Index` : "No AA Index"}</dd></div>
-        <div><dt><span class="h2h-swatch" data-side="b" aria-hidden="true"></span>{b.name}</dt><dd>{b.provider} · {b.records.length} {b.records.length === 1 ? "setting" : "settings"}{toldB.length ? `, all ${toldB.join(", ")}` : ""} · {b.rank ? `#${b.rank} by highest AA Index` : "No AA Index"}</dd></div>
-      </dl>
-      <div class="h2h-actions">
-        <a class="eco-btn eco-btn-primary" href={compareHref} rel="nofollow">Open both in Explore</a>
-        <a class="eco-btn eco-btn-secondary" href={COMPARE_PATH}>Compare other models</a>
-      </div>
+      <p class="trade" id="trade" aria-live="polite">{trade.map((part) => <><span>{part.side ? <><b data-side={part.side}>{names[part.side]}</b>{" "}</> : null}{part.text}</span>{" "}</>)}</p>
     </header>
     <CohortNotice />
 
-    <section class="h2h-section" aria-labelledby="h2h-chart-heading">
-      <header>
-        <h2 id="h2h-chart-heading">Intelligence Index against {chart.axis === "task-cost" ? "cost per task" : "blended price"}</h2>
-        <p>Up and to the left is a higher Index for less money.</p>
-      </header>
-      {chart.points.length ? <VersusChart chart={chart} a={a} b={b} id="h2h-plot" /> : <p class="h2h-empty">Neither family has an Index with a usable cost, so there is nothing to plot.</p>}
-    </section>
-
-    <section class="h2h-section" aria-labelledby="h2h-top-heading">
-      <header>
-        <h2 id="h2h-top-heading">At their strongest</h2>
-        <p>
-          {topA && topB
-            ? <>{a.name} <span class="h2h-inline-variant">{variantName(topA)}</span> and {b.name} <span class="h2h-inline-variant">{variantName(topB)}</span>, each at its highest AA Index. From Artificial Analysis.</>
-            : "At least one family has no AA Intelligence Index, so there is no strongest setting to compare."}
-        </p>
-      </header>
-      {strongestRows.length ? (
-        <div class="h2h-table-wrap">
-          <table class="h2h-table h2h-top">
-            <thead>
-              <tr>
-                <th scope="col">Measure</th>
-                <th scope="col" class="num"><span class="h2h-swatch" data-side="a" aria-hidden="true"></span>{a.name}</th>
-                <th scope="col" class="num"><span class="h2h-swatch" data-side="b" aria-hidden="true"></span>{b.name}</th>
-                <th scope="col">Difference</th>
-              </tr>
-            </thead>
-            <tbody>
-              {strongestRows.map((row) => (
-                <tr>
-                  <th scope="row">{row.label}{row.unit || row.source ? <span class="h2h-unit">{[row.unit, row.source].filter(Boolean).join(" · ")}</span> : null}</th>
-                  <td class:list={["num", { "is-missing": row.a === NA }]} data-label={a.name} data-side="a">{row.a}</td>
-                  <td class:list={["num", { "is-missing": row.b === NA }]} data-label={b.name} data-side="b">{row.b}</td>
-                  <td class="h2h-diff" data-label="Difference">{row.note ?? <H2HDifference difference={row.diff} />}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+    <div class="h2h-split">
+      <section aria-label="Side by side">
+        <DuelTable rows={duelRows} names={names} caption={`${a.name} and ${b.name} side by side`} class="duel-top">
+          {(["a", "b"] as const).map((side) => (
+            <Fragment slot={side}>
+              <span class="duel-name"><span class="h2h-swatch" data-side={side} aria-hidden="true"></span>{names[side]}</span>
+              {levels[side].length > 1 ? (
+                <>
+                  <select class="needs-js" data-level={side} aria-label={`${names[side]} effort level`} autocomplete="off">
+                    {levels[side].map((level) => <option value={level.key} selected={level === topLevel[side]}>{level.label}</option>)}
+                  </select>
+                  <span class="duel-static">{topLevel[side].label}</span>
+                </>
+              ) : <span class="duel-one">{topLevel[side].label === "Not recorded" ? "" : topLevel[side].label}</span>}
+            </Fragment>
+          ))}
+        </DuelTable>
+      </section>
+      <section class="h2h-section" aria-labelledby="h2h-chart-heading">
+        <div class="h2h-head">
+          <h2 id="h2h-chart-heading">AA Index by {chart.axis === "task-cost" ? "cost per task" : "blended price"}</h2>
+          <a class="text-button" href={exploreHref} rel="nofollow">Open in Explore</a>
         </div>
-      ) : null}
-    </section>
+        {chart.points.length ? <VersusChart chart={chart} a={a} b={b} id="h2h-plot" picked={[topLevel.a.record.id, topLevel.b.record.id]} /> : <p class="h2h-empty">Neither model has a recorded cost, so there is nothing to plot.</p>}
+      </section>
+    </div>
 
-    <section class="h2h-section" aria-labelledby="h2h-levels-heading">
-      <header>
-        <h2 id="h2h-levels-heading">At each reasoning level</h2>
-      </header>
-      {levels.shared.length ? (
-        <div class="h2h-table-wrap">
-          <table class="h2h-table h2h-levels">
-            <thead>
-              <tr>
-                <th scope="col">Level and model</th>
-                <th scope="col" class="num">AA Index</th>
-                <th scope="col" class="num">Cost per task</th>
-                <th scope="col" class="num">Blended $/1M</th>
-                <th scope="col" class="num">Output speed</th>
-              </tr>
-            </thead>
-            {levels.shared.map((row) => (
-              <tbody>
-                <tr class="h2h-level-row"><th scope="colgroup" colspan="5">{levelLabel(row.level)}</th></tr>
-                {sideRows(row).map(({ side, family, record }) => (
-                  <tr data-side={side}>
-                    <th scope="row"><span class="h2h-swatch" data-side={side} aria-hidden="true"></span>{family.name}{beyondLevel(record) ? <span class="h2h-variant">{beyondLevel(record)}</span> : null}</th>
-                    <td class="num" data-label="AA Index">{points(record.intelligence)}</td>
-                    <td class="num" data-label="Cost per task">{money(record.aaTaskCost)}</td>
-                    <td class="num" data-label="Blended $/1M">{money(record.priceBlended)}</td>
-                    <td class="num" data-label="Tokens/s">{record.outputSpeed == null ? NA : <>{formatPoints(record.outputSpeed)}<span class="h2h-per"> tokens/s</span></>}</td>
-                  </tr>
-                ))}
-                <tr class="h2h-diff-row">
-                  <th scope="row">Difference</th>
-                  <td data-label="AA Index"><H2HDifference difference={gapDifference(row.a.intelligence, row.b.intelligence, names)} /></td>
-                  <td data-label="Cost per task"><H2HDifference difference={ratioDifference(row.a.aaTaskCost, row.b.aaTaskCost, names, "cost")} /></td>
-                  <td data-label="Blended $/1M"><H2HDifference difference={ratioDifference(row.a.priceBlended, row.b.priceBlended, names, "price")} /></td>
-                  <td data-label="Output speed"><H2HDifference difference={ratioDifference(row.a.outputSpeed, row.b.outputSpeed, names, "speed")} /></td>
-                </tr>
-              </tbody>
-            ))}
-          </table>
-        </div>
-      ) : (
-        <p class="h2h-empty">These families share no reasoning level.</p>
-      )}
-      {levels.onlyA.length || levels.onlyB.length ? (
-        <div class="h2h-unmatched">
-          <h3>{levels.shared.length ? "Not paired by level" : "Each family’s settings"}</h3>
-          <div class="h2h-unmatched-grid">
-            {[{ family: a, rows: levels.onlyA, side: "a" }, { family: b, rows: levels.onlyB, side: "b" }].map(({ family, rows, side }) => (
-              <div>
-                <h4><span class="h2h-swatch" data-side={side} aria-hidden="true"></span>{family.name}</h4>
-                {rows.length ? (
-                  <ul>
-                    {rows.map(({ record, why }) => (
-                      <li>
-                        <span class="h2h-unmatched-name">{record.reasoning === "unknown" ? displayName(record.name) : variantName(record)}</span>
-                        <span class="num">Index {points(record.intelligence)} · {money(record.aaTaskCost)}/task · {money(record.priceBlended)}/1M</span>
-                        {why === "level-only-here" ? null : <span class="h2h-why">{whyText[why]}</span>}
-                      </li>
-                    ))}
-                  </ul>
-                ) : <p>Every setting is paired above.</p>}
-              </div>
-            ))}
-          </div>
-        </div>
-      ) : null}
-    </section>
-
-    {benchmarks.length ? (
-    <details class="h2h-section page-fold" aria-labelledby="h2h-bench-heading" open data-fold>
-      <summary>
-        <h2 id="h2h-bench-heading">Individual benchmarks</h2>
-        <p>{benchmarks.length} where both strongest settings have a score</p>
-      </summary>
-      <div class="h2h-table-wrap">
-        <table class="h2h-table h2h-bench">
+    <div class="h2h-split">
+      <section class="h2h-section" aria-labelledby="h2h-levels-heading">
+        <h2 id="h2h-levels-heading">Every effort level</h2>
+        <table class="levels">
           <thead>
-            <tr>
-              <th scope="col">Benchmark</th>
-              <th scope="col" class="num">{a.name}</th>
-              <th scope="col" class="num">{b.name}</th>
-              <th scope="col">Difference</th>
-            </tr>
+            <tr><th scope="col">Level</th><th scope="col">Model</th><th scope="col">Index</th><th scope="col">Cost per task</th><th scope="col">Time per task</th><th scope="col">Tokens/s</th></tr>
           </thead>
-          <tbody>
-            {benchmarks.map((row) => (
-              <tr>
-                <th scope="row">{row.label}{mixedScales ? <span class="h2h-unit">{row.scale === "points" ? "Index points" : "Percent correct"}</span> : null}</th>
-                <td class="num" data-label={a.name} data-side="a">{row.scale === "points" ? formatPoints(row.a) : `${(row.a * 100).toFixed(1)}%`}</td>
-                <td class="num" data-label={b.name} data-side="b">{row.scale === "points" ? formatPoints(row.b) : `${(row.b * 100).toFixed(1)}%`}</td>
-                <td class="h2h-diff" data-label="Difference"><H2HDifference difference={row.difference} /></td>
-              </tr>
-            ))}
-          </tbody>
+          {levelTable.map(({ level, cells, behind }) => (
+            <tbody>
+              {cells.map(({ side, record, values, path, extra }, index) => {
+                const label = <><span class="h2h-swatch" data-side={side} aria-hidden="true"></span>{names[side]}{extra ? <small> {extra}</small> : null}</>;
+                return (
+                  <tr data-id={record.id} data-on={record === topLevel.a.record || record === topLevel.b.record ? "" : undefined}>
+                    {index === 0 ? <th scope="rowgroup" rowspan={cells.length}>{level === "unknown" ? null : levelLabel(level)}</th> : null}
+                    <td class="levels-who">{path ? <a href={path}>{label}</a> : label}</td>
+                    <td class="n" data-behind={behind("index", index)}>{values.index === null ? null : formatPoints(values.index)}</td>
+                    <td class="n" data-behind={behind("cost", index)}>{taskCost(values.cost)}</td>
+                    <td class="n" data-behind={behind("seconds", index)}>{taskTime(values.seconds)}</td>
+                    <td class="n" data-behind={behind("speed", index)}>{values.speed === null ? null : formatPoints(values.speed)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          ))}
         </table>
-      </div>
-    </details>
-    ) : null}
-
-    <details class="h2h-section h2h-sources page-fold" aria-labelledby="h2h-sources-heading" open data-fold>
-      <summary>
-        <h2 id="h2h-sources-heading">Sources and dates</h2>
-      </summary>
-      <ul class="h2h-source-list">
-        <li>
-          <a href="https://artificialanalysis.ai/" rel="noopener noreferrer">Artificial Analysis</a>
-          <span>AA Intelligence Index{indexVersions.length ? ` (v${indexVersions.join(", v")})` : ""}, benchmark scores, cost per task, token prices, output speed and time to first token. Latest observation <time datetime={dataDate ?? undefined}>{formatDate(dataDate)}</time>.</span>
-        </li>
-        {[a, b].map((family) => {
-          const top = family === a ? topA : topB;
-          return top?.sourceUrl ? (
-            <li>
-              <a href={top.sourceUrl} rel="noopener noreferrer">{family.name} on Artificial Analysis</a>
-              <span>{displayName(top.name)}, observed <time datetime={top.observedAt ?? undefined}>{formatDate(top.observedAt)}</time>.</span>
-            </li>
-          ) : null;
-        })}
-        {ctxA || ctxB ? (
-          <li>
-            <span class="h2h-source-name">{[...new Set([ctxA?.source, ctxB?.source].filter(Boolean))].join(" and ")}</span>
-            <span>Context window as listed in the catalog, not measured here.</span>
-          </li>
-        ) : null}
-      </ul>
-      <p class="h2h-foot">Cost per task is what Artificial Analysis spent per Index task at list prices. Blended price weights input and output 3:1. <a href="/about">How the data is gathered</a>.</p>
-    </details>
-
-    <nav class="h2h-links" aria-labelledby="h2h-links-heading">
-    <details class="h2h-section page-fold" open data-fold>
-      <summary>
-        <h2 id="h2h-links-heading">Model pages and other comparisons</h2>
-      </summary>
-      <div class="h2h-links-grid">
-        {[{ family: a, links: linksA, others: othersA }, { family: b, links: linksB, others: othersB }].map(({ family, links, others }) => (
-          <div>
-            <h3>{family.name}</h3>
-            {links.length ? (
-              <ul class="h2h-chip-list" aria-label={`${family.name} model pages`}>
-                {links.map((link) => <li><a href={link.path}>{link.name}</a></li>)}
-              </ul>
-            ) : <p class="h2h-foot">No model page for this family.</p>}
-            {others.length ? (
-              <ul class="h2h-other-list" aria-label={`Other comparisons for ${family.name}`}>
-                {others.map((other) => <li><a href={other.path}>{family.name} vs {other.opponent.name}</a></li>)}
-              </ul>
-            ) : null}
+      </section>
+      {benchmarkRows.length ? (
+        <section class="h2h-section" aria-labelledby="h2h-bench-heading">
+          <div class="h2h-head">
+            <h2 id="h2h-bench-heading">Benchmarks</h2>
+            <ul class="h2h-key" aria-hidden="true">{(["a", "b"] as const).map((side) => <li><span class="h2h-swatch" data-side={side}></span>{names[side]}</li>)}</ul>
           </div>
+          <DuelTable rows={benchmarkRows} names={names} caption="Benchmark scores side by side" class="duel-bench" />
+        </section>
+      ) : null}
+    </div>
+
+    <nav class="h2h-section" aria-labelledby="h2h-links-heading">
+      <h2 id="h2h-links-heading">Other rivals</h2>
+      <div class="h2h-split">
+        {[{ family: a, others: othersA }, { family: b, others: othersB }].map(({ family, others }) => (
+          <ul class="h2h-others" aria-label={`Rivals of ${family.name}`}>
+            {others.map((other) => <li><a href={other.path}>{family.name} vs {other.name}</a><span data-tone={family.topIndex === other.index ? undefined : family.topIndex! > other.index! ? "better" : "worse"}>{family.topIndex === other.index ? "same Index" : `${changeText(RIVAL_MEASURES[0], family.topIndex, other.index)} Index`}</span></li>)}
+            <li><a class="h2h-all" href={rivalsPath(family.slug)} rel="nofollow">{family.name} vs every model</a></li>
+          </ul>
         ))}
       </div>
-      <p class="h2h-foot"><a href={COMPARE_PATH}>All comparisons</a> · <a href={compareHref} rel="nofollow">Open both in Explore</a></p>
-    </details>
     </nav>
+
+    <p class="list-foot h2h-foot">
+      <span><a href="https://artificialanalysis.ai/" rel="noopener noreferrer">Artificial Analysis</a>{[topA, topB].map((record, index) => record?.sourceUrl ? <>, <a href={record.sourceUrl} rel="noopener noreferrer">{names[index ? "b" : "a"]}</a></> : null)}, <time datetime={dataDate ?? undefined}>{formatIsoDay(dataDate) ?? "date not recorded"}</time>{indexVersions.length ? `, Index v${indexVersions.join(", v")}` : ""}</span>
+      {catalogs.length ? <span>Context window: {catalogs.join(" and ")}</span> : null}
+      <TaskTimeNote readAt={aaPagesReadAt} />
+      <a href="/about">How the data is gathered</a>
+    </p>
+    <script is:inline type="application/json" id="duel-data" set:html={scriptSafeJson(JSON.stringify(duelData))} />
   </main>
 
-  <PhoneFold />
+  <script>import "../../components/versus/duel";</script>
   <Footer />
   <ScrollToTop />
 </Layout>
