@@ -5,7 +5,7 @@
  */
 export type ModelNameParts = {
   model: string;
-  /** "Max", "Xhigh", "Non-reasoning, high". Null when the name records none. */
+  /** "Max", "Extra high", "Non-reasoning, high". Null when the name records none. */
   effort: string | null;
   /** 0 for no reasoning up to 6 for Max and Persistent. Null when there is no level to draw. */
   effortStep: number | null;
@@ -24,7 +24,8 @@ const NO_REASONING = /^(non-reasoning|no thinking|none)$/i;
 const REASONING = /^(reasoning|thinking)$/i;
 /** A thinking budget sets the effort without naming a level, so there is no step to draw. */
 const BUDGET = /^\d+k thinking$/i;
-const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1).toLowerCase();
+/** "Max". "xhigh" is a setting's name, not a word. */
+const levelWord = (key: string) => key === 'xhigh' ? 'Extra high' : key.charAt(0).toUpperCase() + key.slice(1);
 
 export function modelNameParts(name: string): ModelNameParts {
   let model = name.trim();
@@ -34,18 +35,18 @@ export function modelNameParts(name: string): ModelNameParts {
     model = model.slice(0, match.index).trim();
   }
   if (!model) return { model: name.trim(), effort: null, effortStep: null, qualifiers: [] };
-  let level: string | null = null, mode: 'Reasoning' | 'Non-reasoning' | null = null;
+  let level: string | null = null, step: number | null = null, mode: 'Reasoning' | 'Non-reasoning' | null = null;
   const qualifiers: string[] = [];
   for (const part of groups.flatMap((group) => group.split(',')).map((text) => text.trim()).filter(Boolean)) {
     const key = part.toLowerCase().replace(/ (reasoning|thinking)$/, '');
-    if (!level && (Object.hasOwn(STEPS, key) || BUDGET.test(part))) level = BUDGET.test(part) ? part : sentence(key);
+    if (!level && (Object.hasOwn(STEPS, key) || BUDGET.test(part))) { level = BUDGET.test(part) ? part : levelWord(key); step = STEPS[key] ?? null; }
     else if (!mode && NO_REASONING.test(part)) mode = 'Non-reasoning';
     else if (!mode && REASONING.test(part)) mode = 'Reasoning';
     else if (!NOISE.test(part)) qualifiers.push(part);
   }
   // A level already says the model reasons. Without reasoning, the level is a separate setting and both stay.
   const effort = mode === 'Non-reasoning' ? (level ? `Non-reasoning, ${level.toLowerCase()}` : mode) : level ?? mode;
-  const effortStep = mode === 'Non-reasoning' ? 0 : level ? STEPS[level.toLowerCase()] ?? null : null;
+  const effortStep = mode === 'Non-reasoning' ? 0 : step;
   return { model, effort, effortStep, qualifiers };
 }
 

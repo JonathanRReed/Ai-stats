@@ -26,8 +26,32 @@ test('each lab gives its best recorded score, and a lab with none gives nothing'
 test('labels are offsets from their own points, and earlier names win the room', () => {
   const marks = [{ id: 'a', label: 'Same name', fx: 0.5, fy: 0.5 }, { id: 'b', label: 'Same name', fx: 0.5, fy: 0.51 }];
   const [first, second] = placeLabels(marks, 400, 300);
-  expect(first).toEqual({ id: 'a', name: 'Same name', dx: 12, dy: 4, anchor: 'start' });
+  expect(first).toEqual({ id: 'a', lines: ['Same name'], dx: 12, dy: 4, anchor: 'start' });
   expect(second.id).toBe('b');
   expect([second.dx, second.dy]).not.toEqual([12, 4]);
-  expect(placeLabels([{ id: 'c', label: 'A name far too long for this plot', fx: 0.5, fy: 0.5 }], 120, 90)).toEqual([]);
+  expect(placeLabels([{ id: 'c', label: 'Anamefartoolongforthisplot', fx: 0.5, fy: 0.5 }], 120, 90)).toEqual([]);
+});
+
+test('a name never starts beside another dot, where it would look like that dot’s own', () => {
+  // The room right of `a` ends at `b`, so its name goes left instead of running up to `b`.
+  const [first] = placeLabels([{ id: 'a', label: 'Ten chars!', fx: 0.5, fy: 0.5 }, { id: 'b', label: 'B', fx: 0.71, fy: 0.5 }], 400, 300);
+  expect(first).toMatchObject({ id: 'a', dx: -12, anchor: 'end' });
+});
+
+test('a long name at the edge slides along above its dot instead of being dropped', () => {
+  const marks = [{ id: 'a', label: 'A fairly long model name', fx: 0.95, fy: 0.5 }, { id: 'b', label: 'B', fx: 0.5, fy: 0.5 }];
+  const [first] = placeLabels(marks, 324, 300);
+  const start = 0.95 * 324 + first.dx;
+  expect(first).toMatchObject({ id: 'a', dy: -12, anchor: 'start' });
+  expect(start).toBeLessThan(0.95 * 324);
+  expect(start + first.lines[0].length * 6.5).toBeLessThanOrEqual(324 + 20);
+});
+
+test('a name with no room on one line breaks into two, and takes the spot over the fewest points', () => {
+  // Three points to its left, one level with it and one either side, leave no single line free.
+  const marks = [{ id: 'a', label: 'DeepSeek V4.1 Flash 1214', fx: 0.93, fy: 0.5 }, ...[0.43, 0.5, 0.57].map((fy) => ({ id: `${fy}`, label: 'B', fx: 0.65, fy }))];
+  expect(placeLabels(marks, 324, 300)[0].lines).toEqual(['DeepSeek V4.1', 'Flash 1214']);
+  expect(placeLabels(marks, 324, 300, [], 1)).toHaveLength(1);
+  const alone = [{ id: 'a', label: 'Model', fx: 0.5, fy: 0.5 }];
+  expect(placeLabels(alone, 400, 400, [{ fx: 0.55, fy: 0.5 }])[0]).toMatchObject({ dx: -12, dy: 4 });
 });

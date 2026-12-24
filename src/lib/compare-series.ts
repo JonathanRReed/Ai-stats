@@ -51,7 +51,7 @@ export function barCategoryLabels(points:SeriesPoint[]):BarCategoryLabel[]{
  const categories=[...new Map(points.map(point=>[point.x,point])).values()];
  const familyCounts=new Map<string,number>();
  categories.forEach(point=>familyCounts.set(point.family,(familyCounts.get(point.family)??0)+1));
- const reasoningLabel=(value:string)=>value==='none'?'No reasoning':value==='unknown'?'':value==='xhigh'?'Xhigh':value.charAt(0).toUpperCase()+value.slice(1);
+ const reasoningLabel=(value:string)=>value==='none'?'No reasoning':value==='unknown'?'':value==='xhigh'?'Extra high':value.charAt(0).toUpperCase()+value.slice(1);
  const base=categories.map(point=>{
   const compactFamily=point.family.replace(/^Claude\s+/i,'');
   const family=compactFamily.length>16?compactFamily.slice(0,14)+'…':compactFamily;

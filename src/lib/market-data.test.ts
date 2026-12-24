@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import {
-  axisScale, buildLatencySpeed, buildRoutePrices, buildUsageScore, logAxis, relativeGap, usageTotals, type MarketRecord,
+  axisScale, buildLatencySpeed, buildRoutePrices, buildUsageScore, logAxis, recentUsage, relativeGap, usageTotals, type MarketRecord,
 } from "./market-data";
 import type { UsageSnapshot } from "./openrouter-usage";
 
@@ -42,6 +42,24 @@ test("usage joins only through the reviewed OpenRouter id and that model's own p
   expect(result.scoredModels).toBe(4);
   expect(result.excluded).toEqual({ "no-openrouter-binding": 1, "not-in-usage-dataset": 1 });
   expect(result.window).toEqual({ startDate: "2026-10-28", endDate: "2026-10-29", asOf: "2026-10-30T13:39:39Z", missingDays: 0 });
+});
+
+test("a model has one point at its best level, joined through the reviewed list, with its free route added", () => {
+  const records = [
+    record("opus-low", "Opus 9 (Low)", { index: 40 }), record("opus-max", "Opus 9 (Max, Default Fallback)", { index: 60 }),
+    record("opus-mini", "Opus 9 Mini", { index: 20 }),
+  ];
+  const usage = snapshot([["2026-10-28", "a/opus-9-2026", "100"], ["2026-10-29", "a/opus-9-2026:free", "7"], ["2026-10-28", "a/opus-9-mini", "5"]]);
+  const result = buildUsageScore(records, usage, [{ openrouter_id: "a/opus-9", canonical_slug: "a/opus-9-2026" }], { "Opus 9": "a/opus-9" });
+  expect(result.points.map((point) => [point.id, point.name, point.intelligenceIndex, point.tokens])).toEqual([["opus-max", "Opus 9", 60, 107]]);
+  expect(result.excluded["no-openrouter-binding"]).toBe(1);
+});
+
+test("recent usage keeps whole days, the last one included", () => {
+  const usage = { ...snapshot([["2026-10-20", "a/x", "1"], ["2026-10-23", "a/x", "2"], ["2026-10-29", "a/x", "4"]]), startDate: "2026-10-01", missingDays: ["2026-10-02", "2026-10-25"] };
+  const week = recentUsage(usage, 7);
+  expect([week.startDate, week.rows.map((row) => row.date), week.missingDays]).toEqual(["2026-10-23", ["2026-10-23", "2026-10-29"], ["2026-10-25"]]);
+  expect(recentUsage(usage, 90)).toBe(usage);
 });
 
 test("with no usage snapshot every bound model is left out and nothing is invented", () => {

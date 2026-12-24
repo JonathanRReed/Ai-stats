@@ -3,6 +3,7 @@
  * AA Intelligence Index against cost for every family of one lab, one line per family joining
  * its reasoning levels. Static SVG on a log cost axis, drawn at a wide and a narrow width.
  */
+import { reasoningLabel } from "../../lib/compare-family-lines";
 import { formatPoints } from '../../lib/format-utils';
 import { plotGeometry, formatChartNumber } from "../../lib/compare-geometry";
 import { lineLabels } from "../../lib/line-labels";
@@ -25,7 +26,7 @@ const geometry = plotGeometry(points, "scatter", "log", width, height, 16, narro
 const position = new Map(geometry.points.map((point) => [point.id, point]));
 const pointName = (name: string, reasoning: string) => {
   const level = reasoning === "none" ? "no reasoning" : reasoning;
-  return reasoning === "unknown" || name.toLowerCase().includes(`(${level}`) ? name : `${name} · ${level}`;
+  return reasoning === "unknown" || name.toLowerCase().includes(`(${level}`) ? name : `${name} · ${reasoning === "none" ? level : reasoningLabel(reasoning).toLowerCase()}`;
 };
 const money = (value: number) => `$${formatChartNumber(value)}`;
 const labels = narrow ? [] : lineLabels(chart.lines.flatMap((line) => {

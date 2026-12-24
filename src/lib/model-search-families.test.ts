@@ -14,7 +14,7 @@ test('one family per model, best variant first, with the shared qualifier said o
   expect(family.lab).toBe('Anthropic');
   expect(family.source).toBeNull();
   expect(family.shared).toBe('Default Fallback');
-  expect(family.variants.map((v) => v.tag)).toEqual(['Max', 'Xhigh', 'Low']);
+  expect(family.variants.map((v) => v.tag)).toEqual(['Max', 'Extra high', 'Low']);
   expect(family.best).toBe(59);
 });
 test('equal or missing scores fall back to reasoning effort', () => {

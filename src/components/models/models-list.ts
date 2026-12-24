@@ -33,7 +33,8 @@ if (root && input && status) {
     const full = link.textContent!.replace(/\s+/g, ' ').trim();
     return {
       tr, values: unpackValues(tr.dataset.v!), step: tr.dataset.e ? Number(tr.dataset.e) : null, otherLevel: 'o' in tr.dataset,
-      text: `${lab} ${full}`.toLowerCase(), model: full.slice(0, full.length - effort.length).trim(),
+      // The sources write "xhigh", so a search for that finds it too.
+      text: `${lab} ${full}${tr.dataset.e === '5' ? ' xhigh' : ''}`.toLowerCase(), model: full.slice(0, full.length - effort.length).trim(),
     };
   };
   const labs: Lab[] = [...labsBox.querySelectorAll<HTMLDetailsElement>('.ml-lab')].map((box) => {

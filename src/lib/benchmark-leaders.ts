@@ -63,7 +63,7 @@ export function formatGap(lead: BenchmarkLead): string | null {
  * Every model's best score as one tick on a strip 100 wide. Percent benchmarks share a 0 to 100 scale, so a
  * column of them compares; any other unit runs from its lowest score to its highest.
  */
-export function scoreField(cohort: Pick<BenchmarkCohort, 'leaderboard' | 'unit'>): { ticks: string; leader: number; low: number | null } | null {
+export function scoreField(cohort: Pick<BenchmarkCohort, 'leaderboard' | 'unit'>): { ticks: string; leader: number } | null {
   const values = cohort.leaderboard.map((row) => row.value);
   if (!values.length) return null;
   const percent = cohort.unit === 'percent';
@@ -71,5 +71,5 @@ export function scoreField(cohort: Pick<BenchmarkCohort, 'leaderboard' | 'unit'>
   if (high <= low) return null;
   const at = (value: number) => Math.round(Math.min(100, Math.max(0, (value - low) / (high - low) * 100)));
   const places = [...new Set(values.map(at))].sort((a, b) => a - b);
-  return { ticks: places.map((x) => `M${x} 0v8`).join(''), leader: at(values[0]), low: percent ? null : low };
+  return { ticks: places.map((x) => `M${x} 0v8`).join(''), leader: at(values[0]) };
 }

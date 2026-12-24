@@ -4,7 +4,7 @@
  * one row per model, input and output on separate log axes. Static HTML so it reflows on phones.
  */
 import { familyColor } from "../../lib/family-color";
-import { gapText } from "./route-gap";
+import { gapText, routeMoney } from "./route-gap";
 import { logAxis, type RoutePriceRow } from "../../lib/market-data";
 
 type Props = { rows: RoutePriceRow[] };
@@ -12,7 +12,7 @@ const { rows } = Astro.props;
 
 const inputAxis = logAxis(rows.flatMap((row) => [row.input.list, row.input.cheapest]));
 const outputAxis = logAxis(rows.flatMap((row) => [row.output.list, row.output.cheapest]));
-const money = (value: number | null) => value === null ? "Not recorded" : `$${value < 0.01 && value > 0 ? value.toPrecision(2) : value.toFixed(2)}`;
+const money = (value: number | null) => value === null ? "Not recorded" : routeMoney(value);
 const tick = (value: number) => value >= 1 ? `$${value.toLocaleString("en-US")}` : `$${value}`;
 const panels = [
   { key: "input", title: "Input price", axis: inputAxis },
@@ -21,16 +21,6 @@ const panels = [
 ---
 
 <figure class="route-chart compare-explorer">
-  <div class="route-controls" hidden>
-    <input type="search" aria-label="Filter route prices by model or provider" placeholder="Model or provider" />
-    <select aria-label="Route price filter">
-      <option value="all">All prices</option>
-      <option value="input">Input below list</option>
-      <option value="output">Output below list</option>
-      <option value="either">Either price below list</option>
-    </select>
-    <output aria-live="polite"></output>
-  </div>
   <div class="route-legend">
     <span><i class="route-ring"></i>List price</span>
     <span><i class="route-dot"></i>Cheapest recorded route</span>
@@ -47,8 +37,7 @@ const panels = [
       ))}
     </div>
     {rows.map((row) => (
-      <div class="route-row" role="listitem" data-search={`${row.name} ${row.openRouterId} ${row.lab} ${row.providers.join(" ")}`.toLowerCase()}
-        data-input={(row.input.gap ?? 0) > 0 ? "yes" : "no"} data-output={(row.output.gap ?? 0) > 0 ? "yes" : "no"}>
+      <div class="route-row" role="listitem">
         <span class="route-name">
           {row.path ? <a href={row.path}>{row.name}</a> : <a href={row.openRouterUrl} rel="noopener noreferrer">{row.name}</a>}
           <small>{row.openRouterId}</small>
@@ -76,32 +65,3 @@ const panels = [
     ))}
   </div>
 </figure>
-
-<script>
-  function enableRouteFilters() {
-    for (const controls of document.querySelectorAll<HTMLElement>(".route-controls[hidden]")) {
-      const search = controls.querySelector("input")!;
-      const filter = controls.querySelector("select")!;
-      const count = controls.querySelector("output")!;
-      const rows = controls.closest(".route-chart")!.querySelectorAll<HTMLElement>("[data-search]");
-      const update = () => {
-        const query = search.value.trim().toLowerCase();
-        let visible = 0;
-        for (const row of rows) {
-          const { input, output, search } = row.dataset;
-          const matches = filter.value === "all" || (filter.value === "either"
-            ? input === "yes" || output === "yes" : row.dataset[filter.value] === "yes");
-          row.hidden = !matches || !search?.includes(query);
-          if (!row.hidden) visible++;
-        }
-        count.value = `${visible} of ${rows.length} models`;
-      };
-      search.addEventListener("input", update);
-      filter.addEventListener("change", update);
-      update();
-      controls.hidden = false;
-    }
-  }
-  enableRouteFilters();
-  document.addEventListener("astro:page-load", enableRouteFilters);
-</script>

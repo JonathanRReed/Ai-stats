@@ -9,7 +9,7 @@ import ScrollToTop from "../../components/ScrollToTop.astro";
 import { getBenchmarkPageData } from "../../lib/benchmark-pages-data";
 import { EPOCH_BENCHMARK_ATTRIBUTION } from "../../lib/benchmark-catalog";
 import { benchmarkCategory, CATEGORY_LABELS, type BenchmarkCategory } from "../../lib/benchmark-category";
-import { BENCHMARK_SOURCE_LABELS, formatTick, type BenchmarkPage, type BenchmarkSource } from "../../lib/benchmark-pages";
+import { BENCHMARK_SOURCE_LABELS, type BenchmarkPage, type BenchmarkSource } from "../../lib/benchmark-pages";
 import { SITE_ORIGIN } from "../../lib/model-pages";
 import { AUTHOR_REF } from "../../lib/author";
 import { BENCHMARKS_INDEX_PATH } from "../../lib/site-routes";
@@ -137,7 +137,7 @@ const jsonLd = JSON.stringify({
                   <th scope="row"><a href={page.path}>{shownName(page)}</a>{category ? <span class="cat-chip" data-cat={category}>{CATEGORY_LABELS[category]}</span> : null}</th>
                   <td class="bl-who">{lead ? <><LabKey provider={lead.lab ?? lead.leader.lab} family={lead.parts.model} /><span><ModelLabel parts={lead.parts} /></span></> : null}</td>
                   <td class="n bl-score">{lead ? formatResult(lead.leader.value, lead.leader.unit) : null}</td>
-                  <td class="bl-field" style={field && lead ? `--x:${field.leader};--lab:${labFamilyColor(lead.parts.model, lead.lab)}` : undefined}>{field ? <>{field.low === null ? null : <i>{formatTick(field.low, page.cohorts[0].unit)}</i>}<span><svg viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true"><path d={field.ticks} /></svg></span></> : null}</td>
+                  <td class="bl-field" style={field && lead ? `--x:${field.leader};--lab:${labFamilyColor(lead.parts.model, lead.lab)}` : undefined}>{field ? <span><svg viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true"><path d={field.ticks} /></svg></span> : null}</td>
                   <td class="bl-gap">{gap ? <><b>{gap}</b> <span>{gap === "Tie" ? "with " : "over "}{modelTitle(modelNameParts(lead!.second!.modelName))}</span></> : null}</td>
                   <td class="n bl-day">{formatIsoDay(lead?.released ?? null)}</td>
                   <td class="n bl-runs">{page.runCount.toLocaleString("en-US")}</td>

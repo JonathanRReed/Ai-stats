@@ -112,19 +112,16 @@
 .market-front { fill: none; stroke: var(--ink-2); stroke-width: 1.25; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
 .market-best { fill: none; stroke: var(--ink-1); stroke-width: 1.25; }
 .market-ring { fill: none; stroke: var(--ink-0); stroke-width: 2; }
-.market-name { fill: var(--ink-1); font: 500 12px var(--font-sans); paint-order: stroke; stroke: var(--surface-0); stroke-width: 5px; stroke-linejoin: round; transition: opacity var(--dur-fast) var(--ease-standard); }
+.market-name { fill: var(--ink-1); font: 500 12px var(--font-sans); transition: opacity var(--dur-fast) var(--ease-standard); }
+.market-ground { fill: none; stroke: var(--surface-0); stroke-width: 5px; stroke-linejoin: round; }
 .market-plot-box[data-reading] .market-name { opacity: .25; }
 .market-best, .market-name, .market-read { pointer-events: none; }
 .market-narrow { display: none; }
 /* A phone's names lie over many points, so each clears its own ground. */
-.market-narrow .market-name { stroke-width: 9px; }
+.market-narrow .market-ground { stroke-width: 9px; }
 .market-scatter .market-grid-x { opacity: 0.6; }
 .market-scatter .point-label { font-size: 12px; }
 .market-section > *, .market-hero > * { min-width: 0; }
-.market-section.is-pending { gap: var(--space-1); padding-top: var(--space-4); }
-.market-section.is-pending h2 { font-size: var(--text-base); color: var(--ink-1); }
-.market-section.is-pending a { color: var(--signal-text); text-underline-offset: 3px; }
-.market-section.is-pending ~ .market-section.is-pending { margin-top: calc(var(--page-gap) * -1 + var(--space-4)); }
 
 /* The scatter is drawn once and holds at every width: the frame and its margins are set here and the points
    sit at percentages of the plot box (MarketScatter.tsx). Below 600px the frame is shorter, the left margin
@@ -145,11 +142,6 @@
 
 .market-comparison-ring { fill: none; stroke: var(--signal-text); stroke-width: 2; }
 
-.route-controls:not([hidden]) { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
-.route-controls input, .route-controls select { max-width: 100%; min-width: 0; min-height: 44px; }
-.route-controls input { padding-inline: .75rem; }
-.route-controls output { font-size: var(--text-xs); color: var(--ink-1); }
-.route-row[hidden] { display: none; }
 .route-row[role=listitem]:is(:hover, :focus-within) { background: var(--surface-1); }
 .route-track:not(.route-axis) { height: auto; min-height: 2.6rem; padding-top: 1.55rem; }
 .route-values b { font-weight: 500; color: var(--ink-0); }

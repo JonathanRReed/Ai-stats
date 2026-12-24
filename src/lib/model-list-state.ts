@@ -13,7 +13,7 @@ export type ModelListState = {
 export const DEFAULT_STATE: ModelListState = { view: 'labs', sort: 'index', dir: 'desc', effort: '', days: '' };
 export const EFFORT_FILTERS: { value: ModelListState['effort']; label: string }[] = [
   { value: '', label: 'Every effort level' }, { value: 'best', label: 'Best level only' },
-  { value: '6', label: 'Max' }, { value: '5', label: 'Xhigh' }, { value: '4', label: 'High' },
+  { value: '6', label: 'Max' }, { value: '5', label: 'Extra high' }, { value: '4', label: 'High' },
   { value: '3', label: 'Medium' }, { value: '2', label: 'Low' }, { value: '0', label: 'Non-reasoning' },
 ];
 export const DAYS_FILTERS: { value: ModelListState['days']; label: string }[] = [

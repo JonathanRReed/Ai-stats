@@ -340,6 +340,8 @@ type OpenRouterApiEndpoint = {
   provider_name?: string;
   name?: string;
   quantization?: string;
+  /** "flex", "priority" or "ultrafast". Null on an ordinary route. */
+  service_tier?: string | null;
   context_length?: number;
   pricing?: Record<string, string | number | null | undefined>;
 };
@@ -469,13 +471,16 @@ async function fetchOpenRouterEmbeddingModels(limit: number): Promise<OpenRouter
     .slice(0, limit);
 }
 
-async function fetchOpenRouterEndpointSummaries(
+/** The catalog starts with "~lab/model-latest" shortcuts, which have no routes, and lists ":free" and ":batch" copies. */
+const hasOwnRoutes = (model: OpenRouterModel): boolean =>
+  Boolean(model.author_slug && model.model_slug) && !/^~|:/.test(model.openrouter_id);
+
+/** The routes of the first `limit` models, in the order given. */
+export async function fetchOpenRouterEndpointSummaries(
   models: OpenRouterModel[],
   limit: number,
 ): Promise<OpenRouterEndpointSummary[]> {
-  const candidates = models
-    .filter((model) => model.author_slug && model.model_slug)
-    .slice(0, limit);
+  const candidates = models.filter(hasOwnRoutes).slice(0, limit);
   const summaries = await Promise.allSettled(
     candidates.map(async (model) => {
       const author = encodeURIComponent(model.author_slug || '');
@@ -494,7 +499,8 @@ async function fetchOpenRouterEndpointSummaries(
       }
 
       const body = (await response.json()) as { data?: { endpoints?: OpenRouterApiEndpoint[] } };
-      const endpoints = body.data?.endpoints ?? [];
+      // "flex" and "priority" are other ways to queue, sold beside the ordinary route at another price.
+      const endpoints = (body.data?.endpoints ?? []).filter((endpoint) => !endpoint.service_tier);
       const providers = Array.from(
         new Set(
           endpoints
@@ -1010,7 +1016,7 @@ export async function getPublicCatalogModels(): Promise<PublicCatalogModels> {
     getOpenRouterProviders(),
     getOpenRouterModelCount(),
     getOpenRouterEmbeddingModels(),
-    getOpenRouterEndpointSummaries(openRouterModels),
+    getOpenRouterEndpointSummaries([...openRouterModels].sort((a, b) => (b.created_unix ?? 0) - (a.created_unix ?? 0))),
   ]);
 
   return {

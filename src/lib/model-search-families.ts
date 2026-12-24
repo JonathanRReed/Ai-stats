@@ -3,7 +3,7 @@ import { modelDisplayFacets, qualifierParts, reasoningRank, sharedQualifiers } f
 
 export type FamilyVariant = {
   entry: ModelSearchEntry;
-  /** What tells this record apart inside its family, e.g. "Xhigh". Empty when the family has one record. */
+  /** What tells this record apart inside its family, e.g. "Extra high". Empty when the family has one record. */
   tag: string;
 };
 export type ModelFamily = {
@@ -23,6 +23,9 @@ const labOf = (entry: ModelSearchEntry) => entry.p.split(' · ')[0];
 const sourceOf = (entry: ModelSearchEntry) => entry.p.split(' · ').slice(1).join(' · ') || null;
 export const hasModelPage = (entry: ModelSearchEntry) => entry.u.startsWith('/models/');
 
+/** "Xhigh" is a setting's name, not a word. */
+const readable = (part: string) => part.replace(/^xhigh\b/i, 'Extra high');
+
 function build(key: string, entries: ModelSearchEntry[]): ModelFamily {
   const [first] = entries;
   const { family } = modelDisplayFacets(first.n);
@@ -41,8 +44,8 @@ function build(key: string, entries: ModelSearchEntry[]): ModelFamily {
     variants: sorted.map((entry, index) => ({
       entry,
       tag: sorted.length === 1
-        ? (entry.n === family ? '' : qualifierParts(entry.n).join(', '))
-        : parts[index].filter((part) => !shared.includes(part)).join(', ') || 'Standard',
+        ? (entry.n === family ? '' : qualifierParts(entry.n).map(readable).join(', '))
+        : parts[index].filter((part) => !shared.includes(part)).map(readable).join(', ') || 'Standard',
     })),
     best: sorted[0].i,
   };

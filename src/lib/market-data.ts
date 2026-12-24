@@ -1,16 +1,17 @@
 /**
- * Pure builders for the /market page. Every join here is an exact identity match on
- * keys the sources themselves publish; nothing is matched by name.
+ * Pure builders for the /market page. Every join here is an exact identity match; no name is ever guessed.
  *
- * - Usage versus score joins an AA model page record to OpenRouter only through the
- *   reviewed OpenRouter binding the record already carries (catalog.openRouterId), then
- *   to the daily usage dataset through that OpenRouter model's own permaslug.
+ * - Usage versus score joins an AA model to OpenRouter through the reviewed binding its record carries
+ *   (catalog.openRouterId) or the reviewed list in usage-identities.ts, then to the daily usage dataset
+ *   through that OpenRouter model's own permaslug. OpenRouter does not split tokens by effort level, so
+ *   a model has one point, at the best Index any of its levels scored.
  * - Route prices compare two OpenRouter observations of the same OpenRouter model id.
  * - Latency versus speed uses two Artificial Analysis measurements from the same record.
  */
 import type {ModelPageRecord} from './model-pages';
 import type {UsageSnapshot} from './openrouter-usage';
 import {modelDisplayFacets} from './compare-catalog';
+import {modelNameParts, modelTitle} from './model-name-parts';
 import {CHANGES_PATH, MARKET_PATH} from './site-routes';
 import {datasetMetadata} from './dataset-metadata';
 
@@ -33,6 +34,13 @@ const metricValue = (group: {key: string; value: number | null}[], key: string):
 const aaSourceUrl = (record: Pick<MarketRecord, 'aaSlug'>): string =>
   record.aaSlug ? `https://artificialanalysis.ai/models/${encodeURIComponent(record.aaSlug)}` : 'https://artificialanalysis.ai/';
 
+/** The last `days` days of a snapshot, so a model a year old and one a month old are counted over the same time. */
+export function recentUsage(snapshot: UsageSnapshot, days: number): UsageSnapshot {
+  const first = new Date(Date.parse(`${snapshot.endDate}T00:00:00Z`) - (days - 1) * 864e5).toISOString().slice(0, 10);
+  if (first <= snapshot.startDate) return snapshot;
+  return {...snapshot, startDate: first, rows: snapshot.rows.filter((row) => row.date >= first), missingDays: snapshot.missingDays.filter((day) => day >= first)};
+}
+
 export type UsageTotal = {permaslug: string; tokens: number; daysListed: number};
 
 /** Sum each model's daily token buckets across the snapshot window. "other" is not a model. */
@@ -46,6 +54,12 @@ export function usageTotals(snapshot: Pick<UsageSnapshot, 'rows'>): Map<string, 
     totals.set(row.modelPermaslug, entry);
   }
   return new Map([...totals].map(([permaslug, entry]) => [permaslug, {permaslug, tokens: Number(entry.tokens), daysListed: entry.days.size}]));
+}
+
+function withFreeRoute(totals: Map<string, UsageTotal>, permaslug: string): UsageTotal | null {
+  const own = totals.get(permaslug), free = totals.get(`${permaslug}:free`);
+  if (!own || !free) return own ?? free ?? null;
+  return {permaslug, tokens: own.tokens + free.tokens, daysListed: Math.max(own.daysListed, free.daysListed)};
 }
 
 export type OpenRouterCatalogRow = {openrouter_id: string; canonical_slug?: string | null; name?: string | null};
@@ -66,25 +80,38 @@ export type UsageScoreResult = {
   window: {startDate: string; endDate: string; asOf: string; missingDays: number} | null;
 };
 
+/** The best-scoring level of each model, keyed by lab and name. */
+function bestLevels(records: MarketRecord[]): MarketRecord[] {
+  const best = new Map<string, MarketRecord>();
+  const index = (record: MarketRecord) => metricValue(record.indexes, 'aa_intelligence_index');
+  for (const record of records) {
+    const own = index(record), key = `${record.provider}\n${modelTitle(modelNameParts(record.name))}`, held = best.get(key);
+    if (own !== null && (!held || own > index(held)!)) best.set(key, record);
+  }
+  return [...best.values()];
+}
+
 /**
- * Exact joins only. A record joins usage when its reviewed OpenRouter id, or that
- * OpenRouter model's canonical permaslug, is literally a key in the usage dataset.
+ * Exact joins only. A model joins usage when its reviewed OpenRouter id, or that OpenRouter model's
+ * canonical permaslug, is literally a key in the usage dataset. OpenRouter counts a model's free route
+ * apart, as the same key with ":free" after it, so the two are added.
  */
-export function buildUsageScore(records: MarketRecord[], snapshot: UsageSnapshot | null, catalog: OpenRouterCatalogRow[]): UsageScoreResult {
-  const scored = records.filter((record) => metricValue(record.indexes, 'aa_intelligence_index') !== null);
+export function buildUsageScore(records: MarketRecord[], snapshot: UsageSnapshot | null, catalog: OpenRouterCatalogRow[], reviewed: Readonly<Record<string, string>> = {}): UsageScoreResult {
+  const scored = bestLevels(records);
   const totals = snapshot ? usageTotals(snapshot) : new Map<string, UsageTotal>();
   const permaslugs = new Map(catalog.filter((row) => row.canonical_slug).map((row) => [row.openrouter_id, row.canonical_slug as string]));
   const excluded: Record<UsageScoreExclusion, number> = {'no-openrouter-binding': 0, 'not-in-usage-dataset': 0};
   const points: UsageScorePoint[] = [];
   for (const record of scored) {
-    const openRouterId = record.catalog.openRouterId;
+    const title = modelTitle(modelNameParts(record.name));
+    const openRouterId = record.catalog.openRouterId ?? (Object.hasOwn(reviewed, title) ? reviewed[title] : null);
     if (!openRouterId) { excluded['no-openrouter-binding']++; continue; }
     const candidates = [permaslugs.get(openRouterId), openRouterId].filter((key): key is string => Boolean(key));
-    const usage = candidates.map((key) => totals.get(key)).find((value): value is UsageTotal => value !== undefined);
+    const usage = candidates.map((key) => withFreeRoute(totals, key)).find((value): value is UsageTotal => value !== null);
     if (!usage || usage.tokens <= 0) { excluded['not-in-usage-dataset']++; continue; }
     const facets = modelDisplayFacets(record.name);
     points.push({
-      id: record.id, name: record.name, provider: record.provider, path: record.path, family: facets.family, reasoning: facets.reasoning,
+      id: record.id, name: title, provider: record.provider, path: record.path, family: facets.family, reasoning: facets.reasoning,
       openRouterId, permaslug: usage.permaslug, tokens: usage.tokens, daysListed: usage.daysListed,
       intelligenceIndex: metricValue(record.indexes, 'aa_intelligence_index') as number,
       observedAt: record.lastSeen, sourceUrl: aaSourceUrl(record),

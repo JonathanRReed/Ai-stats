@@ -47,7 +47,7 @@ test('labs are spelled one way and never guessed from an unknown name', () => {
 });
 
 test('the strip puts percent on 0 to 100 and other units on their own range', () => {
-  expect(scoreField(cohort([['A', 80], ['B', 20.2], ['C', 20.4]]))).toEqual({ ticks: 'M20 0v8M80 0v8', leader: 80, low: null });
-  expect(scoreField(cohort([['A', 1500], ['B', 1000]], { unit: 'native' }))).toEqual({ ticks: 'M0 0v8M100 0v8', leader: 100, low: 1000 });
+  expect(scoreField(cohort([['A', 80], ['B', 20.2], ['C', 20.4]]))).toEqual({ ticks: 'M20 0v8M80 0v8', leader: 80 });
+  expect(scoreField(cohort([['A', 1500], ['B', 1000]], { unit: 'native' }))).toEqual({ ticks: 'M0 0v8M100 0v8', leader: 100 });
   expect(scoreField(cohort([['A', 5]], { unit: 'native' }))).toBeNull();
 });

@@ -11,6 +11,7 @@ import ModelLabel from "../components/models/ModelLabel.astro";
 import type { MarketPoint } from "../lib/market-chart";
 import { modelNameParts, shortModelName } from "../lib/model-name-parts";
 import RouteDumbbells from "../components/market/RouteDumbbells.astro";
+import { routeMoney } from "../components/market/route-gap";
 import { getMarketData } from "../lib/market-load";
 import { pageJsonLd } from "../lib/market-data";
 import { ARTIFICIAL_ANALYSIS_DATA_TERMS } from "../lib/dataset-metadata";
@@ -35,17 +36,17 @@ const formatDate = (value: string | null | undefined): string => {
 };
 const isoDay = (value: string | null | undefined) => value && Number.isFinite(Date.parse(value)) ? new Date(value).toISOString().slice(0, 10) : null;
 const newest = (values: (string | null | undefined)[]) => values.filter((value): value is string => Boolean(value) && Number.isFinite(Date.parse(value as string))).sort().at(-1) ?? null;
-const money = (value: number | null) => value === null ? null : `$${value < 0.01 && value > 0 ? value.toPrecision(2) : value.toFixed(2)}`;
+const money = (value: number | null) => value === null ? null : routeMoney(value);
 const percent = (value: number | null) => value === null ? null : value === 0 ? "0%" : `${(value * 100).toFixed(1)}%`;
 
 const slugOf = (path: string) => path.split("/").at(-1)!;
 const usagePoints: MarketPoint[] = usageScore.points.map((point) => ({
-  id: slugOf(point.path), label: shortModelName(point.name), provider: point.provider, x: point.tokens, y: point.intelligenceIndex, index: point.intelligenceIndex,
+  id: slugOf(point.path), label: point.name, provider: point.provider, x: point.tokens, y: point.intelligenceIndex, index: point.intelligenceIndex,
 }));
 
 const routeListDate = newest(routes.rows.map((row) => row.listFetchedAt)) ?? data.listFetchedAt;
 const routeFetchDate = newest(routes.rows.map((row) => row.routeFetchedAt));
-const discountedRoutes = routes.rows.filter((row) => (row.input.gap ?? 0) > 0 || (row.output.gap ?? 0) > 0).length;
+const discounted = routes.rows.filter((row) => (row.input.gap ?? 0) > 0 || (row.output.gap ?? 0) > 0);
 
 const latencyPoints: MarketPoint[] = latency.points.map((point) => ({
   id: slugOf(point.path), label: shortModelName(point.name), provider: point.provider, x: point.ttft, y: point.speed, index: point.index,
@@ -53,18 +54,12 @@ const latencyPoints: MarketPoint[] = latency.points.map((point) => ({
 const observedDays = new Set(latency.points.map((point) => isoDay(point.observedAt)));
 const latencyObserved = newest(latency.points.map((point) => point.observedAt));
 
-// A view with no data is one line at the end of the page instead of a section of zeros. Ordering it
-// here, not with CSS, keeps it from jumping while the page streams in.
-const views = [
-  { id: "usage", jump: "Usage and score", heading: "Usage and score", has: usageScore.points.length > 0,
-    pending: "No scored model is matched to OpenRouter's usage names yet.", next: { href: "/#stats-usage", label: "See daily usage on Stats" } },
-  { id: "routes", jump: "Route prices", heading: "List price and cheapest route", has: routes.rows.length > 0,
-    pending: "No OpenRouter model has both a list price and a route price recorded yet.", next: null },
-  { id: "latency", jump: "Latency and speed", heading: "Time to first token and output speed", has: latency.points.length > 0,
-    pending: "No model has both measurements.", next: null },
-];
-const jumps = views.filter((view) => view.has);
-const pending = views.filter((view) => !view.has);
+/** A view with no data is not on the page at all. */
+const jumps = [
+  { id: "usage", jump: "Usage and score", has: usageScore.points.length > 0 },
+  { id: "latency", jump: "Latency and speed", has: latency.points.length > 0 },
+  { id: "routes", jump: "Route prices", has: routes.rows.length > 0 },
+].filter((view) => view.has);
 
 const title = "OpenRouter usage, route prices and latency | AI Stats";
 const described = [
@@ -80,7 +75,7 @@ const dateModified = isoDay(newest([latencyObserved, routeFetchDate, usageScore.
 const jsonLd = JSON.stringify({
   "@context": "https://schema.org",
   "@graph": pageJsonLd({ url: pageUrl, name: "Market signals", datasets: [
-    { id: "usage", name: "OpenRouter usage against AA Intelligence Index", description: "Models with both an OpenRouter daily usage total and an AA Intelligence Index, joined only through reviewed identity bindings.",
+    { id: "usage", name: "OpenRouter usage against AA Intelligence Index", description: "Models with both an OpenRouter daily usage total and an AA Intelligence Index, joined only through a reviewed list of names.",
       isBasedOn: ["https://openrouter.ai/rankings", "https://artificialanalysis.ai/"], dateModified: isoDay(usageScore.window?.asOf), variables: ["OpenRouter tokens", "AA Intelligence Index"] },
     { id: "routes", name: "OpenRouter list price against cheapest route", description: "List price and the cheapest recorded OpenRouter route price per 1M tokens for the same OpenRouter model.",
       isBasedOn: ["https://openrouter.ai/"], dateModified: isoDay(routeFetchDate), variables: ["List input price", "Cheapest route input price", "List output price", "Cheapest route output price"] },
@@ -115,45 +110,18 @@ const jsonLd = JSON.stringify({
         </header>
         <MarketScatter client:visible points={usagePoints} kind="usage" />
         <p class="market-sources">
-          Sources: <a href="https://openrouter.ai/rankings" rel="noopener noreferrer">OpenRouter daily rankings</a>
-          {usageScore.window ? <>, {formatDate(usageScore.window.startDate)} to {formatDate(usageScore.window.endDate)}, top 50 models a day{usageScore.window.missingDays ? `, ${usageScore.window.missingDays} days missing` : ""}, <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener noreferrer">CC BY 4.0</a></> : null}.
+          Sources: <a href="https://openrouter.ai/rankings" rel="noopener noreferrer">OpenRouter daily rankings</a>{usageScore.window ? <>, {formatDate(usageScore.window.startDate)} to {formatDate(usageScore.window.endDate)}, top 50 models a day{usageScore.window.missingDays ? `, ${usageScore.window.missingDays} days missing` : ""}, <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener noreferrer">CC BY 4.0</a></> : null}.
           AA Intelligence Index from <a href="https://artificialanalysis.ai/" rel="noopener noreferrer">Artificial Analysis</a>.
         </p>
         <details class="market-table" open={usageScore.points.length <= 25}>
           <summary>Exact data ({usageScore.points.length} models)</summary>
           <div class="market-table-scroll" tabindex="0" role="region" aria-label="Usage and score data"><table class="dt">
-            <thead><tr><th scope="col">Model</th><th scope="col">Lab</th><th scope="col">OpenRouter permaslug</th><th scope="col" class="n">Tokens</th><th scope="col" class="n">Days listed</th><th scope="col" class="n">AA Index</th></tr></thead>
+            <thead><tr><th scope="col">Model</th><th scope="col">Lab</th><th scope="col">OpenRouter permaslug</th><th scope="col" class="n">Tokens</th><th scope="col" class="n">Days in the top 50</th><th scope="col" class="n">Best AA Index</th></tr></thead>
             <tbody>{usageScore.points.map((point) => <tr>
-              <th scope="row"><a href={point.path}><ModelLabel parts={modelNameParts(point.name)} /></a></th><td class="market-lab"><LabKey provider={point.provider} />{point.provider}</td><td><code>{point.permaslug}</code></td>
+              <th scope="row"><a href={point.path}>{point.name}</a></th><td class="market-lab"><LabKey provider={point.provider} />{point.provider}</td><td><code>{point.permaslug}</code></td>
               <td class="n">{point.tokens.toLocaleString("en-US")}</td><td class="n">{point.daysListed}</td><td class="n">{formatPoints(point.intelligenceIndex)}</td>
             </tr>)}</tbody>
           </table></div>
-        </details>
-      </section>
-    ) : null}
-
-    {routes.rows.length ? (
-      <section class="market-section" id="routes" aria-labelledby="routes-heading">
-        <header class="market-section-head">
-          <h2 id="routes-heading">List price and cheapest route</h2>
-          <p>{discountedRoutes} of {routes.rows.length} models have a route below list price</p>
-        </header>
-        <RouteDumbbells rows={routes.rows} />
-        <p class="market-sources">
-          Sources: <a href="https://openrouter.ai/models" rel="noopener noreferrer">OpenRouter catalog</a>, {formatDate(routeListDate)}, and its endpoints API{routeFetchDate ? `, ${formatDate(routeFetchDate)}` : ", date not recorded"}. Route prices cover {routes.summaries} of {data.routeCatalogCount} models.
-        </p>
-        <details class="market-table" open>
-          <summary>Exact data ({routes.rows.length} models)</summary>
-          <div class="market-table-scroll" tabindex="0" role="region" aria-label="Route price data"><table class="dt">
-            <thead><tr><th scope="col">Model</th><th scope="col" class="n">List input</th><th scope="col" class="n">Cheapest input</th><th scope="col" class="n">Input gap</th><th scope="col" class="n">List output</th><th scope="col" class="n">Cheapest output</th><th scope="col" class="n">Output gap</th><th scope="col" class="n">Routes</th></tr></thead>
-            <tbody>{routes.rows.map((row) => <tr>
-              <th scope="row">{row.path ? <a href={row.path}>{shortModelName(row.name)}</a> : <a href={row.openRouterUrl} rel="noopener noreferrer">{row.name}</a>}<small>{row.openRouterId}</small></th>
-              <td class="n">{money(row.input.list)}</td><td class="n">{money(row.input.cheapest)}</td><td class="n">{percent(row.input.gap)}</td>
-              <td class="n">{money(row.output.list)}</td><td class="n">{money(row.output.cheapest)}</td><td class="n">{percent(row.output.gap)}</td>
-              <td class="n">{row.providerCount}</td>
-            </tr>)}</tbody>
-          </table></div>
-          <p class="market-table-note">Gap is (list − cheapest) ÷ list.</p>
         </details>
       </section>
     ) : null}
@@ -182,14 +150,31 @@ const jsonLd = JSON.stringify({
       </section>
     ) : null}
 
-    {pending.map((view) => (
-      <section class="market-section is-pending" id={view.id} aria-labelledby={`${view.id}-heading`}>
+    {routes.rows.length ? (
+      <section class="market-section" id="routes" aria-labelledby="routes-heading">
         <header class="market-section-head">
-          <h2 id={`${view.id}-heading`}>{view.heading}</h2>
-          <p>{view.pending}{view.next ? <> <a href={view.next.href}>{view.next.label}</a></> : null}</p>
+          <h2 id="routes-heading">List price and cheapest route</h2>
+          <p>{discounted.length} of {routes.rows.length} models have a route below list price, widest gap first</p>
         </header>
+        {discounted.length ? <RouteDumbbells rows={discounted.slice(0, 12)} /> : null}
+        <p class="market-sources">
+          Sources: <a href="https://openrouter.ai/models" rel="noopener noreferrer">OpenRouter catalog</a>, {formatDate(routeListDate)}, and its endpoints API{routeFetchDate ? `, ${formatDate(routeFetchDate)}` : ", date not recorded"}.
+        </p>
+        <details class="market-table">
+          <summary>Exact data ({routes.rows.length} models)</summary>
+          <div class="market-table-scroll" tabindex="0" role="region" aria-label="Route price data"><table class="dt">
+            <thead><tr><th scope="col">Model</th><th scope="col" class="n">List input</th><th scope="col" class="n">Cheapest input</th><th scope="col" class="n">Input gap</th><th scope="col" class="n">List output</th><th scope="col" class="n">Cheapest output</th><th scope="col" class="n">Output gap</th><th scope="col" class="n">Routes</th></tr></thead>
+            <tbody>{routes.rows.map((row) => <tr>
+              <th scope="row">{row.path ? <a href={row.path}>{shortModelName(row.name)}</a> : <a href={row.openRouterUrl} rel="noopener noreferrer">{row.name}</a>}<small>{row.openRouterId}</small></th>
+              <td class="n">{money(row.input.list)}</td><td class="n">{money(row.input.cheapest)}</td><td class="n">{percent(row.input.gap)}</td>
+              <td class="n">{money(row.output.list)}</td><td class="n">{money(row.output.cheapest)}</td><td class="n">{percent(row.output.gap)}</td>
+              <td class="n">{row.providerCount}</td>
+            </tr>)}</tbody>
+          </table></div>
+          <p class="market-table-note">Gap is (list − cheapest) ÷ list.</p>
+        </details>
       </section>
-    ))}
+    ) : null}
   </main>
 
   <script>
