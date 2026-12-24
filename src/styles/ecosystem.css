@@ -63,6 +63,19 @@
   --compare-family-7: #c4cb91;
   --compare-family-8: #b7bfc3;
 
+  /* Shades of each lab hue, one per model line: 0, 2, 4 and 6 for four lines, then the muted
+     shade beside each for another version of that line. family-color.ts picks them and
+     family-color.test.ts checks contrast and colour-blind separation. */
+  --compare-family-0-0: #87ccb9; --compare-family-0-1: #75b8b1; --compare-family-0-2: #c8f4e7; --compare-family-0-3: #b3dad9; --compare-family-0-4: #5aa98d; --compare-family-0-5: #64908f; --compare-family-0-6: #38856b; --compare-family-0-7: #486e6e;
+  --compare-family-1-0: #fdac7d; --compare-family-1-1: #bf9992; --compare-family-1-2: #fee2d8; --compare-family-1-3: #e4c2bf; --compare-family-1-4: #da794c; --compare-family-1-5: #a8706c; --compare-family-1-6: #a9551a; --compare-family-1-7: #7d5d5a;
+  --compare-family-2-0: #8fc0f8; --compare-family-2-1: #93adc0; --compare-family-2-2: #daebff; --compare-family-2-3: #c4d2e7; --compare-family-2-4: #6a98dc; --compare-family-2-5: #7e859e; --compare-family-2-6: #3c72ac; --compare-family-2-7: #5f657b;
+  --compare-family-3-0: #d1a9f3; --compare-family-3-1: #9fa1c0; --compare-family-3-2: #ebe4ff; --compare-family-3-3: #d4caf5; --compare-family-3-4: #ae7fd4; --compare-family-3-5: #8582a0; --compare-family-3-6: #8a5eac; --compare-family-3-7: #62647d;
+  --compare-family-4-0: #e6bb69; --compare-family-4-1: #a9a584; --compare-family-4-2: #fae9b1; --compare-family-4-3: #d0ccb0; --compare-family-4-4: #c59324; --compare-family-4-5: #9d886d; --compare-family-4-6: #916f00; --compare-family-4-7: #6b674c;
+  --compare-family-5-0: #83c8de; --compare-family-5-1: #86b3b2; --compare-family-5-2: #c3f3fa; --compare-family-5-3: #a4dde0; --compare-family-5-4: #4ea4bd; --compare-family-5-5: #769291; --compare-family-5-6: #2b8097; --compare-family-5-7: #486e6d;
+  --compare-family-6-0: #eda0d2; --compare-family-6-1: #e08e9e; --compare-family-6-2: #ffdeee; --compare-family-6-3: #e1c8dc; --compare-family-6-4: #cc74af; --compare-family-6-5: #9f7b81; --compare-family-6-6: #a4548a; --compare-family-6-7: #7b5d62;
+  --compare-family-7-0: #bbc383; --compare-family-7-1: #a0ae99; --compare-family-7-2: #e8eec3; --compare-family-7-3: #dbd1b0; --compare-family-7-4: #9d9b4e; --compare-family-7-5: #798e6d; --compare-family-7-6: #7a782e; --compare-family-7-7: #5a6d50;
+  --compare-family-8-0: #b5c5ce; --compare-family-8-1: #abb2a3; --compare-family-8-2: #e6f5ff; --compare-family-8-3: #dbdee0; --compare-family-8-4: #909fa8; --compare-family-8-5: #7a8992; --compare-family-8-6: #687780; --compare-family-8-7: #71635b;
+
   /* One hue per benchmark category (src/lib/benchmark-category.ts), always beside its name. */
   --cat-math: #b79bdf;
   --cat-code: #82aee0;
@@ -119,6 +132,15 @@ html.light {
   --compare-family-6: #9b466f;
   --compare-family-7: #59662a;
   --compare-family-8: #4e5b61;
+  --compare-family-0-0: #055235; --compare-family-0-1: #3d5653; --compare-family-0-2: #003525; --compare-family-0-3: #2a3f3d; --compare-family-0-4: #216e4d; --compare-family-0-5: #56716e; --compare-family-0-6: #3f8967; --compare-family-0-7: #658d88;
+  --compare-family-1-0: #722c00; --compare-family-1-1: #843b3e; --compare-family-1-2: #521102; --compare-family-1-3: #5b3132; --compare-family-1-4: #a0421d; --compare-family-1-5: #8a6661; --compare-family-1-6: #c36535; --compare-family-1-7: #a7766a;
+  --compare-family-2-0: #2a477d; --compare-family-2-1: #4b566a; --compare-family-2-2: #0c2c52; --compare-family-2-3: #3b3e50; --compare-family-2-4: #37649f; --compare-family-2-5: #626a81; --compare-family-2-6: #5684c2; --compare-family-2-7: #758698;
+  --compare-family-3-0: #4c2e84; --compare-family-3-1: #664773; --compare-family-3-2: #3b1656; --compare-family-3-3: #572b5e; --compare-family-3-4: #6c4caf; --compare-family-3-5: #7f6683; --compare-family-3-6: #8b6cd2; --compare-family-3-7: #9f6ca7;
+  --compare-family-4-0: #624200; --compare-family-4-1: #61533f; --compare-family-4-2: #3d2700; --compare-family-4-3: #3d3b28; --compare-family-4-4: #7f5d00; --compare-family-4-5: #797057; --compare-family-4-6: #a6792d; --compare-family-4-7: #87856e;
+  --compare-family-5-0: #004c60; --compare-family-5-1: #485f5f; --compare-family-5-2: #00323b; --compare-family-5-3: #2b3f3f; --compare-family-5-4: #136880; --compare-family-5-5: #577171; --compare-family-5-6: #418ea7; --compare-family-5-7: #6b8282;
+  --compare-family-6-0: #711e52; --compare-family-6-1: #67464c; --compare-family-6-2: #510b2c; --compare-family-6-3: #572b31; --compare-family-6-4: #93366e; --compare-family-6-5: #855f63; --compare-family-6-6: #b15189; --compare-family-6-7: #a97378;
+  --compare-family-7-0: #444900; --compare-family-7-1: #3a5a33; --compare-family-7-2: #233201; --compare-family-7-3: #2e402a; --compare-family-7-4: #57661c; --compare-family-7-5: #726c47; --compare-family-7-6: #6a823e; --compare-family-7-7: #878665;
+  --compare-family-8-0: #39464e; --compare-family-8-1: #60524a; --compare-family-8-2: #212e35; --compare-family-8-3: #443730; --compare-family-8-4: #536069; --compare-family-8-5: #686d60; --compare-family-8-6: #6c7a83; --compare-family-8-7: #808678;
 
   --cat-math: #7653a7;
   --cat-code: #3e6598;
