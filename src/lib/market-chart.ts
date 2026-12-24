@@ -77,6 +77,8 @@ export const plotSizes = (from: number, to: number, height: number): [number, nu
 type Spot = { fx: number; fy: number };
 /** A drawn point or line, with room for the ground under a name. */
 const DOT = 7, LINE = 3;
+/** How much nearer a name must be to its own point than to the next one, so the eye never has to choose. */
+const CLEARER = 3;
 /** How far a point is from the nearest edge of a name. */
 const gap = (name: Box, x: number, y: number) => Math.hypot(Math.max(name.x1 - x, 0, x - name.x2), Math.max(name.y1 - y, 0, y - name.y2));
 
@@ -109,7 +111,7 @@ export function placeLabels(marks: readonly ({ id: string; label: string } & Spo
           const name = { x1, x2: x1 + size, y1: own.y + dy - 11, y2: own.y + dy + 3 + extra };
           const reach = gap(name, own.x, own.y);
           const clean = name.x1 >= 0 && name.x2 <= plot.width + EDGE - 2 && ![...plot.names, ...plot.line].some((other) => hits(name, other)) &&
-            plot.dots.every(({ x, y }) => (x === own.x && y === own.y) || (gap(name, x, y) > reach && !hits(name, box(x, y, DOT, DOT))));
+            plot.dots.every(({ x, y }) => (x === own.x && y === own.y) || (gap(name, x, y) > reach + CLEARER && !hits(name, box(x, y, DOT, DOT))));
           return clean ? name : null;
         });
         if (boxes.some((name) => !name)) continue;

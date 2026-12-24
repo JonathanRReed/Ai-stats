@@ -41,7 +41,7 @@ test('a name moves off another dot or the line, and is left out when no place is
 });
 
 test('a long name at the edge slides along above its dot instead of being dropped', () => {
-  const [first] = placeLabels([{ id: 'a', label: 'A fairly long model name', fx: 0.95, fy: 0.5 }], [[324, 300]], { all: [{ fx: 0.55, fy: 0.5 }] });
+  const [first] = placeLabels([{ id: 'a', label: 'A fairly long model name', fx: 0.95, fy: 0.5 }], [[324, 300]], { all: [{ fx: 0.5, fy: 0.5 }] });
   const start = 0.95 * 324 + first.dx;
   expect(first).toMatchObject({ id: 'a', dy: -12, anchor: 'start' });
   expect(start).toBeLessThan(0.95 * 324);
@@ -71,6 +71,8 @@ test('on a crowded chart every name is nearest its own dot, off every other dot 
         const away = (x: number, y: number) => Math.hypot(Math.max(name.x1 - x, 0, x - name.x2), Math.max(name.y1 - y, 0, y - name.y2));
         const nearest = marks.reduce((best, mark) => away(mark.fx * width, mark.fy * 300) < away(best.fx * width, best.fy * 300) ? mark : best);
         expect(nearest.id).toBe(name.id);
+        const [own, next] = marks.map((mark) => away(mark.fx * width, mark.fy * 300)).sort((a, b) => a - b);
+        expect(next - own).toBeGreaterThan(2);
         expect(drawn.filter((other) => name.x1 < other.x2 && name.x2 > other.x1 && name.y1 < other.y2 && name.y2 > other.y1)).toHaveLength(1);
         for (const [i, to] of line.slice(1).entries()) {
           const crosses = name.x1 < Math.max(to.fx, line[i].fx) * width && name.x2 > Math.min(to.fx, line[i].fx) * width && name.y1 < Math.max(to.fy, line[i].fy) * 300 + 1 && name.y2 > Math.min(to.fy, line[i].fy) * 300 - 1;
