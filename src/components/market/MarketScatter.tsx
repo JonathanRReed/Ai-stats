@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
 import { axisScale } from '../../lib/market-axis';
 import { bestScores, fastestAtEachWait, LABEL_LINE, labKey, placeLabels, plotSizes, type MarketKind, type MarketPoint, type PlacedLabel } from '../../lib/market-chart';
+import { ANSWER_WAIT_LABEL } from '../../lib/compare-measures';
 import { formatPoints } from '../../lib/format-utils';
 import { cq, pct, round3, stepLength } from '../../lib/chart-responsive';
 
@@ -14,8 +15,8 @@ const tickLabel = (value: number) => (value >= 1000 ? compactFmt.format(value) :
 type Axis = { title: string; log: boolean; fact: string; format: (value: number) => string };
 const AXES: Record<MarketKind, { label: string; x: Axis; y: Axis }> = {
   latency: {
-    label: 'Time to first token against output speed',
-    x: { title: 'Time to first token (seconds)', log: true, fact: 'First token', format: (value) => (value < 1 ? `${Math.round(value * 1000)} ms` : `${sigFmt.format(value)} s`) },
+    label: 'Wait for the answer against output speed',
+    x: { title: `${ANSWER_WAIT_LABEL} (seconds)`, log: true, fact: ANSWER_WAIT_LABEL, format: (value) => (value < 1 ? `${Math.round(value * 1000)} ms` : `${sigFmt.format(value)} s`) },
     y: { title: 'Output speed (tokens/s)', log: true, fact: 'Tokens/s', format: formatPoints },
   },
   usage: {

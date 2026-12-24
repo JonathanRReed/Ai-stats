@@ -11,6 +11,7 @@
 import type {ModelPageRecord} from './model-pages';
 import type {UsageSnapshot} from './openrouter-usage';
 import {modelDisplayFacets} from './compare-catalog';
+import {answerWait} from './compare-measures';
 import {modelNameParts, modelTitle} from './model-name-parts';
 import {blendedPrice, type PricedRoute} from './openrouter-routes';
 import {CHANGES_PATH, MARKET_PATH} from './site-routes';
@@ -194,7 +195,7 @@ export function logAxis(values: (number | null)[]): {min: number; max: number; p
 
 export type LatencySpeedPoint = {
   id: string; name: string; provider: string; path: string; family: string; reasoning: string;
-  ttft: number; speed: number; index: number | null; cost: number | null; observedAt: string | null; sourceUrl: string; note: string;
+  answerSeconds: number; speed: number; index: number | null; cost: number | null; observedAt: string | null; sourceUrl: string; note: string;
 };
 
 export type LatencySpeedResult = {points: LatencySpeedPoint[]; missing: number; notes: string[]};
@@ -203,14 +204,14 @@ export function buildLatencySpeed(records: MarketRecord[], costs: TaskCosts = ne
   const points: LatencySpeedPoint[] = [];
   let missing = 0;
   for (const record of records) {
-    const ttft = metricValue(record.speed, 'median_time_to_first_token_seconds');
+    const answerSeconds = answerWait(record.speed);
     const speed = metricValue(record.speed, 'median_output_tokens_per_second');
-    if (ttft === null || speed === null || ttft <= 0 || speed <= 0) { missing++; continue; }
+    if (answerSeconds === null || speed === null || speed <= 0) { missing++; continue; }
     const facets = modelDisplayFacets(record.name);
     points.push({id: record.id, name: record.name, provider: record.provider, path: record.path, family: facets.family, reasoning: facets.reasoning,
-      ttft, speed, index: metricValue(record.indexes, 'aa_intelligence_index'), cost: costs.get(record.id) ?? null, observedAt: record.lastSeen, sourceUrl: aaSourceUrl(record), note: record.aaEvidenceNote});
+      answerSeconds, speed, index: metricValue(record.indexes, 'aa_intelligence_index'), cost: costs.get(record.id) ?? null, observedAt: record.lastSeen, sourceUrl: aaSourceUrl(record), note: record.aaEvidenceNote});
   }
-  points.sort((a, b) => a.ttft - b.ttft || b.speed - a.speed || a.name.localeCompare(b.name));
+  points.sort((a, b) => a.answerSeconds - b.answerSeconds || b.speed - a.speed || a.name.localeCompare(b.name));
   return {points, missing, notes: [...new Set(points.map((point) => point.note))]};
 }
 

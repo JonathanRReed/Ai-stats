@@ -12,6 +12,7 @@ import { bestSettings, type MarketPoint } from "../lib/market-chart";
 import { modelNameParts, modelTitle, shortModelName } from "../lib/model-name-parts";
 import RouteDumbbells from "../components/market/RouteDumbbells.astro";
 import { gapText, routeMoney } from "../components/market/route-gap";
+import { ANSWER_WAIT_LABEL, ANSWER_WAIT_NOTE } from "../lib/compare-measures";
 import { getMarketData } from "../lib/market-load";
 import { pageJsonLd } from "../lib/market-data";
 import { ARTIFICIAL_ANALYSIS_DATA_TERMS } from "../lib/dataset-metadata";
@@ -47,7 +48,7 @@ const discounted = routes.rows.filter((row) => row.saving > 0);
 
 const standing = bestSettings(latency.points);
 const latencyPoints: MarketPoint[] = latency.points.map((point) => ({
-  id: slugOf(point.path), label: shortModelName(point.name), provider: point.provider, x: point.ttft, y: point.speed, index: point.index, model: standing.has(point) ? modelTitle(modelNameParts(point.name)) : undefined,
+  id: slugOf(point.path), label: shortModelName(point.name), provider: point.provider, x: point.answerSeconds, y: point.speed, index: point.index, model: standing.has(point) ? modelTitle(modelNameParts(point.name)) : undefined,
 }));
 const observedDays = new Set(latency.points.map((point) => isoDay(point.observedAt)));
 const latencyObserved = newest(latency.points.map((point) => point.observedAt));
@@ -61,7 +62,7 @@ const jumps = [
 
 const title = "OpenRouter usage, route prices and latency | AI Stats";
 const described = [
-  latency.points.length ? `Time to first token against output speed for ${latency.points.length} AI models, from Artificial Analysis.` : "",
+  latency.points.length ? `Wait for the answer against output speed for ${latency.points.length} AI models, from Artificial Analysis.` : "",
   routes.rows.length ? `Lab price against the cheapest OpenRouter route for ${routes.rows.length} models.` : "",
   usageScore.points.length ? `OpenRouter usage against the AA Intelligence Index for ${usageScore.points.length} models.` : "",
 ].filter(Boolean);
@@ -77,8 +78,8 @@ const jsonLd = JSON.stringify({
       isBasedOn: ["https://openrouter.ai/rankings", "https://artificialanalysis.ai/"], dateModified: isoDay(usageScore.window?.asOf), variables: ["OpenRouter tokens", "AA Intelligence Index"] },
     { id: "routes", name: "Lab price against cheapest OpenRouter route", description: "What a model costs per 1M tokens from the lab that made it and on the cheapest OpenRouter route for the same model.",
       isBasedOn: ["https://openrouter.ai/"], dateModified: isoDay(routeFetchDate), variables: ["Lab input price", "Cheapest route input price", "Lab output price", "Cheapest route output price"] },
-    { id: "latency", name: "Time to first token against output speed", description: "Artificial Analysis measurements of time to first token and output speed.",
-      isBasedOn: ["https://artificialanalysis.ai/"], dateModified: isoDay(latencyObserved), variables: ["Time to first token", "Output speed"], license: ARTIFICIAL_ANALYSIS_DATA_TERMS },
+    { id: "latency", name: "Time to first answer token against output speed", description: "Artificial Analysis measurements of time to first answer token, reasoning included, and output speed.",
+      isBasedOn: ["https://artificialanalysis.ai/"], dateModified: isoDay(latencyObserved), variables: ["Time to first answer token", "Output speed"], license: ARTIFICIAL_ANALYSIS_DATA_TERMS },
   ] }, SITE_ORIGIN, AUTHOR_REF),
 });
 ---
@@ -127,19 +128,19 @@ const jsonLd = JSON.stringify({
     {latency.points.length ? (
       <section class="market-section" id="latency" aria-labelledby="latency-heading">
         <header class="market-section-head">
-          <h2 id="latency-heading">Time to first token and output speed</h2>
+          <h2 id="latency-heading">Wait for the answer and output speed</h2>
         </header>
         <MarketScatter client:visible points={latencyPoints} kind="latency" />
         <p class="market-sources">
-          Source: <a href="https://artificialanalysis.ai/" rel="noopener noreferrer">Artificial Analysis</a>, observed {formatDate(latencyObserved)}.
+          Source: <a href="https://artificialanalysis.ai/" rel="noopener noreferrer">Artificial Analysis</a>, observed {formatDate(latencyObserved)}. {ANSWER_WAIT_NOTE}
         </p>
         <details class="market-table" data-latency>
           <summary>Exact data ({latency.points.length} of {latency.points.length + latency.missing} records have both)</summary>
           <div class="market-table-scroll" tabindex="0" role="region" aria-label="Latency and speed data"><table class="dt">
-            <thead><tr><th scope="col">Model</th><th scope="col">Lab</th><th scope="col" class="n" data-sort="wait">First token</th><th scope="col" class="n" data-sort="speed">Tokens/s</th><th scope="col" class="n" data-sort="index">AA Index</th>{observedDays.size > 1 ? <th scope="col">Observed</th> : null}</tr></thead>
-            <tbody>{latency.points.map((point) => <tr data-v={`${point.ttft},${point.speed},${point.index ?? ""}`}>
+            <thead><tr><th scope="col">Model</th><th scope="col">Lab</th><th scope="col" class="n" data-sort="wait">{ANSWER_WAIT_LABEL}</th><th scope="col" class="n" data-sort="speed">Tokens/s</th><th scope="col" class="n" data-sort="index">AA Index</th>{observedDays.size > 1 ? <th scope="col">Observed</th> : null}</tr></thead>
+            <tbody>{latency.points.map((point) => <tr data-v={`${point.answerSeconds},${point.speed},${point.index ?? ""}`}>
               <th scope="row"><a href={point.path}><ModelLabel parts={modelNameParts(point.name)} /></a></th><td class="market-lab"><LabKey provider={point.provider} />{point.provider}</td>
-              <td class="n">{point.ttft.toFixed(2)} s</td><td class="n">{formatPoints(point.speed)}</td><td class="n">{point.index === null ? null : formatPoints(point.index)}</td>{observedDays.size > 1 ? <td>{formatDate(point.observedAt)}</td> : null}
+              <td class="n">{point.answerSeconds.toFixed(2)} s</td><td class="n">{formatPoints(point.speed)}</td><td class="n">{point.index === null ? null : formatPoints(point.index)}</td>{observedDays.size > 1 ? <td>{formatDate(point.observedAt)}</td> : null}
             </tr>)}</tbody>
           </table></div>
           {latency.notes.length ? <p class="market-table-note">{latency.notes.join(" ")}</p> : null}

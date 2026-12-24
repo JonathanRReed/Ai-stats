@@ -626,7 +626,7 @@ export const modelRecordToText = (record: ModelPageRecord): string => {
     `- Page: ${record.url}`,
     `- JSON: ${SITE_ORIGIN}/api/model-pages/${record.slug}.json`,
     `- Price per 1M tokens (Artificial Analysis): input ${money(get(record.pricing, 'price_1m_input_tokens'))}, output ${money(get(record.pricing, 'price_1m_output_tokens'))}, blended 3:1 ${money(get(record.pricing, 'price_1m_blended_3_to_1'))}`,
-    `- Speed (Artificial Analysis): ${speed === null ? 'n/a' : formatPoints(speed)} tokens/s, time to first token ${get(record.speed, 'median_time_to_first_token_seconds')?.toFixed(2) ?? 'n/a'} s`,
+    `- Speed (Artificial Analysis): ${speed === null ? 'n/a' : formatPoints(speed)} tokens/s, time to first token ${get(record.speed, 'median_time_to_first_token_seconds')?.toFixed(2) ?? 'n/a'} s, time to first answer token ${get(record.speed, 'median_time_to_first_answer_token')?.toFixed(2) ?? 'n/a'} s`,
     `- AA indexes: intelligence ${score(get(record.indexes, 'aa_intelligence_index'))}, coding ${score(get(record.indexes, 'aa_coding_index'))}, math ${score(get(record.indexes, 'aa_math_index'))}${capabilityIndexes.length ? ', ' + capabilityIndexes.join(', ') : ''}`,
     `- Benchmarks (Artificial Analysis): ${record.benchmarks.filter(m => m.value !== null || !isAaAdditionalMetric(m.key)).map(m => `${m.label} ${score(m.value)}`).join(', ')}`,
   ];
