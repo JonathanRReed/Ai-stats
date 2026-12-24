@@ -53,7 +53,7 @@ const {availableBenchmarkConfigs, defaultBenchmarkKey, topByBenchmark, topBenchm
         </div>
         <fieldset class="leaderboard-reasoning" aria-label="Reasoning effort" disabled={defaultBenchmarkKey.startsWith('epoch_')}>
           <legend class="leaderboard-filter-label">Reasoning</legend>
-          {['low','medium','high','xhigh','max','minimal','none'].map((effort) => <label><input type="checkbox" data-leaderboard-reasoning value={effort} disabled={defaultBenchmarkKey.startsWith('epoch_')} /> {effort === 'none' ? 'None' : effort === 'xhigh' ? 'extra high' : effort}</label>)}
+          {['low','medium','high','xhigh','max','persistent','minimal','none'].map((effort) => <label><input type="checkbox" data-leaderboard-reasoning value={effort} disabled={defaultBenchmarkKey.startsWith('epoch_')} /> {effort === 'none' ? 'None' : effort === 'xhigh' ? 'extra high' : effort}</label>)}
         </fieldset>
       </div>
     </div>

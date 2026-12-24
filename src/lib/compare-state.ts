@@ -15,7 +15,7 @@ export type CompareState = {
   chart:CompareChart; modelIds:string[]; missingModelIds:string[]; reasoningEfforts:string[];
   metricId:string; scoreMetricKey:string|null; conditionKey:string|null; scale:'linear'|'log'; labels:boolean; frontier:boolean; includeHistory:boolean;
 };
-const REASONING = new Set(['none','low','medium','high','xhigh','minimal','max','unknown']);
+const REASONING = new Set(['none','low','medium','high','xhigh','minimal','max','persistent','unknown']);
 const MAX_SELECTION = 100;
 const unique = (values:string[]) => [...new Set(values)].slice(0,MAX_SELECTION);
 export function hasExplicitCompareSelection(params:URLSearchParams):boolean{

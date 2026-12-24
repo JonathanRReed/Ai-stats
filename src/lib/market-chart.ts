@@ -1,5 +1,6 @@
 /** What the Market scatter names: the labs in its key, the models no other beats, and each lab's best score. Pure. */
 import { labFamilyColor } from './family-color';
+import { reasoningRank } from './model-name';
 import { hits, type Box, type LineLabel } from './line-labels';
 
 /** `ttft` runs from sooner to later, so its line holds the fastest model at each wait. `usage` has no better end. */
@@ -39,13 +40,14 @@ export function bestScores<T extends Pick<MarketPoint, 'provider' | 'index' | 'y
   }).sort((a, b) => b.index! - a.index!);
 }
 
-/** One record for each model with a current AA Index: its best-scoring setting. A tie goes to the faster one. */
-export function bestSettings<T extends { family: string; provider: string; index: number | null; speed: number }>(points: readonly T[]): Set<T> {
+/** One record for each model with a current AA Index: its best-scoring setting. A tie goes to the lower level, then to the faster one. */
+export function bestSettings<T extends { family: string; provider: string; index: number | null; speed: number; reasoning?: string }>(points: readonly T[]): Set<T> {
   const best = new Map<string, T>();
+  const ahead = (a: T, b: T) => a.index! - b.index! || reasoningRank(b.reasoning) - reasoningRank(a.reasoning) || a.speed - b.speed;
   for (const point of points) {
     if (point.index === null) continue;
     const key = `${point.provider}|${point.family}`, held = best.get(key);
-    if (!held || point.index > held.index! || (point.index === held.index && point.speed > held.speed)) best.set(key, point);
+    if (!held || ahead(point, held) > 0) best.set(key, point);
   }
   return new Set(best.values());
 }

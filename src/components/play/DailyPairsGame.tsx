@@ -21,7 +21,7 @@ const HOLD_MS = 900;
 /** Time to read how a friend did on the pair as well. */
 const HOLD_FRIEND_MS = 1600;
 /** A tap meant for "Lower" can arrive after the buttons have turned into "Next pair". */
-const GUARD_MS = 450;
+const GUARD_MS = 250;
 
 type Props = { data: GameData; day: number | null; archive: boolean; url: string; active: boolean;
   /** A friend's picks on these pairs. Each shows only once this player has answered the same pair. */
@@ -32,8 +32,8 @@ const runAt = (marks: PairsPlay['marks'], step: number) => step - marks.slice(0,
 /** Ten pairs a day, the same for everyone. A miss does not end it. */
 export default function DailyPairsGame({ data, day, archive, url, active, friend, next, end, onEndless }: Props) {
   const byKey = useMemo(() => candidatesByKey(data), [data]);
-  // Null on the server and until mount: the day is only known in the browser.
-  const [play, setPlay] = useState<PairsPlay | null>(null);
+  // Null in the server HTML: the day is only known in the browser. A day opened later is dealt before its first frame.
+  const [play, setPlay] = useState<PairsPlay | null>(() => (day === null ? null : loadPairs(data, day, archive)));
   /** The pair whose answer is on screen, until the player moves on. */
   const [showing, setShowing] = useState<number | null>(null);
   const [judged, setJudged] = useState(false);

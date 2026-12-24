@@ -1,4 +1,5 @@
-const EFFORT=/\b(reasoning|xhigh|high|medium|low|minimal|max)\b/i;
+const LEVEL=/\b(xhigh|high|medium|low|minimal|max|persistent)\b/i;
+const EFFORT=new RegExp(`\\breasoning\\b|${LEVEL.source}`,'i');
 /** The comma-separated parts of a name's trailing parenthesis, e.g. ["Max", "Default Fallback"]. */
 export const qualifierParts=(name:string):string[]=>
   (name.match(/\(([^)]*)\)\s*$/)?.[1]??'').split(',').map((part)=>part.trim()).filter(Boolean);
@@ -13,12 +14,12 @@ export function sharedQualifiers(names:string[]):string[] {
 export function modelDisplayFacets(name:string):{family:string;reasoning:string} {
   const suffix=name.match(/\(([^)]*)\)\s*$/)?.[1]??'';
   const qualifier=EFFORT.test(suffix);
-  const effort=suffix.match(/\b(xhigh|high|medium|low|minimal|max)\b/i)?.[1]?.toLowerCase();
+  const effort=suffix.match(LEVEL)?.[1]?.toLowerCase();
   return {family:qualifier?name.replace(/\s*\([^)]*\)\s*$/,'').trim():name,
     reasoning:/non-reasoning/i.test(suffix)?'none':effort??'unknown'};
 }
 
-const REASONING_ORDER=['none','minimal','low','medium','high','xhigh','max'];
+const REASONING_ORDER=['none','minimal','low','medium','high','xhigh','max','persistent'];
 /** Reasoning levels in ascending effort; unrecorded levels sort last. */
 export const reasoningRank=(reasoning:string|undefined)=>{
   const index=REASONING_ORDER.indexOf(reasoning??'unknown');

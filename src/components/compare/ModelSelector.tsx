@@ -61,7 +61,7 @@ const numbers = (measure: ModelMeasures | undefined) => <>
   <span>{shown(measure?.cost, formatUsd)}</span>
   <span>{shown(measure?.speed, value => formatChartNumber(Math.round(value)))}</span>
 </>;
-const reasoningLevels = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'unknown'];
+const reasoningLevels = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'persistent', 'unknown'];
 
 function ModelSelector({
   preview,

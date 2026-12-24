@@ -170,9 +170,12 @@ export default function PlayGame({ data, url }: Props) {
   const share = today !== null && !archive && statuses ? todayShareText(today, statuses, url, finished) : null;
   const end: SetEnd = streak?.current && !archive && share ? { line: streakLine(streak, setDone), share: setDone ? share : null, picture: setDone ? todayPicture(today!, statuses!, finished) : null } : null;
 
+  // A finished game carries the day's copy button itself, so the header leaves its own out there.
+  const carried = setDone && mode !== 'endless' && statuses![mode].state === 'done';
+
   return <div className="play-root" data-ready={today !== null || undefined} data-loaded={streak !== null || undefined}>
     <TodaySet games={games} mode={mode} onMode={choose} today={today} day={day} onDay={showDay} statuses={statuses ?? {}} streak={streak}
-      endlessBest={endlessBest} share={share} newDay={newDay} onLoadNewDay={loadNewDay} />
+      endlessBest={endlessBest} share={carried ? null : share} newDay={newDay} onLoadNewDay={loadNewDay} />
     <p className="sr-only" role="status">{notice}</p>
     {notice ? <p className="play-notice" aria-hidden="true">{notice}</p> : null}
 

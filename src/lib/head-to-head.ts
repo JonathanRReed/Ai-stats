@@ -185,13 +185,13 @@ export const levelLabel=(level:string|undefined)=>{
  return level.charAt(0).toUpperCase()+level.slice(1);
 };
 
-/** The family's highest-Index record (ties: lower cost per task, then lower effort, then id). */
+/** The family's highest-Index record (ties: lower effort, then lower cost per task, then id). */
 export function strongestRecord(records:readonly ExplorerModel[]):ExplorerModel|null{
  const scored=records.filter(record=>finite(record.intelligence));
  if(!scored.length)return null;
  return [...scored].sort((x,y)=>y.intelligence!-x.intelligence!||
-  (finite(x.aaTaskCost)?x.aaTaskCost:Infinity)-(finite(y.aaTaskCost)?y.aaTaskCost:Infinity)||
-  reasoningRank(x.reasoning)-reasoningRank(y.reasoning)||x.id.localeCompare(y.id))[0];
+  reasoningRank(x.reasoning)-reasoningRank(y.reasoning)||
+  (finite(x.aaTaskCost)?x.aaTaskCost:Infinity)-(finite(y.aaTaskCost)?y.aaTaskCost:Infinity)||x.id.localeCompare(y.id))[0];
 }
 
 export type H2HAxis='task-cost'|'blended-price';

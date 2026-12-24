@@ -20,7 +20,7 @@ const RUN_MS = 560;
 /** How long a price stays up before the next card. A bust stays longer. */
 const LINGER = { take: 760, pass: 900, bust: 1500 };
 /** The second half of a double tap lands on nothing. */
-const GUARD_MS = 380;
+const GUARD_MS = 250;
 /** Where the budget ends on the meter. What lies past it is the overrun. */
 const LIMIT = 80;
 const NEAR_SHARE = 0.1;

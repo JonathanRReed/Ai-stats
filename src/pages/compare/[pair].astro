@@ -125,7 +125,7 @@ const byRecord = new Map([...levels.a, ...levels.b].map((level) => [level.record
 /** What a row says beyond its level: a variant's own qualifier. */
 const beyondLevel = (record: ExplorerModel) => {
   const family = a.records.includes(record) ? a : b, shared = sharedQualifiers(family.records.map((r) => r.name));
-  return qualifierParts(record.name).filter((part) => !shared.includes(part) && !isNoise(part) && !/^(non-reasoning|reasoning|xhigh|high|medium|low|minimal|max)$/i.test(part)).map(displayLevel).join(", ");
+  return qualifierParts(record.name).filter((part) => !shared.includes(part) && !isNoise(part) && !/^(non-reasoning|reasoning|xhigh|high|medium|low|minimal|max|persistent)$/i.test(part)).map(displayLevel).join(", ");
 };
 const levelTable = levelRows(a.records, b.records).map(({ level, rows }) => {
   const cells = rows.map(({ side, record }) => ({ side, record, values: measureValues(record), path: byRecord.get(record.id)!.path, extra: beyondLevel(record) }));
