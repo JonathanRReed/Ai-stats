@@ -39,7 +39,7 @@ function ChartLayers({options,onOptions,scatter,costAxis,canCostWorkload,frontie
   return <>
     <div className="chart-layers" role="group" aria-label="Chart layers">
       <button type="button" className="toggle-check pareto-toggle" aria-pressed={frontier} onClick={onFrontier}>Pareto line</button>
-      <button type="button" className="toggle-check" aria-pressed={labels} onClick={onLabels}>Labels</button>
+      <button type="button" className="toggle-check labels-toggle" aria-pressed={labels} onClick={onLabels}>Labels</button>
       {costAxis?<button type="button" className="toggle-check" aria-pressed={options.budget!==null} disabled={options.budget===null&&budgetStart===null}
         onClick={()=>onOptions({budget:options.budget===null?budgetStart:null})}>Budget</button>:null}
       <button type="button" className="toggle-check" aria-pressed={options.asOf!==null}

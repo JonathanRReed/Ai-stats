@@ -95,7 +95,7 @@ Near-black fields, warm neutral type, muted copper controls, restrained blue-gra
 - Evidence-first hierarchy with task and budget lenses immediately available.
 - Compact measurement labels paired with plain-language interpretation.
 - Hairline grids and tonal layering instead of card sprawl.
-- Copper reserved for active selections, source states, and Pareto-frontier points.
+- Copper reserved for active selections, source states, and the budget line.
 - Charts remain readable as data tables or source receipts.
 
 ## Colors
@@ -108,7 +108,7 @@ The palette uses warm neutrals over a near-black instrument panel, with copper f
 
 ### Secondary
 
-- **Plot Blue:** Carries comparison series and frontier lines without competing with the primary action.
+- **Plot Blue:** Carries comparison series without competing with the primary action.
 - **Evidence Green:** Marks healthy sources and strong evidence, never generic decoration.
 - **Caution Gold:** Marks partial or aging evidence that remains usable with context.
 
@@ -208,14 +208,17 @@ Corners are small and functional. Controls and buttons use the smallest radius, 
 
 ### Charts and Evidence Tables
 
-- **Plot:** Each lab has one hue, shared by every model family from that lab. A line joins the reasoning levels of one model, lowest effort first, so the cost of extra reasoning reads as a slope. The Pareto line is a dashed stroke in the primary ink color, never a lab hue, and its points carry an ink ring. The hairline grid stays visible but quiet, with horizontal rules only. Usage charts follow the same lab rule, with a lightness step between models of one lab.
+- **Plot:** Each lab has one hue, shared by every model family from that lab. A line joins the reasoning levels of one model, lowest effort first, so the cost of extra reasoning reads as a slope. Within a hue every model line has a shade of its own, read from its name, so GPT-6.2 Sol and GPT-6.1 Terra differ and each keeps its shade on every page. Reasoning switched off is an open mark, off the line. The Pareto line is the edge of what the measured models reach: a thin neutral step with a faint tone under it, named on the plot, with no marks of its own and never a lab hue. The hairline grid stays visible but quiet.
 - **Emphasis:** One rule covers lines, points, and labels. An inspected family is drawn in full and the rest recede. With nothing inspected and the Pareto line on, families that touch it lead.
-- **Labels:** Families are named directly at the right edge of the plot with the lab mark, joined to their last point by a faint leader. Narrow plots fall back to a key above the plot. Axis ticks and values use mono text with explicit units. Never encode an important distinction by color alone.
-- **Automatic selection:** Scatter views open on the Pareto line plus every measured reasoning level of the families on it. Cost axes open on a log scale.
+- **Labels:** Models are named beside their lines, and labels never overlap: one that has no room steps aside. Narrow plots name the models under the plot. Axis ticks and values use mono text, and money carries its $ sign. Never encode an important distinction by color alone.
+- **Reading:** Hover, focus or tap shows the record at the point: score, cost, speed, level and date, with a flag on each axis. The points are one tab stop. Left and Right walk one model by effort, Up and Down go between models by score, and Escape lets go.
+- **One model, lit everywhere:** A row that names a model carries `data-family`. Pointing at it lights that model in the chart, and pointing at a chart line lights its rows (`use-family-link.ts`).
+- **Automatic selection:** Scatter views open on the Pareto line and the newest model of each leading line (`leading-lines.ts`), with every measured reasoning level of those families. Cost axes open on a log scale.
 - **Layers:** Optional layers explain the measurements and never move a point: a draggable budget line that rings the best record under it, lines of equal score per dollar, point size for output speed, a shaded region showing what beats the inspected record, a dotted ring for releases in the last 30 days, and fading for records not observed recently. Each active layer states what it shows in one line above the plot. Copper appears only on the budget line and on a ringed answer.
 - **Timeline:** The timeline replays one index version month by month, keeps the axes fixed, and keeps today's Pareto line in view as a faint reference.
 - **The visitor's own numbers:** A workload, a custom weighting, or uploaded scores may replace an axis. The axis title then says so, the weights or file name stay visible, and the result is never described as an AI Stats score.
 - **Views:** Every chart can also be read as ranked bars or a sortable table of the same records. The two cost charts add a range view, one bar per model family from its cheapest to its dearest measured reasoning level, with a tick for each level. Benchmark bars carry a whisker of one standard error where the publisher records it.
+- **Per task by source:** Publishers run different tasks, so their raw numbers never share an axis: each source has a column and a scale of its own. Merged shows a ratio against a typical model with the range between sources, and `TASK_MERGE` in `task-sources.ts` decides which measures may be ranked, shown as rough, or not merged. A model with one source sits apart, hollow and without a rank.
 - **Fallback:** Provide a table, receipt, or textual interpretation for the same claim.
 
 ### Source Health

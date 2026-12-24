@@ -11,6 +11,7 @@ import {validateBrowserPayload,selectBrowserModels,browserPage,modelBrowserTable
 import {bindDashboardLifecycle} from "../../../lib/dashboard-lifecycle";
 import {nextLeaderboardLimit,visibleLeaderboardRows} from "../../../lib/leaderboard-pagination";
 import {resolveEpochLeaderboardRunNames} from "../../../lib/epoch-model-display-name";
+import {modelDisplayFacets,qualifierParts} from "../../../lib/model-name";
 import {rankModelFamilies} from "../../../lib/model-family-ranking";
 import {setLeaderboardCompareAction,setLeaderboardFamilyControlsDisabled,setLeaderboardPanel} from "../../../lib/leaderboard-panels";
 import {leaderboardComparisonHref,leaderboardRunCatalogRecord} from "../../../lib/leaderboard-comparison";
@@ -97,7 +98,7 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
   const familyModeSelect = document.getElementById("leaderboard-family-mode");
   const reasoningFilters = Array.from(document.querySelectorAll("[data-leaderboard-reasoning]"));
   const leaderboardVisibleCounts = new Map();
-  const leaderboardFooter = (key, shown, total) => `<div class="flex items-center justify-between gap-3 px-3 py-2 text-xs text-muted"><span>Showing ${shown} of ${total} ranked results${shown>100?" · The chart opens the first 100": ""}</span><span class="flex items-center gap-3">${shown < total ? `<button type="button" class="underline underline-offset-2" data-leaderboard-more="${escapeHtml(key)}">Show more</button>` : ""}${shown > 5 ? `<button type="button" class="underline underline-offset-2" data-leaderboard-less="${escapeHtml(key)}">Show fewer</button>` : ""}</span></div>`;
+  const leaderboardFooter = (key, shown, total) => `<div class="flex items-center justify-between gap-3 px-3 py-2 text-xs text-muted"><span>${shown} of ${total}${shown>100?". Explore opens the first 100": ""}</span><span class="flex items-center gap-3">${shown < total ? `<button type="button" class="underline underline-offset-2" data-leaderboard-more="${escapeHtml(key)}">Show more</button>` : ""}${shown > 5 ? `<button type="button" class="underline underline-offset-2" data-leaderboard-less="${escapeHtml(key)}">Show fewer</button>` : ""}</span></div>`;
   const openRouterRankSelect = document.getElementById(
     "openrouter-rank-metric",
   );
@@ -557,10 +558,12 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
       const score = getScore(model);
       const group = groups.find((candidate) => candidate.best.id === model.id);
       const extra = group?.variants.filter((variant) => variant.id !== model.id) ?? [];
-      const name = escapeHtml(toDisplayName(model.name));
-      const company = labKey(model.company_name ?? model.creator_name) + escapeHtml(toDisplayName(model.company_name ?? model.creator_name, "Unknown provider"));
-      const details = extra.length ? `<details class="leaderboard-variants"><summary>+${extra.length} measured variants</summary><ul>${extra.map((variant) => `<li><a href="/explore?${new URLSearchParams({chart:"benchmark",metric:config.key,m:variant.id})}" rel="nofollow">${escapeHtml(toDisplayName(variant.name))}<span>${scoreText(getScore(variant))}</span></a></li>`).join("")}</ul></details>` : "";
-      return `<li class="lbi"><button type="button" class="lr" data-lr data-model-id="${escapeHtml(model.id)}"><div class="lbb ${rankColors[index] ?? "lbbx"}" style="--w:${leaderboardBarWidth(score,list.map(getScore),true)}%;--row-index:${index}"></div><div class="lbr"><div class="lrw"><div class="lrn ${index<3?`lrn${index+1}`:"lrnx"}">${index+1}</div></div><div class="lbm"><div class="lbml"><span class="lbn ${index===0?"lbnt":"lbnx"}">${name}</span></div><div class="lbc">${company}</div></div><div class="lbs ${index===0?"score-high":index<3?"lbsp":"lbsx"}">${scoreText(score)}</div></div></button>${details}</li>`;
+      const fullName = toDisplayName(model.name);
+      const {family} = modelDisplayFacets(fullName);
+      const name = escapeHtml(family) + (family === fullName ? "" : `<small> ${escapeHtml(qualifierParts(fullName).join(", "))}</small>`);
+      const company = labKey(model.company_name ?? model.creator_name, family) + escapeHtml(toDisplayName(model.company_name ?? model.creator_name, "Unknown provider"));
+      const details = extra.length ? `<details class="leaderboard-variants"><summary aria-label="${extra.length} other measured levels of ${escapeHtml(family)}">+${extra.length}</summary><ul>${extra.map((variant) => `<li><a href="/explore?${new URLSearchParams({chart:"benchmark",metric:config.key,m:variant.id})}" rel="nofollow">${escapeHtml(toDisplayName(variant.name))}<span>${scoreText(getScore(variant))}</span></a></li>`).join("")}</ul></details>` : "";
+      return `<li class="lbi" data-family="${escapeHtml(family)}"><button type="button" class="lr" data-lr data-model-id="${escapeHtml(model.id)}"><div class="lbb ${rankColors[index] ?? "lbbx"}" style="--w:${leaderboardBarWidth(score,list.map(getScore),true)}%;--row-index:${index}"></div><div class="lbr"><div class="lrw"><div class="lrn ${index<3?`lrn${index+1}`:"lrnx"}">${index+1}</div></div><div class="lbm"><div class="lbml"><span class="lbn ${index===0?"lbnt":"lbnx"}" title="${escapeHtml(fullName)}">${name}</span></div><div class="lbc">${company}</div></div><div class="lbs ${index===0?"score-high":index<3?"lbsp":"lbsx"}">${scoreText(score)}</div></div></button>${details}</li>`;
     }).join("");
     const params = new URLSearchParams({chart:"benchmark",metric:config.key});
     list.slice(0, 100).forEach((model) => params.append("m", model.id));
@@ -680,14 +683,7 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
             const rowAction = isEpoch
               ? `data-compare-href="${escapeHtml(benchmarkRecordHref(model,model.metric_key??config.key))}"`
               : `data-model-id="${escapeHtml(model.id)}"`;
-            const rankBadge =
-              index === 0
-                ? '<div class="lrn lrn1">1</div>'
-                : index === 1
-                  ? '<div class="lrn lrn2">2</div>'
-                  : index === 2
-                    ? '<div class="lrn lrn3">3</div>'
-                    : `<div class="lrn lrnx">${index + 1}</div>`;
+            const rankBadge = `<div class="lrn ${index < 3 ? `lrn${index + 1}` : "lrnx"}">${index + 1}</div>`;
 
             return `
               <li class="lbi">

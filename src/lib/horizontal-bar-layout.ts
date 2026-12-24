@@ -3,7 +3,7 @@ type BarPoint={id:string;x:number;y:number;label:string};
 /**
  * Bars by row, with every horizontal position as a 0..1 fraction of the bar axis so the chart holds at any
  * width. The axis runs from the label column to 48px short of the frame's right edge (HorizontalBars and
- * compare-explorer.css); a row is at least 44px tall and grows with its label and its bars.
+ * compare-explorer.css); a row grows with its label and its bars.
  */
 export function horizontalBarLayout<T extends BarPoint>(points:T[],scale:'linear'|'log'){
  const visible=points.filter(p=>Number.isFinite(p.y)&&(scale!=='log'||p.y>0));
@@ -15,7 +15,7 @@ export function horizontalBarLayout<T extends BarPoint>(points:T[],scale:'linear
  const groups=[...new Map(visible.map(p=>[p.x,p])).values()];
  const rows=groups.map(group=>{
   const members=visible.filter(p=>p.x===group.x);
-  return {x:group.x,label:group.label,members,minHeight:Math.max(44,members.length*19+14)};
+  return {x:group.x,label:group.label,members};
  });
  return {baseline,rows,ticks:domain.xTicks.map(t=>({...t,position:fraction(t.position)})),
   /** Position of any value on the bar axis, for marks drawn around a bar such as error whiskers. */

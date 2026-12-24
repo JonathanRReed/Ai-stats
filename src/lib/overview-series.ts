@@ -2,6 +2,8 @@ import {automaticFrontier} from './automatic-selection';
 import { buildCompareSeries, type CompareSeries, type ExplorerModel } from './compare-series';
 import { parseCompareState } from './compare-state';
 import {expandSelectionToFamilies} from './compare-family-lines';
+import {compareIndexVersions} from './index-version';
+import {leadingLines} from './leading-lines';
 
 export const OVERVIEW_METRICS = ['task-cost', 'cost-intelligence'] as const;
 export type OverviewMetric = typeof OVERVIEW_METRICS[number];
@@ -12,16 +14,6 @@ export function retainAvailableProvider(current:string,available:string[]):strin
 
 const isKnownVersion = (value: string | null | undefined): value is string =>
   Boolean(value && /^\d+(?:\.\d+)*$/.test(value));
-
-export function compareIndexVersions(left: string, right: string): number {
-  const a = left.split('.').map(Number);
-  const b = right.split('.').map(Number);
-  for (let i = 0; i < Math.max(a.length, b.length); i += 1) {
-    const difference = (a[i] ?? 0) - (b[i] ?? 0);
-    if (difference) return difference;
-  }
-  return left.localeCompare(right);
-}
 
 export function overviewCohorts(models: ExplorerModel[]): string[] {
   const known = [...new Set(models.filter(model => model.source === 'aa' && model.current === true &&
@@ -68,7 +60,8 @@ export function overviewObservationDate(models: ExplorerModel[], cohort: string)
 
 export function overviewSuggestions(models:ExplorerModel[],metric:OverviewMetric,cohort:string,provider=''):string[]{
   const rows=models.filter(model=>model.indexVersion===cohort&&(!provider||(model.provider??'Unknown provider')===provider));
-  return automaticFrontier(rows,model=>metric==='task-cost'?model.aaTaskCost:model.priceBlended).modelIds;
+  const cost=(model:ExplorerModel)=>metric==='task-cost'?model.aaTaskCost:model.priceBlended;
+  return [...new Set([...automaticFrontier(rows,cost).modelIds,...leadingLines(rows,cost)])];
 }
 
 export function buildOverviewInitial(models:ExplorerModel[],metric=defaultOverviewMetric(models),selection?:string[]){

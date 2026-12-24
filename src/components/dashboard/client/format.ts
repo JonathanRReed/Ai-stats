@@ -125,4 +125,4 @@ export const getScoreClass = (score) => {
 };
 
 /** The lab's colour square, placed before its name. */
-export const labKeyMarkup = (provider) => `<span class="lab-key" style="--lab:${labFamilyColor("", provider)}" aria-hidden="true"></span>`;
+export const labKeyMarkup = (provider, family = "") => `<span class="lab-key" style="--lab:${labFamilyColor(family, provider)}" aria-hidden="true"></span>`;

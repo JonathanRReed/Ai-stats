@@ -1,5 +1,6 @@
 import {useId,useMemo,type CSSProperties,type KeyboardEvent,type RefObject} from 'react';
 import {plotGeometry} from '../../lib/compare-geometry';
+import {axisTick,axisValue,axisWords} from '../../lib/chart-axis';
 import {labFamilyColor} from '../../lib/family-color';
 import {providerIcon} from '../../lib/provider-icons';
 import {buildRangeRows,hasRange,type RangeLevel,type RangeRow} from '../../lib/range-rows';
@@ -8,10 +9,6 @@ import {cq,inRun,pct,scopeClass,widthRuns} from '../../lib/chart-responsive';
 
 type Props={series:CompareSeries;scale:'linear'|'log';activeId:string|null;onPreview:(id:string|null)=>void;onPin:(id:string,extend?:boolean)=>void;svgRef:RefObject<SVGSVGElement|null>;onShowLinear?:()=>void};
 
-const money=(value:number)=>{
- const digits=value>=100?0:value>=1?2:value>=.01?3:4;
- return new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:Math.min(2,digits),maximumFractionDigits:digits}).format(value);
-};
 const TEXT_WIDTH=6.4;
 /** The frame's measures at a given width. Keep in step with the .rbars rules in compare-explorer.css. */
 const frameAt=(width:number)=>{
@@ -31,7 +28,6 @@ export default function RangeBars({series,scale,activeId,onPreview,onPin,svgRef,
  const scope=scopeClass(useId());
  const points=useMemo(()=>plottableSeriesPoints({...series,scale}),[series,scale]);
  const rows=useMemo(()=>buildRangeRows(points),[points]);
- const note='Each bar runs from a model’s cheapest to its dearest reasoning level.';
 
  if(!series.available)return <div className="comparison-plot range-bars" data-chart-frame><div className="plot-empty"><h2>Awaiting data access</h2><p>{series.unavailableReason}</p></div></div>;
  if(!points.length)return <div className="comparison-plot range-bars" data-chart-frame><div className="plot-empty">{series.points.length&&scale==='log'?<>
@@ -45,10 +41,10 @@ export default function RangeBars({series,scale,activeId,onPreview,onPin,svgRef,
  const geometry=plotGeometry(points.map(point=>({id:point.id,x:point.x,y:0})),'scatter',scale,1000,300,20,0,0);
  const at=(value:number)=>geometry.xPixel(value)/1000;
  const step=geometry.xTicks.length>1?Math.abs(geometry.xTicks[1].position-geometry.xTicks[0].position)/1000:0;
- const xTitle=series.xLabel+(series.higherXIsBetter?' · higher is better':' · lower is better')+(scale==='log'?' · log scale':'');
+ const cost=(value:number)=>axisValue(value,series.xLabel);
 
  const texts=rows.map(row=>{
-  const valueText=row.single?money(row.min):money(row.min)+' to '+money(row.max);
+  const valueText=row.single?cost(row.min):cost(row.min)+' to '+cost(row.max);
   const noteText=row.single?'One level measured':'';
   return {valueText,noteText,width:(valueText.length+(noteText?noteText.length+1:0))*TEXT_WIDTH};
  });
@@ -123,7 +119,7 @@ export default function RangeBars({series,scale,activeId,onPreview,onPin,svgRef,
      const left=index===0?'-12px':cq((at(costs[index-1])-x)/2,'w');
      const right=index===costs.length-1?'12px':cq((at(costs[index+1])-x)/2,'w');
      const tied=row.levels.filter(other=>other.x===level.x),height=44/tied.length;
-     const name=`${level.label}, ${level.levelLabel}: ${money(level.x)} ${series.xLabel}, ${series.yLabel} ${level.y}`;
+     const name=`${level.label}, ${level.levelLabel}: ${cost(level.x)} ${series.xLabel}, ${series.yLabel} ${level.y}`;
      return <g key={level.id} className={'chart-point range-tick'+(activeId===level.id?' is-active':'')} role="button" tabIndex={0} aria-label={name}
       data-range-row={rowIndex} data-range-tick={tickIndex}
       onPointerEnter={()=>onPreview(level.id)} onPointerLeave={()=>onPreview(null)} onFocus={()=>onPreview(level.id)} onBlur={()=>onPreview(null)} onClick={event=>onPin(level.id,event.shiftKey)}
@@ -141,24 +137,24 @@ export default function RangeBars({series,scale,activeId,onPreview,onPin,svgRef,
  };
 
  return <div className="comparison-plot range-bars" data-chart-frame>
-  <p className="range-view-note">{note}</p>
   <div className={'rbars '+scope} data-chart-canvas style={{'--n':rows.length} as CSSProperties}>
    {rules?<style dangerouslySetInnerHTML={{__html:rules}}/>:null}
    <div className="rbars-labels">
-    {rows.map((row,rowIndex)=>{const mark=providerIcon(row.provider,row.family);
-     return <div key={row.key} className={'rbars-label'+(mark?' has-mark':'')} style={{'--i':rowIndex} as CSSProperties}>
+    {rows.map((row,rowIndex)=>{const mark=providerIcon(row.provider,row.family),active=row.levels.find(level=>level.id===activeId);
+     return <div key={row.key} className={'rbars-label'+(mark?' has-mark':'')} data-family={row.family} style={{'--i':rowIndex} as CSSProperties}>
       {mark?<img className={'lab-mark'+(mark.mono?' is-mono':'')} src={mark.src} alt="" width="14" height="14"/>:null}
       <span className="bar-identity" title={row.label}>{row.label}</span>
+      {active?<small aria-hidden="true">{active.levelLabel} {cost(active.x)}, {axisWords(series.yLabel).short} {active.y}</small>:null}
      </div>;})}
    </div>
    <div className="rbars-axis">
     <svg ref={svgRef} role="group" aria-label={series.xLabel+' range by reasoning level'}>
      <title>{series.xLabel+' range by reasoning level'}</title>
      {geometry.xTicks.map((tick,index)=><g key={tick.label} data-tick={index}><line className="plot-grid" x1={pct(tick.position/1000)} x2={pct(tick.position/1000)} y1="0" y2="100%"/>
-      <text className="plot-tick" x={pct(tick.position/1000)} y="100%" dy="16" textAnchor="middle">{tick.label}</text></g>)}
+      <text className="plot-tick" x={pct(tick.position/1000)} y="100%" dy="16" textAnchor="middle">{axisTick(tick.value,series.xLabel)}</text></g>)}
      <line className="plot-axis" x1="0" x2="100%" y1="100%" y2="100%"/>
      {rows.map(renderRow)}
-     <text className="plot-label" x="50%" y="100%" dy="38" textAnchor="middle">{xTitle}</text>
+     <text className="plot-label" x="50%" y="100%" dy="38" textAnchor="middle">{axisWords(series.xLabel).title}</text>
     </svg>
    </div>
   </div>

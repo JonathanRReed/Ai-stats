@@ -1,5 +1,5 @@
 import {useMemo,useRef,useState} from 'react';
-import {buildUsageSeries,buildUsageSummary,unpackUsageSnapshot,usageModels,usageKeyboardIndex,type UsageRow,type UsageRankedRow,type UsageSummary} from '../lib/openrouter-usage';
+import {buildUsageSeries,buildUsageSummary,unpackUsageSnapshot,usageModels,usageKeyboardIndex,usageModelName,type UsageRow,type UsageRankedRow,type UsageSummary} from '../lib/openrouter-usage';
 import {usageLabColors} from '../lib/usage-colors';
 import {labFromOpenRouterSlug,providerIcon} from '../lib/provider-icons';
 import '../styles/compare-explorer.css';
@@ -26,6 +26,7 @@ const changeCell=(row:UsageRankedRow)=>{
 };
 export default function OpenRouterUsage({packed,models:initialModels,historyUrl,receipt}:Props){
  const [requestedDays,setRequestedDays]=useState(30),[mode,setMode]=useState('share');
+ const [allRows,setAllRows]=useState(false);
  const [historyRequested,setHistoryRequested]=useState(false);
  const {data:history,failed,retry}=usePageData<UsageRow[]>(historyUrl,historyRequested);
  const recent=useMemo(()=>packed?unpackUsageSnapshot(packed):null,[packed]);
@@ -55,7 +56,12 @@ export default function OpenRouterUsage({packed,models:initialModels,historyUrl,
  if(!snapshot||!series||!summary)return <section className="usage-module usage-unavailable" aria-label="OpenRouter traffic">
   <h2>OpenRouter usage</h2><p>Usage history is not available yet.</p></section>;
  const color=(key:string)=>palette.get(key)??'var(--ink-3)';
- const labMark=(key:string)=>{const lab=labFromOpenRouterSlug(key);return lab?providerIcon(lab.replace(/[-_]/g,' ')):null;};
+ /** The lab's mark, the model's name and its build date. The full id stays in the title and the exact table. */
+ const modelName=(key:string)=>{
+  const {lab,name,build}=usageModelName(key,snapshot.endDate.slice(0,4)),known=labFromOpenRouterSlug(key),mark=known?providerIcon(known.replace(/[-_]/g,' ')):null;
+  return <>{mark?<img className={'usage-lab-mark'+(mark.mono?' is-mono':'')} src={mark.src} alt="" width="14" height="14" loading="lazy" decoding="async"/>:null}
+   <span title={key}>{mark||!lab?name:lab+'/'+name}{build?<small> {build}</small>:null}</span></>;
+ };
  const selectedIndex=series.days.findIndex(item=>item.date===activeDate);
  const activeIndex=selectedIndex<0?series.days.length-1:selectedIndex;
  const active=series.days[activeIndex];
@@ -118,18 +124,18 @@ export default function OpenRouterUsage({packed,models:initialModels,historyUrl,
       </svg>
      </g>;
     })}
-    {[0,Math.floor((series.days.length-1)/2),series.days.length-1].filter((value,index,array)=>array.indexOf(value)===index).map(index=><text key={index} x={pct((index+.5)/columns)} y="100%" dy="26" textAnchor="middle">{series.days[index]?.date.slice(5)}</text>)}
+    {[0,Math.floor((series.days.length-1)/2),series.days.length-1].filter((value,index,array)=>array.indexOf(value)===index).map(index=><text key={index} x={pct((index+.5)/columns)} y="100%" dy="26" textAnchor="middle">{series.days[index]?monthDay(series.days[index].date):null}</text>)}
    </svg>
    </div></div>
   </div>
   <aside className="usage-inspector" aria-label="Usage on selected day" aria-live="polite">
    <header><div className="usage-day-controls">
     <button type="button" aria-label="Previous day" disabled={activeIndex<=0} onClick={()=>setActiveDate(series.days[activeIndex-1].date)}>‹</button>
-    <time dateTime={active?.date}>{active?.date}</time>
+    <time dateTime={active?.date}>{active?day(active.date):null}</time>
     <button type="button" aria-label="Next day" disabled={activeIndex>=series.days.length-1} onClick={()=>setActiveDate(series.days[activeIndex+1].date)}>›</button>
    </div><span title={active?.totalTokens??undefined}>{active?.available?compact(BigInt(active.totalTokens!))+' total tokens':'No data for this UTC day'}</span></header>
    {active?<dl>{inspectorParts.map(part=><div key={part.key} className={part.key==='unselected'||part.key==='other'?'usage-aggregate':''}>
-    <dt><i aria-hidden="true" style={{background:color(part.key)}}/>{(()=>{const mark=labMark(part.key);return mark?<img className={'usage-lab-mark'+(mark.mono?' is-mono':'')} src={mark.src} alt="" width="14" height="14" loading="lazy" decoding="async"/>:null;})()}<span title={label(part.key)}>{label(part.key)}</span></dt>
+    <dt><i aria-hidden="true" style={{background:color(part.key)}}/>{part.key==='unselected'||part.key==='other'?<span>{label(part.key)}</span>:modelName(part.key)}</dt>
     <dd title={!active.available?'No daily snapshot was reported':part.tokens===null?'Individual traffic is unknown':part.tokens+' tokens'}>{!active.available?'No data':part.tokens===null?'Not ranked':mode==='share'?(part.value===null?'No traffic':part.value.toFixed(2)+'%'):compact(BigInt(part.tokens))}</dd>
    </div>)}</dl>:null}
   </aside>
@@ -137,13 +143,14 @@ export default function OpenRouterUsage({packed,models:initialModels,historyUrl,
   {summary.daysWithData>0&&summary.outsideShare!==null?<section className="usage-ranked" aria-labelledby="usage-ranked-title">
    <h3 id="usage-ranked-title">Average share and change</h3>
    {selected.length>=8?<p role="status">Eight models selected. Remove one to plot another.</p>:null}
-   <div className="usage-ranked-scroll" role="region" aria-label="Ranked usage, scrolls sideways" tabIndex={0}><table>
+   <div className="usage-ranked-scroll" data-all={allRows||undefined} role="region" aria-label="Ranked usage, scrolls sideways" tabIndex={0}><table>
     <thead><tr><th scope="col">Model</th><th scope="col">Average share when ranked</th><th scope="col">Days ranked</th><th scope="col">Change, first to last day</th></tr></thead>
     <tbody>{summary.rows.map(row=><tr key={row.key}>
      <th scope="row"><button type="button" className="usage-ranked-model" aria-pressed={selected.includes(row.key)}
-      aria-label={`Plot ${row.key}`} disabled={!selected.includes(row.key)&&selected.length>=8} onClick={()=>toggle(row.key)}>{selected.includes(row.key)?<i aria-hidden="true" style={{background:color(row.key)}}/>:null}<span>{row.key}</span></button></th>
-     <td>{percent(row.averageShare)}</td><td>{row.daysRanked} of {summary.daysWithData}</td><td>{changeCell(row)}</td></tr>)}</tbody>
+      aria-label={`Plot ${row.key}`} disabled={!selected.includes(row.key)&&selected.length>=8} onClick={()=>toggle(row.key)}><i aria-hidden="true" style={selected.includes(row.key)?{background:color(row.key)}:undefined}/>{modelName(row.key)}</button></th>
+     <td>{percent(row.averageShare)}</td><td>{row.daysRanked} of {summary.daysWithData}</td><td className={row.changePp===null?'is-text':undefined}>{changeCell(row)}</td></tr>)}</tbody>
    </table></div>
+   {summary.rows.length>5?<button type="button" className="usage-ranked-more" aria-expanded={allRows} onClick={()=>setAllRows(!allRows)}>{allRows?'Show fewer':`Show all ${summary.rows.length}`}</button>:null}
    <p>A day outside the top 50 is unknown, not zero. Providers count tokens differently. <a href="/about#usage-share">How share is measured</a>.</p>
   </section>:null}
   <details className="usage-data"><summary>Exact daily data</summary><div className="usage-table-scroll"><table>

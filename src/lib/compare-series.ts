@@ -185,6 +185,8 @@ export function buildCompareSeries(evidence:ExplorerEvidence,state:CompareState,
   const result:CompareSeries={available:true,unavailableReason:null,kind:['cost-intelligence','speed-intelligence','task-cost','total-cost'].includes(state.chart)?'scatter':'bars',
     points:[],excluded:[],xLabel:'Model',yLabel:'Value',scale:state.scale,scaleNotice:null,omittedFromLog:[],mixedConditions:false,
     frontierGroups:{},higherXIsBetter:state.chart==='speed-intelligence'};
+  // This view has rows of its own (task-view.ts) and draws none of these records.
+  if(state.chart==='task-sources')return result;
   const selected=new Set(state.modelIds);
   const models=evidence.models.filter(model=>{
     if(!selected.has(model.id))return false;

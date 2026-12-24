@@ -106,3 +106,11 @@ test('deferred history preserves the default view and restores the 90-day view',
  const restored={...recent,rows:[...history,...recent.rows]};
  expect(view.buildUsageSeries(restored,90,selected,'volume')).toEqual(view.buildUsageSeries(full,90,selected,'volume'));
 });
+test('an OpenRouter id reads as lab, name and build, and an id with no build date keeps its whole name',()=>{
+ expect(view.usageModelName('deepseek/deepseek-v4.1-flash-20261017','2026')).toEqual({lab:'deepseek',name:'deepseek-v4.1-flash',build:'Oct 17'});
+ expect(view.usageModelName('meta/muse-ember-1.1-20251208:free','2026')).toEqual({lab:'meta',name:'muse-ember-1.1:free',build:'Dec 8, 2025'});
+ expect(view.usageModelName('openai/gpt-6-luna','2026')).toEqual({lab:'openai',name:'gpt-6-luna',build:null});
+ // Eight digits that are no calendar day stay in the name.
+ expect(view.usageModelName('lab/a-20261399','2026')).toEqual({lab:'lab',name:'a-20261399',build:null});
+ expect(view.usageModelName('plain','2026')).toEqual({lab:'',name:'plain',build:null});
+});
