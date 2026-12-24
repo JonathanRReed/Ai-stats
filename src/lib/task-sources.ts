@@ -24,7 +24,7 @@ export type TaskSource = { key: TaskSourceKey; label: string; url: string; task:
   /** Set when the seconds are worked out by the publisher and not clocked. Show it wherever they appear. */
   secondsNote?: string };
 export const TASK_SOURCES: TaskSource[] = [
-  { key: 'artificial-analysis', label: 'Artificial Analysis', url: 'https://artificialanalysis.ai/leaderboards/models', task: 'Intelligence Index', metrics: ['cost', 'seconds', 'outputTokens'], secondsNote: 'Output tokens divided by output speed' },
+  { key: 'artificial-analysis', label: 'Artificial Analysis', url: 'https://artificialanalysis.ai/leaderboards/models', task: 'Intelligence Index', metrics: ['cost', 'seconds', 'outputTokens'], secondsNote: 'Output tokens divided by end-to-end output speed' },
   { key: 'terminal-bench', label: 'Terminal-Bench', url: 'https://www.tbench.ai/leaderboard', task: 'terminal tasks', metrics: ['cost', 'totalTokens'] },
   { key: 'deepswe', label: 'DeepSWE', url: 'https://deepswe.datacurve.ai/', task: 'software engineering', metrics: ['cost', 'seconds', 'outputTokens'] },
   { key: 'vals-finance-agent', label: 'Vals Finance Agent', url: 'https://www.vals.ai/benchmarks/fabv2-1', task: 'financial analysis', metrics: ['cost', 'seconds', 'totalTokens'] },

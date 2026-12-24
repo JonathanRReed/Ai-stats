@@ -4,7 +4,8 @@ import {fixture} from './compare-release.fixture';
 import {catalogMeasures} from './compare-delivery';
 import {readCompareRelease} from './compare-release';
 import {parseCompareState} from './compare-state';
-import {recordedSeconds,TASK_TIME,timeDomain,timeTick,timeTicks,withTaskTime} from './compare-task-time';
+import {TASK_SOURCES} from './task-sources';
+import {recordedSeconds,TASK_TIME,TASK_TIME_METHOD,timeDomain,timeTick,timeTicks,withTaskTime} from './compare-task-time';
 
 const part=(seconds:Array<[number,number]>)=>{const rows=seconds.map(([row])=>row);const chosen={suggested:rows,leading:[],total:rows.length};return {readAt:'2026-12-24T02:11:07Z',seconds,rank:null,withMax:chosen,withoutMax:chosen};};
 const release=(taskTime:unknown)=>{const value=fixture();return {...value,delivery:{...value.delivery,taskTime}} as unknown;};
@@ -36,7 +37,8 @@ test('a release without times opens without the tab, and one with them adds it i
  const measures=catalogMeasures(now.catalog,now.taskTime!.seconds);
  expect([measures.get('a')?.seconds,measures.get('b')?.seconds]).toEqual([60,undefined]);
 });
-test('both charts take the method from one place, in Artificial Analysis\' words',()=>{
+test('both charts take the method from one place, in Artificial Analysis\' words, and the model pages say the same',()=>{
+ expect(TASK_SOURCES.find(source=>source.key==='artificial-analysis')!.secondsNote!.toLowerCase()).toBe(TASK_TIME_METHOD);
  for(const file of ['CompareExplorer','OverviewExplorer']){const source=readFileSync(`src/components/compare/${file}.tsx`,'utf8');
   expect(source).toContain('TASK_TIME_METHOD');expect(source).toContain('TASK_TIME_DETAIL');expect(source).not.toMatch(/tokens[^.]*divided by/);}
 });
