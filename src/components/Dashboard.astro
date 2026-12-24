@@ -1,15 +1,13 @@
 ---
 import CohortNotice from "./CohortNotice.astro";
-import {getDashboardPageData,getUsagePageData} from "../lib/page-data-server";
-import OpenRouterUsage from './OpenRouterUsage';
-import '../styles/openrouter-usage.css';
+import {getDashboardPageData} from "../lib/page-data-server";
+import OpenRouterUsageLive from './OpenRouterUsageLive.astro';
 import Header from "./Header.astro";
 import Footer from "./Footer.astro";
 import ScrollToTop from "./ScrollToTop.astro";
 import {modelBrowserTableColumns,selectBrowserModels} from "../lib/model-browser";
 import CatalogCoverage from "./CatalogCoverage.astro";
-import { displayName } from "../lib/model-name-parts";
-import { hiddenMax, recordLevel, withoutMax } from "../lib/max-reasoning";
+import { recordLevel, withoutMax } from "../lib/max-reasoning";
 import { getDataFreshness } from "../lib/data-freshness";
 import TaskWorkbench from "./TaskWorkbench.astro";
 import { buildReasoningHighlights } from "../lib/reasoning-highlights";
@@ -35,7 +33,7 @@ import "./dashboard/styles/leaderboard.css";
 import "./dashboard/styles/responsive.css";
 import "./dashboard/styles/polish.css";
 
-const {catalog,publicCatalogs,models,currentMeasuredModels,epoch,benchmarkAttributions:sourceAttributions,leaderboardAsset} = await getDashboardPageData();
+const {catalog,publicCatalogs,models,currentMeasuredModels,epoch,benchmarkAttributions:sourceAttributions,leaderboardAsset,tasks,taskModelsAsset} = await getDashboardPageData();
 const {
   openRouterModels,
   openRouterProviders,
@@ -43,29 +41,9 @@ const {
 } = publicCatalogs;
 const { epochModels } = catalog.epoch;
 const publicPoliBenchSnapshot = await getPublicPoliBenchSnapshot();
-const dailyUsage = await getUsagePageData();
 const withoutMaxIndex = withoutMax(currentMeasuredModels, recordLevel((model) => model.aa_intelligence_index !== null));
 const benchmarkSnapshotModels = selectBenchmarkSnapshotModels(withoutMaxIndex);
 const benchmarkSnapshotModelsWithMax = selectBenchmarkSnapshotModels(currentMeasuredModels);
-const hiddenTaskModels = hiddenMax(currentMeasuredModels, recordLevel(() => true));
-const workbenchModels = currentMeasuredModels.map((model) => ({
-  id: model.id,
-  ...(hiddenTaskModels.has(model) ? { hiddenMax: true as const } : {}),
-  label: displayName(model.name ?? model.id),
-  provider: model.company_name ?? model.creator_name ?? "Unknown provider",
-  inputPrice: model.price_1m_input_tokens,
-  outputPrice: model.price_1m_output_tokens,
-  metrics: {
-    aa_coding_index: model.aa_coding_index,
-    livecodebench: model.livecodebench,
-    aa_intelligence_index: model.aa_intelligence_index,
-    gpqa: model.gpqa,
-    hle: model.hle,
-    median_output_tokens_per_second: model.median_output_tokens_per_second,
-    price_1m_blended_3_to_1: model.price_1m_blended_3_to_1,
-  },
-}));
-
 const dataFreshness = await getDataFreshness();
 
 const {benchmarks:epochBenchmarksWithRuns,runs:epochRuns,modelNames:benchmarkModelNameRecord}=epoch;
@@ -139,11 +117,11 @@ for (const [cohortKey, attributionKey] of Object.entries(leaderboard.cohortAttri
       </nav>
     </section>
     <section id="stats-usage" class="stats-section" aria-label="Usage">
-      <OpenRouterUsage packed={dailyUsage.packed} models={dailyUsage.models} names={dailyUsage.names} historyUrl={dailyUsage.history?.url} receipt={dailyUsage.receipt} client:visible />
+      <OpenRouterUsageLive />
     </section>
     <details class="stats-disclosure" id="stats-tasks">
       <summary><span>Compare by task</span></summary>
-      <div class="stats-disclosure-content"><TaskWorkbench models={workbenchModels} reasoningHighlights={buildReasoningHighlights(epochRuns, epochModels)} /></div>
+      <div class="stats-disclosure-content"><TaskWorkbench models={tasks} dataUrl={taskModelsAsset.url} reasoningHighlights={buildReasoningHighlights(epochRuns, epochModels)} /></div>
     </details>
     <details class="stats-disclosure" id="stats-profiles">
       <summary><span>PoliBench V1 (legacy)</span></summary>

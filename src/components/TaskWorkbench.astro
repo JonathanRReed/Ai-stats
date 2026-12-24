@@ -1,30 +1,23 @@
 ---
 import { formatPoints } from '../lib/format-utils';
 import { displayName } from '../lib/model-name-parts';
-import { scriptSafeJson } from "../lib/script-json";
 import {
   DEFAULT_TASK_PRESETS,
   rankComparableModels,
-  type ModelEvidence,
   type RankedCandidate,
   type TaskPreset,
 } from "../lib/model-intelligence";
 import type { ReasoningHighlights } from "../lib/reasoning-highlights";
-
-type WorkbenchModel = ModelEvidence & {
-  /** Left out until Max reasoning is on: a lower level of the same model is here. */
-  hiddenMax?: true;
-  provider: string;
-  inputPrice: number | null;
-  outputPrice: number | null;
-};
+import type { TaskModel } from "../lib/page-data-server";
 
 interface Props {
-  models: WorkbenchModel[];
+  models: TaskModel[];
+  /** The same models as a file, fetched when the section is opened. */
+  dataUrl: string;
   reasoningHighlights: ReasoningHighlights;
 }
 
-const { models, reasoningHighlights } = Astro.props;
+const { models, dataUrl, reasoningHighlights } = Astro.props;
 const defaultBudget = 5;
 // Open on the first task the current data can actually answer. A task whose named measurements
 // are not recorded for any current model would greet the visitor with an empty shortlist.
@@ -79,26 +72,12 @@ const primaryBenchmark = (
     unit: metricKey.startsWith("aa_") ? "index points" : "source-native score",
   };
 };
-
-const serializeModels = models.map((model) => ({
-  ...model,
-  metrics: { ...model.metrics },
-}));
-const workbenchPayloadJson = JSON.stringify({
-  serializeModels,
-  taskPresets: DEFAULT_TASK_PRESETS,
-  defaultBudget,
-})
-  .replace(/</g, "\\u003c")
-  .replace(/>/g, "\\u003e")
-  .replace(/&/g, "\\u0026")
-  .replace(/\u2028/g, "\\u2028")
-  .replace(/\u2029/g, "\\u2029");
 ---
 
 <section
   class="task-workbench"
   aria-label="Compare models by task"
+  data-models={dataUrl}
   data-shortlist-state={initialCandidates.length ? "ready" : "empty"}
 >
   <form class="task-query" data-task-form>
@@ -165,7 +144,7 @@ const workbenchPayloadJson = JSON.stringify({
     </p>
     <div class="shortlist-rows" data-shortlist-rows hidden={initialCandidates.length === 0}>
       {initialCandidates.map((candidate) => {
-        const model = candidate.model as WorkbenchModel;
+        const model = candidate.model as TaskModel;
         const benchmark = primaryBenchmark(candidate, defaultPreset);
         return (
           <article class="shortlist-row" data-shortlist-row>
@@ -216,6 +195,10 @@ const workbenchPayloadJson = JSON.stringify({
     <div class="shortlist-loading" hidden data-shortlist-loading>
       <span aria-hidden="true" />
       <p>Updating comparison</p>
+    </div>
+    <div class="shortlist-empty" hidden data-shortlist-failed>
+      <p>The comparison could not load.</p>
+      <button type="button">Try again</button>
     </div>
     <div
       class="shortlist-empty"
@@ -271,13 +254,6 @@ const workbenchPayloadJson = JSON.stringify({
   </template>
 </section>
 
-<script
-  id="workbench-data"
-  type="application/json"
-  is:inline
-  set:html={scriptSafeJson(workbenchPayloadJson)}
-></script>
-
 <script>
   import {
     DEFAULT_TASK_PRESETS,
@@ -287,46 +263,7 @@ const workbenchPayloadJson = JSON.stringify({
   import { formatPoints } from "../lib/format-utils";
   import { maxShown, onMaxChange } from "../lib/max-reasoning-setting";
 
-  type WorkbenchPayload = {
-    serializeModels: Array<{
-      id: string;
-      hiddenMax?: true;
-      label?: string | null;
-      provider: string;
-      inputPrice: number | null;
-      outputPrice: number | null;
-      metrics: Record<string, number | null | undefined>;
-    }>;
-    taskPresets: import("../lib/model-intelligence").TaskPreset[];
-    defaultBudget: number;
-  };
-
-  const parseWorkbenchPayload = (): WorkbenchPayload => {
-    const fallback: WorkbenchPayload = {
-      serializeModels: [],
-      taskPresets: DEFAULT_TASK_PRESETS,
-      defaultBudget: 5,
-    };
-    const payloadElement = document.getElementById("workbench-data");
-    if (!payloadElement?.textContent) return fallback;
-    try {
-      const parsed = JSON.parse(payloadElement.textContent) as Partial<WorkbenchPayload>;
-      if (
-        !Array.isArray(parsed.serializeModels) ||
-        !Array.isArray(parsed.taskPresets) ||
-        !parsed.taskPresets.length ||
-        typeof parsed.defaultBudget !== "number"
-      ) {
-        return fallback;
-      }
-      return parsed as WorkbenchPayload;
-    } catch {
-      return fallback;
-    }
-  };
-
-  let cachedPayload: WorkbenchPayload | null = null;
-  const getWorkbenchPayload = (): WorkbenchPayload => (cachedPayload ??= parseWorkbenchPayload());
+  import type { TaskModel } from "../lib/page-data-server";
 
   const root = document.querySelector<HTMLElement>(".task-workbench");
   const form = root?.querySelector<HTMLFormElement>("[data-task-form]");
@@ -336,6 +273,7 @@ const workbenchPayloadJson = JSON.stringify({
   const rows = root?.querySelector<HTMLElement>("[data-shortlist-rows]");
   const status = root?.querySelector<HTMLElement>("[data-shortlist-status]");
   const loading = root?.querySelector<HTMLElement>("[data-shortlist-loading]");
+  const failed = root?.querySelector<HTMLElement>("[data-shortlist-failed]");
   const empty = root?.querySelector<HTMLElement>("[data-shortlist-empty]");
   const weightList = root?.querySelector<HTMLElement>("[data-weight-list]");
   const coverageRule = root?.querySelector<HTMLElement>("[data-coverage-rule]");
@@ -357,8 +295,20 @@ const workbenchPayloadJson = JSON.stringify({
     typeof value === "number" && Number.isFinite(value) ? `$${value.toFixed(2)}` : "Missing";
   const metric = (value: unknown): string =>
     typeof value === "number" && Number.isFinite(value) ? formatPoints(value) : "Missing";
-  const getPreset = (taskPresets: TaskPreset[]) =>
-    taskPresets.find((preset) => preset.id === presetSelect?.value) ?? taskPresets[0];
+  const getPreset = (): TaskPreset =>
+    DEFAULT_TASK_PRESETS.find((preset) => preset.id === presetSelect?.value) ?? DEFAULT_TASK_PRESETS[0];
+
+  /** Undefined until the section has been opened and the file read. */
+  let everyModel: TaskModel[] | undefined;
+  let request: Promise<void> | undefined;
+  /** Rejects when the file cannot be read. The next call asks again. */
+  const loadModels = (): Promise<void> => request ??= fetch(root?.dataset.models ?? "")
+    .then((response) => {
+      if (!response.ok) throw new Error("Task data unavailable");
+      return response.json();
+    })
+    .then((models: TaskModel[]) => { everyModel = models; })
+    .catch((error) => { request = undefined; throw error; });
   const weightedKeysFor = (preset: TaskPreset): string[] =>
     Object.keys(preset.weights).filter((key) => preset.weights[key] > 0);
 
@@ -378,9 +328,7 @@ const workbenchPayloadJson = JSON.stringify({
 
   const renderShortlist = () => {
     if (!root || !rows || !rowTemplate || !presetSelect || !budgetSelect || !frame) return;
-    const { serializeModels: everyModel, taskPresets } = getWorkbenchPayload();
-    const serializeModels = maxShown() ? everyModel : everyModel.filter((model) => !model.hiddenMax);
-    const preset = getPreset(taskPresets);
+    const preset = getPreset();
     const isReasoning = preset.id === 'reasoning';
     const reasoning = root.querySelector<HTMLElement>('[data-reasoning-evidence]');
     const weights = root.querySelector<HTMLElement>('.weights-disclosure');
@@ -394,6 +342,8 @@ const workbenchPayloadJson = JSON.stringify({
       root.dataset.shortlistState = 'ready';
       return;
     }
+    if (!everyModel) return;
+    const serializeModels = maxShown() ? everyModel : everyModel.filter((model) => !model.hiddenMax);
     const budget = budgetSelect.value === "none" ? undefined : Number(budgetSelect.value);
     const ranked = rankComparableModels(
       serializeModels,
@@ -439,6 +389,7 @@ const workbenchPayloadJson = JSON.stringify({
     });
 
     const isEmpty = ranked.length === 0;
+    if (failed) failed.hidden = true;
     rows.hidden = isEmpty;
     if (empty) empty.hidden = !isEmpty;
     root.dataset.shortlistState = isEmpty ? "empty" : ranked.length < 3 ? "partial" : "ready";
@@ -452,26 +403,55 @@ const workbenchPayloadJson = JSON.stringify({
     renderWeights(preset);
   };
 
-  const scheduleRender = () => {
+  const scheduleRender = async () => {
     if (!frame) return;
     frame.setAttribute("aria-busy", "true");
     if (loading) loading.hidden = false;
+    if (failed) failed.hidden = true;
     text(status, "Updating comparison");
-    queueMicrotask(renderShortlist);
+    try {
+      // Reasoning shows results that are already on the page.
+      if (getPreset().id !== "reasoning") await loadModels();
+      renderShortlist();
+    } catch {
+      frame.setAttribute("aria-busy", "false");
+      if (loading) loading.hidden = true;
+      // The rows on screen answer the previous choice, so they go.
+      if (rows) rows.hidden = true;
+      if (empty) empty.hidden = true;
+      if (failed) failed.hidden = false;
+      text(status, "The comparison could not load.");
+    }
   };
 
-  form?.addEventListener("change", scheduleRender);
-  onMaxChange(renderShortlist);
-  if (maxShown()) renderShortlist();
+  form?.addEventListener("change", () => void scheduleRender());
+  const section = root?.closest("details");
+  /** The rows the page came with leave Max out, so a visitor who keeps it on gets new ones once the section is open. */
+  let shownWithMax = false;
+  const followMax = () => {
+    if (section && !section.open) return;
+    if (shownWithMax === maxShown()) return;
+    shownWithMax = maxShown();
+    void scheduleRender();
+  };
+  onMaxChange(followMax);
+  section?.addEventListener("toggle", () => {
+    if (!section.open) return;
+    followMax();
+    // Ahead of the first choice. If it fails, the choice asks again and says so.
+    loadModels().catch(() => {});
+  });
+  followMax();
   form?.addEventListener("reset", () => {
+    // The fields hold their first values once this event is over.
     window.setTimeout(() => {
-      const { taskPresets, defaultBudget } = getWorkbenchPayload();
-      if (presetSelect) presetSelect.value = taskPresets[0].id;
-      if (budgetSelect) budgetSelect.value = String(defaultBudget);
-      scheduleRender();
+      if (presetSelect) presetSelect.value = DEFAULT_TASK_PRESETS[0].id;
+      if (budgetSelect) budgetSelect.value = "5";
+      void scheduleRender();
     }, 0);
   });
   root?.querySelector("[data-empty-reset]")?.addEventListener("click", () => form?.reset());
+  failed?.querySelector("button")?.addEventListener("click", () => void scheduleRender());
 </script>
 
 <style>
