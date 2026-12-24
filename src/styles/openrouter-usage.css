@@ -7,7 +7,7 @@
 .usage-module button{display:inline-flex;align-items:center;min-height:var(--home-control-h,36px);font:inherit;font-size:var(--text-sm,.875rem);padding:0 .8rem;cursor:pointer;background:var(--surface-1,#181818);color:var(--ink-1,#ccc);border:0;transition:background-color var(--dur-fast,120ms) var(--ease-standard,ease),color var(--dur-fast,120ms) var(--ease-standard,ease)}
 .usage-controls [role=group] button+button{border-left:1px solid var(--line-1,#444)}
 .usage-module button:hover{background:var(--surface-2,#222);color:var(--ink-0,#eee)}
-.usage-module button[aria-pressed=true]{background:var(--signal,#d88662);color:var(--signal-ink,#111)}
+.usage-module button[aria-pressed=true]{background:var(--surface-3,#222);color:var(--ink-0,#eee);box-shadow:inset 0 -2px 0 var(--signal,#d88662)}
 .usage-module button:focus-visible,.usage-module summary:focus-visible,.usage-module input:focus-visible{outline:2px solid var(--focus,#d88662);outline-offset:2px}
 .usage-selection-actions button{border:1px solid var(--line-1,#444);border-radius:var(--radius-md,6px)}
 .usage-settings{display:flex;justify-content:space-between;gap:1rem;align-items:center;margin:.75rem 0}
@@ -38,7 +38,7 @@
 .usage-inspector>header time{font:600 .85rem var(--font-mono,monospace)}
 .usage-inspector>header span{font-size:.75rem;color:var(--ink-2,#999)}
 .usage-inspector dl{display:grid;grid-template-columns:1fr;gap:0;margin:0}
-.usage-inspector dl>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:10px 0;align-items:start;border-bottom:1px solid var(--line-0,#222)}
+.usage-inspector dl>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:7px 0;align-items:baseline;border-bottom:1px solid var(--line-0,#222)}
 .usage-inspector dt{display:flex;gap:8px;align-items:baseline;font-size:.75rem;line-height:1.45;overflow-wrap:anywhere}
 .usage-inspector dt i{width:8px;height:8px;flex:none}
 .usage-lab-mark{width:14px;height:14px;flex:none;object-fit:contain;align-self:center}
@@ -65,45 +65,51 @@
 .usage-readouts dd{margin:0;font:500 var(--text-lg,1.125rem) var(--font-mono,monospace);font-variant-numeric:tabular-nums;color:var(--ink-0,#eee)}
 .usage-ranked{margin:1.25rem 0 0;display:grid;gap:.5rem}
 .usage-ranked h3{margin:0;font-size:var(--text-base,1rem);font-weight:650}
-.usage-ranked p{margin:0;color:var(--ink-1,#ccc);font-size:var(--text-sm,.875rem);line-height:1.6;max-width:70ch}
+.usage-ranked p{margin:0;color:var(--ink-2,#999);font-size:var(--text-xs,.75rem);line-height:1.6}
+.usage-ranked p a{color:var(--ink-1,#ccc);text-decoration:underline;text-decoration-color:var(--line-1,#444);text-underline-offset:3px}
 .usage-ranked-scroll{overflow-x:auto}
 .usage-ranked table{border-collapse:collapse;width:100%;min-width:34rem;font-size:var(--text-sm,.875rem)}
-.usage-ranked th,.usage-ranked td{padding:.5rem .75rem;border-top:1px solid var(--line-0,#222);text-align:right;vertical-align:baseline;font-variant-numeric:tabular-nums}
+.usage-ranked th,.usage-ranked td{padding:.15rem .75rem;border-top:1px solid var(--line-0,#222);text-align:right;vertical-align:middle;font-variant-numeric:tabular-nums}
 .usage-ranked thead th{border-top:0;font-size:var(--text-xs,.75rem);font-weight:500;color:var(--ink-2,#999)}
 .usage-ranked th:first-child,.usage-ranked td:first-child{text-align:left;padding-left:0}
 .usage-ranked th:not(:first-child),.usage-ranked td:not(:first-child){width:1%;white-space:nowrap}
 /* The fixed back-to-top button sits over the right edge, so the last column stops short of it. */
 .usage-ranked th:last-child,.usage-ranked td:last-child{padding-right:calc(var(--control-h,44px) + 1.75rem)}
 .usage-ranked tbody th{font:500 var(--text-xs,.75rem) var(--font-mono,monospace);color:var(--ink-1,#ccc);overflow-wrap:anywhere}
-.usage-ranked-model{display:flex;gap:.5rem;align-items:baseline;min-width:12rem}
-.usage-ranked-model i{width:8px;height:8px;flex:none}
+.usage-ranked-model{display:flex;min-width:12rem}
+.usage-ranked-model i{flex:none}
 .usage-ranked td{font-family:var(--font-mono,monospace);white-space:nowrap}
 .usage-ranked tbody tr:last-child th,.usage-ranked tbody tr:last-child td{border-bottom:1px solid var(--line-0,#222)}
 @media(max-width:900px){.usage-visualization{grid-template-columns:minmax(0,1fr);gap:12px}.usage-visualization .usage-inspector{padding:12px 0;border-left:0;border-top:1px solid var(--line-1,#444)}.usage-visualization .usage-inspector dl{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px}}
-@media(max-width:600px){.usage-readouts{grid-template-columns:repeat(2,minmax(0,1fr))}.usage-module{margin:1.5rem 0}.usage-heading{gap:.8rem}.usage-settings{display:block}.usage-inspector dl{grid-template-columns:1fr}.usage-controls{gap:.5rem}.usage-module button{padding:0 .65rem}.usage-source{font-size:.7rem}.usage-visualization .usage-inspector dl{grid-template-columns:1fr}}
-/* Phones: each model is a block with its three readings under their own labels, so none sits off screen. */
+@media(max-width:600px){.usage-readouts{grid-template-columns:repeat(2,minmax(0,1fr))}.usage-module{margin:1.5rem 0}.usage-heading{gap:.8rem}.usage-settings{display:block}.usage-inspector dl{grid-template-columns:1fr}.usage-controls{gap:.4rem}.usage-module button{padding:0 .5rem}.usage-controls button{font-size:.8125rem}.usage-source{font-size:.7rem}.usage-visualization .usage-inspector dl{grid-template-columns:1fr}}
+/* Phones: two lines a model. The name and its share, then the days ranked and the change. The first five show until asked. */
+.usage-module .usage-ranked-more{display:none}
 @media(max-width:600px){
 .usage-ranked table{min-width:0;display:block}
-.usage-ranked thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.usage-ranked tbody{display:block}
-.usage-ranked tbody tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:.75rem;padding:.55rem 0;border-top:1px solid var(--line-0,#222)}
-.usage-ranked tbody th,.usage-ranked tbody td,.usage-ranked tbody tr:last-child th,.usage-ranked tbody tr:last-child td{display:block;width:auto;border:0;padding:0;text-align:left;white-space:normal}
-.usage-ranked tbody th{grid-column:1/-1;margin-bottom:.25rem}
-/* Outweighs the desktop rule that keeps these cells on one line. */
-.usage-ranked tbody td:nth-child(n){width:auto;white-space:normal;padding:0}
-/* The labels live here so the home page's HTML doesn't repeat them on every row. They match the column headings. */
-.usage-ranked tbody td::before{display:block;font-family:var(--font-sans,inherit);font-size:var(--text-xs,.75rem);color:var(--ink-2,#999)}
-.usage-ranked tbody td:nth-child(2)::before{content:"Average share"}
-.usage-ranked tbody td:nth-child(3)::before{content:"Days ranked"}
-.usage-ranked tbody td:nth-child(4)::before{content:"Change"}
+.usage-ranked :is(thead,tbody){display:block}
+.usage-ranked thead tr{display:flex;justify-content:space-between}
+.usage-ranked thead th:nth-child(n){width:auto;padding:0 0 .35rem}
+.usage-ranked thead th:nth-child(n+3){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.usage-ranked tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 .75rem;align-items:center;padding:.15rem 0 .5rem;border-top:1px solid var(--line-0,#222)}
+.usage-ranked-scroll:not([data-all]) tbody tr:nth-child(n+6){display:none}
+.usage-ranked tbody :is(th,td):nth-child(n),.usage-ranked tbody tr:last-child :is(th,td){display:block;width:auto;border:0;padding:0;white-space:normal}
+.usage-ranked tbody td:nth-child(n+3){font-size:var(--text-xs,.75rem);color:var(--ink-2,#999)}
+/* These two labels live here so the page's HTML doesn't repeat them on every row. They match the column headings. */
+.usage-ranked tbody td:nth-child(3){text-align:left;padding-left:1.6rem}
+.usage-ranked tbody td:nth-child(3)::after{content:" days ranked"}
+.usage-ranked tbody td:nth-child(4):not(.is-text)::before{content:"Change "}
+.usage-module .usage-ranked-more{display:inline-flex;justify-self:start;min-height:44px;padding:0;background:none;color:var(--ink-1,#ccc);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line-1,#444)}
 }
 @media(pointer:coarse){.usage-model-list label{min-height:44px;align-items:center}}
 
 .usage-day-controls{display:flex;align-items:center;justify-content:space-between;gap:.25rem}
 .usage-day-controls button{justify-content:center;min-height:44px;min-width:44px;border-radius:var(--radius-sm,4px);font-size:1.25rem}
 .usage-module button:disabled{cursor:default;opacity:.55}
-.usage-module .usage-ranked-model{max-width:100%;text-align:left;overflow-wrap:anywhere;background:transparent;color:var(--ink-1);padding:0 .25rem;font:inherit;min-height:44px}
-.usage-ranked-model::before{content:"+";font-size:1rem}
-.usage-ranked-model[aria-pressed=true]::before{content:"✓"}
+.usage-module .usage-ranked-model{align-items:center;gap:.5rem;max-width:100%;text-align:left;overflow-wrap:anywhere;background:none;box-shadow:none;color:var(--ink-1);padding:0 .25rem 0 0;font:500 var(--text-sm,.875rem) var(--font-sans,inherit);min-height:32px}
+.usage-module .usage-ranked-model[aria-pressed=true]{background:none;box-shadow:none;color:var(--ink-0)}
+.usage-ranked-model i{width:10px;height:10px;border-radius:2px}
+.usage-ranked-model:not([aria-pressed=true]) i{box-shadow:inset 0 0 0 1px var(--ink-3,#666)}
+.usage-module small{font-size:var(--text-xs,.75rem);font-weight:400;color:var(--ink-2,#999)}
 .usage-ranked-model:enabled:hover span{text-decoration:underline;text-underline-offset:3px}
 .usage-module .usage-ranked-model:focus-visible,.usage-controls button:focus-visible{outline-offset:-2px}
+@media(max-width:900px){.usage-module .usage-ranked-model{min-height:44px}}

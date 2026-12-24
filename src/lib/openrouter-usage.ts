@@ -133,3 +133,16 @@ export function unpackUsageSnapshot(packed:string):UsageSnapshot{
  const rows=cells?cells.split(' ').map(cell=>{const [d,s,tokens]=cell.split('.');return {date:dates[parseInt(d,36)],modelPermaslug:slugs[parseInt(s,36)],totalTokens:tokens};}):[];
  return {...meta,rows};
 }
+
+const buildDay=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
+/**
+ * OpenRouter's id in readable parts: "deepseek/deepseek-v4.1-flash-20261017" is deepseek-v4.1-flash, build Oct 17.
+ * The build says its year only when that isn't `year`.
+ */
+export function usageModelName(key:string,year:string):{lab:string;name:string;build:string|null}{
+ const [,lab='',rest=key]=/^([^/]+)\/(.+)$/.exec(key)??[];
+ const match=/^(.+?)-(\d{4})(\d{2})(\d{2})(:.+)?$/.exec(rest),iso=match?`${match[2]}-${match[3]}-${match[4]}`:'';
+ const date=new Date(iso+'T00:00:00Z');
+ if(!match||!Number.isFinite(date.getTime())||date.toISOString().slice(0,10)!==iso)return {lab,name:rest,build:null};
+ return {lab,name:match[1]+(match[5]??''),build:buildDay.format(date)+(match[2]===year?'':', '+match[2])};
+}
