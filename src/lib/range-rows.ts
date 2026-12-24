@@ -14,7 +14,7 @@ export type RangeRow={
  single:boolean;
 };
 
-const INITIALS:Record<string,string>={none:'N',minimal:'Mn',low:'L',medium:'M',high:'H',xhigh:'X',max:'Mx'};
+const INITIALS:Record<string,string>={none:'N',minimal:'Mn',low:'L',medium:'M',high:'H',xhigh:'X',max:'Mx',persistent:'P'};
 /** Short mark for a reasoning level. The full word travels in the tooltip and the accessible name. */
 export const reasoningInitial=(reasoning:string|undefined)=>INITIALS[reasoning??'unknown']??'?';
 

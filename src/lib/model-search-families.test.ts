@@ -17,7 +17,11 @@ test('one family per model, best variant first, without the note every record ca
   expect(family.variants.map((v) => v.tag)).toEqual(['Max', 'Extra high', 'Low']);
   expect(family.best).toBe(59);
 });
-test('equal or missing scores fall back to reasoning effort', () => {
+test('two levels with the same Index open at the lower one', () => {
+  const [family] = groupFamilies([page('GPT-6.3 Astra (Persistent)', 61), page('GPT-6.3 Astra (Max)', 61), page('GPT-6.3 Astra (Low)', 39)]).pages;
+  expect(family.variants.map((v) => v.tag)).toEqual(['Max', 'Persistent', 'Low']);
+});
+test('missing scores fall back to reasoning effort', () => {
   const [family] = groupFamilies([page('Model (Low)', null), page('Model (High)', null), page('Model (Non-reasoning)', null)]).pages;
   expect(family.variants.map((v) => v.tag)).toEqual(['High', 'Low', 'Non-reasoning']);
 });

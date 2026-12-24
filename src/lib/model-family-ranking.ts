@@ -1,3 +1,5 @@
+import { modelDisplayFacets } from './model-name';
+
 export type RankableModel = {
   id: string;
   name?: string | null;
@@ -15,16 +17,6 @@ export type RankedModelFamily<T extends RankableModel> = {
   family: string;
   variants: T[];
   best: T;
-};
-
-const familyAndReasoning = (name: string) => {
-  const suffix = name.match(/\(([^)]*)\)\s*$/)?.[1] ?? "";
-  const effort = suffix.match(/\b(xhigh|high|medium|low|minimal|max)\b/i)?.[1]?.toLowerCase();
-  const qualifier = /\b(reasoning|xhigh|high|medium|low|minimal|max)\b/i.test(suffix);
-  return {
-    family: qualifier ? name.replace(/\s*\([^)]*\)\s*$/, "").trim() : name,
-    reasoning: /non-reasoning/i.test(suffix) ? "none" : effort ?? "unknown",
-  };
 };
 
 const normalized = (value: unknown) => String(value ?? "").trim().toLocaleLowerCase("en-US");
@@ -47,7 +39,7 @@ export function rankModelFamilies<T extends RankableModel>(
   const eligible = models.flatMap((model) => {
     if (model.current_source_member === false) return [];
     const name = String(model.name ?? "").trim();
-    const facets = familyAndReasoning(name);
+    const facets = modelDisplayFacets(name);
     const effort = normalized(model.reasoning && model.reasoning !== "unknown" ? model.reasoning : facets.reasoning);
     if (reasoning.size && !reasoning.has(effort)) return [];
     const provider = String(model.company_name ?? model.creator_name ?? "Unknown provider").trim() || "Unknown provider";

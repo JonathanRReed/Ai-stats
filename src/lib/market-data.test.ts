@@ -55,6 +55,12 @@ test("a model has one point at its best level, joined through the reviewed list,
   expect(result.excluded["no-openrouter-binding"]).toBe(1);
 });
 
+test("two levels with the same Index place the model at the lower one", () => {
+  const records = [record("astra-persistent", "Astra 9 (Persistent)", { index: 61 }), record("astra", "Astra 9 (Max)", { index: 61 })];
+  const result = buildUsageScore(records, snapshot([["2026-10-28", "a/astra-9", "5"]]), [], { "Astra 9": "a/astra-9" });
+  expect(result.points.map((point) => point.id)).toEqual(["astra"]);
+});
+
 test("recent usage keeps whole days, the last one included", () => {
   const usage = { ...snapshot([["2026-10-20", "a/x", "1"], ["2026-10-23", "a/x", "2"], ["2026-10-29", "a/x", "4"]]), startDate: "2026-10-01", missingDays: ["2026-10-02", "2026-10-25"] };
   const week = recentUsage(usage, 7);
