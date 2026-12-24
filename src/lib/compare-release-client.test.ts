@@ -1,5 +1,6 @@
 import {expect,test} from 'bun:test';
-import {fetchNewCompareRelease,isCompatibleLiveRelease,releaseDrawings,shouldApplyRelease,shownSources,takesOver,type ReleaseCandidate} from './compare-release-client';
+import {readFileSync} from 'node:fs';
+import {fetchNewCompareRelease,isCompatibleLiveRelease,onceDrawn,releaseDrawings,shouldApplyRelease,shownSources,type ReleaseDrawing} from './compare-release-client';
 import {readCompareRelease} from './compare-release';
 import {BROWSE_RANK_POLICY} from './compare-browse-rank';
 import {releaseDatasetRevision} from '../../scripts/app-release.mjs';
@@ -77,15 +78,50 @@ test('a live release with old free-model defaults cannot overwrite non-free auto
  expect(isCompatibleLiveRelease(old)).toBe(false);
  expect(await fetchNewCompareRelease('old',serve(old))).toBeNull();
 });
+const drawing=(revision:string,id:number,asked=false,view='')=>({release:{revision,manifest:{}},asked,view,id}) as ReleaseDrawing;
 test('a new release is drawn out of sight and never replaces the chart in view before it is ready',()=>{
- const [shown,release]=['a','b'].map(revision=>({revision,manifest:{}}) as ReleaseCandidate);
- const read=(...args:Parameters<typeof releaseDrawings>)=>releaseDrawings(...args).map(({release:{revision},waiting})=>[revision,waiting]);
- expect(read(shown,null)).toEqual([['a',false]]);
- expect(read(shown,{release,asked:false})).toEqual([['a',false],['b',true]]);
- // The same release, once shown, is the same drawing. It is not started again.
- expect(read(release,{release,asked:true})).toEqual([['b',false]]);
+ const read=(...args:Parameters<typeof releaseDrawings>)=>releaseDrawings(...args).map(({release:{revision},id,waiting})=>[revision,id,waiting]);
+ const shown=drawing('a',0),next=drawing('b',1);
+ expect(read(shown,null)).toEqual([['a',0,false]]);
+ expect(read(shown,next)).toEqual([['a',0,false],['b',1,true]]);
+ // Once shown it keeps its id, so it is the same drawing and is not started again.
+ expect(read(next,null)).toEqual([['b',1,false]]);
 });
+const quiet={interacted:false,view:'',failed:false,choosing:false};
 test('a release that is ready leaves a chart in use alone unless the visitor asked for it',()=>{
- const release={revision:'b',manifest:{}} as ReleaseCandidate;
- expect([false,true].map(asked=>[false,true].map(interacted=>takesOver({release,asked},interacted)))).toEqual([[true,false],[true,true]]);
+ expect(onceDrawn(drawing('b',1),quiet)).toBe('show');
+ expect(onceDrawn(drawing('b',1),{...quiet,interacted:true})).toBe('offer');
+ expect(onceDrawn(drawing('b',1,true),{...quiet,interacted:true})).toBe('show');
+});
+test('a view changed after Refresh was pressed is drawn again, so the latest choice comes along',()=>{
+ const asked=drawing('b',1,true,'?scale=log'),now={...quiet,interacted:true};
+ expect(onceDrawn(asked,{...now,view:'?scale=linear'})).toBe('redraw');
+ // Also when the old view is the one that failed, and with the model picker still open.
+ expect(onceDrawn(asked,{...now,view:'?scale=linear',failed:true})).toBe('redraw');
+ expect(onceDrawn(asked,{...now,view:'?scale=linear',choosing:true})).toBe('redraw');
+ expect(onceDrawn(asked,{...now,view:'?scale=log',choosing:true})).toBe('wait');
+ expect(onceDrawn(asked,{...now,view:'?scale=log'})).toBe('show');
+});
+test('someone who keeps changing the chart gets the new release one drawing after they stop',()=>{
+ let next=drawing('b',1,true,'?v=0'),drawn=0;
+ const steps:string[]=[];
+ for(let change=1;change<=40&&steps.at(-1)!=='show';change++){
+  const view='?v='+Math.min(change,25);
+  const step=onceDrawn(next,{...quiet,interacted:true,view});steps.push(step);
+  if(step==='redraw')next=drawing('b',++drawn+1,true,view);
+ }
+ // One drawing for each of the 25 changes, then the last view is shown at once.
+ expect(steps).toEqual([...Array(25).fill('redraw'),'show']);
+ expect(next.view).toBe('?v=25');
+});
+test('a release whose numbers failed never takes the place of a chart',()=>{
+ for(const interacted of [false,true])for(const choosing of [false,true]){
+  expect(onceDrawn(drawing('b',1),{...quiet,interacted,choosing,failed:true})).toBe('offer');
+  expect(onceDrawn(drawing('b',1,true),{...quiet,interacted,choosing,failed:true})).toBe('failed');
+ }
+});
+test('the explorer still marks failed numbers with the Retry buttons CompareLive looks for',()=>{
+ const source=readFileSync('src/components/compare/CompareExplorer.tsx','utf8');
+ expect(source).toMatch(/<div className="chart-panel">/);
+ for(const label of ['Retry measurements','Retry benchmark'])expect(source).toMatch(new RegExp('\\n {6}\\{[^\\n]*<button type="button"[^\\n]*>'+label+'</button>:null\\}'));
 });
