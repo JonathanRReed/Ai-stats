@@ -69,7 +69,7 @@ const cells = (columns: typeof measured, run: (typeof runs)[number]) => columns.
         return (
           <tr>
             <th scope="row" data-sort-value={run.modelName.toLowerCase()}>{run.modelPath ? <a href={run.modelPath}><ModelLabel parts={runNameParts(run)} /></a> : <ModelLabel parts={runNameParts(run)} />}</th>
-            {showLab ? <td data-sort-value={(run.lab ?? "").toLowerCase()}>{run.lab ? <><LabKey provider={run.lab} />{leadingLab(run.lab, run.modelName)}</> : <Missing />}</td> : null}
+            {showLab ? <td class="bench-lab" data-sort-value={(run.lab ?? "").toLowerCase()}>{run.lab ? <><LabKey provider={run.lab} />{leadingLab(run.lab, run.modelName)}</> : <Missing />}</td> : null}
             <td class="num" data-sort-value={run.value}>{formatResult(run.value, run.unit)}</td>
             {cells(lead, run).map(cell)}
             {showConditions ? (
