@@ -14,6 +14,8 @@ import {memoizeBuildRead} from './build-read';
 import {AA_LEADERBOARD_CONFIGS} from './dashboard-leaderboard';
 import {expandCatalog,pickCatalogRows} from './compare-delivery';
 import {parseCompareState} from './compare-state';
+import {getTaskSources} from './task-sources-data';
+import type {TaskData} from './task-view';
 import {compareCatalogScope,groupCompareFamilies} from './compare-families';
 import {browseRankingFor} from './compare-browse-rank';
 import {COMPARE_FAMILY_PAGE_SIZE} from './compare-family-pages';
@@ -67,7 +69,7 @@ export const getUsagePageData=memoizeBuildRead(async()=>{
 });
 
 export const getComparePageData=memoizeBuildRead(async()=>{
- const manifest=await getCompareReleaseManifest();
+ const [manifest,tasks]=await Promise.all([getCompareReleaseManifest(),getTaskSources()]);
  const {delivery,benchmarks}=manifest;
  const {catalog}=delivery;
  const models=expandCatalog(catalog);
@@ -103,5 +105,10 @@ export const getComparePageData=memoizeBuildRead(async()=>{
   },
  };
  const catalogAsset=pageDataAsset('compare',{delivery,benchmarks});
- return {initial,picker,catalogAsset};
+ // Per task by source opens on the same models as Cost per task, by the names the reviewed list gives them.
+ const byId=new Map(models.map(model=>[model.id,model]));
+ const leading=new Set([...delivery.suggestedModelIds?.['task-cost']??[],...delivery.leadingModelIds?.['task-cost']??[]].map(id=>byId.get(id)?.family));
+ const providers=new Map(models.filter(model=>model.source==='aa').map(model=>[model.family,model.provider??null]));
+ const taskData:TaskData={sources:tasks.sources,entries:tasks.entries.map(entry=>({...entry,provider:providers.get(entry.name)??null,lead:leading.has(entry.name)}))};
+ return {initial,picker,catalogAsset,taskAsset:pageDataAsset('task-sources',taskData)};
 });

@@ -11,7 +11,7 @@ import {getComparePageData} from "../lib/page-data-server";
 import "../styles/compare-explorer.css";
 
 export const prerender = true;
-const {initial:manifest,picker,catalogAsset}=await getComparePageData();
+const {initial:manifest,picker,catalogAsset,taskAsset}=await getComparePageData();
 const unavailableSources=manifest.sources.filter(source=>!source.available).map(source=>source.sourceKey);
 const dateModified=manifest.generatedAt;
 ---
@@ -25,7 +25,7 @@ const dateModified=manifest.generatedAt;
   <main id="main-content" class="compare-page">
     {unavailableSources.length?<p role="status">Partial catalog. Could not load: {unavailableSources.join(', ')}.</p>:null}
     <div class="compare-cohort-notice"><CohortNotice /></div>
-    <CompareLive client:load initial={manifest} picker={picker} catalogUrl={catalogAsset.url} />
+    <CompareLive client:load initial={manifest} picker={picker} catalogUrl={catalogAsset.url} taskSourcesUrl={taskAsset.url} />
     <noscript><p class="compare-noscript">This is the default selection. Filters need JavaScript.</p></noscript>
   </main>
   <Footer />

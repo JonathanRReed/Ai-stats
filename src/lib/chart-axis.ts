@@ -11,11 +11,17 @@ export function axisWords(label:string):AxisWords{
  if(label.startsWith('USD / month'))return {title:'Cost of your workload a month',short:'A month',dollars};
  if(label==='USD / complete AA evaluation')return {title:'Cost to run the whole Index',short:'Full run',dollars};
  if(label==='Output tokens / second')return {title:'Output tokens per second',short:'Tokens/s',dollars};
+ if(label==='AA benchmark value')return {title:'Score',short:'Score',dollars};
  if(label==='AA Intelligence Index')return {title:'Intelligence Index',short:'Index',dollars};
  return {title:dollars?label.replace(/^USD \/ /,'Cost per ').replace(/^USD\s*/,'Cost '):label,short:dollars?'Cost':label.length>12?'Value':label,dollars};
 }
 /** A measured value as a reader would write it: $11.56, or a plain number. */
 export const axisValue=(value:number,label:string):string=>axisWords(label).dollars?formatUsd(value):formatChartNumber(value);
+/** The value with nothing rounded away beyond a hundredth of a cent, for tables and bars. */
+export const exactValue=(value:number,label:string):string=>{
+ if(!axisWords(label).dollars)return formatChartNumber(value);
+ return new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:2,maximumFractionDigits:value>=1?2:4}).format(value);
+};
 /** A round axis value. $1,000 and up shorten, so a tick stays narrow. */
 export const axisTick=(value:number,label:string):string=>{
  const dollars=axisWords(label).dollars;

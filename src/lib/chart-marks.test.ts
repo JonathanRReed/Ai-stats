@@ -1,6 +1,6 @@
 import {pointAfterKey} from './point-keys';
 import {expect,test} from 'bun:test';
-import {axisTick,axisValue,axisWords,fittingTicks,tickTier} from './chart-axis';
+import {exactValue,axisTick,axisValue,axisWords,fittingTicks,tickTier} from './chart-axis';
 import {frontierBoundary} from './frontier-boundary';
 import {nearestMark} from './nearest-mark';
 import {plotGeometry} from './compare-geometry';
@@ -60,4 +60,11 @@ test('arrow keys walk one model by effort and step between models by score',()=>
  expect(move('Home','b-low')).toBe('a-high');
  expect(move('Home','a-low')).toBeNull();
  expect(move('x','a-low')).toBeNull();
+});
+
+test('bars and tables print a small cost without rounding it away',()=>{
+ expect(exactValue(11.557,'USD / AA Index task')).toBe('$11.56');
+ expect(exactValue(.0048,'USD / AA Index task')).toBe('$0.0048');
+ expect(exactValue(.5,'USD / 1M tokens')).toBe('$0.50');
+ expect(exactValue(128,'Output tokens / second')).toBe('128');
 });

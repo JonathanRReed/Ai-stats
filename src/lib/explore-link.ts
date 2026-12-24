@@ -11,6 +11,8 @@ export const EXPLORE_PARAMS = [
   'metric', 'score_metric', 'condition', 'scale', 'labels', 'frontier', 'auto',
   // Display layers (compare-view-options.ts) and the chart-only view.
   'view', 'budget', 'lines', 'size', 'asof', 'win', 'wout', 'weights', 'embed',
+  // Per task by source (compare-view-options.ts).
+  'measure', 'sources', 'merged', 'all', 'order',
 ];
 
 const IF_IT_CARRIES_A_VIEW = `var p=new URLSearchParams(location.search);if(${JSON.stringify(EXPLORE_PARAMS)}.some(function(k){return p.has(k)}))`;
