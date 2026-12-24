@@ -87,7 +87,7 @@ export const normalizeOpenRouterModel = (model) => {
     openrouter_id: model.id.trim(),
     name: typeof model.name === "string" && model.name.trim() ? model.name.trim() : model.id.trim(),
     author_slug: model.id.split("/")[0] || null,
-    context_length: asFiniteNumberOrNull(model.context_length),
+    context_length: asFiniteNumberOrNull(model.context_length) || null,
     prompt_price_1m: pricePerMillion(pricing.prompt),
     completion_price_1m: pricePerMillion(pricing.completion),
     input_modalities: jsonArray(architecture.input_modalities),

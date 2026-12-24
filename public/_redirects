@@ -4,3 +4,7 @@ http://aistats.jonathanrreed.com/* https://aistats.jonathanrreed.com/:splat 301
 # The head to head index was called Matchups. It is now Compare.
 /matchups /compare 301
 /matchups/ /compare 301
+
+# Artificial Analysis filed this lab under a second name. Its models are now on one page.
+/labs/shanghai-innovation-institute /labs/nex-agi 301
+/labs/shanghai-innovation-institute/ /labs/nex-agi 301

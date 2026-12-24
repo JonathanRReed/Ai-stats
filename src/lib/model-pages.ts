@@ -1,3 +1,4 @@
+import { formatPoints } from './format-utils';
 import { publisherRunDates, runMeasurements, type PublisherRunDates, type RunMeasurements } from './epoch-observations';
 import type {BoundSource,VerifiedBindings} from './catalog-bindings';
 /**
@@ -515,7 +516,7 @@ export const modelPageDescription = (record: ModelPageRecord): string => {
   if (input !== null && input !== undefined && output !== null && output !== undefined) {
     parts.push(`$${input.toFixed(2)} in and $${output.toFixed(2)} out per 1M tokens`);
   }
-  if (index !== null && index !== undefined) parts.push(`AA Index ${index.toFixed(1)}`);
+  if (index !== null && index !== undefined) parts.push(`AA Index ${formatPoints(index)}`);
   if (speed) parts.push(`${speed.toFixed(0)} tokens per second`);
   const lead = () => `${record.name}: ${parts.join(', ')}.`;
   while (parts.length > 1 && lead().length > META_DESCRIPTION_MAX) parts.pop();
@@ -601,20 +602,21 @@ export const buildModelJsonLd = (record: ModelPageRecord): Record<string, unknow
 const money = (value: number | null): string => (value === null ? 'n/a' : `$${value.toFixed(value < 0.01 ? 4 : 2)}`);
 const score = (value: number | null): string => {
   if (value === null) return 'n/a';
-  return value <= 1 ? `${(value * 100).toFixed(1)}%` : value.toFixed(1);
+  return value <= 1 ? `${(value * 100).toFixed(1)}%` : formatPoints(value);
 };
 
 /** Compact per-model lines for llms-full.txt. */
 export const modelRecordToText = (record: ModelPageRecord): string => {
   const get = (group: ModelPageMetric[], key: string) => group.find((m) => m.key === key)?.value ?? null;
+  const speed = get(record.speed, 'median_output_tokens_per_second');
   const capabilityIndexes = record.indexes.flatMap(m =>
-    isAaAdditionalMetric(m.key) && m.value !== null ? [`${AA_ADDITIONAL_METRICS[m.key].label} ${m.value.toFixed(1)}`] : []);
+    isAaAdditionalMetric(m.key) && m.value !== null ? [`${AA_ADDITIONAL_METRICS[m.key].label} ${formatPoints(m.value)}`] : []);
   const lines = [
     `### ${record.name} (${record.provider})`,
     `- Page: ${record.url}`,
     `- JSON: ${SITE_ORIGIN}/api/model-pages/${record.slug}.json`,
     `- Price per 1M tokens (Artificial Analysis): input ${money(get(record.pricing, 'price_1m_input_tokens'))}, output ${money(get(record.pricing, 'price_1m_output_tokens'))}, blended 3:1 ${money(get(record.pricing, 'price_1m_blended_3_to_1'))}`,
-    `- Speed (Artificial Analysis): ${get(record.speed, 'median_output_tokens_per_second')?.toFixed(1) ?? 'n/a'} tokens/s, time to first token ${get(record.speed, 'median_time_to_first_token_seconds')?.toFixed(2) ?? 'n/a'} s`,
+    `- Speed (Artificial Analysis): ${speed === null ? 'n/a' : formatPoints(speed)} tokens/s, time to first token ${get(record.speed, 'median_time_to_first_token_seconds')?.toFixed(2) ?? 'n/a'} s`,
     `- AA indexes: intelligence ${score(get(record.indexes, 'aa_intelligence_index'))}, coding ${score(get(record.indexes, 'aa_coding_index'))}, math ${score(get(record.indexes, 'aa_math_index'))}${capabilityIndexes.length ? ', ' + capabilityIndexes.join(', ') : ''}`,
     `- Benchmarks (Artificial Analysis): ${record.benchmarks.filter(m => m.value !== null || !isAaAdditionalMetric(m.key)).map(m => `${m.label} ${score(m.value)}`).join(', ')}`,
   ];

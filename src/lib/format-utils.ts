@@ -11,11 +11,17 @@ export function formatScore(score: string | number | null | undefined): string {
   return `${pct.toFixed(1)}%`;
 }
 
+/**
+ * A measured number at the precision its publisher gave, to one decimal at most: 65 stays 65.
+ * Padding it to 65.0 would claim a digit nobody measured.
+ */
+export const formatPoints = (value: number): string => String(Number(value.toFixed(1)));
+
 /** Artificial Analysis composite indexes are points, not accuracy percentages. */
 export function formatIndex(score: string | number | null | undefined): string {
   if (score === null || score === undefined || (typeof score === 'string' && !score.trim())) return 'N/A';
   const value = Number(score);
-  return Number.isFinite(value) ? value.toFixed(1) : 'N/A';
+  return Number.isFinite(value) ? formatPoints(value) : 'N/A';
 }
 
 /**
@@ -38,7 +44,7 @@ export function formatPrice(price: number | null | undefined, decimals = 3): str
  * @returns Formatted TPS string, or '-' if invalid
  */
 export function formatTPS(tps: number | null | undefined): string {
-  return tps && Number(tps) > 0 ? `${Number(tps).toFixed(1)}` : '-';
+  return tps && Number(tps) > 0 ? formatPoints(Number(tps)) : '-';
 }
 
 /**

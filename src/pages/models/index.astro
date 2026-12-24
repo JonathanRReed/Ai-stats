@@ -1,4 +1,5 @@
 ---
+import { formatPoints } from '../../lib/format-utils';
 import { FILTERING_FLAG, PREFILL_SEARCH } from "../../lib/search-field";
 import CohortNotice from "../../components/CohortNotice.astro";
 import { scriptSafeJson } from "../../lib/script-json";
@@ -40,8 +41,8 @@ const providers = [...byProvider.entries()]
       models,
       indexRange: indexes.length
         ? indexes.length === 1
-          ? indexes[0].toFixed(1)
-          : `${Math.min(...indexes).toFixed(1)} to ${Math.max(...indexes).toFixed(1)}`
+          ? formatPoints(indexes[0])
+          : `${formatPoints(Math.min(...indexes))} to ${formatPoints(Math.max(...indexes))}`
         : null,
     };
   })
@@ -55,7 +56,7 @@ const description = `${records.length} AI models from ${providers.length} provid
 
 const get = (group: { key: string; value: number | null }[], key: string) => group.find((m) => m.key === key)?.value ?? null;
 const money = (value: number | null): string => (value === null ? "n/a" : `$${value.toFixed(value < 0.01 ? 4 : 2)}`);
-const points = (value: number | null): string => (value === null ? "n/a" : value.toFixed(1));
+const points = (value: number | null): string => (value === null ? "n/a" : formatPoints(value));
 const tps = (value: number | null): string => (value === null ? "n/a" : value.toFixed(0));
 /** Raw value for the sortable table; a missing value stays an empty attribute, never zero. */
 const raw = (value: number | null): string => (value === null ? "" : String(value));

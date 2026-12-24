@@ -3,7 +3,7 @@
 import { labFamilyColor } from "../../../lib/family-color";
 import { aaAdditionalMetricValues } from "../../../lib/aa-metrics";
 // Pure display helpers for the homepage client script (moved unchanged from Dashboard.astro).
-import {formatPrice as formatCatalogPrice} from "../../../lib/format-utils";
+import {formatPrice as formatCatalogPrice,formatPoints} from "../../../lib/format-utils";
 import {parseFiniteMetricValue} from "../../../lib/metric-values";
 
 export const escapeHtml = (value) =>
@@ -32,7 +32,7 @@ export const cleanSourceName = (value) => {
 
 export const formatIndex = (score) => {
   const value = parseFiniteMetricValue(score);
-  return value === null ? "N/A" : value.toFixed(1);
+  return value === null ? "N/A" : formatPoints(value);
 };
 
 export const formatScore = (score) => {
@@ -95,7 +95,7 @@ export const toDrawerModel = (model) => ({
 export const formatTps = (tps) => {
   const num = Number(tps);
   if (!Number.isFinite(num) || num <= 0) return "-";
-  return num.toFixed(1);
+  return formatPoints(num);
 };
 
 export const formatTtft = (ttft) => {

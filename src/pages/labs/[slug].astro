@@ -1,4 +1,5 @@
 ---
+import { formatPoints } from '../../lib/format-utils';
 import { formatIsoDay } from "../../lib/data-freshness";
 import CohortNotice from "../../components/CohortNotice.astro";
 import { scriptSafeJson } from "../../lib/script-json";
@@ -42,7 +43,7 @@ const version = page.indexVersions.length === 1 ? `v${page.indexVersions[0]}` : 
 const readouts = [
   { label: "Models", value: String(page.models.length), unit: "" },
   { label: "Families", value: String(page.families.length), unit: "" },
-  page.indexRange ? { label: "AA Intelligence Index", value: page.indexRange.min === page.indexRange.max ? page.indexRange.min.toFixed(1) : `${page.indexRange.min.toFixed(1)} to ${page.indexRange.max.toFixed(1)}`, unit: version ? `points, ${version}` : "points" } : null,
+  page.indexRange ? { label: "AA Intelligence Index", value: page.indexRange.min === page.indexRange.max ? formatPoints(page.indexRange.min) : `${formatPoints(page.indexRange.min)} to ${formatPoints(page.indexRange.max)}`, unit: version ? `points, ${version}` : "points" } : null,
   page.newestRelease ? { label: "Newest release", value: formatIsoDay(page.newestRelease), unit: "" } : null,
 ].filter((item): item is { label: string; value: string; unit: string } => item !== null);
 const indexed = page.models.filter((model) => model.index !== null);
@@ -154,7 +155,7 @@ const plotted = page.chart ? page.chart.lines.reduce((sum, line) => sum + line.p
               {family.models.map((model) => (
                 <tr class:list={{ "is-member": family.models.length > 1 }}>
                   <th scope="row"><a href={model.path}>{family.models.length > 1 && reasoningLabel(model) ? reasoningLabel(model) : model.name}</a></th>
-                  <td class="num">{model.index?.toFixed(1) ?? <span class="data-missing">n/a</span>}</td>
+                  <td class="num">{model.index == null ? <span class="data-missing">n/a</span> : formatPoints(model.index)}</td>
                   <td class="num">{money(model.inputPrice) ?? <span class="data-missing">n/a</span>}</td>
                   <td class="num">{money(model.outputPrice) ?? <span class="data-missing">n/a</span>}</td>
                   <td class="num">{model.speed?.toFixed(0) ?? <span class="data-missing">n/a</span>}</td>
@@ -188,7 +189,7 @@ const plotted = page.chart ? page.chart.lines.reduce((sum, line) => sum + line.p
                   <span class="lab-release-index">
                     {best.index === null ? <span class="data-missing">No Index</span> : <>
                       <span class="lab-index-bar" aria-hidden="true"><span style={`width:${indexTop > 0 ? ((best.index / indexTop) * 100).toFixed(1) : 0}%`}></span></span>
-                      <span class="lab-index-value">{best.index.toFixed(1)}</span>
+                      <span class="lab-index-value">{formatPoints(best.index)}</span>
                     </>}
                   </span>
                 </li>
@@ -204,7 +205,7 @@ const plotted = page.chart ? page.chart.lines.reduce((sum, line) => sum + line.p
                 <li>
                   <span class="data-missing">—</span>
                   <a href={model.path}>{model.name}</a>
-                  <span class="lab-release-index">{model.index === null ? <span class="data-missing">No Index</span> : <span class="lab-index-value">{model.index.toFixed(1)}</span>}</span>
+                  <span class="lab-release-index">{model.index === null ? <span class="data-missing">No Index</span> : <span class="lab-index-value">{formatPoints(model.index)}</span>}</span>
                 </li>
               ))}
             </ol>

@@ -1,4 +1,5 @@
 ---
+import { formatPoints } from '../lib/format-utils';
 import { FILTERING_FLAG, PREFILL_SEARCH } from "../lib/search-field";
 import CohortNotice from "../components/CohortNotice.astro";
 import { scriptSafeJson } from "../lib/script-json";
@@ -171,7 +172,7 @@ const pickedA = bySlug.get(defaultA ?? ""), pickedB = bySlug.get(defaultB ?? "")
                         <LabKey provider={cluster.provider} family={cluster.title} />
                       </LabMark>
                       {cluster.title}
-                      {cluster.family?.topIndex != null ? <small>{cluster.family.topIndex.toFixed(1)}</small> : null}
+                      {cluster.family?.topIndex != null ? <small>{formatPoints(cluster.family.topIndex)}</small> : null}
                     </h3>
                     <ul class="matchups-list">
                       {cluster.items.map((item) => <li data-search={item.search}><a href={item.path}><span>vs</span><LabKey provider={item.other?.provider} family={item.other?.name} />{item.label}</a></li>)}

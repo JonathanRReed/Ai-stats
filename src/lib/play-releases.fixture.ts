@@ -119,15 +119,15 @@ Grok 4|SpaceXAI|2025-07-10
 Kimi K2|Kimi|2025-07-11
 Qwen3 Coder|Alibaba|2025-07-22
 Llama Nemotron Super 49B v1.5|NVIDIA|2025-07-25
-GLM-4.5|Z AI|2025-07-28
-GLM-4.5-Air|Z AI|2025-07-28
+GLM-4.5|Z.ai|2025-07-28
+GLM-4.5-Air|Z.ai|2025-07-28
 Claude 4.1 Opus|Anthropic|2025-08-05
 gpt-oss-120b|OpenAI|2025-08-05
 gpt-oss-20b|OpenAI|2025-08-05
 GPT-5|OpenAI|2025-08-07
 GPT-5 mini|OpenAI|2025-08-07
 GPT-5 nano|OpenAI|2025-08-07
-GLM-4.5V|Z AI|2025-08-11
+GLM-4.5V|Z.ai|2025-08-11
 Mistral Medium 3.1|Mistral|2025-08-12
 NVIDIA Nemotron Nano 9B V2|NVIDIA|2025-08-18
 DeepSeek V3.1|DeepSeek|2025-08-21
@@ -143,7 +143,7 @@ Qwen3 VL|Alibaba|2025-09-23
 GPT-5 Codex|OpenAI|2025-09-23
 Claude 4.5 Sonnet|Anthropic|2025-09-29
 DeepSeek V3.2 Exp|DeepSeek|2025-09-29
-GLM-4.6|Z AI|2025-09-30
+GLM-4.6|Z.ai|2025-09-30
 Claude 4.5 Haiku|Anthropic|2025-10-15
 MiniMax-M2|MiniMax|2025-10-26
 NVIDIA Nemotron Nano 12B v2 VL|NVIDIA|2025-10-28
@@ -163,22 +163,22 @@ DeepSeek V3.2|DeepSeek|2025-12-01
 DeepSeek V3.2 Speciale|DeepSeek|2025-12-01
 Ministral 3|Mistral|2025-12-02
 Mistral Large 3|Mistral|2025-12-02
-GLM-4.6V|Z AI|2025-12-08
+GLM-4.6V|Z.ai|2025-12-08
 Devstral 2|Mistral|2025-12-09
 Devstral Small 2|Mistral|2025-12-09
 GPT-5.2|OpenAI|2025-12-11
 GPT-5.2 Codex|OpenAI|2025-12-11
 NVIDIA Nemotron 3 Nano|NVIDIA|2025-12-15
 Gemini 3 Flash|Google|2025-12-17
-GLM-4.7|Z AI|2025-12-22
+GLM-4.7|Z.ai|2025-12-22
 MiniMax-M2.1|MiniMax|2025-12-23
-GLM-4.7-Flash|Z AI|2026-01-19
+GLM-4.7-Flash|Z.ai|2026-01-19
 Kimi K2.5|Kimi|2026-01-27
 Qwen3 Coder Next|Alibaba|2026-02-03
 Claude Opus 4.6|Anthropic|2026-02-05
 Gemini 3 Deep Think|Google|2026-02-05
 GPT-5.3 Codex|OpenAI|2026-02-05
-GLM-5|Z AI|2026-02-11
+GLM-5|Z.ai|2026-02-11
 MiniMax-M2.5|MiniMax|2026-02-12
 Qwen3.5|Alibaba|2026-02-16
 Claude Sonnet 4.6|Anthropic|2026-02-17
@@ -189,7 +189,7 @@ GPT-5.4|OpenAI|2026-03-05
 GPT-5.4 Pro|OpenAI|2026-03-05
 Grok 4.20|SpaceXAI|2026-03-10
 Nemotron 3 Super 120B A12B|NVIDIA|2026-03-11
-GLM-5-Turbo|Z AI|2026-03-15
+GLM-5-Turbo|Z.ai|2026-03-15
 Mistral Small 4|Mistral|2026-03-16
 GPT-5.4 mini|OpenAI|2026-03-17
 GPT-5.4 nano|OpenAI|2026-03-17
@@ -197,11 +197,11 @@ MiniMax-M2.7|MiniMax|2026-03-18
 Nemotron Cascade 2 30B A3B|NVIDIA|2026-03-19
 Qwen3.5 Omni Flash|Alibaba|2026-03-30
 Qwen3.5 Omni Plus|Alibaba|2026-03-30
-GLM 5V Turbo|Z AI|2026-04-01
+GLM 5V Turbo|Z.ai|2026-04-01
 Qwen3.6 Plus|Alibaba|2026-04-02
 Gemma 4|Google|2026-04-02
 Grok 4.20 v2|SpaceXAI|2026-04-07
-GLM-5.1|Z AI|2026-04-07
+GLM-5.1|Z.ai|2026-04-07
 Muse Spark|Meta|2026-04-08
 Qwen3.6|Alibaba|2026-04-16
 Claude Opus 4.7|Anthropic|2026-04-16
@@ -227,7 +227,7 @@ North Mini Code|Cohere|2026-06-09
 DiffusionGemma 26B A4B|Google|2026-06-10
 Kimi K2.7 Code|Kimi|2026-06-12
 Grok Build 0.1|SpaceXAI|2026-06-16
-GLM-5.2|Z AI|2026-06-16
+GLM-5.2|Z.ai|2026-06-16
 Claude Sonnet 5|Anthropic|2026-06-30
 Grok 4.5|SpaceXAI|2026-07-08
 Muse Spark 1.1|Meta|2026-07-09
@@ -245,10 +245,10 @@ Nemotron 3.5 Lightning|NVIDIA|2026-08-11
 Qwen3.8|Alibaba|2026-08-12
 Grok 4.6|SpaceXAI|2026-08-12
 Gemini 3.7 Flash|Google|2026-08-13
-GLM-5.3|Z AI|2026-08-18
+GLM-5.3|Z.ai|2026-08-18
 DeepSeek V4 Flash Vision|DeepSeek|2026-08-21
 Qwen3.8-Flash-Next|Alibaba|2026-08-26
-GLM-5.3-Flash|Z AI|2026-08-26
+GLM-5.3-Flash|Z.ai|2026-08-26
 Claude Fable 5.1|Anthropic|2026-09-01
 Gemini 3.8 Flash|Google|2026-09-02
 Muse Spark 1.3|Meta|2026-09-02
@@ -283,7 +283,7 @@ GPT-6.2 Sol|OpenAI|2026-11-17
 Gemini 4 Neon|Google|2026-11-18
 MAI Code 2.1|Microsoft|2026-11-30
 Amazon Ergo|Amazon|2026-12-01
-GLM-5.4|Z AI|2026-12-02
+GLM-5.4|Z.ai|2026-12-02
 MiniMax-M4|MiniMax|2026-12-03
 Qwen4 35B A3B|Alibaba|2026-12-04
 Muse Ember 1.1|Meta|2026-12-08`;

@@ -7,6 +7,7 @@
  * with a release date from the labs below.
  */
 import type { ExplorerModel } from './compare-series';
+import { DISPUTED_RELEASES } from './aa-corrections';
 import { dailyPick, hashString, PLACE_MAX } from './daily-game';
 import { familySlug } from './site-routes';
 
@@ -15,8 +16,16 @@ export const MONTH_ROUNDS = 5;
 /** Labs a player is likely to have heard of. A date can't be reasoned about from a name nobody knows. */
 export const MONTH_LABS = [
   'OpenAI', 'Anthropic', 'Google', 'Meta', 'Mistral', 'DeepSeek', 'Alibaba', 'SpaceXAI',
-  'Z AI', 'Kimi', 'MiniMax', 'Cohere', 'NVIDIA', 'Microsoft', 'Amazon',
+  'Z.ai', 'Kimi', 'MiniMax', 'Cohere', 'NVIDIA', 'Microsoft', 'Amazon',
 ];
+
+const labKey = (lab: string): string => lab.toLowerCase().replace(/[^a-z0-9]/g, '');
+const MONTH_LAB_KEYS = new Set(MONTH_LABS.map(labKey));
+/** Labs on the list with no release in the pool: a sign that the source renamed one. */
+export const missingLabs = (pool: Release[]): string[] => {
+  const present = new Set(pool.map((item) => labKey(item.lab)));
+  return MONTH_LABS.filter((lab) => !present.has(labKey(lab)));
+};
 
 export type Release = {
   key: string;
@@ -64,12 +73,29 @@ export function lineName(name: string): string {
 const releaseKey = (lab: string, name: string): string => familySlug(`${lab} ${name.replace(/\+/g, ' plus ')}`);
 const positive = (value: number | null | undefined): number | null => (typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null);
 
-/** One release per name and lab, dated to its first record. Sizes of one release are joined under its line name. */
-export function buildReleases(records: ExplorerModel[], releases: Map<string, string | null>, pagePaths: Map<string, string>, indexVersion: string | null): Release[] {
+const PREVIEW = /\b(?:preview|experimental|beta)\b/i;
+/** Two publishers this many days apart, in different months, are describing different events. */
+const DISPUTE_DAYS = 14;
+const daysBetween = (from: string, to: string): number => (Date.parse(to) - Date.parse(from)) / 86_400_000;
+const disputed = new Set(DISPUTED_RELEASES.map((item) => releaseKey(item.lab, item.name)));
+/** A name and date from another publisher, used only to catch a release dated to a later event. */
+export type DatedModel = { name: string; date: string };
+
+/**
+ * One release per name and lab, dated to its first record. Sizes of one release are joined under its line name.
+ * A release with no single month is left out: a preview and a final version from different months, one
+ * another publisher dates well before, or one on the reviewed list.
+ */
+export function buildReleases(records: ExplorerModel[], releases: Map<string, string | null>, pagePaths: Map<string, string>, indexVersion: string | null, elsewhere: DatedModel[] = []): Release[] {
+  const earliest = new Map<string, string>();
+  for (const item of elsewhere) {
+    const name = releaseName(item.name)?.toLowerCase();
+    if (name && !(earliest.get(name)! <= item.date)) earliest.set(name, item.date);
+  }
   const groups = new Map<string, Array<{ model: ExplorerModel; name: string; date: string }>>();
   for (const model of records) {
     const date = releases.get(model.id);
-    if (model.source !== 'aa' || !date || !model.provider || !MONTH_LABS.includes(model.provider)) continue;
+    if (model.source !== 'aa' || !date || !model.provider || !MONTH_LAB_KEYS.has(labKey(model.provider))) continue;
     const name = releaseName(model.family);
     if (!name) continue;
     const key = releaseKey(model.provider, lineName(name));
@@ -78,11 +104,17 @@ export function buildReleases(records: ExplorerModel[], releases: Map<string, st
   // An older Index is a different scale, so only the version the rest of the page uses is shown.
   const indexOf = (model: ExplorerModel): number | null =>
     model.current === true && model.indexVersion === indexVersion && typeof model.intelligence === 'number' && Number.isFinite(model.intelligence) ? model.intelligence : null;
-  return [...groups.values()].map((rows) => {
+  return [...groups.values()].flatMap((rows) => {
     rows.sort((a, b) => a.date.localeCompare(b.date) || a.model.name.localeCompare(b.model.name));
-    const first = rows[0];
+    const first = rows[0], final = rows.find((row) => !PREVIEW.test(row.model.name));
+    if (final && final.date.slice(0, 7) !== first.date.slice(0, 7) && PREVIEW.test(first.model.name)) return [];
     // A lone size keeps its full name: calling it by the whole line would claim more than the record says.
-    const name = new Set(rows.map((row) => row.name)).size > 1 ? lineName(first.name) : first.name;
+    const base = new Set(rows.map((row) => row.name)).size > 1 ? lineName(first.name) : first.name;
+    if (disputed.has(releaseKey(first.model.provider!, base))) return [];
+    const other = earliest.get(base.toLowerCase());
+    if (other && other.slice(0, 7) !== first.date.slice(0, 7) && daysBetween(other, first.date) > DISPUTE_DAYS) return [];
+    // Only ever recorded as a preview: say so, because the final version may have another date.
+    const name = final || !/preview/i.test(first.model.name) ? base : `${base} Preview`;
     // Numbers come from the best measured record of the first release, so they describe that model.
     const same = rows.filter((row) => row.date === first.date).map((row) => row.model)
       .sort((a, b) => (indexOf(b) ?? -1) - (indexOf(a) ?? -1) || Number(positive(b.priceBlended) !== null) - Number(positive(a.priceBlended) !== null));
@@ -90,7 +122,7 @@ export function buildReleases(records: ExplorerModel[], releases: Map<string, st
     return {
       key: releaseKey(first.model.provider!, name), name, lab: first.model.provider!, date: first.date,
       index: indexOf(best), price: positive(best.priceBlended), speed: positive(best.outputSpeed), path: pagePaths.get(best.id) ?? null,
-    };
+    } satisfies Release;
   }).sort((a, b) => a.date.localeCompare(b.date) || a.key.localeCompare(b.key));
 }
 

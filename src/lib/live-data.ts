@@ -5,6 +5,7 @@ import type {
   EpochModel,
 } from './supabase';
 import { dedupeAaModelsBySlug, hydrateEpochModelsFromRuns } from './data-integrity';
+import { correctAaRecord } from './aa-corrections';
 import { readAaAdditionalMetrics } from './aa-evidence';
 import type { TaskPreset } from './model-intelligence';
 import { preferPublishedEpoch } from './epoch-selection';
@@ -517,7 +518,7 @@ export async function fetchLiveSnapshot(opts: FetchOpts = {}): Promise<LiveSnaps
 
   try {
     const aaModelsRaw = (await fetchPagedJson(aaModelsUrl, headers)).rows;
-    const aaModels = dedupeAaModelsBySlug(aaModelsRaw.map(normalizeAaModel));
+    const aaModels = dedupeAaModelsBySlug(aaModelsRaw.map((row) => normalizeAaModel(correctAaRecord(row))));
     if (!includeEpoch) {
       return { aaModels, epochModels: [], epochBenchmarks: [], epochRuns: [], epochSource: 'epoch', epochComplete: false, epochFetchedAt: null };
     }

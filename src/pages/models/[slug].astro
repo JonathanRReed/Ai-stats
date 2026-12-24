@@ -1,4 +1,5 @@
 ---
+import { formatPoints } from '../../lib/format-utils';
 import PhoneFold from "../../components/PhoneFold.astro";
 import CohortNotice from "../../components/CohortNotice.astro";
 import { scriptSafeJson } from "../../lib/script-json";
@@ -107,21 +108,22 @@ const formatDate = (value: string | null): string => {
 };
 const money = (value: number | null): string =>
   value === null ? "Not available" : `$${value.toFixed(value < 0.01 ? 4 : 2)}`;
+const pointsOrNull = (value: number | null | undefined): string | null => (value == null ? null : formatPoints(value));
 const formatMetric = (m: ModelPageMetric): string => {
   if (m.value === null) return "Not available";
   switch (m.unit) {
     case "USD":
       return money(m.value);
     case "tokens per second":
-      return `${m.value.toFixed(1)} tokens/s`;
+      return `${formatPoints(m.value)} tokens/s`;
     case "seconds":
       return m.value < 1 ? `${(m.value * 1000).toFixed(0)} ms` : `${m.value.toFixed(2)} s`;
     case "tokens":
       return `${m.value.toLocaleString("en-US")} tokens`;
     case "fraction correct":
-      return m.value <= 1 ? `${(m.value * 100).toFixed(1)}%` : m.value.toFixed(1);
+      return m.value <= 1 ? `${(m.value * 100).toFixed(1)}%` : formatPoints(m.value);
     case "points":
-      return m.value.toFixed(1);
+      return formatPoints(m.value);
     default:
       return String(m.value);
   }
@@ -153,10 +155,10 @@ const metricValue = (group: ModelPageMetric[], key: string): number | null => gr
 const contextLength = metricValue(record.context, "openrouter_context_length") ?? metricValue(record.context, "litellm_max_input_tokens");
 // What people come to look up. A reading that was not measured is left out, never shown as zero.
 const readouts = [
-  { label: "AA Index", hint: "Artificial Analysis Intelligence Index, in points", value: metricValue(record.indexes, "aa_intelligence_index")?.toFixed(1) ?? null, unit: "" },
+  { label: "AA Index", hint: "Artificial Analysis Intelligence Index, in points", value: pointsOrNull(metricValue(record.indexes, "aa_intelligence_index")), unit: "" },
   { label: "Input", hint: "US dollars per million input tokens", value: aaPrice("price_1m_input_tokens") === null ? null : money(aaPrice("price_1m_input_tokens")), unit: "/1M" },
   { label: "Output", hint: "US dollars per million output tokens", value: aaPrice("price_1m_output_tokens") === null ? null : money(aaPrice("price_1m_output_tokens")), unit: "/1M" },
-  { label: "Speed", hint: "Output tokens per second, as Artificial Analysis reports it", value: metricValue(record.speed, "median_output_tokens_per_second")?.toFixed(1) ?? null, unit: "tokens/s" },
+  { label: "Speed", hint: "Output tokens per second, as Artificial Analysis reports it", value: pointsOrNull(metricValue(record.speed, "median_output_tokens_per_second")), unit: "tokens/s" },
   { label: "Context", hint: "Longest input a public catalog lists, in tokens", value: contextLength === null ? null : compact(contextLength), unit: "tokens" },
   { label: "Released", hint: "Release date Artificial Analysis records", value: releaseDate ? formatDate(releaseDate) : null, unit: "" },
 ].filter((item): item is { label: string; hint: string; value: string; unit: string } => item.value !== null);
@@ -334,13 +336,13 @@ const sourceLinks = [
             {variants.map((row) => (
               <tr aria-current={row.slug === record.slug ? "true" : undefined}>
                 <th scope="row">{row.slug === record.slug ? <span>{variantLabel(row)} <small>This page</small></span> : <a href={row.path}>{variantLabel(row)}</a>}</th>
-                <td class="num" data-label="AA Index">{row.index === null ? "n/a" : row.index.toFixed(1)}</td>
+                <td class="num" data-label="AA Index">{row.index === null ? "n/a" : formatPoints(row.index)}</td>
                 <td class="variant-bar-cell" aria-hidden="true">{row.index !== null && variantTop > 0 ? <span class="variant-bar" style={`width:${Math.max(0, (row.index / variantTop) * 100).toFixed(1)}%`}></span> : null}</td>
                 <td class="num" data-label="$/1M">{row.blendedPrice === null ? "n/a" : money(row.blendedPrice)}</td>
                 {hasTaskCost ? <td class="num" data-label="Per task">{row.taskCost === null ? "n/a" : usd(row.taskCost)}</td> : null}
                 {hasTaskCost ? <td class="variant-bar-cell" aria-hidden="true">{row.taskCost !== null && costTop > 0 ? <span class="variant-bar variant-cost-bar" style={`width:${Math.max(0, (row.taskCost / costTop) * 100).toFixed(1)}%`}></span> : null}</td> : null}
                 {hasEvaluationCost ? <td class="num variant-eval">{row.evaluationCost === null ? "n/a" : usd(row.evaluationCost)}</td> : null}
-                <td class="num" data-label="Tokens/s">{row.outputSpeed === null ? "n/a" : row.outputSpeed.toFixed(1)}</td>
+                <td class="num" data-label="Tokens/s">{row.outputSpeed === null ? "n/a" : formatPoints(row.outputSpeed)}</td>
               </tr>
             ))}
           </tbody>

@@ -20,6 +20,8 @@ export type GamePoint = {
   y: number;
   /** YYYY-MM-DD release date as recorded by Artificial Analysis, or null. */
   release: string | null;
+  /** The recorded reasoning level, when there is one. */
+  effort?: string;
 };
 
 /** One model family the player can guess. Values come from the family's highest-Index record. */

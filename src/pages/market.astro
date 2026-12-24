@@ -1,4 +1,5 @@
 ---
+import { formatPoints } from '../lib/format-utils';
 import { scriptSafeJson } from "../lib/script-json";
 import Layout from "../components/Layout.astro";
 import Header from "../components/Header.astro";
@@ -37,7 +38,7 @@ const percent = (value: number | null) => value === null ? "Not defined" : value
 const usagePoints: MarketPoint[] = usageScore.points.map((point) => ({
   id: point.id, label: point.name, family: point.family, provider: point.provider, x: point.tokens, y: point.intelligenceIndex,
   path: point.path, sourceUrl: point.sourceUrl, source: "Artificial Analysis",
-  facts: [["OpenRouter tokens", compact(point.tokens)], ["Days in the daily top 50", String(point.daysListed)], ["AA Intelligence Index", point.intelligenceIndex.toFixed(1)], ["OpenRouter id", point.openRouterId]],
+  facts: [["OpenRouter tokens", compact(point.tokens)], ["Days in the daily top 50", String(point.daysListed)], ["AA Intelligence Index", formatPoints(point.intelligenceIndex)], ["OpenRouter id", point.openRouterId]],
 }));
 
 const routeListDate = newest(routes.rows.map((row) => row.listFetchedAt)) ?? data.listFetchedAt;
@@ -47,7 +48,7 @@ const discountedRoutes = routes.rows.filter((row) => (row.input.gap ?? 0) > 0 ||
 const latencyPoints: MarketPoint[] = latency.points.map((point) => ({
   id: point.id, label: point.name, family: point.family, provider: point.provider, x: point.ttft, y: point.speed,
   path: point.path, sourceUrl: point.sourceUrl, source: "Artificial Analysis",
-  facts: [["Time to first token", seconds(point.ttft)], ["Output speed", `${point.speed.toFixed(1)} tokens/s`], ["Last observed", formatDate(point.observedAt)]],
+  facts: [["Time to first token", seconds(point.ttft)], ["Output speed", `${formatPoints(point.speed)} tokens/s`], ["Last observed", formatDate(point.observedAt)]],
 }));
 const latencyObserved = newest(latency.points.map((point) => point.observedAt));
 
@@ -124,7 +125,7 @@ const jsonLd = JSON.stringify({
             <thead><tr><th scope="col">Model</th><th scope="col">Lab</th><th scope="col">OpenRouter permaslug</th><th scope="col" class="num">Tokens</th><th scope="col" class="num">Days listed</th><th scope="col" class="num">AA Index</th></tr></thead>
             <tbody>{usageScore.points.map((point) => <tr>
               <th scope="row"><a href={point.path}>{point.name}</a></th><td>{point.provider}</td><td><code>{point.permaslug}</code></td>
-              <td class="num">{point.tokens.toLocaleString("en-US")}</td><td class="num">{point.daysListed}</td><td class="num">{point.intelligenceIndex.toFixed(1)}</td>
+              <td class="num">{point.tokens.toLocaleString("en-US")}</td><td class="num">{point.daysListed}</td><td class="num">{formatPoints(point.intelligenceIndex)}</td>
             </tr>)}</tbody>
           </table></div>
         </details>

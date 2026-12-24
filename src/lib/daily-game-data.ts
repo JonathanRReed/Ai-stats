@@ -4,7 +4,7 @@
  */
 import { isAutomaticCandidate } from './automatic-selection';
 import type { ExplorerModel } from './compare-series';
-import { buildReleases, packReleases } from './daily-month';
+import { buildReleases, packReleases, type DatedModel } from './daily-month';
 import { familySlug } from './site-routes';
 import { placeablePool, type GameAxis, type GameCandidate, type GameData, type GamePoint } from './daily-game';
 
@@ -21,7 +21,7 @@ const isoDay = (value: string | null | undefined): string | null =>
 
 export type ReleaseSource = { id: string; source_metadata?: { release_date?: string | null } | null };
 
-export function buildGameData(records: ExplorerModel[], releases: ReleaseSource[], pagePaths: Map<string, string>, poolSize = GAME_POOL_SIZE): GameData {
+export function buildGameData(records: ExplorerModel[], releases: ReleaseSource[], pagePaths: Map<string, string>, poolSize = GAME_POOL_SIZE, elsewhere: DatedModel[] = []): GameData {
   const measured = records.filter((model) => model.source === 'aa' && model.current === true && typeof model.intelligence === 'number' && Number.isFinite(model.intelligence));
   // One Index version per chart: the most common numeric version, ties to the newest.
   const versions = new Map<string, number>();
@@ -41,7 +41,8 @@ export function buildGameData(records: ExplorerModel[], releases: ReleaseSource[
   const keyOf = (model: ExplorerModel) => (labsByFamily.get(model.family)!.size > 1 ? familySlug(`${spelled(model.family)} ${model.provider ?? ''}`) : familySlug(spelled(model.family)));
 
   const plotted = paid.filter((model) => finitePositive(xOf(model)));
-  const points: GamePoint[] = plotted.map((model) => ({ id: model.id, family: keyOf(model), x: xOf(model)!, y: model.intelligence!, release: releaseById.get(model.id) ?? null }));
+  const points: GamePoint[] = plotted.map((model) => ({ id: model.id, family: keyOf(model), x: xOf(model)!, y: model.intelligence!, release: releaseById.get(model.id) ?? null,
+    ...(model.reasoning && model.reasoning !== 'unknown' ? { effort: model.reasoning } : {}) }));
 
   const reasoningByFamily = new Map<string, Set<string>>();
   for (const model of cohort) reasoningByFamily.set(keyOf(model), (reasoningByFamily.get(keyOf(model)) ?? new Set()).add(model.reasoning ?? 'unknown'));
@@ -64,6 +65,6 @@ export function buildGameData(records: ExplorerModel[], releases: ReleaseSource[
   return {
     axis, indexVersion, dataDate: dates.at(-1) ?? null, points, candidates, reserve: ranked.slice(poolSize, poolSize + GAME_RESERVE_SIZE),
     placeable: placeablePool(candidates, points).map((candidate) => candidate.key),
-    releases: packReleases(buildReleases(records, releaseById, pagePaths, indexVersion)),
+    releases: packReleases(buildReleases(records, releaseById, pagePaths, indexVersion, elsewhere)),
   };
 }

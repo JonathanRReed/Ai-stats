@@ -1,4 +1,5 @@
 /** Browser-only helpers for the /play island. Every storage access survives blocked or missing storage. */
+import { formatPoints } from '../../lib/format-utils';
 import type { CSSProperties } from 'react';
 import { labFamilyColor } from '../../lib/family-color';
 import { shownCost } from '../../lib/higher-lower';
@@ -74,7 +75,7 @@ export async function copyText(text: string): Promise<boolean> {
 const dateFormat = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 export const formatDay = (value: string | null): string | null => (value && Number.isFinite(Date.parse(value)) ? dateFormat.format(new Date(value.slice(0, 10) + 'T00:00:00Z')) : null);
 export const formatMoney = shownCost;
-export const formatIndex = (value: number): string => value.toFixed(1);
+export const formatIndex = formatPoints;
 const shortDay = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 export const formatShortDay = (value: string): string => shortDay.format(new Date(value + 'T00:00:00Z'));
 

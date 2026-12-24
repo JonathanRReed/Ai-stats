@@ -6,17 +6,19 @@ import PlayGame from "../components/play/PlayGame";
 import { getModelCatalogData } from "../lib/model-catalog-data";
 import { getModelPageRecords } from "../lib/model-pages-data";
 import { SITE_ORIGIN } from "../lib/model-pages";
-import { buildGameData } from "../lib/daily-game-data";
+import { buildGameData, GAME_POOL_SIZE } from "../lib/daily-game-data";
 import { GAME_EPOCH, MAX_GUESSES, PLACE_FALLOFF, placementScore } from "../lib/daily-game";
 import { PLAY_PATH } from "../lib/site-routes";
-import { MONTH_FALLOFF, MONTH_LABS, monthScore, unpackReleases } from "../lib/daily-month";
+import { MONTH_FALLOFF, MONTH_LABS, missingLabs, monthScore, unpackReleases } from "../lib/daily-month";
 
 export const prerender = true;
 
 const [catalog, pages] = await Promise.all([getModelCatalogData(), getModelPageRecords()]);
-const data = buildGameData(catalog.records, catalog.aaModels, new Map(pages.map((page) => [page.id, page.path])));
+const epochDates = catalog.epoch.epochModels.flatMap((model) => model.release_date ? [{ name: model.model_name ?? model.model_version, date: model.release_date.slice(0, 10) }] : []);
+const data = buildGameData(catalog.records, catalog.aaModels, new Map(pages.map((page) => [page.id, page.path])), GAME_POOL_SIZE, epochDates);
 const url = SITE_ORIGIN + PLAY_PATH;
-const releases = unpackReleases(data.releases ?? "").length;
+const pool = unpackReleases(data.releases ?? ""), releases = pool.length;
+for (const lab of missingLabs(pool)) console.warn(`[play] No releases from ${lab}. Has Artificial Analysis renamed it? See MONTH_LABS.`);
 const dataDate = data.dataDate
   ? new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(data.dataDate + "T00:00:00Z"))
   : null;

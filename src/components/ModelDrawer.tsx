@@ -2,7 +2,7 @@ import type { CSSProperties, TransitionEvent } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { parseFiniteMetricValue } from '../lib/metric-values';
 import { getModelContextLength } from '../lib/dashboard-format';
-import { formatIndex } from '../lib/format-utils';
+import { formatIndex, formatPoints } from '../lib/format-utils';
 import { aaAdditionalMetricEntries, type AaAdditionalMetrics } from '../lib/aa-metrics';
 
 type DrawerPhase = 'closed' | 'entering' | 'open' | 'leaving';
@@ -55,7 +55,7 @@ function formatScore(value: number | null | undefined): string {
   const num = parseFiniteMetricValue(value);
   if (num === null) return 'N/A';
   if (num <= 1) return (num * 100).toFixed(1) + '%';
-  return num.toFixed(1);
+  return formatPoints(num);
 }
 
 function formatPrice(value: number, decimals = 2): string {
@@ -78,7 +78,7 @@ function pricesAreClose(
 
 function formatTPS(value: number | null | undefined): string {
   if (!value || value <= 0) return '-';
-  return value.toFixed(1) + ' t/s';
+  return formatPoints(value) + ' t/s';
 }
 
 function formatTTFT(value: number | null | undefined): string {

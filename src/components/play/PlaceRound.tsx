@@ -91,12 +91,15 @@ export default function PlaceRound({ data, target, title, progress, aside, locke
     feel(placementMoment(score), reveal.current?.querySelector('h3'));
   }, [fresh, locked, score]);
 
-  const choose = (next: number) => { if (locked === null) setValue(Math.min(yMax, Math.max(0, Math.round(next * 10) / 10))); };
+  // Picks move in the smallest unit the answers come in, so an exact hit is always possible.
+  const unit = data.candidates.every((item) => Number.isInteger(item.index)) ? 1 : 0.1;
+  const nudge = unit === 1 ? 1 : 0.5;
+  const choose = (next: number) => { if (locked === null) setValue(Math.min(yMax, Math.max(0, unit === 1 ? Math.round(next) : Math.round(next * 10) / 10))); };
   const lock = () => {
     if (value === null || locked !== null || !target) return;
     lockedAt.current = performance.now();
     const off = placementError(value, target.index);
-    setMessage(`Locked at ${formatIndex(value)}. ${target.family} landed at ${formatIndex(target.index)}, ${off.toFixed(1)} points off. ${formatScore(placementScore(off))} points.`);
+    setMessage(`Locked at ${formatIndex(value)}. ${target.family} landed at ${formatIndex(target.index)}, ${formatIndex(off)} points off. ${formatScore(placementScore(off))} points.`);
     onLock(value);
   };
   const takeHint = () => {
@@ -126,14 +129,14 @@ export default function PlaceRound({ data, target, title, progress, aside, locke
       {locked === null ? <div className="play-place-controls">
         <label htmlFor="play-place-range">Your pick <strong className={`play-num${value === null ? ' play-unknown' : ''}`}>{value === null ? <><span aria-hidden="true">?</span><span className="sr-only">not placed</span></> : formatIndex(value)}</strong></label>
         <div className="play-slider">
-        <button type="button" aria-label="Half a point lower" disabled={value === 0} onClick={() => choose((value ?? Math.round(yMax / 2)) - 0.5)}>−</button>
-        <input ref={slider} id="play-place-range" type="range" min={0} max={yMax} step={0.1} value={value ?? Math.round(yMax / 2)}
+        <button type="button" aria-label={unit === 1 ? 'A point lower' : 'Half a point lower'} disabled={value === 0} onClick={() => choose((value ?? Math.round(yMax / 2)) - nudge)}>−</button>
+        <input ref={slider} id="play-place-range" type="range" min={0} max={yMax} step={unit} value={value ?? Math.round(yMax / 2)}
           aria-valuetext={value === null ? 'Not placed yet' : `Index ${formatIndex(value)}`}
           onChange={(event) => choose(Number(event.target.value))}
           // A tap on the resting thumb changes nothing, but it is still a pick.
           onPointerUp={(event) => choose(Number(event.currentTarget.value))}
           onKeyDown={(event) => { if (event.key === 'Enter' && !event.repeat) { event.preventDefault(); lock(); } }} />
-        <button type="button" aria-label="Half a point higher" disabled={value === yMax} onClick={() => choose((value ?? Math.round(yMax / 2)) + 0.5)}>+</button>
+        <button type="button" aria-label={unit === 1 ? 'A point higher' : 'Half a point higher'} disabled={value === yMax} onClick={() => choose((value ?? Math.round(yMax / 2)) + nudge)}>+</button>
         </div>
         <p className="play-hint-text">Drag on the chart or the slider.<span className="play-key-hint"> Enter locks it.</span></p>
         <div className="play-place-actions">
@@ -155,7 +158,7 @@ export default function PlaceRound({ data, target, title, progress, aside, locke
         <dl className="play-readouts">
           <div><dt>Your pick</dt><dd>{formatIndex(locked)}</dd></div>
           <div><dt>Actual</dt><dd>{formatIndex(actual)}</dd></div>
-          <div><dt>{error === 0 ? 'Off by' : locked > target.index ? 'Too high' : 'Too low'}</dt><dd>{error.toFixed(1)}</dd></div>
+          <div><dt>{error === 0 ? 'Off by' : locked > target.index ? 'Too high' : 'Too low'}</dt><dd>{formatIndex(error)}</dd></div>
         </dl>
         <div className="play-result-actions">
           <button ref={button} type="button" className="eco-btn eco-btn-primary" onClick={() => { if (performance.now() - lockedAt.current >= GUARD_MS) onward.go(); }}>{onward.label}</button>

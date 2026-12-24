@@ -3,6 +3,7 @@
  * AA Intelligence Index against cost for every family of one lab, one line per family joining
  * its reasoning levels. Static SVG on a log cost axis, drawn at a wide and a narrow width.
  */
+import { formatPoints } from '../../lib/format-utils';
 import { plotGeometry, formatChartNumber } from "../../lib/compare-geometry";
 import type { LabChart } from "../../lib/lab-pages";
 
@@ -69,7 +70,7 @@ const colorOf = (family: string) => `var(--compare-family-${Math.max(0, chart.li
           const p = position.get(point.id);
           return p ? (
             <circle class="point-mark" cx={p.cx} cy={p.cy} r="4.5" fill="currentColor"
-              data-reading={`${pointName(point.name, point.reasoning)}\nIndex ${point.y.toFixed(1)} · ${money(point.x)} ${chart.axis === "task" ? "per task" : "per 1M tokens"}`} />
+              data-reading={`${pointName(point.name, point.reasoning)}\nIndex ${formatPoints(point.y)} · ${money(point.x)} ${chart.axis === "task" ? "per task" : "per 1M tokens"}`} />
           ) : null;
         })}
       </g>
