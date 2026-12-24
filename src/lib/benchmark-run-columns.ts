@@ -5,7 +5,7 @@
  */
 import { formatScore, formatStderr, type BenchmarkRun } from './benchmark-pages';
 import { conditionParts, formatCount, formatDuration, formatTokens, formatUsd, number, reportedCost } from './measure-format';
-import { levelIsNamed } from './model-name-parts';
+import { LEVEL_KEYS, levelIsNamed } from './model-name-parts';
 
 export { conditionParts, conditionText } from './measure-format';
 
@@ -87,8 +87,6 @@ export function spreadSummary(runs: BenchmarkRun[]): { kinds: Kind[]; label: str
 }
 
 // Test conditions -----------------------------------------------------------------------------
-
-const LEVEL_KEYS = ['reasoningEffort', 'configuration'];
 
 /** The settings every run in a list shares, said once, and what is left to say on each row. */
 export function splitConditions(runs: BenchmarkRun[]): { shared: string | null; own: (run: BenchmarkRun) => string | null } {

@@ -123,6 +123,9 @@ test("settings every run shares are said once, and each row keeps what sets it a
   // A name that states another level than the setting keeps the setting in view.
   const clash = run("c", { modelName: "Claude Opus 5.6 (High)", conditions: { harness: "mini", reasoningEffort: "max" } });
   expect(splitConditions([...runs, clash]).own(clash)).toBe("reasoning effort max");
+  // Epoch AI's files spell the setting out, and the name already has it.
+  const epoch = [run("e", { modelName: "Claude Opus 5.6 (xhigh)", conditions: { "Reasoning level": "Extra High" } }), run("f", { modelName: "GPT-6.3 Astra (max)", conditions: { "Reasoning effort": "max" } })];
+  expect(epoch.map(splitConditions(epoch).own)).toEqual([null, null]);
   // A run with nothing recorded shares nothing, and nothing is filled in for it.
   const bare = run("d");
   expect(splitConditions([...runs, bare]).shared).toBeNull();
