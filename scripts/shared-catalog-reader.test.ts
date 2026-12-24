@@ -54,7 +54,7 @@ test('shared catalog retries a failed or partial load and coalesces concurrent r
   availability:[{sourceKey:'huggingface',available:++catalogReads>2}]}),
  getCanonicalModels:async()=>[],getModelAliases:async()=>[],getIntelligenceSources:async()=>[],
  normalizeAaModelsForDisplay:(rows:unknown[])=>rows,getEpochEvidence:async()=>({epochModels:[],epochBenchmarks:[],epochRuns:[],fetchedAt:'2026-10-02T00:00:00Z'}),getPublisherEvidence:async()=>({models:[],benchmarks:[],runs:[],snapshots:[]}),
- buildExplorerCatalog:()=>[],buildVerifiedBindings:()=>({}),EXPLORER_SOURCE_LABELS:{huggingface:'Hugging Face'}
+ buildExplorerCatalog:()=>[],getAaPages:async()=>null,attachAaPages:(rows:unknown[])=>rows,buildVerifiedBindings:()=>({}),EXPLORER_SOURCE_LABELS:{huggingface:'Hugging Face'}
  });
  await expect(get()).rejects.toThrow('temporary');
  expect((await get()).unavailableSources).toHaveLength(1);
@@ -69,7 +69,7 @@ test('successful empty database reads remain empty rather than unavailable',asyn
  supabase:{},getModels:async()=>[],getCompareCatalogSources:async()=>({openrouter:[],huggingface:[],litellm:[],availability:[]}),
  getCanonicalModels:async()=>[],getModelAliases:async()=>[],getIntelligenceSources:async()=>[],
  normalizeAaModelsForDisplay:(rows:unknown[])=>rows,getEpochEvidence:async()=>({epochModels:[],epochBenchmarks:[],epochRuns:[],fetchedAt:'2026-10-02T00:00:00Z'}),getPublisherEvidence:async()=>({models:[],benchmarks:[],runs:[],snapshots:[]}),
- buildExplorerCatalog:()=>[],buildVerifiedBindings:()=>({}),EXPLORER_SOURCE_LABELS:{}
+ buildExplorerCatalog:()=>[],getAaPages:async()=>null,attachAaPages:(rows:unknown[])=>rows,buildVerifiedBindings:()=>({}),EXPLORER_SOURCE_LABELS:{}
  });
  expect((await get()).unavailableSources).toEqual([]);
 });
