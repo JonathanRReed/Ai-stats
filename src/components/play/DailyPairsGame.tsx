@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { candidatesByKey } from '../../lib/daily-deals';
 import { type GameData } from '../../lib/daily-game';
 import { dailyResultText, emptyPairsStats, isPairsStats, PAIR_COUNT, totalMoment, pairsStatus, recordPairsDay, type PairsPlay, type PairsStats } from '../../lib/daily-set';
+import { challengeText, friendOnPair, friendPairs, versusLine } from '../../lib/friend-picks';
 import { correctAnswer, type Answer } from '../../lib/higher-lower';
 import Blocks from './Blocks';
 import FactLine from './FactLine';
@@ -11,20 +12,25 @@ import { loadPairs } from './day-state';
 import { announceStore, daySlot, readJson, writeStore } from './play-utils';
 import { feel } from './juice';
 import SharePicture from './SharePicture';
+import Versus from './Versus';
 import { dailyPicture } from './share-picture';
 import { prefersReducedMotion, REVEAL_MS } from './use-play';
 
 /** How long a right answer stays up. A miss waits to be read. */
 const HOLD_MS = 900;
+/** Time to read how a friend did on the pair as well. */
+const HOLD_FRIEND_MS = 1600;
 /** A tap meant for "Lower" can arrive after the buttons have turned into "Next pair". */
 const GUARD_MS = 450;
 
-type Props = { data: GameData; day: number | null; archive: boolean; url: string; active: boolean; next: NextDaily; end: SetEnd; onEndless: () => void };
+type Props = { data: GameData; day: number | null; archive: boolean; url: string; active: boolean;
+  /** A friend's picks on these pairs. Each shows only once this player has answered the same pair. */
+  friend: number[] | null; next: NextDaily; end: SetEnd; onEndless: () => void };
 /** Right answers in a row up to and including `step`. */
 const runAt = (marks: PairsPlay['marks'], step: number) => step - marks.slice(0, step + 1).lastIndexOf('miss');
 
 /** Ten pairs a day, the same for everyone. A miss does not end it. */
-export default function DailyPairsGame({ data, day, archive, url, active, next, end, onEndless }: Props) {
+export default function DailyPairsGame({ data, day, archive, url, active, friend, next, end, onEndless }: Props) {
   const byKey = useMemo(() => candidatesByKey(data), [data]);
   // Null on the server and until mount: the day is only known in the browser.
   const [play, setPlay] = useState<PairsPlay | null>(null);
@@ -65,6 +71,9 @@ export default function DailyPairsGame({ data, day, archive, url, active, next, 
   const status = pairsStatus(play);
   // The squares do not turn before the number lands.
   const marks = showing !== null && !judged ? status.marks.map((mark, step) => (step === showing ? null : mark)) : status.marks;
+  const friendMarks = useMemo(() => (friend && play ? friendPairs(play.pairs, friend, byKey) : null), [friend, play, byKey]);
+  const friendShown = friendMarks?.slice(0, marks.filter(Boolean).length) ?? null;
+  const friendScore = friendMarks?.filter((mark) => mark === 'hit').length ?? 0;
 
   const answer = useCallback((pick: Answer) => {
     if (!play || day === null || showing !== null || play.marks.length >= play.pairs.length) return;
@@ -108,18 +117,18 @@ export default function DailyPairsGame({ data, day, archive, url, active, next, 
       announceStore();
       // Every fifth in a row gets the bigger answer.
       feel(!hit ? 'miss' : runAt(play.marks, showing) % 5 === 0 ? 'medium' : 'small', root.current?.querySelector(hit ? '.play-card.is-asked' : '.play-cards'));
-      setMessage(`${hit ? 'Right' : 'Miss'}. ${model.family} is ${readout(model, current.question)}. ${hits} of ${play.marks.length} right.`);
+      setMessage(`${hit ? 'Right' : 'Miss'}. ${model.family} is ${readout(model, current.question)}. ${hits} of ${play.marks.length} right.${friendMarks ? ` ${friendOnPair(hit, friendMarks[showing] === 'hit')}` : ''}`);
     }, prefersReducedMotion() ? 0 : REVEAL_MS);
     return () => window.clearTimeout(timer);
-  }, [play, day, showing, judged, byKey]);
+  }, [play, day, showing, judged, byKey, friendMarks]);
 
   // A right answer moves on by itself.
   useEffect(() => {
     if (!play || showing === null || !judged) return;
     if (play.marks[showing] === 'miss') { followFocus(root.current, controls.current); return; }
-    const timer = window.setTimeout(() => { setShowing(null); setJudged(false); setMoved(true); }, HOLD_MS);
+    const timer = window.setTimeout(() => { setShowing(null); setJudged(false); setMoved(true); }, friend ? HOLD_FRIEND_MS : HOLD_MS);
     return () => window.clearTimeout(timer);
-  }, [play, showing, judged]);
+  }, [play, showing, judged, friend]);
   /** While a right answer is up, a press moves on instead of being swallowed. */
   const pickOrMoveOn = useCallback((pick: Answer) => { if (showing !== null) advance(); else answer(pick); }, [showing, advance, answer]);
 
@@ -136,9 +145,9 @@ export default function DailyPairsGame({ data, day, archive, url, active, next, 
     if (!done || !finishedNow.current) return;
     finishedNow.current = false;
     feel(totalMoment(score, total), root.current?.querySelector('.play-hl-question span'));
-    setMessage(`Finished. ${score} of ${total} right.`);
+    setMessage(`Finished. ${score} of ${total} right.${friendMarks ? ` ${versusLine(score, friendScore)}` : ''}`);
     followFocus(root.current, controls.current);
-  }, [done, showing, score, total]);
+  }, [done, showing, score, total, friendMarks, friendScore]);
 
   /** The ways out of the end screen sit where "See your score" was. */
   const leave = (go: () => void) => () => { if (performance.now() - movedOnAt.current >= GUARD_MS) go(); };
@@ -169,6 +178,8 @@ export default function DailyPairsGame({ data, day, archive, url, active, next, 
     : pairQuestion(left!, right, question);
   const share = done && day !== null && !archive ? dailyResultText('pairs', day, status, url) : null;
   const picture = done && day !== null && !archive ? end?.picture ?? dailyPicture('pairs', day, status) : null;
+  const challenge = done && day !== null && play
+    ? challengeText({ game: 'pairs', day, cards: play.pairs, picks: play.picks.map((pick) => (pick === 'higher' ? 1 : 0)), dealt: data.dealt?.pairs }, url) : null;
   const missed = showing !== null && judged && play?.marks[showing] === 'miss';
   /** The fact stays on from the last reveal while the next pair is asked. */
   const taught = revealed && (done || judged) ? right : play && answered ? byKey.get(play.pairs[answered - 1].right) ?? null : null;
@@ -176,12 +187,12 @@ export default function DailyPairsGame({ data, day, archive, url, active, next, 
   return <div className={`play-hl is-daily${done ? ' is-over' : ''}`} ref={root} data-question={question}>
     <div className="play-hl-hud">
       <p className={`play-tag${done ? ' play-game-name' : ''}`} data-game={done ? 'pairs' : undefined}>{archive ? 'Archive' : done ? 'Final' : question === 'index' ? 'Index' : 'Cost'}</p>
-      <div className="play-progress">
+      {friendShown ? <Versus mine={marks} theirs={friendShown} current={done ? undefined : index}>{done ? <>You <b>{score}</b><span className="sr-only"> right</span></> : `Pair ${index + 1} of ${total}`}</Versus> : <div className="play-progress">
         <Blocks marks={marks} current={done ? undefined : index} size="lg" />
         <p>{done ? (archive ? `${score}/${total}` : stats && stats.played > 1 ? `Average ${(stats.right / stats.played).toFixed(1)}, best ${stats.best}` : 'Your first set') : `Pair ${index + 1} of ${total}`}</p>
-      </div>
+      </div>}
     </div>
-    <h2 className="play-hl-question"><span>{heading}</span>{done && end ? <small>{end.line}</small> : null}</h2>
+    <h2 className="play-hl-question"><span>{heading}</span>{done && friendMarks ? <small className={score > friendScore ? undefined : 'is-behind'}>{versusLine(score, friendScore)}</small> : done && end ? <small>{end.line}</small> : null}</h2>
 
     <PairCards data={data} left={left} right={right} question={question} revealed={revealed} correct={correct} enter={moved ? 'arrive' : null} linked={done} />
 
@@ -191,6 +202,7 @@ export default function DailyPairsGame({ data, day, archive, url, active, next, 
           : next ? <button type="button" className="play-answer is-primary" onClick={leave(next.go)}><NextLabel next={next} /></button> : null}
         {share && !end?.share ? <CopyResult result={share} className="play-answer" />
           : <button type="button" className={`play-answer${next || end?.share ? '' : ' is-primary is-wide'}`} onClick={leave(onEndless)}>Play endless</button>}
+        {challenge ? <CopyResult result={challenge} className="play-answer" label={friend ? 'Send yours back' : 'Challenge a friend'} /> : null}
         {picture && share ? <SharePicture picture={picture} text={end?.share ?? share} className="play-answer" /> : null}
       </> : missed ? <button type="button" className="play-answer is-primary is-wide" aria-keyshortcuts="Enter" onClick={advance}>
         {answered >= total ? 'See your score' : 'Next pair'}<kbd aria-hidden="true">Enter</kbd>
@@ -203,13 +215,13 @@ export default function DailyPairsGame({ data, day, archive, url, active, next, 
           {play!.pairs.map((item, step) => <li key={step}>
             <button type="button" className={`is-${play!.marks[step]}`} aria-pressed={step === index} onClick={() => review(step)}>
               {step + 1}<b aria-hidden="true">{play!.marks[step] === 'hit' ? '✓' : '✗'}</b>
-              <span className="sr-only">, {play!.marks[step] === 'hit' ? 'right' : 'missed'}: {byKey.get(item.right)?.family}</span>
+              <span className="sr-only">, {play!.marks[step] === 'hit' ? 'right' : 'missed'}: {byKey.get(item.right)?.family}{friendMarks ? `. ${friendOnPair(play!.marks[step] === 'hit', friendMarks[step] === 'hit')}` : ''}</span>
             </button>
           </li>)}
         </ol>
-        {left && right ? <p role="status"><strong>You picked {play!.picks[index]}.</strong> {gapLine(left, right, question)}</p> : null}
-      </div> : showing !== null && judged && left && right ? <p>{missed ? gapLine(left, right, question) : runAt(play!.marks, showing) > 1 ? `Right, ${runAt(play!.marks, showing)} in a row.` : 'Right.'}</p>
-        : play && !answered ? <p>Everyone gets these ten. A miss doesn’t end it.</p> : null}
+        {left && right ? <p role="status"><strong>You picked {play!.picks[index]}{friend ? `, your friend ${friend[index] ? 'higher' : 'lower'}` : ''}.</strong> {gapLine(left, right, question)}</p> : null}
+      </div> : showing !== null && judged && left && right ? <p>{missed ? gapLine(left, right, question) : runAt(play!.marks, showing) > 1 ? `Right, ${runAt(play!.marks, showing)} in a row.` : 'Right.'}{friendMarks ? <> <strong>{friendOnPair(!missed, friendMarks[showing] === 'hit')}</strong></> : null}</p>
+        : play && !answered ? <p>{friend ? 'Your friend played these ten. You’ll see each of their picks after yours.' : 'Everyone gets these ten. A miss doesn’t end it.'}</p> : null}
     </div>
     <div className="play-hl-fact">{taught ? <FactLine data={data} model={taught} /> : null}</div>
     <p className="sr-only" role="status" aria-live="polite">{message}</p>

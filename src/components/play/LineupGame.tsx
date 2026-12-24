@@ -5,6 +5,7 @@ import {
   currentStreak, elapsed, endlessCard, gapSentence, isLineupBest, isLineupRun, judge, lineOf, LINEUP_LIVES, lineupFact, livesLeft, longestStreak, newLineupRun,
   placedRight, tieSentence, tightestCall, verdict, type LineupBest, type LineupRun,
 } from '../../lib/daily-lineup';
+import { challengeText, friendLine, friendOnCard, versusLine } from '../../lib/friend-picks';
 import { timelineFor, type Release } from '../../lib/daily-month';
 import { dailyResultText, emptyPairsStats, isPairsStats, lineupStatus, recordPairsDay, totalMoment, type LineupPlay, type PairsStats } from '../../lib/daily-set';
 import Blocks from './Blocks';
@@ -13,6 +14,7 @@ import ResultActions, { CopyResult, type NextDaily, type SetEnd } from './Result
 import { askedNames, endlessReleases, loadLineup } from './day-state';
 import { feel } from './juice';
 import SharePicture from './SharePicture';
+import Versus from './Versus';
 import { dailyPicture, PLAY_ADDRESS } from './share-picture';
 import { announceStore, daySlot, formatIndex, formatMoney, labStyle, readDay, readJson, readStore, writeStore } from './play-utils';
 import { prefersReducedMotion } from './use-play';
@@ -40,11 +42,11 @@ function useLine(pool: Release[], keys: string[], marks: BlockMark[]) {
 const landed = (line: Release[], last: Release, off: number | null): string => (off ? null : tieSentence(line, last)) ?? gapSentence(line, last);
 
 /** What the last card taught. Before the first, the question itself. */
-function Note({ pool, line, last, off, card, asked }: { pool: Release[]; line: Release[]; last: Release | null; off: number | null; card: Release | null; asked: string[] }) {
-  if (!last) return card && line.length ? <p className="lu-ask">Did <b style={labStyle(card.name, card.lab)}>{card.name}</b> come out before or after <b style={labStyle(line[0].name, line[0].lab)}>{line[0].name}</b>?</p> : null;
+function Note({ pool, line, last, off, card, asked, friend }: { pool: Release[]; line: Release[]; last: Release | null; off: number | null; card: Release | null; asked: string[]; friend?: { off: number | null } | null }) {
+  if (!last) return card && line.length ? <><p className="lu-ask">Did <b style={labStyle(card.name, card.lab)}>{card.name}</b> come out before or after <b style={labStyle(line[0].name, line[0].lab)}>{line[0].name}</b>?</p>{friend ? <p><span>You’ll see your friend’s pick after each of yours.</span></p> : null}</> : null;
   return <p>
     {off !== null ? <strong className={off ? 'is-miss' : 'is-hit'}>{verdict({ off })}</strong> : null} {landed(line, last, off)}{' '}
-    <span>{lineupFact(pool, last, FORMAT, asked)}</span>
+    {friend && friend.off !== null && off !== null ? <strong>{friendOnCard(off, friend.off)}</strong> : <span>{lineupFact(pool, last, FORMAT, asked)}</span>}
   </p>;
 }
 
@@ -55,12 +57,14 @@ const lastOff = (byKey: ReadonlyMap<string, Release>, keys: string[], pick: numb
   return pick === undefined || !card || cards.some((item) => !item) ? null : judge(lineOf(cards as Release[]), card, pick).off;
 };
 
-type Props = { data: GameData; day: number; archive: boolean; url: string; active: boolean; next: NextDaily; end: SetEnd };
+type Props = { data: GameData; day: number; archive: boolean; url: string; active: boolean;
+  /** A friend's gap for each card. Each shows only once this player has placed the same card. */
+  friend: number[] | null; next: NextDaily; end: SetEnd };
 
 /** Eight releases to put in order a day, then an endless line with three lives. */
 export default function LineupGame(props: Props) {
   // This component only renders in the browser once the day is known, so storage is safe to read here.
-  const [endless, setEndless] = useState(() => !props.archive && readStore(VIEW_KEY) === 'endless');
+  const [endless, setEndless] = useState(() => !props.archive && !props.friend && readStore(VIEW_KEY) === 'endless');
   const [moved, setMoved] = useState(false);
   const show = (value: boolean) => { writeStore(VIEW_KEY, value ? 'endless' : 'daily', false); setEndless(value); setMoved(true); };
   const root = useRef<HTMLDivElement>(null);
@@ -72,7 +76,7 @@ export default function LineupGame(props: Props) {
   </div>;
 }
 
-function Daily({ data, day, archive, url, active, next, end, onEndless }: Props & { onEndless: () => void }) {
+function Daily({ data, day, archive, url, active, friend, next, end, onEndless }: Props & { onEndless: () => void }) {
   const pool = releasePool(data);
   const span = useMemo(() => timelineFor(pool), [pool]);
   const [play, setPlay] = useState<LineupPlay>(() => loadLineup(data, day, archive));
@@ -127,26 +131,34 @@ function Daily({ data, day, archive, url, active, next, end, onEndless }: Props 
   if (total < 1) return <p className="play-empty">No line to build: too few releases have a recorded date.</p>;
 
   const status = lineupStatus(play);
+  // A friend's picks only open on the day's saved cards, so every one of them is known here.
+  const theirs = friend ? friendLine(play.keys.map((key) => byKey.get(key)!), friend).slice(0, play.marks.length) : null;
+  const friendMarks = theirs?.map((placed) => placed.mark) ?? null;
+  const latestOff = theirs?.at(-1)?.off ?? null;
+  const challenge = ended ? challengeText({ game: 'lineup', day, cards: play.keys, picks: play.picks, dealt: data.dealt?.lineup }, url) : null;
   const tight = ended ? tightestCall(play.keys.flatMap((key) => byKey.get(key) ?? []), play.keys.every((key) => byKey.has(key)) ? play.marks : []) : null;
   const off = done && ended && !finishedHere ? null : lastOff(byKey, play.keys.slice(0, play.marks.length + 1), play.picks.at(-1));
   const later = play.keys.slice(play.marks.length + 1).flatMap((key) => byKey.get(key)?.name ?? []);
-  const note = <Note pool={pool} line={line} last={last} off={off} card={card} asked={[...asked, ...later]} />;
+  const note = <Note pool={pool} line={line} last={last} off={off} card={card} asked={[...asked, ...later]} friend={friend && { off: latestOff }} />;
   return <>
-    <Live line={line} last={last} off={off} fresh={play.marks.length > dealt.marks.length} />
-    <LineupBoard span={span} line={line} marks={markOf} card={card} onPlace={place} active={active} finished={finishedHere} note={done && ended && !finishedHere ? null : note}
+    <Live line={line} last={last} off={off} fresh={play.marks.length > dealt.marks.length} friend={latestOff} />
+    <LineupBoard span={span} line={line} marks={markOf} card={card}
+      friend={friendMarks && { marks: new Map(friendMarks.map((mark, step) => [play.keys[step + 1], mark])), last: last && latestOff ? { key: last.key, gap: friend![play.marks.length - 1] } : null }} onPlace={place} active={active} finished={finishedHere} note={done && ended && !finishedHere ? null : note}
       head={<>
         <h2 tabIndex={-1} className={ended ? 'play-game-name' : undefined} data-game="lineup">{ended ? (archive ? `Archive line #${puzzleNumber(day)}` : `Line #${puzzleNumber(day)}`) : `${archive ? 'Archive card' : 'Card'} ${Math.min(play.marks.length + (card ? 1 : 0), total)} of ${total}`}</h2>
-        <Blocks marks={status.marks} current={ended ? undefined : play.marks.length} size="lg" />
-        {ended || archive ? null : <button type="button" className="play-text-button" onClick={onEndless}>Endless line</button>}
+        {friendMarks ? <Versus mine={status.marks} theirs={friendMarks} current={ended ? undefined : play.marks.length}>You{play.marks.length ? <> <b>{right}</b><span className="sr-only"> right</span></> : null}</Versus>
+          : <Blocks marks={status.marks} current={ended ? undefined : play.marks.length} size="lg" />}
+        {ended || archive || friend ? null : <button type="button" className="play-text-button" onClick={onEndless}>Endless line</button>}
       </>}
       result={ended ? <>
         <section className="lu-score">
           <h3 ref={score} tabIndex={-1} className={`play-total${right >= total ? ' is-perfect' : ''}`}><span className="play-num">{right}</span> <small>of {total}</small></h3>
           {!archive && bestBefore > 0 && right > bestBefore ? <p className="play-new-best">New best day</p> : null}
-          {end ? <p className="play-set-line">{end.line}</p> : null}
+          {friendMarks ? <p className={`play-set-line${right > placedRight(friendMarks) ? '' : ' is-behind'}`}>{versusLine(right, placedRight(friendMarks))}</p> : end ? <p className="play-set-line">{end.line}</p> : null}
           {tight ? <p className="lu-tight">Tightest call: <b style={labStyle(tight.card.name, tight.card.lab)}>{tight.card.name}</b>, {elapsed(tight.days)} from {tight.neighbour.name}.</p> : null}
         </section>
         <ResultActions result={archive ? null : dailyResultText('lineup', day, status, url)} picture={archive ? null : dailyPicture('lineup', day, status)} next={next} end={end}>
+          {challenge ? <CopyResult result={challenge} label={friend ? 'Send yours back' : 'Challenge a friend'} /> : null}
           {archive ? null : <button type="button" className={`eco-btn ${next || end?.share ? 'eco-btn-secondary' : 'eco-btn-primary'}`} onClick={onEndless}>Endless line</button>}
         </ResultActions>
         {!archive && stats?.played ? <Stats rows={[['Days played', String(stats.played)], ['Average', (stats.right / stats.played).toFixed(1)], ['Best day', String(stats.best)]]} /> : null}
@@ -158,9 +170,9 @@ const Stats = ({ rows }: { rows: Array<[string, ReactNode]> }) =>
   <dl className="play-stats-inline">{rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>;
 
 /** Reads out the answer just given. The next card takes the focus and says its own name. Quiet when a saved game opens. */
-function Live({ line, last, off, fresh }: { line: Release[]; last: Release | null; off: number | null; fresh: boolean }) {
+function Live({ line, last, off, fresh, friend = null }: { line: Release[]; last: Release | null; off: number | null; fresh: boolean; friend?: number | null }) {
   return <p className="sr-only" role="status" aria-live="polite">
-    {fresh && last && off !== null ? `${verdict({ off })} ${landed(line, last, off)}` : ''}
+    {fresh && last && off !== null ? `${verdict({ off })} ${landed(line, last, off)}${friend === null ? '' : ` ${friendOnCard(off, friend)}`}` : ''}
   </p>;
 }
 

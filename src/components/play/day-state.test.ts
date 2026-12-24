@@ -6,11 +6,12 @@ import { addDay } from '../../lib/daily-deals-writer';
 import type { GameCandidate, GameData } from '../../lib/daily-game';
 import { LINEUP_CARDS, lineupFact } from '../../lib/daily-lineup';
 import { monthContext } from '../../lib/daily-month';
+import { friendHash, dealTag, type FriendPicks } from '../../lib/friend-picks';
 import { DAILY_IDS, DAILY_NAMES, DAILY_SHORT, DAILY_SLOT, todayShareText, type DailyId } from '../../lib/daily-set';
 import { LINEUP_RELEASES } from '../../lib/lineup-releases.fixture';
 import { factFor } from '../../lib/play-facts';
 import { realCandidates, realPoints } from '../../lib/play-pool.fixture';
-import { askedNames, availableDailies, countDay, endlessReleases, loadBudget, loadGuesses, loadLineup, loadMonth, loadPairs, loadPlace, loadStreak, nameAnswer, readStatuses } from './day-state';
+import { askedNames, availableDailies, countDay, endlessReleases, loadBudget, loadGuesses, loadLineup, loadMonth, loadPairs, loadPlace, loadStreak, nameAnswer, openFriendLink, readStatuses } from './day-state';
 import { LIVE_DAY, LIVE_STORAGE } from './live-storage.fixture';
 import { STORE_PREFIX } from './play-utils';
 import { todayPicture } from './share-picture';
@@ -148,6 +149,41 @@ test('a half-played game keeps its rounds when a release it still asks for has l
   expect(play.keys.slice(0, 4)).toEqual(before.keys.slice(0, 4));
   expect(dealFor(nowPage, 51).month).toContain(play.keys[4]);
   expect(new Set(play.keys).size).toBe(5);
+});
+
+/* A friend's link ------------------------------------------------------------ */
+
+const PAIR_PICKS = [1, 0, 1, 1, 0, 0, 1, 0, 1, 1], LINE_PICKS = [1, 0, 3, 2, 5, 1, 0, 8];
+const sent = (game: FriendPicks['game'], day: number, deal = dealFor(nowPage, day)[game]): string => friendHash({ game, day, deal: dealTag(deal), picks: game === 'pairs' ? PAIR_PICKS : LINE_PICKS });
+
+test('a friend’s link opens their game on their day, with every bit of stored progress as it was', () => {
+  openLive();
+  for (const day of [LIVE_DAY, LIVE_DAY - 1, 49, LIVE_DAY - 14]) {
+    expect(openFriendLink(nowPage, sent('pairs', day), LIVE_DAY)).toMatchObject({ game: 'pairs', day, notice: null, friend: { picks: PAIR_PICKS } });
+    expect(openFriendLink(nowPage, sent('lineup', day), LIVE_DAY)).toMatchObject({ game: 'lineup', day, notice: null, friend: { picks: LINE_PICKS } });
+  }
+  expect([...store]).toEqual(Object.entries(LIVE_STORAGE));
+});
+
+test('a link to a day this page cannot deal opens today’s game and says so', () => {
+  const closed = { day: LIVE_DAY, friend: null, notice: expect.stringContaining('isn’t available') };
+  const cards = dealFor(nowPage, LIVE_DAY).lineup;
+  expect(openFriendLink(nowPage, sent('lineup', LIVE_DAY - 15, cards), LIVE_DAY)).toMatchObject({ game: 'lineup', ...closed });
+  // Saved a few days ahead, but nobody has played tomorrow yet.
+  expect(openFriendLink(nowPage, sent('pairs', LIVE_DAY + 1), LIVE_DAY)).toMatchObject({ game: 'pairs', ...closed });
+  expect(openFriendLink({ ...nowPage, saved: undefined }, sent('pairs', LIVE_DAY), LIVE_DAY)).toMatchObject(closed);
+  // The day was replaced after the friend's page loaded it.
+  expect(openFriendLink(nowPage, sent('lineup', LIVE_DAY, [...cards].reverse()), LIVE_DAY)).toMatchObject(closed);
+});
+
+test('picks made on other cards are never laid over a stored game', () => {
+  put(`pairs:${LIVE_DAY}`, { pairs: dealFor(nowPage, LIVE_DAY - 3).pairs, marks: ['hit'], picks: ['higher'] });
+  expect(openFriendLink(nowPage, sent('pairs', LIVE_DAY), LIVE_DAY)).toMatchObject({ day: LIVE_DAY, friend: null, notice: expect.stringContaining('different cards') });
+});
+
+test('anything that is not a whole link opens the page as usual', () => {
+  const link = sent('lineup', LIVE_DAY);
+  for (const hash of ['', '#lineup', link.slice(0, -1), `${link}x`, link.replace('53', '52'), '#lineup-99999-aaaaaaaaaaa']) expect(openFriendLink(nowPage, hash, LIVE_DAY)).toBeNull();
 });
 
 /* The streak ---------------------------------------------------------------- */

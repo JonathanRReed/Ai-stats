@@ -60,6 +60,8 @@ type Props = {
   /** The game ended on this screen, so the finished line takes a bow. */
   finished: boolean;
   active: boolean;
+  /** How a friend placed the cards already on the line, and where they put the last one when it was wrong. */
+  friend?: { marks: ReadonlyMap<string, BlockMark>; last: { key: string; gap: number } | null } | null;
 };
 
 const dateParts = (date: string): [day: string, year: string] => {
@@ -67,7 +69,7 @@ const dateParts = (date: string): [day: string, year: string] => {
   return [day, year];
 };
 
-function Card({ release, mark, fresh, index, shift, link }: { release: Release; mark: BlockMark | null; fresh: BlockMark | null; index: number; shift: number; link: boolean }) {
+function Card({ release, mark, theirs, fresh, index, shift, link }: { release: Release; mark: BlockMark | null; theirs: BlockMark | null; fresh: BlockMark | null; index: number; shift: number; link: boolean }) {
   const [day, year] = dateParts(release.date);
   return <li data-key={release.key} className={`lu-card${mark && mark !== 'hit' ? ' is-missed' : ''}${fresh ? ` is-fresh is-${fresh === 'hit' ? 'locked' : 'sent-home'}` : ''}`}
     style={{ ...labStyle(release.name, release.lab), '--i': index, '--shift': shift } as CSSProperties}>
@@ -76,7 +78,7 @@ function Card({ release, mark, fresh, index, shift, link }: { release: Release; 
       <p className="lu-name">{link && release.path ? <a href={release.path}>{release.name}</a> : release.name}</p>
       {release.price !== null ? <p className="lu-price">{formatMoney(release.price)}<small> /1M</small></p> : null}
       <p className="lu-date"><span><b>{day}</b> <i>{year}</i></span></p>
-      {mark ? <><Blocks marks={[mark]} /><span className="sr-only">{mark === 'hit' ? 'Placed right.' : 'Placed wrong.'}</span></> : null}
+      {mark ? <><Blocks marks={theirs ? [mark, theirs] : [mark]} /><span className="sr-only">{mark === 'hit' ? 'Placed right.' : 'Placed wrong.'}{theirs ? ` Your friend had it ${theirs === 'hit' ? 'right' : 'wrong'}.` : ''}</span></> : null}
     </div>
   </li>;
 }
@@ -112,7 +114,7 @@ function Ruler({ span, line, places, gap, fresh }: { span: Timeline; line: Relea
 /** How far a card runs past the part of the line on screen. */
 const beyond = (start: number, end: number, low: number, high: number) => start < low ? start - low - 12 : end > high ? end - high + 12 : 0;
 
-export default function LineupBoard({ span, line, marks, card, onPlace, head, note, result, finished, active }: Props) {
+export default function LineupBoard({ span, line, marks, card, onPlace, head, note, result, finished, active, friend = null }: Props) {
   const [gap, setGap] = useState<number | null>(null);
   const [dragging, setDragging] = useState(false);
   const [landing, setLanding] = useState<Landing | null>(null);
@@ -330,6 +332,13 @@ export default function LineupBoard({ span, line, marks, card, onPlace, head, no
     if (finished) tray.current?.firstElementChild?.nextElementSibling?.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
   }, [finished]);
 
+  // Where the friend put the last card, between the cards as they now stand. It steps aside once the next gap opens.
+  const friendAt = (() => {
+    const at = friend?.last;
+    const home = at ? line.findIndex((item) => item.key === at.key) : -1;
+    if (!at || home < 0 || gap !== null || finished) return null;
+    return (((places - line.length) / 2 + (at.gap > home ? at.gap + 1 : at.gap)) / places) * 100;
+  })();
   const spoken = gap === null ? 'Not placed yet'
     : [gap ? `after ${line[gap - 1].name}, ${formatDay(line[gap - 1].date)}` : '', gap < line.length ? `before ${line[gap].name}, ${formatDay(line[gap].date)}` : ''].filter(Boolean).join(' and ');
 
@@ -340,9 +349,10 @@ export default function LineupBoard({ span, line, marks, card, onPlace, head, no
         <Ruler span={span} line={line} places={places} gap={gap} fresh={landing?.key} />
         {card && line.length === 1 && gap === null ? <><span className="lu-hint is-before" aria-hidden="true">Before</span><span className="lu-hint is-after" aria-hidden="true">After</span></> : null}
         <ol ref={list} className={`lu-line${gap === null ? '' : ' is-parted'}`} aria-label="The line, oldest first">
-          {line.map((item, index) => <Card key={item.key} release={item} index={index} mark={marks.get(item.key) ?? null} link={!card}
+          {line.map((item, index) => <Card key={item.key} release={item} index={index} mark={marks.get(item.key) ?? null} theirs={friend?.marks.get(item.key) ?? null} link={!card}
             fresh={landing?.key === item.key ? landing.mark : null} shift={gap === null ? 0 : index < gap ? -0.5 : 0.5} />)}
         </ol>
+        {friendAt !== null ? <div key={friend!.last!.key} className={`lu-friend${landing && landing.mark !== 'hit' ? ' is-late' : ''}`} style={{ '--at': `${friendAt}%` } as CSSProperties} aria-hidden="true"><span>Friend</span></div> : null}
         {card && gap !== null ? <div ref={slot} className="lu-slot" style={{ ...labStyle(card.name, card.lab), '--g': gap } as CSSProperties} aria-hidden="true"><span>{card.name}</span></div> : null}
       </div>
     </div>
