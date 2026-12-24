@@ -65,3 +65,9 @@ test("a search button has the focus when it opens search, even where a tap does 
   listeners.click({ target: button });
   expect(focused).toBe(field);
 });
+
+// It was 88% solid with a blur. The build dropped the blur for Chrome and Firefox, and the page could be read behind the menu.
+test("the header is solid, so nothing that scrolls under it shows", () => {
+  const rule = readFileSync("src/styles/ecosystem.css", "utf8").match(/\.eco-header \{[^}]*\}/)![0];
+  expect(rule).toContain("background: var(--surface-0);");
+});
