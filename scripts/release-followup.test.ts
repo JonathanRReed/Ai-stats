@@ -6,7 +6,7 @@ test('failed app cache publication still saves verified snapshots and reports fa
  expect(publish).toContain('id: app_release');
  expect(publish).toContain('continue-on-error: true');
  expect(source).toContain("always() && steps.app_release.outcome == 'failure'");
- expect(source.indexOf('- name: Report app release failure')).toBeGreaterThan(source.indexOf('git push origin HEAD:main'));
+ expect(source.indexOf('- name: Report app release failure')).toBeGreaterThan(source.indexOf('sh scripts/push-refresh.sh'));
 });
 test('a dependency advisory warns during a data refresh and blocks only the Verify workflow',()=>{
  const refresh=readFileSync('.github/workflows/refresh-benchmarks.yml','utf8');

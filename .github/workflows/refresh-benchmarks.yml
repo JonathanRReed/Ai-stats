@@ -188,7 +188,7 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git commit -m 'chore: refresh benchmark evidence'
           gh auth setup-git
-          git push origin HEAD:main
+          sh scripts/push-refresh.sh
       - name: Report prolonged publisher refresh failures
         if: steps.publisher_snapshots.outputs.failure_alert == 'true'
         run: echo '::warning::A benchmark publisher has failed to refresh for more than 48 hours. See the job summary.'
