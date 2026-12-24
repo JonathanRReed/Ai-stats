@@ -1,5 +1,6 @@
 /* Header behaviour: scroll state, theme toggle, model search trigger, the "More" disclosure and the
-   accessible mobile menu. Every navigation is a full page load, so this binds once per document. */
+   accessible mobile menu. Every navigation is a full page load, so this binds once per document.
+   Header.astro puts it in the page right after the header, so no button is on screen before it answers. */
 (function () {
   var MOBILE_QUERY = "(max-width: 900px)";
 
@@ -138,5 +139,5 @@
     bindSearch();
   }
 
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bind); else bind();
+  bind();
 })();

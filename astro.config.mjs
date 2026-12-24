@@ -3,6 +3,7 @@ import { defineConfig } from 'astro/config';
 import react from '@astrojs/react';
 import tailwindcss from '@tailwindcss/vite';
 import { siteData } from './scripts/site-data-integration.mjs';
+import { scriptGroups } from './scripts/script-groups.mjs';
 
 // https://astro.build/config
 export default defineConfig({
@@ -24,6 +25,7 @@ export default defineConfig({
   },
   vite: {
     plugins: [tailwindcss()],
+    environments: { client: { build: { rolldownOptions: { output: { codeSplitting: { groups: scriptGroups } } } } } },
     // Radix and cmdk ship ESM that Astro must bundle for the island rather
     // than externalize, or the dialog loses its context on hydration.
     ssr: { noExternal: ['radix-ui', 'cmdk'] },

@@ -42,3 +42,10 @@ test("the mobile navigation keeps the primary links in the same order as desktop
   expect(source).toContain('nav id="mobile-nav" class="mobile-nav" inert');
   expect(source).toContain('tabindex="-1"');
 });
+
+// As a deferred file it came after the first paint, and on a slow phone the first tap on the menu was lost.
+test("the header's script is in the page, ahead of the mark the first paint waits for", () => {
+  const script = source.indexOf("<script is:inline set:html={headerScript + earlyTaps} />");
+  expect(script).toBeGreaterThan(source.indexOf("</header>"));
+  expect(script).toBeLessThan(source.indexOf('id="header-end"'));
+});
