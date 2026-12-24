@@ -20,5 +20,5 @@ export const getLabPageData = (): Promise<LabPage[]> =>
 
 /** The route list for nav, sitemap and cross-links. */
 export async function getLabPages(): Promise<Array<{ provider: string; slug: string; path: string; modelCount: number }>> {
-  return (await getLabPageData()).map(({ provider, slug, path, models }) => ({ provider, slug, path, modelCount: models.length }));
+  return (await getLabPageData()).map(({ provider, slug, path, modelCount }) => ({ provider, slug, path, modelCount }));
 }

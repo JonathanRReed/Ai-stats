@@ -16,6 +16,7 @@ import { SITE_ORIGIN } from "../../lib/model-pages";
 import { getModelRows } from "../../lib/model-rows-data";
 import TaskTimeNote from "../../components/models/TaskTimeNote.astro";
 import { MODEL_COLUMNS } from "../../lib/model-columns";
+import { countModels } from "../../lib/lab-models";
 import { groupByLab, indexCeiling } from "../../lib/model-list";
 import { DAYS_FILTERS, EFFORT_FILTERS, HOLD_HEIGHT } from "../../lib/model-list-state";
 import { taskCost, taskTime, tokenPrice } from "../../lib/task-format";
@@ -37,9 +38,10 @@ const scale = Array.from({ length: Math.floor(top / 20) + 1 }, (_, step) => step
 const today = dateModified ?? new Date().toISOString().slice(0, 10);
 const unindexedLabs = providers.filter((group) => !group.indexed).length;
 const hasRecords = records.length > 0;
+const modelCount = countModels(rows);
 
 const title = "AI model prices, speed and benchmarks | AI Stats";
-const description = `${records.length} AI models from ${providers.length} providers: price per 1M tokens, output speed and benchmark scores, with sources and dates.`;
+const description = `${modelCount} AI models from ${providers.length} providers: price per 1M tokens, output speed and benchmark scores, with sources and dates.`;
 
 const FILTERING = `try{if(/[?&](q|sort|dir|view|effort|days)=/.test(location.search))document.documentElement.dataset.filtering="1"}catch{}`;
 
@@ -97,7 +99,7 @@ import { labFamilyColor } from "../../lib/family-color";
     <header class="page-head">
       <div class="list-head">
         <h1>Models</h1>
-        {hasRecords ? <p class="list-count">{records.length} models, {providers.length} labs. Source: <a href="https://artificialanalysis.ai/" rel="noopener noreferrer">Artificial Analysis</a>, {refreshed}</p> : null}
+        {hasRecords ? <p class="list-count">{modelCount} models, {providers.length} labs. Source: <a href="https://artificialanalysis.ai/" rel="noopener noreferrer">Artificial Analysis</a>, {refreshed}</p> : null}
       </div>
       {hasRecords ? (
         <div class="list-tools" id="models-find">
@@ -150,7 +152,7 @@ import { labFamilyColor } from "../../lib/family-color";
                 <summary class="ml-grid">
                   <span class="ml-who">
                     <LabMark class="ml-mark" provider={group.provider} size={16} lazy><span class="ml-mark ml-mark-empty" aria-hidden="true">{group.provider.charAt(0)}</span></LabMark>
-                    <h2><span data-lab>{group.provider}</span> <small><span data-count>{group.rows.length}</span><span class="sr-only"> models</span></small></h2>
+                    <h2><span data-lab>{group.provider}</span> <small><span data-count>{countModels(group.rows)}</span><span class="sr-only"> models</span></small></h2>
                     <span class="ml-lead"><ModelLabel parts={lead.parts} /></span>
                   </span>
                   <span class="dt-n track" style={lead.index === null ? undefined : `--x:${(lead.index / top * 100).toFixed(1)}`}><span class="sr-only">Index </span><b>{lead.index === null ? null : formatPoints(lead.index)}</b></span>

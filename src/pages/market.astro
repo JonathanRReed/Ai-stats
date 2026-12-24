@@ -13,6 +13,7 @@ import { modelNameParts, modelTitle, shortModelName } from "../lib/model-name-pa
 import RouteDumbbells from "../components/market/RouteDumbbells.astro";
 import { gapText, routeMoney } from "../components/market/route-gap";
 import { ANSWER_WAIT_LABEL, ANSWER_WAIT_NOTE } from "../lib/compare-measures";
+import { countModels } from "../lib/lab-models";
 import { getMarketData } from "../lib/market-load";
 import { pageJsonLd } from "../lib/market-data";
 import { ARTIFICIAL_ANALYSIS_DATA_TERMS } from "../lib/dataset-metadata";
@@ -62,7 +63,7 @@ const jumps = [
 
 const title = "OpenRouter usage, route prices and latency | AI Stats";
 const described = [
-  latency.points.length ? `Wait for the answer against output speed for ${latency.points.length} AI models, from Artificial Analysis.` : "",
+  latency.points.length ? `Wait for the answer against output speed for ${countModels(latency.points)} AI models, from Artificial Analysis.` : "",
   routes.rows.length ? `Lab price against the cheapest OpenRouter route for ${routes.rows.length} models.` : "",
   usageScore.points.length ? `OpenRouter usage against the AA Intelligence Index for ${usageScore.points.length} models.` : "",
 ].filter(Boolean);

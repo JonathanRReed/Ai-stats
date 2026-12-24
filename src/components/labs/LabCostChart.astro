@@ -8,6 +8,7 @@ import { formatPoints } from '../../lib/format-utils';
 import { plotGeometry, formatChartNumber } from "../../lib/compare-geometry";
 import { lineLabels } from "../../lib/line-labels";
 import { labFamilyColor } from "../../lib/family-color";
+import { countModels } from "../../lib/lab-models";
 import type { LabChart } from "../../lib/lab-pages";
 
 interface Props {
@@ -43,12 +44,14 @@ const labels = lineLabels(chart.lines.map((line) => {
 const unnamed = chart.lines.filter((line) => !labels.some(({ name }) => name === line.family));
 const hollow = points.some((point) => point.reasoning === "none") && points.some((point) => point.reasoning !== "none");
 const total = points.length;
+const modelTotal = countModels(points.map(({ name }) => ({ provider, name })));
+const plural = (count: number, one: string) => `${count} ${one}${count === 1 ? "" : "s"}`;
 const colorOf = (family: string) => labFamilyColor(family, provider);
 ---
 
 <svg class:list={["lab-chart", className]} viewBox={`0 0 ${width} ${height}`} data-inspect role="img" aria-labelledby={`${titleId} ${descId}`}>
   <title id={titleId}>AA Intelligence Index against {axisLabel}</title>
-  <desc id={descId}>{total} models in {chart.lines.length} families. Each line joins one family's reasoning levels. The same values are in the table below.</desc>
+  <desc id={descId}>{plural(modelTotal, "model")} at {plural(total, "effort level")}. Each line joins the levels of one model. The same values are in the table below.</desc>
   {geometry.yTicks.map((tick) => (
     <g>
       <line class="plot-grid" x1={geometry.left} x2={geometry.right} y1={tick.position} y2={tick.position} />
