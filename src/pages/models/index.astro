@@ -27,7 +27,8 @@ export const prerender = true;
 
 const [records, freshness] = await Promise.all([getModelPageRecords(), getDataFreshness()]);
 const dateModified = toIsoDate(freshness.updatedAt) ?? undefined;
-const refreshed = formatDataDate(freshness.updatedAt) ?? "unknown";
+/** The line names Artificial Analysis, so it takes that source's own date. `updatedAt` is the newest of every source. */
+const refreshed = formatDataDate(freshness.aaLastSeen) ?? "unknown";
 
 const { rows, aaPagesReadAt } = await getModelRows();
 const providers = groupByLab(rows);

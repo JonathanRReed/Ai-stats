@@ -156,3 +156,10 @@ test('Epoch retrieval can be healthy with an old evaluation date in a separate r
     lastSuccessfulRunAt: '2026-09-01T11:00:00Z', fetchedAt: '2026-09-01T11:00:00Z',
   }), now)).toMatchObject({status: 'healthy'});
 });
+
+test('a line that names one source never carries the newest date of every source', async () => {
+  const pages = [...new Bun.Glob('src/{pages,components}/**/*.astro').scanSync('.')];
+  expect(pages.length).toBeGreaterThan(20);
+  for (const path of pages) expect(await Bun.file(path).text(), path).not.toMatch(/formatDataDate\([^)]*updatedAt/);
+  expect(await Bun.file('src/pages/models/index.astro').text()).toContain('formatDataDate(freshness.aaLastSeen)');
+});
