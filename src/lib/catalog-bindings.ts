@@ -1,3 +1,4 @@
+import {modelNameParts,modelTitle} from './model-name-parts';
 import type {AaModel,ModelAliasRow,IntelligenceSourceRow,PublicCatalogModels} from './supabase';
 export type BoundSource='openrouter'|'huggingface'|'litellm'|'epoch-ai'|'polibench'|'gobench'|'bullshitbench'|'llm-chess'|'matharena-arxivmath'|'matharena-brokenarxiv';
 export type VerifiedBindings=Record<string,Partial<Record<BoundSource,string>>>;
@@ -24,6 +25,15 @@ export function buildVerifiedBindings(models:AaModel[],aliases:ModelAliasRow[],s
   }
   const bindings=Object.fromEntries([...candidates].filter(([,values])=>values.size===1).map(([source,values])=>[source,[...values][0]]));
   if(Object.keys(bindings).length)result[model.id]=bindings;
+ }
+ return result;
+}
+/** Adds the hand-reviewed OpenRouter names (usage-identities.ts). A registry association always wins. */
+export function withReviewedRoutes(bindings:VerifiedBindings,models:Pick<AaModel,'id'|'name'>[],reviewed:Readonly<Record<string,string>>):VerifiedBindings{
+ const result={...bindings};
+ for(const {id,name} of models){
+  const title=modelTitle(modelNameParts(name??''));
+  if(!result[id]?.openrouter&&Object.hasOwn(reviewed,title))result[id]={...result[id],openrouter:reviewed[title]};
  }
  return result;
 }

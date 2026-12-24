@@ -97,6 +97,8 @@ export type ModelPageRecord = {
   name: string;
   provider: string;
   aaSlug: string | null;
+  /** Artificial Analysis lists $0, which it also uses where it has no price, so no price is shown. */
+  priceListedAsZero: boolean;
   aaEvidenceNote: string;
   firstSeen: string | null;
   lastSeen: string | null;
@@ -366,6 +368,7 @@ export const buildModelPageRecord = (
     name,
     provider,
     aaSlug: text(model.slug),
+    priceListedAsZero: model.price_listed_as_zero === true,
     aaEvidenceNote: aaEvidenceNote(model.source_metadata),
     firstSeen: text(model.first_seen),
     lastSeen: text(model.last_seen),

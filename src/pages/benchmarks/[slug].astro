@@ -174,17 +174,17 @@ const fetched = page.fetchedAt ? page.fetchedAt.slice(0, 10) : null;
 
     <section class="data-section data-sources" aria-labelledby="sources-heading">
       <header>
-        <h2 id="sources-heading">Source and licence</h2>
+        <h2 id="sources-heading">Source and license</h2>
       </header>
       <ul class="data-source-list">
         <li>
           <a href={attribution.sourceUrl} rel="noopener noreferrer">{attribution.sourceName}</a>
-          <span>{page.source === "artificial-analysis" ? "" : ""}{attribution.license && !(attribution.viaName && attribution.viaUrl && attribution.viaName !== attribution.sourceName) ? `Licence: ${attribution.license}` : ""}</span>
+          <span>{page.source === "artificial-analysis" ? "" : ""}{attribution.license && !(attribution.viaName && attribution.viaUrl && attribution.viaName !== attribution.sourceName) ? `License: ${attribution.license}` : ""}</span>
         </li>
         {attribution.viaName && attribution.viaUrl && attribution.viaName !== attribution.sourceName ? (
           <li>
             <a href={attribution.viaUrl} rel="noopener noreferrer">{attribution.viaName}</a>
-            <span>{attribution.license ? `Licence: ${attribution.license}` : ""}</span>
+            <span>{attribution.license ? `License: ${attribution.license}` : ""}</span>
           </li>
         ) : null}
       </ul>

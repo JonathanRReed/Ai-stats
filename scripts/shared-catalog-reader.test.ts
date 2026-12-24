@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {parseCatalogCache,catalogReadReceipt} from '../src/lib/catalog-cache';
 import {buildModelPageRecords} from '../src/lib/model-pages';
+import {withReviewedRoutes} from '../src/lib/catalog-bindings';
 import {memoizeBuildRead} from '../src/lib/build-read';
 const source=readFileSync('src/lib/supabase.ts','utf8');
 const reader=source.slice(source.indexOf('async function readPublicCatalog('),source.indexOf('async function fetchHuggingFaceCachedModels'));
@@ -83,7 +84,8 @@ test('model page records retry after the first load rejects',async()=>{
    return {currentAaModels:[{id:'recovered',slug:'recovered',name:'Recovered'}],
     epoch:{epochBenchmarks:[],epochRuns:[]},publishers:{runs:[]},bindings:{}};
   },
-  getPublicCatalogModels:async()=>({}),getPublicPoliBenchSnapshot:async()=>null,
+  getPublicCatalogModels:async()=>({openRouterModels:[]}),getPublicPoliBenchSnapshot:async()=>null,
+  withReviewedRoutes,OPENROUTER_IDS:{},fetchOpenRouterEndpointSummaries:async()=>[],
   enrichModelsWithPublicCatalogData:(rows:unknown[])=>rows,buildModelPageRecords,
  });
  expect(await get().catch((error: Error) => error.message)).toBe('temporary catalog failure');
