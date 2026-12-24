@@ -1,7 +1,8 @@
-import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react';
 import { formatChartNumber, plotGeometry } from '../../lib/compare-geometry';
 import { AXIS_LABELS, type GameAxis, type GamePoint, type Heat } from '../../lib/daily-game';
-import { cq, pct, round3, scopeClass } from '../../lib/chart-responsive';
+import { cq, pct, scopeClass } from '../../lib/chart-responsive';
+import { placeNames, type Box, type Dot, type Spot } from '../../lib/play-chart-labels';
 
 export type ChartMark = {
   id: string;
@@ -10,6 +11,8 @@ export type ChartMark = {
   label?: string;
   /** Used instead of `label` where the plot is too narrow for names. */
   shortLabel?: string;
+  /** A figure set after the name, in the figures' own type so it never reads as part of it. */
+  value?: string;
   /**
    * mystery: the copper target. guess: a wrong guess. answer: the revealed model.
    * pending: the player's placement. known: a model whose values are shown.
@@ -62,8 +65,10 @@ const money = (value: number) => '$' + formatChartNumber(value);
 const order = { 'ghost-pick': 0, 'ghost-answer': 1, guess: 2, slot: 3, known: 3, pending: 4, answer: 5, mystery: 6 } as const;
 /** How far from a numbered dot's middle a tap still means that dot, in pixels. */
 const SLOT_REACH = 30;
-type Box = { left: number; right: number; top: number; bottom: number };
-type Spot = { dy: number; anchor: 'start' | 'middle' | 'end'; hidden?: boolean };
+/** Between a name and the figure after it. */
+const VALUE_GAP = 6;
+/** Each kind of mark's radius, as drawn. */
+const RADIUS = { 'ghost-pick': 4, 'ghost-answer': 4, guess: 5.5, slot: 10, known: 6.5, pending: 7, answer: 7, mystery: 7 } as const;
 
 /**
  * The chart's box and margins at a frame size. play.css owns the box (its height follows the viewport) and
@@ -75,30 +80,23 @@ const frame = (width: number, height: number) => {
   const left = narrow ? 40 : 56, right = width - (narrow ? 14 : 24), top = short ? 10 : 16, bottom = height - (short ? 46 : 66);
   return { narrow, left, right, top, bottom };
 };
-/** Frame sizes the label layout is worked out for on SSR. Once mounted on the client, ResizeObserver solves for the exact box size in one pass. */
-const WIDTHS = { min: 240, max: 1400, step: 24 };
-const HEIGHTS = { min: 120, max: 560, step: 24 };
-
 export default function GameChart({ domain, background, marks, axis, indexVersion, label, guideX, guideY, beatX, beatY, unknown, onPickY, onPickSlot, links, onScale }: Props) {
   const scope = scopeClass(useId());
   const chartEl = useRef<HTMLDivElement>(null);
   const plotBox = useRef<HTMLDivElement>(null);
-  const [measured, setMeasured] = useState<{ width: number; height: number } | null>(null);
-  useEffect(() => {
+  const [measured, setMeasured] = useState<{ width: number; height: number; font: string } | null>(null);
+  // Before paint, so the names are in place on the first frame. The server draws no named marks.
+  useLayoutEffect(() => {
     const node = chartEl.current;
     if (!node) return;
     const sync = () => {
-      const rect = node.getBoundingClientRect();
-      if (rect.width > 0 && rect.height > 0) {
-        const width = Math.round(rect.width), height = Math.round(rect.height);
-        setMeasured((prev) => (prev && prev.width === width && prev.height === height ? prev : { width, height }));
-      }
+      const width = Math.round(node.clientWidth), height = Math.round(node.clientHeight);
+      if (width > 0 && height > 0) setMeasured((was) => (was && was.width === width && was.height === height ? was : { width, height, font: getComputedStyle(node).getPropertyValue('--font-sans') || 'sans-serif' }));
     };
     sync();
-    if (typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(sync);
-    ro.observe(node);
-    return () => ro.disconnect();
+    const observer = new ResizeObserver(sync);
+    observer.observe(node);
+    return () => observer.disconnect();
   }, []);
   // Positions as 0..1 of the plot box: x from the left, y from the top.
   const geometry = useMemo(() => plotGeometry(domain.map((point) => ({ id: point.id, x: point.x, y: point.y })), 'scatter', 'log', 1000, 1066, 0, 0, 0), [domain]);
@@ -161,112 +159,42 @@ export default function GameChart({ domain, background, marks, axis, indexVersio
   ] : [];
   const labelled = marks.filter((mark) => mark.label);
 
-  /**
-   * Greedy label placement at one frame size: the answer and the player's pick choose first, and each label takes
-   * the spot that covers least and still reads as its own. Covering another label or a marked dot is far worse than
-   * covering a grey one, and distance from the mark counts more the further it goes. The spots are offsets from the mark, so only the choice depends on the size.
-   */
-  const placeAt = (width: number, height: number) => {
+  const lastSpots = useRef(new Map<string, Spot>());
+  /** Where every name goes. The answer and the player's pick choose first. */
+  const place = ({ width, height, font }: NonNullable<typeof measured>): Spot[] => {
     const { narrow, left, right, top, bottom } = frame(width, height);
     const px = (fraction: number) => left + fraction * (right - left), py = (fraction: number) => top + fraction * (bottom - top);
-    const flag = flagged ? (() => {
+    const taken: Box[] = sides.map((side) => {
+      const x = px(side.at[0]) + side.offset[0], y = py(side.at[1]) + side.offset[1];
+      return { left: side.anchor === 'end' ? x - 56 : x, right: side.anchor === 'end' ? x : x + 56, top: y - 11, bottom: y + 3 };
+    });
+    if (flagged) {
       const flagWidth = Math.min(right - left, unknown!.length * (narrow ? 6.4 : 7) + 16);
       const x = upright ? Math.min(right - flagWidth, Math.max(left, px(tx(guideX!)) - flagWidth / 2)) : right - flagWidth;
       const y = upright ? top : Math.max(top, py(ty(guideY!)) - 10);
-      return { left: x, right: x + flagWidth, top: y, bottom: y + 20 };
-    })() : null;
-    const placed: Box[] = [
-      ...marks.filter((mark) => !mark.tone.startsWith('ghost')).map((mark) => { const reach = mark.tone === 'slot' ? 11 : 8; return { left: px(tx(mark.x)) - reach, right: px(tx(mark.x)) + reach, top: py(ty(mark.y)) - reach, bottom: py(ty(mark.y)) + reach }; }),
-      ...(flag ? [flag] : []),
-      ...sides.map((side) => {
-        const x = px(side.at[0]) + side.offset[0], y = py(side.at[1]) + side.offset[1];
-        return { left: side.anchor === 'end' ? x - 56 : x, right: side.anchor === 'end' ? x : x + 56, top: y - 11, bottom: y + 3 };
-      }),
-    ];
-    const dots: Box[] = background.map((point) => ({ left: px(tx(point.x)) - 5, right: px(tx(point.x)) + 5, top: py(ty(point.y)) - 5, bottom: py(ty(point.y)) + 5 }));
-    const covers = (box: Box, others: Box[]) => others.filter((other) => box.left < other.right && box.right > other.left && box.top < other.bottom && box.bottom > other.top).length;
-    const result: Spot[] = [];
-    const turns = labelled.map((mark, index) => ({ mark, index })).sort((a, b) => order[b.mark.tone] - order[a.mark.tone]);
-    for (const { mark, index } of turns) {
-      const cx = px(tx(mark.x)), cy = py(ty(mark.y));
-      const textWidth = textWidthOf(mark, narrow);
-      const spot = (dy: number, x: number, anchor: Spot['anchor']) => {
-        const boxLeft = anchor === 'start' ? x : anchor === 'end' ? x - textWidth : x - textWidth / 2;
-        return { spot: { dy, anchor }, box: { left: boxLeft, right: boxLeft + textWidth, top: cy + dy - 12, bottom: cy + dy + 3 } };
-      };
-      // Prefer the side with room, then the other side if the label still fits inside the plot there.
-      const first = cx + 12 + textWidth > right;
-      const ends = [first, !first].filter((end) => (end ? cx - 12 - textWidth >= left : cx + 12 + textWidth <= right));
-      // A name too long for either side sits above or below its dot, held inside the plot.
-      const middle = Math.min(right - textWidth / 2, Math.max(left + textWidth / 2, cx));
-      const spots = ends.length
-        ? [-10, 18, -26, 34, -42, 50].flatMap((dy) => ends.map((end) => spot(dy, end ? cx - 12 : cx + 12, end ? 'end' : 'start')))
-        : [-20, 28, -36, 44].map((dy) => spot(dy, middle, 'middle'));
-      // A name belongs to the mark it is nearest, so a spot closer to another marked dot costs more than a few covered grey ones.
-      const gap = (box: Box, x: number, y: number) => Math.hypot(Math.max(box.left - x, 0, x - box.right), Math.max(box.top - y, 0, y - box.bottom));
-      const misread = (box: Box) => marks.some((other) => other !== mark && !other.tone.startsWith('ghost') && gap(box, px(tx(other.x)), py(ty(other.y))) < gap(box, cx, cy));
-      const cost = ({ box, spot }: (typeof spots)[number]) => (box.top >= 2 && box.bottom <= bottom ? 0 : 1000) + covers(box, placed) * 100
-        + Math.min(3, covers(box, dots)) + (misread(box) ? 12 : 0) + (spot.dy / 10) ** 2;
-      const chosen = spots.map((option) => ({ ...option, cost: cost(option) })).reduce((best, next) => (next.cost < best.cost ? next : best));
-      // A helper's name with no clean spot is left out: its dot still shows, and two names on one line read as neither.
-      // So is a slot's when it would read as its neighbor's: the list beside the chart says whose it is.
-      const hidden = (mark.tone === 'known' || mark.tone === 'slot') && (covers(chosen.box, placed) > 0 || (mark.tone === 'slot' && misread(chosen.box)));
-      if (!hidden) placed.push(chosen.box);
-      result[index] = { ...chosen.spot, hidden };
+      taken.push({ left: x, right: x + flagWidth, top: y, bottom: y + 20 });
     }
-    return result;
+    const dotOf = (mark: ChartMark): Dot => ({ x: px(tx(mark.x)), y: py(ty(mark.y)), r: RADIUS[mark.tone] });
+    const others: Dot[] = [
+      ...background.map((point) => ({ x: px(tx(point.x)), y: py(ty(point.y)), r: narrow ? 3 : 3.5 })),
+      ...marks.filter((mark) => !mark.label).map(dotOf),
+    ];
+    // The answer, the player's own pick and the model picked out on a finished chart are always named.
+    const kept = (mark: ChartMark) => mark.tone === 'answer' || mark.tone === 'pending' || Boolean(mark.picked && mark.lab);
+    return placeNames(labelled.map((mark) => ({ dot: dotOf(mark), width: textWidth(mark, narrow, font), room: mark.tone === 'answer' ? 10 : mark.picked ? 7 : 4, keep: kept(mark), rank: order[mark.tone] + (mark.picked ? 1 : 0), last: lastSpots.current.get(mark.id) })),
+      others, taken, { left, right: right + 8, top: 2, bottom });
   };
 
-  // Each label's place for every frame size, written as container rules; the browser applies the one that fits.
-  // Each label gets its most common place unconditionally, then a rule for each block of sizes where it differs.
-  const layoutKey = JSON.stringify([marks, background.length, guideX, guideY, beatX, beatY, unknown, xTicks.length, yTicks.length, x0?.value, x1?.value, y0?.value, y1?.value]);
+  const layoutKey = JSON.stringify([marks, background.length, guideX, guideY, beatX, beatY, unknown, x0?.value, x1?.value, y0?.value, y1?.value]);
   const labelRules = useMemo(() => {
-    if (!labelled.length) return '';
-    const declareFor = (mark: ChartMark, index: number, spot: Spot, narrow: boolean) => {
-      const t = tx(mark.x), u = ty(mark.y);
-      const half = round3(textWidthOf(mark, narrow) / 2);
-      const x = spot.anchor === 'start' ? `calc(${cq(t, 'w')} + 12px)` : spot.anchor === 'end' ? `calc(${cq(t, 'w')} - 12px)`
-        : `min(calc(100cqw - ${half}px),max(${half}px,${cq(t, 'w')}))`;
-      return `.${scope} [data-label="${index}"]{transform:translate(${x},calc(${cq(u, 'h')} + ${spot.dy}px));text-anchor:${spot.anchor};display:${spot.hidden ? 'none' : 'inline'}}`;
-    };
-    // On the client, solve once for the exact measured frame size instead of scanning thousands of breakpoints.
-    if (measured) {
-      const narrow = frame(measured.width, measured.height).narrow;
-      const spots = placeAt(measured.width, measured.height);
-      return labelled.map((mark, index) => declareFor(mark, index, spots[index], narrow)).join('');
-    }
-    const heights: number[] = [], widths: number[] = [];
-    for (let height = HEIGHTS.min; height <= HEIGHTS.max; height += HEIGHTS.step) heights.push(height);
-    for (let width = WIDTHS.min; width <= WIDTHS.max; width += WIDTHS.step) widths.push(width);
-    const grid = heights.map((height) => widths.map((width) => placeAt(width, height)));
+    if (!measured || !labelled.length) return '';
+    const spots = place(measured);
+    lastSpots.current = new Map(labelled.map((mark, index) => [mark.id, spots[index]]));
     return labelled.map((mark, index) => {
-      const keyOf = (spot: Spot, narrow: boolean) => `${spot.anchor}:${spot.dy}:${spot.hidden ? 'hidden' : ''}:${spot.anchor === 'middle' ? narrow : ''}`;
-      const declare = (spot: Spot, narrow: boolean) => declareFor(mark, index, spot, narrow);
-      // Runs of equal place along each sampled height, then heights with the same runs merged into bands.
-      const bands: Array<{ from: number; signature: string; runs: Array<{ from: number; key: string; spot: Spot; narrow: boolean }> }> = [];
-      heights.forEach((height, row) => {
-        const runs: Array<{ from: number; key: string; spot: Spot; narrow: boolean }> = [];
-        widths.forEach((width, column) => {
-          const spot = grid[row][column][index], narrow = frame(width, height).narrow, key = keyOf(spot, narrow);
-          if (runs.at(-1)?.key !== key) runs.push({ from: width, key, spot, narrow });
-        });
-        const signature = runs.map((run) => run.from + run.key).join('|');
-        if (bands.at(-1)?.signature !== signature) bands.push({ from: height, signature, runs });
-      });
-      const counts = new Map<string, number>();
-      grid.forEach((row) => row.forEach((spots, column) => { const key = keyOf(spots[index], widths[column] < 560); counts.set(key, (counts.get(key) ?? 0) + 1); }));
-      const common = [...counts].sort((a, b) => b[1] - a[1])[0][0];
-      const base = bands.flatMap((band) => band.runs).find((run) => run.key === common)!;
-      return declare(base.spot, base.narrow) + bands.flatMap((band, bandIndex) => band.runs.map((run, runIndex) => {
-        if (run.key === common) return '';
-        const conditions = [
-          bandIndex ? `(min-height:${band.from}px)` : '', bands[bandIndex + 1] ? `(max-height:${bands[bandIndex + 1].from - .02}px)` : '',
-          runIndex ? `(min-width:${run.from}px)` : '', band.runs[runIndex + 1] ? `(max-width:${band.runs[runIndex + 1].from - .02}px)` : '',
-        ].filter(Boolean);
-        return `@container play ${conditions.join(' and ')}{${declare(run.spot, run.narrow)}}`;
-      })).join('');
+      const { dx, dy, hidden } = spots[index];
+      return `.${scope} [data-label="${index}"]{transform:translate(calc(${cq(tx(mark.x), 'w')} + ${dx}px),calc(${cq(ty(mark.y), 'h')} + ${dy}px))${hidden ? ';display:none' : ''}}`;
     }).join('');
-    // The layout depends only on what layoutKey lists (and the measured client box size).
+    // The layout depends only on what layoutKey lists and the size of the box.
   }, [layoutKey, scope, measured]);
 
   return <div ref={chartEl} className={'play-chart ' + scope + (onPickY ? ' is-pickable' : onPickSlot ? ' has-slots' : '')} onPointerDown={pressed} onPointerMove={dragged} onClick={onPickSlot ? tapped : undefined}>
@@ -314,6 +242,7 @@ export default function GameChart({ domain, background, marks, axis, indexVersio
           {labelled.map((mark, index) =>
             <text key={'label' + mark.id} data-label={index} className={`play-mark-label is-${mark.tone}${mark.from ? ' is-travelling' : ''}`}>
               {mark.shortLabel ? <><tspan className="play-label-long">{mark.label}</tspan><tspan className="play-label-short">{mark.shortLabel}</tspan></> : mark.label}
+              {mark.value ? <tspan className="play-label-value" dx={VALUE_GAP}>{mark.value}</tspan> : null}
             </text>)}
           {sides.map((side) => <text key={side.text} className="play-side-label" x={pct(side.at[0])} dx={side.offset[0]} y={pct(side.at[1])} dy={side.offset[1]} textAnchor={side.anchor}>{side.text}</text>)}
           {flagged ? <g className="play-flag" style={{ '--flag-chars': unknown!.length, transform: upright
@@ -328,9 +257,16 @@ export default function GameChart({ domain, background, marks, axis, indexVersio
   </div>;
 }
 
-/** Text widths are estimated, as before, so the layout is the same on the server and in every browser. */
-function textWidthOf(mark: ChartMark, narrow: boolean) {
+let pen: CanvasRenderingContext2D | null | undefined;
+/** How wide a name is drawn, in the weights and sizes play.css gives each kind. */
+function textWidth(mark: ChartMark, narrow: boolean, family: string): number {
   const text = (narrow ? mark.shortLabel : undefined) ?? mark.label ?? '';
-  // The answer's label is bold, so it runs wider.
-  return text.length * ((narrow ? 6.2 : 6.8) + (mark.tone === 'answer' ? 0.6 : 0)) + 4;
+  pen ??= document.createElement('canvas').getContext('2d');
+  if (!pen) return text.length * 7;
+  const size = mark.tone === 'answer' ? 13 : 12;
+  pen.font = `${mark.tone === 'pending' || mark.tone === 'guess' ? 500 : 600} ${size}px ${family}`;
+  const named = pen.measureText(text).width + 2;
+  if (!mark.value) return named;
+  pen.font = `600 ${size}px ui-monospace, monospace`;
+  return named + VALUE_GAP + pen.measureText(mark.value).width;
 }

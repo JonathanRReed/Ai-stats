@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { hashString, type BlockMark } from "./daily-game";
 import {
-  clearlyBefore, currentStreak, DAILY_GAP_DAYS, daysBetween, elapsed, endlessCard, gapAt, gapSentence, isHeadline, isLineupRun, judge, lineOf, LINEUP_CARDS, lineupDeal,
+  clearlyBefore, currentStreak, DAILY_GAP_DAYS, daysBetween, elapsed, endlessCard, gapAt, gapSentence, isHeadline, isLineupRun, judge, lastOff, lineOf, LINEUP_CARDS, lineupDeal,
   lineupFact, livesLeft, longestStreak, newLineupRun, rightGaps, shareOfSpan, tieSentence, tightestCall, verdict,
 } from "./daily-lineup";
 import { MONTH_LABS, monthOf, unpackReleases, type Release } from "./daily-month";
@@ -34,6 +34,19 @@ test("a tie is right on either side, and only there", () => {
     { mark: "near", off: -1, home: 2 }, { mark: "hit", off: 0, home: 2 }, { mark: "hit", off: 0, home: 2 }, { mark: "near", off: 1, home: 2 },
   ]);
   expect(judge(line, card("late", "2026-01-01"), 0)).toMatchObject({ mark: "miss", off: -3 });
+});
+
+test("a finished game reopened says how far out its last pick was, and nothing it can no longer back", () => {
+  const cards = [card("table", "2025-06-01"), card("old", "2024-01-01"), card("new", "2026-03-01")];
+  const known = new Map(cards.map((item) => [item.key, item]));
+  const saved = { keys: cards.map((item) => item.key), picks: [0, 0], marks: ["hit", "miss"] as BlockMark[] };
+  expect(lastOff(known, saved)).toBe(-2);
+  expect(lastOff(known, { ...saved, picks: [0, 2], marks: ["hit", "hit"] })).toBe(0);
+  expect(lastOff(known, { ...saved, picks: [], marks: [] })).toBeNull();
+  // A date changed since: the saved miss would now be one place out.
+  expect(lastOff(new Map(known).set("new", card("new", "2024-09-01")), saved)).toBeNull();
+  // A card that has left the data.
+  expect(lastOff(new Map([...known].filter(([key]) => key !== "old")), saved)).toBeNull();
 });
 
 test("a line can never contradict itself, however many ties it holds", () => {
@@ -229,8 +242,8 @@ test("the note says how far out, what stands either side, and only numbers both 
   expect(gapSentence([a, b], a)).toBe("Ay came out 8 weeks before Bee.");
   const format = { index: String, price: (value: number) => `$${value}` };
   expect(lineupFact([a, b, c], a, format)).toBeNull();
-  expect(lineupFact([a, b, c], b, format)).toBe("Lab had Ay out 8 weeks before. It lists at $2 per 1M tokens, and Bee at $4.");
-  expect(lineupFact([a, c], c, format)).toBe("Lab had Ay out 3 months before. Its Index is 30, and Cee is at 41.");
+  expect(lineupFact([a, b, c], b, format)).toBe("Lab had Ay out 8 weeks before. It lists at $2 per 1M tokens, this one at $4.");
+  expect(lineupFact([a, c], c, format)).toBe("Lab had Ay out 3 months before. Its Index is 30, this one’s is 41.");
   expect(lineupFact([a, { ...c, price: null, index: null }], c, format)).toContain("Index");
   expect(lineupFact([{ ...a, price: null, index: null }, c], c, format)).toBe("Lab had Ay out 3 months before.");
 });
