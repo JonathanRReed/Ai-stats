@@ -19,8 +19,8 @@ export const oldAssets = (assets, keep = KEEP) => assets.filter(asset => /^site-
 const run = promisify(execFile);
 const gh = async (...args) => (await run('gh', args, { maxBuffer: 20_000_000 })).stdout;
 
-export async function publishSiteData({ input, key = process.env.PUBLIC_SUPABASE_ANON_KEY, github = gh, fetchImpl = fetch, pointerPath = POINTER, warn = console.warn }) {
-  const bytes = await readFile(input), sha256 = await hashOf(bytes), { savedAt } = await unpackSiteData(bytes, key, sha256);
+export async function publishSiteData({ input, github = gh, fetchImpl = fetch, pointerPath = POINTER, warn = console.warn }) {
+  const bytes = await readFile(input), sha256 = await hashOf(bytes), { savedAt } = await unpackSiteData(bytes, { sha256 });
   const name = `site-data-${sha256.slice(0, 16)}.bin`;
   const listed = async () => JSON.parse(await github('release', 'view', RELEASE, '--json', 'assets,url'));
   let release = await listed().catch(() => null);
@@ -37,7 +37,7 @@ export async function publishSiteData({ input, key = process.env.PUBLIC_SUPABASE
   const url = `https://github.com/JonathanRReed/Ai-stats/releases/download/${RELEASE}/${name}`;
   const response = await fetchImpl(url);
   if (!response.ok) throw new Error(`The uploaded site data answered ${response.status}`);
-  await unpackSiteData(new Uint8Array(await response.arrayBuffer()), key, sha256);
+  await unpackSiteData(new Uint8Array(await response.arrayBuffer()), { sha256 });
   const pointer = readPointer({ schemaVersion: 1, url, sha256, savedAt });
   await writeFile(pointerPath, JSON.stringify(pointer) + '\n');
   for (const old of oldAssets(release.assets)) await github('release', 'delete-asset', RELEASE, old, '--yes').catch(() => warn(`Could not remove ${old}`));

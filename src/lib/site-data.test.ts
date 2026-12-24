@@ -3,7 +3,7 @@ import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { oldAssets, publishSiteData } from '../../scripts/publish-site-data.mjs';
-import { checkSiteData, hashOf, mustUseCopy, openSiteData, packSiteData, readPointer, siteDataSource, unpackSiteData, type SiteData } from './site-data';
+import { checkSiteData, hashOf, mustUseCopy, openSiteData, packSiteData, publicKey, readPointer, siteDataSource, unpackSiteData, type SiteData } from './site-data';
 import { createSharedReads, type SavedRead } from './steady-reads';
 
 const publicJwt = (name: string, role = 'anon') => `${name}.${Buffer.from(JSON.stringify({ role })).toString('base64url')}.x`, key = publicJwt('a');
@@ -41,18 +41,25 @@ test('a copy that lost a table, a catalog or its rows is refused, and so is a ch
   expect(() => checkSiteData({})).toThrow('wrong shape');
 });
 
-test('the file opens only with the key it was saved with, and says what is wrong when it does not', async () => {
-  const bytes = await packSiteData(copy(), key), sha256 = await hashOf(bytes);
-  expect(Object.keys((await unpackSiteData(bytes, key, sha256)).reads)).toHaveLength(11);
+test('a new file opens in any build, an old one with its own key, and any other lock fails with the reason', async () => {
+  const bytes = await packSiteData(copy()), sha256 = await hashOf(bytes);
+  // Cloudflare's production and preview builds hold different public keys.
+  for (const held of [key, publicJwt('b'), 'sb_publishable_b', undefined]) expect(Object.keys((await unpackSiteData(bytes, { key: held, sha256 })).reads)).toHaveLength(11);
   expect(Buffer.from(bytes).includes('aa_models')).toBe(false);
   // A new IV each time, so two saves of the same data differ.
-  expect(await hashOf(await packSiteData(copy(), key))).not.toBe(sha256);
-  await expect(unpackSiteData(bytes, publicJwt('b'), sha256)).rejects.toThrow('PUBLIC_SUPABASE_ANON_KEY here is not the key the file was saved with');
-  await expect(unpackSiteData(bytes, undefined, sha256)).rejects.toThrow('PUBLIC_SUPABASE_ANON_KEY is not set');
+  expect(await hashOf(await packSiteData(copy()))).not.toBe(sha256);
+  const old = await packSiteData(copy(), key), oldHash = await hashOf(old);
+  expect(Object.keys((await unpackSiteData(old, { key, sha256: oldHash })).reads)).toHaveLength(11);
+  for (const held of [publicJwt('b'), undefined]) await expect(unpackSiteData(old, { key: held, sha256: oldHash })).rejects.toThrow('locked with a key this build does not have');
   const damaged = Uint8Array.from(bytes); damaged[200] ^= 1;
-  await expect(unpackSiteData(damaged, key, sha256)).rejects.toThrow('damaged');
-  await expect(unpackSiteData(damaged, key)).rejects.toThrow('or the file is damaged');
-  await expect(packSiteData(copy(), publicJwt('a', 'service_role'))).rejects.toThrow('does not hold a public key');
+  await expect(unpackSiteData(damaged, { key, sha256 })).rejects.toThrow('damaged');
+  await expect(unpackSiteData(damaged, { key })).rejects.toThrow('or it is damaged');
+});
+
+test('the save step accepts only a public key', () => {
+  for (const held of [key, 'sb_publishable_b']) expect(publicKey(held)).toBe(held);
+  for (const held of [publicJwt('a', 'service_role'), 'sb_secret_b']) expect(() => publicKey(held)).toThrow('does not hold a public key');
+  expect(() => publicKey(undefined)).toThrow('is not set');
 });
 
 test('a missing, damaged or locked copy stops a preview, and sends production to the database with a warning', async () => {
@@ -67,7 +74,7 @@ test('a missing, damaged or locked copy stops a preview, and sends production to
   console.warn = (line: string) => { said.push(line); };
   try {
     expect((await attempt(good, 'games/x'))?.savedAt).toBe('2026-12-24T07:40:00.000Z');
-    for (const [file, withKey, reason] of [[join(folder, 'none'), key, 'ENOENT'], [damaged, key, 'damaged'], [good, publicJwt('b'), 'not the key']] as const) {
+    for (const [file, withKey, reason] of [[join(folder, 'none'), key, 'ENOENT'], [damaged, key, 'damaged'], [good, publicJwt('b'), 'locked with a key']] as const) {
       await expect(attempt(file, 'games/x', withKey)).rejects.toThrow(reason);
       expect(await attempt(file, 'main', withKey)).toBeNull();
       expect(said.at(-1)).toContain(reason);
@@ -93,14 +100,14 @@ test('the pointer names only a file from this repository\'s release', async () =
 
 test('publishing uploads the file, checks the upload, then moves the pointer', async () => {
   const folder = await mkdtemp(join(tmpdir(), 'site-data-test-')), input = join(folder, 'data.gz'), pointerPath = join(folder, 'pointer.json');
-  const bytes = await packSiteData(copy(), key), calls: string[] = [];
+  const bytes = await packSiteData(copy()), calls: string[] = [];
   await writeFile(input, bytes);
   const github = async (...args: string[]) => { calls.push(args.slice(0, 2).join(' ')); return '{"assets":[]}'; };
-  const pointer = await publishSiteData({ input, key, github, pointerPath, fetchImpl: (async () => new Response(bytes as BodyInit)) as unknown as typeof fetch });
+  const pointer = await publishSiteData({ input, github, pointerPath, fetchImpl: (async () => new Response(bytes as BodyInit)) as unknown as typeof fetch });
   expect(calls).toEqual(['release view', 'release upload']);
   expect(JSON.parse(await readFile(pointerPath, 'utf8'))).toEqual(pointer);
   await writeFile(pointerPath, 'unchanged');
-  await expect(publishSiteData({ input, key, github, pointerPath, fetchImpl: (async () => new Response('cut short')) as unknown as typeof fetch })).rejects.toThrow('damaged');
+  await expect(publishSiteData({ input, github, pointerPath, fetchImpl: (async () => new Response('cut short')) as unknown as typeof fetch })).rejects.toThrow('damaged');
   expect(await readFile(pointerPath, 'utf8')).toBe('unchanged');
   const asset = (day: number) => ({ name: `site-data-${String(day).padStart(16, '0')}.bin`, createdAt: `2026-12-0${day}` });
   expect(oldAssets([asset(1), asset(3), asset(2), { name: 'notes.txt', createdAt: '2020' }], 2)).toEqual([asset(1).name]);
