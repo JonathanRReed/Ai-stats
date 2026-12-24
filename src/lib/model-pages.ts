@@ -378,10 +378,10 @@ export const buildModelPageRecord = (
       metric('price_1m_input_tokens', 'Input price per 1M tokens', nonnegative(model.price_1m_input_tokens), 'USD', 'Artificial Analysis'),
       metric('price_1m_output_tokens', 'Output price per 1M tokens', nonnegative(model.price_1m_output_tokens), 'USD', 'Artificial Analysis'),
       metric('price_1m_blended_3_to_1', 'Blended price per 1M tokens, 3:1 input to output', nonnegative(model.price_1m_blended_3_to_1), 'USD', 'Artificial Analysis'),
-      metric('openrouter_prompt_price_1m', 'OpenRouter prompt price per 1M tokens', nonnegative(model.openrouter_prompt_price_1m), 'USD', 'OpenRouter'),
-      metric('openrouter_completion_price_1m', 'OpenRouter completion price per 1M tokens', nonnegative(model.openrouter_completion_price_1m), 'USD', 'OpenRouter'),
-      metric('openrouter_endpoint_prompt_price_1m', 'Cheapest OpenRouter route, prompt', nonnegative(model.openrouter_endpoint_prompt_price_1m), 'USD', 'OpenRouter'),
-      metric('openrouter_endpoint_completion_price_1m', 'Cheapest OpenRouter route, completion', nonnegative(model.openrouter_endpoint_completion_price_1m), 'USD', 'OpenRouter'),
+      metric('openrouter_prompt_price_1m', 'OpenRouter input price per 1M tokens', nonnegative(model.openrouter_prompt_price_1m), 'USD', 'OpenRouter'),
+      metric('openrouter_completion_price_1m', 'OpenRouter output price per 1M tokens', nonnegative(model.openrouter_completion_price_1m), 'USD', 'OpenRouter'),
+      metric('openrouter_endpoint_prompt_price_1m', 'Cheapest OpenRouter route, input', nonnegative(model.openrouter_endpoint_prompt_price_1m), 'USD', 'OpenRouter'),
+      metric('openrouter_endpoint_completion_price_1m', 'Cheapest OpenRouter route, output', nonnegative(model.openrouter_endpoint_completion_price_1m), 'USD', 'OpenRouter'),
     ],
     speed: [
       metric('median_output_tokens_per_second', 'Output speed', positive(model.median_output_tokens_per_second), 'tokens per second', 'Artificial Analysis'),
@@ -392,9 +392,9 @@ export const buildModelPageRecord = (
       metric('aa_task_input_tokens', 'Input tokens per Index task', positive(model.aa_task_input_tokens), 'tokens', 'Artificial Analysis'),
     ],
     context: [
-      metric('openrouter_context_length', 'Context length on OpenRouter', positive(model.openrouter_context_length), 'tokens', 'OpenRouter'),
-      metric('litellm_max_input_tokens', 'Max input tokens in LiteLLM', positive(model.litellm_max_input_tokens), 'tokens', 'LiteLLM'),
-      metric('litellm_max_output_tokens', 'Max output tokens in LiteLLM', positive(model.litellm_max_output_tokens), 'tokens', 'LiteLLM'),
+      metric('openrouter_context_length', 'Context length', positive(model.openrouter_context_length), 'tokens', 'OpenRouter'),
+      metric('litellm_max_input_tokens', 'Max input tokens', positive(model.litellm_max_input_tokens), 'tokens', 'LiteLLM'),
+      metric('litellm_max_output_tokens', 'Max output tokens', positive(model.litellm_max_output_tokens), 'tokens', 'LiteLLM'),
     ],
     benchmarks: [
       metric('mmlu_pro', 'MMLU-Pro', finite(model.mmlu_pro), 'fraction correct', 'Artificial Analysis'),
@@ -448,7 +448,8 @@ export const buildModelPageRecord = (
       usageTokens: positive(model.openrouter_usage_tokens),
       endpointProviderCount: positive(model.openrouter_endpoint_provider_count),
       endpointProviders: list(model.openrouter_endpoint_providers),
-      quantizations: list(model.openrouter_endpoint_quantizations),
+      // OpenRouter writes "unknown" where a provider states none, which is a missing value.
+      quantizations: list(model.openrouter_endpoint_quantizations).filter((value) => value.toLowerCase() !== 'unknown'),
       huggingFaceId,
       huggingFaceUrl: huggingFaceId ? `https://huggingface.co/${huggingFaceId}` : null,
       huggingFaceDownloads: positive(model.hf_downloads),

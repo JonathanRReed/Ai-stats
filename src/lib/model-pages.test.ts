@@ -267,3 +267,9 @@ test("experimental scores require an explicit binding for the source and system"
     verifiedBindings: { [astra.id]: { "epoch-ai": systemId } },
   }).experimentalRuns).toEqual([]);
 });
+
+test('a quantization OpenRouter calls "unknown" is a missing value, not a format',()=>{
+ const quantizations=(values:string[])=>buildModelPageRecords([model({openrouter_endpoint_quantizations:values} as Partial<AaModel>)])[0].catalog.quantizations;
+ expect(quantizations(['unknown','fp8','Unknown'])).toEqual(['fp8']);
+ expect(quantizations(['unknown'])).toEqual([]);
+});

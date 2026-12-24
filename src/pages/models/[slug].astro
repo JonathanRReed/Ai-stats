@@ -9,7 +9,10 @@ import Header from "../../components/Header.astro";
 import Footer from "../../components/Footer.astro";
 import ScrollToTop from "../../components/ScrollToTop.astro";
 import { getModelPageRecords } from "../../lib/model-pages-data";
-import { buildModelSiblingLinks } from "../../lib/model-siblings";
+import { buildModelSiblingLinks, type SiblingLink } from "../../lib/model-siblings";
+import { getModelResults } from "../../lib/model-results-data";
+import type { ModelResult } from "../../lib/model-results";
+import ModelResults from "../../components/models/ModelResults.astro";
 import { getMatchups, findMatchupFamily } from "../../lib/head-to-head-data";
 import { COMPARE_PATH } from "../../lib/site-routes";
 import { buildModelVariantRows, type ModelVariantRow, type VariantCost } from "../../lib/model-variants";
@@ -17,8 +20,7 @@ import { getModelCatalogData } from "../../lib/model-catalog-data";
 import { modelDisplayFacets } from "../../lib/compare-catalog";
 import LabMark from "../../components/LabMark.astro";
 import { receiptLabel, sharedSource } from "../../lib/model-receipt";
-import { AA_ADDITIONAL_METRICS, isAaAdditionalMetric } from "../../lib/aa-metrics";
-import { benchmarkPath, labPath } from "../../lib/site-routes";
+import { labPath } from "../../lib/site-routes";
 import { getModelPosition } from "../../lib/model-position-data";
 import ModelPosition from "../../components/models/ModelPosition.astro";
 import ModelAlternatives from "../../components/models/ModelAlternatives.astro";
@@ -28,11 +30,6 @@ import {
   buildModelJsonLd,
   modelPageDescription,
   modelPageTitle,
-  formatEpochScore,
-  formatExperimentalScore,
-  formatExperimentalCost,
-  formatExperimentalSamples,
-  formatExperimentalSpread,
   type ModelPageMetric,
   type ModelPageRecord,
 } from "../../lib/model-pages";
@@ -46,8 +43,7 @@ import { taskCost, taskTime, taskTokens } from "../../lib/task-format";
 export const prerender = true;
 
 export const getStaticPaths = (async () => {
-  const records = await getModelPageRecords();
-  const siblingLinks = buildModelSiblingLinks(records);
+  const [records, results] = await Promise.all([getModelPageRecords(), getModelResults()]);
   // Cost per task comes from the same Artificial Analysis catalog rows the position chart reads.
   const catalog = await getModelCatalogData();
   const variantCosts = new Map<string, VariantCost>(
@@ -59,6 +55,8 @@ export const getStaticPaths = (async () => {
   // A recorded cost of zero sits beside real token use, so it is unreported and not free.
   const catalogCost = new Map([...variantCosts].map(([id, { taskCost }]) => [id, taskCost && taskCost > 0 ? taskCost : null]));
   const releaseDates = new Map(catalog.records.filter((model) => model.source === "aa").map((model) => [model.id, model.releaseDate ?? null]));
+  const siblingLinks = buildModelSiblingLinks(records.map((record) => ({ ...record, releaseDate: releaseDates.get(record.id) ?? null,
+    index: record.indexes.find((metric) => metric.key === "aa_intelligence_index")?.value ?? null })));
   // Head-to-head pages exist for a bounded set of family pairs; link only to the ones that were built.
   const matchups = await getMatchups();
   const matchupsBySlug = new Map<string, { name: string; path: string }[]>();
@@ -95,14 +93,15 @@ export const getStaticPaths = (async () => {
     const pageTitle = (titleCounts.get(defaultTitle) ?? 0) > 1
       ? modelPageTitle(record.name, record.slug)
       : defaultTitle;
-    return { params: { slug: record.slug }, props: { record, siblings, pageTitle, releaseDate: releaseDates.get(record.id) ?? null, taskCostUsd: catalogCost.get(record.id) ?? null, place: placeOf(record), aaPagesReadAt: catalog.aaPagesReadAt, variants: variantRows.get(record.slug) ?? [], headToHead: matchupLinks.get(record.slug) ?? [] } };
+    return { params: { slug: record.slug }, props: { record, siblings, results: results.get(record.slug) ?? [], pageTitle, releaseDate: releaseDates.get(record.id) ?? null, taskCostUsd: catalogCost.get(record.id) ?? null, place: placeOf(record), aaPagesReadAt: catalog.aaPagesReadAt, variants: variantRows.get(record.slug) ?? [], headToHead: matchupLinks.get(record.slug) ?? [] } };
   });
 }) satisfies GetStaticPaths;
 
 type Props = {
   record: ModelPageRecord;
   pageTitle: string;
-  siblings: { name: string; path: string }[];
+  siblings: SiblingLink[];
+  results: ModelResult[];
   variants: ModelVariantRow[];
   headToHead: { name: string; path: string }[];
   releaseDate: string | null;
@@ -111,7 +110,7 @@ type Props = {
   aaPagesReadAt: string | null;
 };
 
-const { taskCostUsd, place, aaPagesReadAt, record, siblings, variants, headToHead, releaseDate, pageTitle: title } = Astro.props;
+const { taskCostUsd, place, aaPagesReadAt, record, results, siblings, variants, headToHead, releaseDate, pageTitle: title } = Astro.props;
 const description = modelPageDescription(record);
 const graph = buildModelJsonLd(record);
 const jsonLd = JSON.stringify({ "@context": "https://schema.org", "@graph": graph });
@@ -154,13 +153,6 @@ const formatMetric = (m: ModelPageMetric): string => {
 const published = (group: ModelPageMetric[]) => group.filter((m) => m.value !== null);
 const compact = (value: number | null): string =>
   value === null ? "Not available" : new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(value);
-const runError = (value: number | null, unit: "native" | "percent" | "fraction" | null): string =>
-  value === null ? "n/a" : formatEpochScore(value, unit);
-const runSourceLabel = (run: ModelPageRecord["epochRuns"][number]): string =>
-  run.sourceName && !/^https?:\/\//i.test(run.sourceName)
-    ? run.sourceName
-    : `${run.benchmark} benchmark source`;
-
 const aaPricing = published(record.pricing.filter((m) => m.source === "Artificial Analysis"));
 const missingMeasurements = [...record.pricing, ...record.speed, ...record.context, ...record.benchmarks, ...record.indexes].filter((m) => m.value === null);
 const aaPrice = (key: string) => aaPricing.find((m) => m.key === key)?.value ?? null;
@@ -206,9 +198,6 @@ const parts = modelNameParts(record.name);
 const INDEX_TOP = 70;
 const hasSeconds = variants.some((row) => row.taskSeconds !== null);
 const hasTokens = variants.some((row) => row.taskOutputTokens !== null);
-const familySlugs = new Set(variants.map((row) => row.path));
-const others = siblings.filter((sibling) => !familySlugs.has(sibling.path));
-
 const position = await getModelPosition(record.id);
 
 // A missing value means something different when the model has no reviewed match to that catalog yet.
@@ -226,17 +215,10 @@ const missingSource = ({ key, source }: ModelPageMetric): string =>
   unmatchedCatalogs.includes(source) ? `${source}, no reviewed match yet`
     : record.priceListedAsZero && key.startsWith("price_") ? `${source} lists $0, which it also uses when it has no price` : source;
 
-const receiptIndexes = published(record.indexes);
 // When the first token back is already the answer, the second reading is the same number twice.
 const ttft = metricValue(record.speed, "median_time_to_first_token_seconds");
 const receiptSpeed = published(record.speed).filter((m) => m.key !== "median_time_to_first_answer_token" || m.value !== ttft);
-const receiptBenchmarks = published(record.benchmarks);
 const receiptContext = published(record.context);
-const experimentalHas = {
-  spread: record.experimentalRuns.some((run) => formatExperimentalSpread(run) !== null),
-  samples: record.experimentalRuns.some((run) => formatExperimentalSamples(run) !== null),
-  cost: record.experimentalRuns.some((run) => formatExperimentalCost(run) !== null),
-};
 const missingGroups = [
   { title: "Pricing", metrics: record.pricing },
   { title: "Speed and latency", metrics: record.speed },
@@ -245,27 +227,44 @@ const missingGroups = [
   { title: "Indexes", metrics: record.indexes },
 ].map((group) => ({ ...group, metrics: group.metrics.filter((m) => m.value === null) })).filter((group) => group.metrics.length);
 
-// The short spec sheet: one column per question, each naming its source once.
-const speedValue = (m: ModelPageMetric) => formatMetric(m);
-const specs = [
-  { id: "pricing-heading", title: "Price", note: "USD per 1M tokens", hint: undefined as string | undefined, rows: [...aaPricing, ...routePricing], value: formatMetric },
-  { id: "speed-heading", title: "Speed", note: "", hint: record.aaEvidenceNote, rows: receiptSpeed, value: speedValue },
-  { id: "indexes-heading", title: "AA indexes", note: "", hint: undefined, rows: receiptIndexes, value: formatMetric },
-].filter((spec) => spec.rows.length);
-const definition = (key: string): string | undefined => (isAaAdditionalMetric(key) ? AA_ADDITIONAL_METRICS[key].description : undefined);
-const hasContext = receiptContext.length > 0 || record.catalog.capabilities.length > 0 || record.catalog.inputModalities.length > 0;
+// The spec sheet: one band per question, so no band ends short of its neighbor. A source is named once, beside the title when a band has only one.
+type Spec = { label: string; value: string; source?: ModelPageMetric["source"]; hint?: string };
+const spec = (m: ModelPageMetric): Spec => ({ label: receiptLabel(m.label), value: formatMetric(m), source: m.source });
+/** Input and output of one OpenRouter price, as one reading. Its label names the source. */
+const routePrice = (label: string, inputKey: string, outputKey: string): Spec[] => {
+  const input = metricValue(routePricing, inputKey), output = metricValue(routePricing, outputKey);
+  const value = [input === null ? null : `${money(input)} in`, output === null ? null : `${money(output)} out`].filter(Boolean).join(", ");
+  return value ? [{ label, value }] : [];
+};
+const { inputModalities, outputModalities } = record.catalog;
+const hasContext = receiptContext.length > 0 || record.catalog.capabilities.length > 0 || inputModalities.length > 0;
+type Band = { id: string; title: string; note: string; hint?: string; items: Spec[] };
+const allBands: Band[] = [
+  { id: "pricing-heading", title: "Price", note: "USD per 1M tokens", items: [
+    ...aaPricing.map(spec),
+    ...routePrice("OpenRouter list price", "openrouter_prompt_price_1m", "openrouter_completion_price_1m"),
+    ...routePrice("Cheapest OpenRouter route", "openrouter_endpoint_prompt_price_1m", "openrouter_endpoint_completion_price_1m"),
+  ] },
+  { id: "speed-heading", title: "Speed", note: "", hint: record.aaEvidenceNote, items: receiptSpeed.map(spec) },
+  { id: "context-heading", title: "Context", note: "", items: hasContext ? [
+    ...receiptContext.map(spec),
+    { label: "Capabilities", value: capabilitiesText() },
+    ...(inputModalities.length ? [{ label: "Takes", value: inputModalities.join(", "), source: "OpenRouter" as const }] : []),
+    ...(outputModalities.length ? [{ label: "Returns", value: outputModalities.join(", "), source: "OpenRouter" as const }] : []),
+  ] : [] },
+];
+const bands = allBands.filter((band) => band.items.length)
+  .map((band) => ({ ...band, source: sharedSource(band.items.flatMap(({ source }) => source ? [{ source }] : [])) }));
 // The Artificial Analysis ID is already in the header, so the table appears only when another catalog adds a name.
 const showCatalog = record.aliases.length > 1 || Boolean(record.catalog.usageRank || record.catalog.endpointProviderCount || record.catalog.huggingFaceDownloads);
 
 // Only sections this page actually renders get a link, so every jump lands on a heading.
 const jumpLinks = [
+  results.length ? { id: "benchmarks-heading", label: "Benchmarks" } : null,
   variants.length ? { id: "variants-heading", label: "Effort levels" } : null,
   aaPricing.length || routePricing.length ? { id: "pricing-heading", label: "Price" } : null,
   receiptSpeed.length ? { id: "speed-heading", label: "Speed" } : null,
   position ? { id: "position-heading", label: "Position" } : null,
-  receiptBenchmarks.length ? { id: "benchmarks-heading", label: "Benchmarks" } : null,
-  record.epochRuns.length ? { id: "epoch-heading", label: "Epoch runs" } : null,
-  record.experimentalRuns.length ? { id: "experimental-heading", label: "Experimental" } : null,
   { id: "sources-heading", label: "Sources" },
   headToHead.length ? { id: "matchups-heading", label: "Head to head" } : null,
 ].filter((link): link is { id: string; label: string } => link !== null);
@@ -279,14 +278,14 @@ const links = [
 ].filter((link): link is NonNullable<typeof link> => link !== null);
 
 // A record Artificial Analysis lists but has not measured has nothing to chart or compare.
-const unmeasured = !specs.length && !hasContext && !position && !variants.length && !receiptBenchmarks.length && !record.epochRuns.length && !record.experimentalRuns.length;
+const unmeasured = !bands.length && !position && !variants.length && !results.length;
 
 const sourceLinks = [
   { name: "Artificial Analysis", href: "https://artificialanalysis.ai/", note: "Prices, speed, latency, benchmark scores and indexes." },
   record.catalog.openRouterUrl ? { name: "OpenRouter", href: record.catalog.openRouterUrl, note: "Catalog identity, context length, route prices, and modalities." } : null,
   record.catalog.huggingFaceUrl ? { name: "Hugging Face Hub", href: record.catalog.huggingFaceUrl, note: "Public repository activity." } : null,
   record.catalog.liteLlmId ? { name: "LiteLLM", href: "https://github.com/BerriAI/litellm", note: "Token limits and capability flags." } : null,
-  record.epochRuns.length ? { name: "Epoch AI Benchmarking Hub", href: "https://epoch.ai/benchmarks", note: "Independent benchmark runs listed below." } : null,
+  record.epochRuns.length ? { name: "Epoch AI Benchmarking Hub", href: "https://epoch.ai/benchmarks", note: "Independent benchmark runs." } : null,
   ...[...new Map(record.experimentalRuns.filter((run) => run.sourceLink).map((run) => [run.benchmark, run.sourceLink!]))]
     .map(([name, href]) => ({ name, href, note: "Experimental benchmark results." })),
   record.poliBench ? { name: "PoliBench V1 (legacy)", href: record.poliBench.url, note: "Measured political-response profile, no claim about beliefs." } : null,
@@ -365,6 +364,8 @@ const sourceLinks = [
       </nav>
     ) : null}
 
+    {results.length ? <ModelResults results={results} color={labFamilyColor(family, record.provider)} /> : null}
+
     {variants.length ? (
       <section class="model-variants" aria-labelledby="variants-heading">
         <header>
@@ -403,115 +404,25 @@ const sourceLinks = [
       </section>
     ) : null}
 
-    {specs.length || hasContext ? <div class="model-spec">
-      {specs.map((spec) => {
-        const source = sharedSource(spec.rows);
-        return (
-          <section aria-labelledby={spec.id}>
-            <header>
-              <h2 id={spec.id} title={spec.hint}>{spec.title}</h2>
-              {source || spec.note ? <p>{[source, spec.note].filter(Boolean).join(", ")}</p> : null}
-            </header>
-            <table>
-              <tbody>
-                {spec.rows.map((m) => (
-                  <tr>
-                    <th scope="row" title={definition(m.key)}>{receiptLabel(m.label)}{source ? null : <small>{m.source}</small>}</th>
-                    <td>{spec.value(m)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {spec.id === "speed-heading" && metricValue(record.speed, "aa_task_seconds") !== null ? <p class="list-foot"><TaskTimeNote readAt={aaPagesReadAt} /></p> : null}
-          </section>
-        );
-      })}
-      {hasContext ? (
-        <section aria-labelledby="context-heading">
+    {bands.length ? <div class="model-spec">
+      {bands.map((band) => (
+        <section aria-labelledby={band.id}>
           <header>
-            <h2 id="context-heading">Context</h2>
+            <h2 id={band.id} title={band.hint}>{band.title}</h2>
+            {band.source || band.note ? <p>{[band.source, band.note].filter(Boolean).join(", ")}</p> : null}
           </header>
-          <table>
-            <tbody>
-              {receiptContext.map((m) => <tr><th scope="row">{m.label}<small>{m.source}</small></th><td>{formatMetric(m)}</td></tr>)}
-              <tr><th scope="row">Capabilities</th><td class="spec-text">{capabilitiesText()}</td></tr>
-              {record.catalog.inputModalities.length ? <tr><th scope="row">Modalities<small>OpenRouter</small></th><td class="spec-text">{record.catalog.inputModalities.join(", ")} in, {record.catalog.outputModalities.join(", ") || "text"} out</td></tr> : null}
-            </tbody>
-          </table>
+          <dl>
+            {band.items.map((item) => <div><dt>{item.label}{item.source && !band.source ? <small> {item.source}</small> : null}</dt><dd>{item.value}</dd></div>)}
+          </dl>
+          {band.id === "speed-heading" && metricValue(record.speed, "aa_task_seconds") !== null ? <p class="list-foot"><TaskTimeNote readAt={aaPagesReadAt} /></p> : null}
         </section>
-      ) : null}
+      ))}
     </div> : null}
 
     {position ? <ModelPosition position={position} /> : null}
     {position && position.cheaperSimilar.length + position.higherSimilar.length > 0 ? <ModelAlternatives position={position} /> : null}
 
     <div class="model-receipts">
-      {receiptBenchmarks.length ? (
-        <details class="receipt-row receipt-fold" open data-fold>
-          <summary>
-            <h2 id="benchmarks-heading">Benchmark scores</h2>
-            <p>{receiptBenchmarks.length} from Artificial Analysis</p>
-          </summary>
-          <div class="receipt-wrap"><table class="receipt receipt-pairs">
-            <thead class="sr-only"><tr><th scope="col">Benchmark</th><th scope="col">Score</th></tr></thead>
-            <tbody>
-              {receiptBenchmarks.map((m) => <tr><th scope="row"><a href={benchmarkPath(m.key)}>{m.label}</a></th><td class="num">{formatMetric(m)}</td></tr>)}
-            </tbody>
-          </table></div>
-        </details>
-      ) : null}
-
-      {record.epochRuns.length ? (
-        <details class="receipt-row receipt-fold receipt-wide" open data-fold>
-          <summary>
-            <h2 id="epoch-heading">Epoch AI benchmark runs</h2>
-            <p>{record.epochRuns.length} {record.epochRuns.length === 1 ? "run" : "runs"}, in the publisher’s units</p>
-          </summary>
-          <div class="receipt-wrap" role="region" aria-label="Epoch AI runs, scrolls sideways" tabindex="0"><table class="receipt receipt-epoch">
-            <thead>
-              <tr><th scope="col">Benchmark</th><th scope="col">Metric</th><th scope="col">Version</th><th scope="col">Conditions</th><th scope="col" class="num">Score</th><th scope="col" class="num">Std. error</th><th scope="col">Run source</th></tr>
-            </thead>
-            <tbody>
-              {record.epochRuns.map((run) => (
-                <tr>
-                  <th scope="row"><a href={benchmarkPath(run.benchmarkSlug)}>{run.benchmark}</a></th>
-                  <td>{run.scoreMetric ?? "Not recorded"}</td>
-                  <td>{run.benchmarkVersion ?? "Not recorded"}</td>
-                  <td>{run.conditions ? Object.entries(run.conditions).map(([key,value])=>`${key}: ${value}`).join(" · ") : "Not recorded"}</td>
-                  <td class="num">{formatEpochScore(run.score, run.scoreUnit)}{run.score === null ? "" : run.scoreUnit === "fraction" || run.scoreUnit === "percent" ? "" : run.scoreUnit === "native" ? " (native)" : " (unit not reported)"}</td>
-                  <td class="num">{runError(run.stderr, run.scoreUnit)}</td>
-                  <td>{run.sourceLink ? <a href={run.sourceLink} rel="noopener noreferrer">{runSourceLabel(run)}</a> : runSourceLabel(run)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table></div>
-        </details>
-      ) : null}
-
-      {record.experimentalRuns.length ? (
-        <details class="receipt-row receipt-fold" open data-fold>
-          <summary>
-            <h2 id="experimental-heading">Experimental scores</h2>
-            <p>Each on its own scale</p>
-          </summary>
-          <div class="receipt-wrap" role="region" aria-label="Experimental scores, scrolls sideways" tabindex="0"><table class="receipt receipt-epoch receipt-experimental">
-            <thead><tr><th scope="col">Benchmark</th><th scope="col">Setting</th><th scope="col" class="num">Score</th>{experimentalHas.spread ? <th scope="col" class="num" title="Spread the source publishes. Each cell names its kind: 95% CI, standard error (SE) or standard deviation (SD).">Uncertainty</th> : null}{experimentalHas.samples ? <th scope="col" class="num" title="What the score rests on, in the source's own unit">Sample</th> : null}{experimentalHas.cost ? <th scope="col" class="num" title="Cost in US dollars, as the source publishes it">Cost</th> : null}</tr></thead>
-            <tbody>
-              {record.experimentalRuns.map((run) => (
-                <tr>
-                  <th scope="row"><a href={benchmarkPath(run.benchmarkSlug)}>{run.benchmark}</a></th>
-                  <td>{run.setting ? displayLevel(run.setting) : "Not recorded"}</td>
-                  <td class="num">{formatExperimentalScore(run)}{run.unit === "native" && run.metric !== "Elo" && run.metric ? <small class="unit-note">{run.metric}</small> : null}</td>
-                  {experimentalHas.spread ? <td class="num">{formatExperimentalSpread(run) ?? "None published"}</td> : null}
-                  {experimentalHas.samples ? <td class="num">{formatExperimentalSamples(run) ?? "Not recorded"}</td> : null}
-                  {experimentalHas.cost ? <td class="num">{formatExperimentalCost(run) ?? "Not recorded"}</td> : null}
-                </tr>
-              ))}
-            </tbody>
-          </table></div>
-        </details>
-      ) : null}
-
       {record.poliBench ? (
         <details class="receipt-row receipt-fold" open data-fold>
           <summary>
@@ -554,7 +465,7 @@ const sourceLinks = [
                 <tr><th scope="row">OpenRouter usage position</th><td>#{record.catalog.usageRank}</td><td>{compact(record.catalog.usageTokens)} tokens in the usage window</td></tr>
               ) : null}
               {record.catalog.endpointProviderCount ? (
-                <tr><th scope="row">OpenRouter routes</th><td>{record.catalog.endpointProviderCount} {record.catalog.endpointProviderCount === 1 ? "provider" : "providers"}</td><td>{record.catalog.endpointProviders.slice(0, 8).join(", ")}{record.catalog.quantizations.length ? ` · ${record.catalog.quantizations.join(", ")}` : ""}</td></tr>
+                <tr><th scope="row">OpenRouter routes</th><td>{record.catalog.endpointProviderCount} {record.catalog.endpointProviderCount === 1 ? "provider" : "providers"}</td><td>{record.catalog.endpointProviders.join(", ")}{record.catalog.quantizations.length ? <small class="unit-note">Quantized to {record.catalog.quantizations.join(", ")}</small> : null}</td></tr>
               ) : null}
               {record.catalog.huggingFaceDownloads ? (
                 <tr><th scope="row">Hugging Face activity</th><td>{compact(record.catalog.huggingFaceDownloads)} downloads</td><td>{compact(record.catalog.huggingFaceLikes)} likes · updated {formatDate(record.catalog.huggingFaceLastModified)}</td></tr>
@@ -615,15 +526,15 @@ const sourceLinks = [
       </nav>
     ) : null}
 
-    {others.length ? (
+    {siblings.length ? (
       <nav class="model-siblings" aria-labelledby="siblings-heading">
         <details open data-fold>
           <summary><h2 id="siblings-heading">More from {record.provider}</h2></summary>
           <ul>
-            {others.map((sibling) => (
-              <li><a href={sibling.path}><ModelLabel parts={modelNameParts(sibling.name)} /></a></li>
+            {siblings.map((sibling) => (
+              <li><a href={sibling.path}>{sibling.name}{sibling.previous ? <small>Previous version</small> : null}</a></li>
             ))}
-            <li class="model-siblings-all"><a href="/models">Every model with a page</a></li>
+            <li class="model-siblings-all"><a href={labPath(record.provider)}>All from {record.provider}</a></li>
           </ul>
         </details>
       </nav>

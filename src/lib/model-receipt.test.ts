@@ -11,7 +11,8 @@ test('labels drop what the section header already says', () => {
   expect(receiptLabel('Artificial Analysis Strategy & Ops Index')).toBe('Strategy & Ops');
   expect(receiptLabel('Input price per 1M tokens')).toBe('Input');
   expect(receiptLabel('Blended price per 1M tokens, 3:1 input to output')).toBe('Blended, 3:1');
-  expect(receiptLabel('OpenRouter prompt price per 1M tokens')).toBe('OpenRouter prompt');
-  expect(receiptLabel('Cheapest OpenRouter route, prompt')).toBe('Cheapest OpenRouter route, prompt');
+  expect(receiptLabel('OpenRouter input price per 1M tokens')).toBe('OpenRouter input');
+  expect(receiptLabel('Cheapest OpenRouter route, input')).toBe('Cheapest OpenRouter route, input');
+  expect(receiptLabel('Output tokens per Index task')).toBe('Output per Index task');
   expect(receiptLabel('Time to first token')).toBe('Time to first token');
 });

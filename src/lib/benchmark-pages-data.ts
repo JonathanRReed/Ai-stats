@@ -18,6 +18,7 @@ import {
 } from './benchmark-catalog';
 import { AA_METRIC_LABELS } from './compare-state';
 import { AA_ADDITIONAL_METRIC_IDS, AA_ADDITIONAL_METRICS, isAaAdditionalMetric } from './aa-metrics';
+import { reviewedRunPaths } from './model-results';
 import { resolveEpochModelDisplayName } from './epoch-model-display-name';
 import type { ExplorerModel } from './compare-series';
 import type { EpochBenchmark, EpochBenchmarkRun } from './supabase';
@@ -74,6 +75,7 @@ export function epochPageRuns(
   runs: EpochBenchmarkRun[],
   names: Readonly<Record<string, string>>,
   labs: Readonly<Record<string, string>>,
+  paths: ReadonlyMap<string, string> = new Map(),
 ): BenchmarkRun[] {
   return runs
     .filter((run) => run.benchmark_slug === benchmark.slug && finite(run.score))
@@ -92,7 +94,7 @@ export function epochPageRuns(
         modelKey: run.model_version,
         modelName: resolveEpochModelDisplayName(run.model_version, names),
         lab: text(run.organization) ?? labs[run.model_version] ?? null,
-        modelPath: null,
+        modelPath: paths.get(run.model_version) ?? null,
         value: scaled.value,
         stderr: finite(run.stderr) && run.stderr >= 0 ? displayScale(run.stderr, run.score_unit ?? 'native').value : null,
         unit: scaled.unit,
@@ -193,6 +195,7 @@ async function load(): Promise<BenchmarkPage[]> {
     runsBySlug.set(slug, group);
   }
 
+  const paths = reviewedRunPaths(records, data.publishers.snapshots, data.bindings);
   const pages: BenchmarkPage[] = [];
   for (const benchmark of getEpochBenchmarksWithRuns(epochBenchmarks, epochRuns).filter((row) => COMPARE_SLUG.test(row.slug))) {
     const raw = runsBySlug.get(benchmark.slug) ?? [];
@@ -201,7 +204,7 @@ async function load(): Promise<BenchmarkPage[]> {
     const source: BenchmarkSource = sourceKey ? 'publisher' : 'epoch-ai';
     const snapshot = sourceKey ? data.publishers.snapshots.find((item) =>
       item.sourceKey === sourceKey && item.benchmarkVersion === benchmark.metadata?.version) : undefined;
-    const runs = epochPageRuns(benchmark, raw, names, labs);
+    const runs = epochPageRuns(benchmark, raw, names, labs, paths);
     const newestModelRelease = source === 'epoch-ai' ? latest(runs.map((run) => run.releaseDate)) : null;
     const facts = epochBenchmarkFacts(benchmark, snapshot);
     if (newestModelRelease) facts.push({ label: 'Newest evaluated model release', value: newestModelRelease.slice(0, 10) });

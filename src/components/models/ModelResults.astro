@@ -1,0 +1,44 @@
+---
+/** Every benchmark this model has a result on, best place first. The strip draws the place, never the score, so rows compare. */
+import { CATEGORY_LABELS } from "../../lib/benchmark-category";
+import { levelName } from "../../lib/model-name-parts";
+import { rivalName, type ModelResult } from "../../lib/model-results";
+import ModelLabel from "./ModelLabel.astro";
+
+type Props = { results: ModelResult[]; color: string };
+const { results, color } = Astro.props;
+const hasLevel = results.some((row) => row.level || row.agent);
+const LEAD = { behind: "", ahead: "Leads by ", tied: "Tied" };
+---
+<section class="model-results" aria-labelledby="benchmarks-heading">
+  <h2 id="benchmarks-heading">Benchmarks</h2>
+  <table class:list={["dt", "mr", { "has-level": hasLevel }]} style={`--lab:${color}`}>
+    <thead>
+      <tr>
+        <th scope="col" class="mr-name">Benchmark</th>
+        {hasLevel ? <th scope="col" class="mr-level">Effort level</th> : null}
+        <th scope="col" class="mr-field" aria-hidden="true"><span class="mr-scale"><i>Last</i><i>Middle</i><i>First</i></span></th>
+        <th scope="col" class="n mr-rank" title="Among every model and effort level the benchmark lists">Rank</th>
+        <th scope="col" class="n mr-score">Score</th>
+        <th scope="col" class="mr-gap">Gap to first</th>
+      </tr>
+    </thead>
+    <tbody>
+      {results.map((row) => (
+        <tr>
+          <th scope="row" class="mr-name">
+            <a href={row.path} title={row.fullName ?? undefined}>{row.name}</a>
+            {row.category ? <span class="cat-chip" data-cat={row.category}>{CATEGORY_LABELS[row.category]}</span> : null}
+            {row.experimental ? <small>Experimental</small> : null}
+            {row.lowerIsBetter ? <small>Lower is better</small> : null}
+          </th>
+          {hasLevel ? <td class="mr-level">{row.level ? <span class:list={["fx", row.level.effortStep === null ? null : `f${row.level.effortStep}`]}>{levelName(row.level)}</span> : row.agent ? null : <span class="mr-none">Not stated</span>}{row.agent ? <small>{row.agent}</small> : null}</td> : null}
+          <td class="mr-field" aria-hidden="true">{row.standing === null ? null : <span style={`--x:${row.standing.toFixed(1)};--from:${Math.min(50, row.standing).toFixed(1)};--span:${Math.abs(row.standing - 50).toFixed(1)}`}><i class="mr-run"></i></span>}</td>
+          <td class="n mr-rank">{row.place === null ? null : <><b>{row.place}</b> of {row.of}</>}</td>
+          <td class="n mr-score">{row.score}</td>
+          <td class="mr-gap">{row.gap ? <span title={rivalName(row.gap.rival)}><b>{LEAD[row.gap.kind]}{row.gap.text}</b> <span class="mr-rival">{row.gap.kind === "tied" ? "with " : row.gap.kind === "ahead" ? "over " : "behind "}{row.gap.rivalPath ? <a href={row.gap.rivalPath}><ModelLabel parts={row.gap.rival} /></a> : <ModelLabel parts={row.gap.rival} />}</span></span> : null}</td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</section>
