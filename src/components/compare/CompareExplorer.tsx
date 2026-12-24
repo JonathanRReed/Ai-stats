@@ -414,6 +414,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
     zoom,onZoom:setZoom,soloFamily:solo,onSolo:setSolo,compareId,today,ghostLine,ghostLabel:ghostLine?'Pareto line today':undefined,domainPoints:timelineToday?.points,frontierFocus:timelineOn,held:pinned!==null}),[
     costAxis,options.budget,budgetBest?.id,budgetBest?.label,onChartBudget,budgetText,options.valueLines,options.sizeBySpeed,
     zoom,solo,compareId,today,ghostLine,timelineToday?.points,timelineOn,pinned]);
+  const dismiss=useCallback(()=>{setPinned(null);setHovered(null);setArmed(false);setCompareId(null);},[]);
   const pin=useCallback((id:string,extend?:boolean)=>{
     if((extend||armed)&&pinned&&pinned!==id){setCompareId(id);setArmed(false);return;}
     setCompareId(null);setArmed(false);setPinned(pinned===id?null:id);
@@ -523,7 +524,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
       {view==='table'?<CompareTable series={series} points={displayed.points} referenceIds={displayed.referenceIds} activeId={active?.id??null} onPin={setPinned}/>:
       view==='range'?<RangeBars series={series} scale={displayedScale} activeId={active?.id??null} onPreview={setHovered} onPin={pin} svgRef={svg} onShowLinear={onChartShowLinear}/>:
       <ComparisonChart series={view==='bars'?barsSeries:series} referenceFrontier={view==='chart'?referenceFrontier??undefined:undefined} scale={displayedScale} labels={state.labels} endpointLane activeId={active?.id??null} linkedFamily={linkedFamily} onPreview={setHovered}
-        onPin={pin} svgRef={svg} onShowLinear={onChartShowLinear} overlays={chartOverlays}/>}
+        onPin={pin} onDismiss={dismiss} svgRef={svg} onShowLinear={onChartShowLinear} overlays={chartOverlays}/>}
       {pairFirst&&pairSecond?<PinnedPair series={series} first={pairFirst} second={pairSecond} onClose={()=>setCompareId(null)} onSwap={()=>{setPinned(compareId);setCompareId(pinned);}}/>:
       <div ref={detailsRef} className="observation-dock"><ObservationDetails series={series} point={pinned?active:null} pinned={Boolean(pinned)} onPin={()=>setPinned(pinned?null:active?.id??null)} onClose={()=>{setPinned(null);setHovered(null);setArmed(false);}}
         beatenBy={beatenBy} onInspect={id=>setPinned(id)} onCompare={view==='chart'&&series.kind==='scatter'?()=>setArmed(!armed):undefined} comparing={armed}/></div>}

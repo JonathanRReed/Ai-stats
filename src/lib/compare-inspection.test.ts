@@ -93,3 +93,10 @@ test('a phone reads the tapped point under the plot, where nothing on the chart 
  expect(css.indexOf('.point-dock{display:none}')).toBeLessThan(phone);
  expect(css.indexOf('.point-reading[data-docked]{display:none}')).toBeGreaterThan(phone);expect(css.indexOf('.point-dock{display:block')).toBeGreaterThan(phone);
 });
+test('the docked card scrolls the page only as it opens, and every way of closing it can run twice',async()=>{
+ const chart=await Bun.file(new URL('../components/compare/ComparisonChart.tsx',import.meta.url)).text();
+ expect(chart).toMatch(/bringIntoView\(dock\.current,'nearest'\);\},\[docked\]\)/);
+ // A toggle here would reopen the card when two handlers answer the same Escape.
+ expect(chart).toContain('onDismiss?.();');
+ for(const name of ['OverviewExplorer','CompareExplorer'])expect(await Bun.file(new URL(`../components/compare/${name}.tsx`,import.meta.url)).text()).toMatch(/dismiss ?= ?useCallback\(\(\)=>\{setPinned\(null\)/);
+});

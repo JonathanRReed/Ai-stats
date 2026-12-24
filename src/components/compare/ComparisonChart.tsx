@@ -42,7 +42,7 @@ export type ChartOverlays={
   /** The inspected record was chosen, not only pointed at: outline what beats it. */
   held?:boolean;
 };
-type Props={series:CompareSeries;referenceFrontier?:CompareSeries;scale?:'linear'|'log';labels:boolean;endpointLane?:boolean;compact?:boolean;activeId:string|null;/** A family pointed at in a list elsewhere on the page. */linkedFamily?:string|null;onPreview:(id:string|null)=>void;onPin:(id:string,extend?:boolean)=>void;svgRef:RefObject<SVGSVGElement|null>;onShowLinear?:()=>void;/** The active record was chosen, not only pointed at. */pinned?:boolean;overlays?:ChartOverlays};
+type Props={series:CompareSeries;referenceFrontier?:CompareSeries;scale?:'linear'|'log';labels:boolean;endpointLane?:boolean;compact?:boolean;activeId:string|null;/** A family pointed at in a list elsewhere on the page. */linkedFamily?:string|null;onPreview:(id:string|null)=>void;onPin:(id:string,extend?:boolean)=>void;/** Lets go of the selected point. Safe to call twice. */onDismiss?:()=>void;svgRef:RefObject<SVGSVGElement|null>;onShowLinear?:()=>void;/** The active record was chosen, not only pointed at. */pinned?:boolean;overlays?:ChartOverlays};
 
 /**
  * The plot is drawn in units of a 1000 by 1000 box and placed with percentages, so one drawing fits every width.
@@ -81,7 +81,7 @@ function LevelBars({level,...place}:{level:string|undefined;className:string;x?:
   return <svg {...place} width="17" height="9" viewBox="0 0 17 9" aria-hidden="true"><path className="level-rest" d={bars(step,6)}/><path d={bars(0,step)}/></svg>;
 }
 
-function ComparisonChart({series,referenceFrontier,scale,labels,endpointLane=false,compact=false,activeId,linkedFamily=null,onPreview,onPin,svgRef,onShowLinear,pinned=false,overlays=EMPTY_OVERLAYS}:Props){
+function ComparisonChart({series,referenceFrontier,scale,labels,endpointLane=false,compact=false,activeId,linkedFamily=null,onPreview,onPin,onDismiss,svgRef,onShowLinear,pinned=false,overlays=EMPTY_OVERLAYS}:Props){
   const id=useId(),scope=scopeClass(id),clipId=id+'clip',inkId=id+'ink';
   const [brush,setBrush]=useState<{x0:number;y0:number;x1:number;y1:number}|null>(null);
   const draggingBudget=useRef(false),drewZoom=useRef(false),hoveredId=useRef<string|null>(null);
@@ -92,8 +92,19 @@ function ComparisonChart({series,referenceFrontier,scale,labels,endpointLane=fal
 
   const {budget=null,onBudget,budgetLabel,budgetBestId,budgetBestLabel,valueLines=false,sizeBySpeed=false,zoom=null,onZoom,soloFamily=null,onSolo,compareId=null,today=null,ghostLine,ghostLabel,domainPoints,frontierFocus=false,held=false}=overlays;
   const docked=pinned||held,dock=useRef<HTMLDivElement>(null);
-  // Only a phone shows the dock. It opens under the plot, so it may be just below the screen.
-  useEffect(()=>{if(docked&&dock.current?.offsetParent)bringIntoView(dock.current,'nearest');},[docked,activeId]);
+  // Only a phone shows the dock. It opens under the plot, so it may be just below the screen. The next point leaves the page where it is.
+  useEffect(()=>{if(docked&&dock.current?.offsetParent)bringIntoView(dock.current,'nearest');},[docked]);
+  // While it shows, Escape or a tap on nothing in particular closes it. A control still does its own job and leaves it open.
+  useEffect(()=>{
+    if(!docked||!onDismiss)return;
+    const shown=()=>Boolean(dock.current?.offsetParent);
+    const key=(event:KeyboardEvent)=>{if(event.key==='Escape'&&shown()&&!document.querySelector('[role="dialog"]'))onDismiss();};
+    const tap=(event:MouseEvent)=>{const {target}=event;
+      if(event.defaultPrevented||!(target instanceof Element)||!shown()||target.closest('.point-dock,.chart-point,.observation-details,a,button,input,select,textarea,label,summary,[role="button"],[role="slider"],[role="dialog"]'))return;
+      onDismiss();};
+    document.addEventListener('keydown',key);document.addEventListener('click',tap);
+    return()=>{document.removeEventListener('keydown',key);document.removeEventListener('click',tap);};
+  },[docked,onDismiss]);
   const displayReference=series.kind==='scatter'?referenceFrontier:null;
   const laneAllowed=endpointLane&&labels&&series.kind==='scatter';
 
@@ -358,7 +369,7 @@ function ComparisonChart({series,referenceFrontier,scale,labels,endpointLane=fal
           <rect className="plot-surface" data-on={activeInspectable?'':undefined} x="-8" y="-8" fill="transparent"
             onPointerDown={startBrush} onPointerMove={point} onPointerUp={endBrush} onPointerCancel={()=>setBrush(null)}
             onPointerLeave={()=>{if(hoveredId.current){hoveredId.current=null;onPreview(null);}}}
-            onClick={event=>{if(drewZoom.current){drewZoom.current=false;return;}const id=pointed(event,32);if(id)onPin(id,event.shiftKey);}} onDoubleClick={()=>onZoom?.(null)}/>
+            onClick={event=>{if(drewZoom.current){drewZoom.current=false;return;}const id=pointed(event,32);if(id){event.preventDefault();onPin(id,event.shiftKey);}}} onDoubleClick={()=>onZoom?.(null)}/>
         </svg>
 
         {laneSets.length?<svg className="plot-lane plot-lane-part" aria-label="Families">
@@ -412,7 +423,7 @@ function ComparisonChart({series,referenceFrontier,scale,labels,endpointLane=fal
     {docked&&activeInspectable?<PointDock dockRef={dock} rows={readingRows} active={activeInspectable} xLabel={series.xLabel} yLabel={series.yLabel}
       onDetails={button=>{const record=button.closest('.chart-panel,.overview-chart-wrap')?.querySelector<HTMLElement>('.observation-details');
         if(record){bringIntoView(record,'start');record.querySelector('button')?.focus({preventScroll:true});}}}
-      onClose={byKey=>{const {id}=activeInspectable;onPreview(null);onPin(id);
+      onClose={byKey=>{const {id}=activeInspectable;onDismiss?.();
         if(byKey)svgRef.current?.querySelector<SVGGElement>(`[data-point="${CSS.escape(id)}"]`)?.focus();}}/>:null}
     {ends.length?<ul className="family-key" data-always={keyAlways||undefined} aria-label="Visible model families">
       {ends.map(({group,point})=>{const activate=()=>onSolo?onSolo(soloFamily===group?null:group):onPin(point.id);
