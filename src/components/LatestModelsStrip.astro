@@ -6,6 +6,7 @@ import { aaEvidenceNote } from "../lib/aa-evidence";
 import { buildExplorerCatalog } from "../lib/compare-catalog";
 import { reasoningLabel } from "../lib/compare-family-lines";
 import { axisValue } from "../lib/chart-axis";
+import { displayName } from "../lib/model-name-parts";
 import LabKey from "./LabKey.astro";
 
 type Props = {
@@ -66,7 +67,7 @@ const rows = models.map((model) => {
         {rows.map((row) => (
           <tr data-family={row.family}>
             <th scope="row">
-              <a href={row.href} rel="nofollow" title={row.name}><LabKey provider={row.provider} family={row.family} />{row.family}</a>
+              <a href={row.href} rel="nofollow" title={displayName(row.name)}><LabKey provider={row.provider} family={row.family} />{row.family}</a>
               {row.level ? <span>{row.level}</span> : null}
               <span class="latest-model-lab">{row.provider}</span>
             </th>

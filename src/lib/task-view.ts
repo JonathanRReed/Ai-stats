@@ -12,7 +12,7 @@ export const formatTask=(value:number,metric:TaskMetric)=>metric==='cost'?format
 /** 0.043×, 0.30×, 2.1×, 12×: two figures, which is as much as five different test suites can support. */
 export const formatRatio=(value:number)=>(value>=10?String(Math.round(value)):value>=1?value.toFixed(1):value.toPrecision(2))+'×';
 /** A publisher that states no level is said to state none. */
-export const levelText=(level:string|null)=>level===null?'level not stated':level==='none'?'non-reasoning':level;
+export const levelText=(level:string|null)=>level===null?'level not stated':level==='none'?'non-reasoning':level==='xhigh'?'extra high':level;
 /** AA's cost is what its API runs cost, so the name says so next to every one of them. */
 export const sourceName=(source:Pick<TaskSource,'key'|'label'>,metric:TaskMetric)=>source.key==='artificial-analysis'&&metric==='cost'?source.label+' API':source.label;
 const SHORT:Record<TaskSourceKey,string>={'artificial-analysis':'AA','terminal-bench':'Terminal','deepswe':'DeepSWE','vals-finance-agent':'Finance','vals-vibe-code':'Vibe Code'};

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { levelName, modelNameParts, shortModelName } from './model-name-parts';
+import { displayName, levelName, modelNameParts, shortModelName } from './model-name-parts';
 
 const parts = (name: string) => { const { model, effort, qualifiers } = modelNameParts(name); return [model, effort, qualifiers]; };
 
@@ -43,4 +43,12 @@ test('an effort level nobody recorded is missing, not a qualifier', () => {
 test('a row in its own model\'s table is named by its level', () => {
   const name = (text: string) => levelName(modelNameParts(text));
   expect([name('Claude Opus 5.6 (Low, Default Fallback)'), name('Beam 2.0 (Pre-RL Checkpoint)'), name('Grok 4')]).toEqual(['Low', 'Pre-RL Checkpoint', 'Grok 4']);
+});
+
+test('a name keeps its brackets, one spelling of the level and no router noise', () => {
+  expect(displayName('Claude Opus 5.6 (Xhigh, Default Fallback)')).toBe('Claude Opus 5.6 (Extra high)');
+  expect(displayName('GPT-6 Astra (pro, xhigh)')).toBe('GPT-6 Astra (pro, extra high)');
+  expect(displayName('GPT-6.1 Sol xHigh Effort')).toBe('GPT-6.1 Sol Extra high Effort');
+  expect(displayName('Claude Fable 5.2 (unknown)')).toBe('Claude Fable 5.2');
+  expect(displayName('Beam 2.0 (Pre-RL Checkpoint)')).toBe('Beam 2.0 (Pre-RL Checkpoint)');
 });

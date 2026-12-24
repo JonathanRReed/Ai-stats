@@ -6,6 +6,7 @@ import {parseFiniteMetricValue} from "../../lib/metric-values";
 import {epochRunHref,epochRunSettings,formatEpochLeaderboardScore,type DashboardLeaderboard} from "../../lib/dashboard-leaderboard";
 import type {ExplorerModel} from "../../lib/compare-series";
 import {modelDisplayFacets,qualifierParts} from "../../lib/model-name";
+import {displayName} from "../../lib/model-name-parts";
 import LabKey from "../LabKey.astro";
 
 // Render the default panel and AA variants. Other benchmarks load on interaction.
@@ -118,9 +119,9 @@ const {availableBenchmarkConfigs, defaultBenchmarkKey, topByBenchmark, topBenchm
                             <div class="lbml">
                               <span
                                 class={`lbn ${index === 0 ? "lbnt" : "lbnx"}`}
-                                title={model.name}
+                                title={displayName(model.name)}
                               >
-                                {isEpoch || modelFamily === model.name ? model.name : <>{modelFamily}<small> {qualifierParts(model.name).join(", ")}</small></>}
+                                {isEpoch || modelFamily === model.name ? displayName(model.name) : <>{modelFamily}<small> {qualifierParts(displayName(model.name)).join(", ")}</small></>}
                               </span>
                             </div>
                             <div class="lbc">
@@ -138,7 +139,7 @@ const {availableBenchmarkConfigs, defaultBenchmarkKey, topByBenchmark, topBenchm
                           </div>
                         </div>
                       </button>
-                      {family && family.variants.length > 1 && <details class="leaderboard-variants"><summary aria-label={`${family.variants.length - 1} other measured levels of ${family.family}`}>+{family.variants.length - 1}</summary><ul>{family.variants.filter((variant:any)=>variant.id!==model.id).map((variant:any)=><li><a href={'/explore?'+new URLSearchParams({chart:'benchmark',metric:key,m:variant.id}).toString()} rel="nofollow">{variant.name} <span>{key.endsWith('_index')?formatIndex(variant[key]):formatScore(variant[key])}</span></a></li>)}</ul></details>}
+                      {family && family.variants.length > 1 && <details class="leaderboard-variants"><summary aria-label={`${family.variants.length - 1} other measured levels of ${family.family}`}>+{family.variants.length - 1}</summary><ul>{family.variants.filter((variant:any)=>variant.id!==model.id).map((variant:any)=><li><a href={'/explore?'+new URLSearchParams({chart:'benchmark',metric:key,m:variant.id}).toString()} rel="nofollow">{displayName(variant.name)} <span>{key.endsWith('_index')?formatIndex(variant[key]):formatScore(variant[key])}</span></a></li>)}</ul></details>}
                     </li>
                   );
                 })}

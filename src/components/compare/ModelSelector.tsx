@@ -9,6 +9,7 @@ import type { ComparePreset } from '../../lib/compare-presets';
 import type { ModelMeasures } from '../../lib/compare-delivery';
 import { formatChartNumber } from '../../lib/compare-geometry';
 import { formatUsd } from '../../lib/measure-format';
+import { displayName } from '../../lib/model-name-parts';
 
 export type ComparePickerPreview = {
   browseCount: number;
@@ -186,12 +187,12 @@ function ModelSelector({
                     checked={selectedSet.has(model.id)}
                     disabled={!selectedSet.has(model.id) && atLimit}
                     aria-label={nameCounts.get(model.name)! > 1
-                      ? `Select ${model.name}, ${group.provider}, ${EXPLORER_SOURCE_LABELS[group.source]}, record ${model.sourceModelId ?? model.id}`
+                      ? `Select ${displayName(model.name)}, ${group.provider}, ${EXPLORER_SOURCE_LABELS[group.source]}, record ${model.sourceModelId ?? model.id}`
                       : undefined}
                     onChange={() => onToggle(model.id)}
                   />
-                  <strong title={`${model.name} · ${model.sourceModelId ?? model.id}`}>
-                    {!hasOwnLevel(group.records, model) ? model.name : model.reasoning === 'none' ? 'Reasoning off' : reasoningLabel(model.reasoning)}
+                  <strong title={`${displayName(model.name)} · ${model.sourceModelId ?? model.id}`}>
+                    {!hasOwnLevel(group.records, model) ? displayName(model.name) : model.reasoning === 'none' ? 'Reasoning off' : reasoningLabel(model.reasoning)}
                     {model.current === false ? ' · Historical' : ''}
                   </strong>
                   {measures?.has(model.id) ? numbers(measures.get(model.id)) : null}

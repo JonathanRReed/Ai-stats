@@ -2,6 +2,8 @@
  * Plain number and label formatting for published measurements, shared by the benchmark tables,
  * the model pages and Compare. Pure functions with no page imports, so any island can use them.
  */
+import { displayLevel } from './model-name-parts';
+
 export type SettingValue = string | number | boolean;
 
 export const number = (digits: number) => new Intl.NumberFormat('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -48,7 +50,7 @@ const conditionName = (key: string) =>
 const conditionValue = (value: SettingValue): string => {
   if (typeof value === 'boolean') return value ? 'yes' : 'no';
   const text = String(value);
-  return VALUE_WORDS[text.toLowerCase()] ?? text;
+  return VALUE_WORDS[text.toLowerCase()] ?? displayLevel(text);
 };
 
 export type ConditionPart = { label: string; value: string };

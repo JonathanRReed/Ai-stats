@@ -6,6 +6,7 @@ import {compareRecordHref} from '../lib/model-identity';
 import {recentModelReleases} from '../lib/recent-models';
 import {formatIndex} from '../lib/format-utils';
 import LabKey from './LabKey.astro';
+import {displayName} from '../lib/model-name-parts';
 interface Props {models:AaModel[]}
 const {models}=Astro.props;
 const identities=new Map(buildExplorerCatalog(models,[]).map(model=>[model.id,model]));
@@ -18,7 +19,7 @@ const level=(id:string)=>{const reasoning=identities.get(id)?.reasoning;return !
 ---
 {releases.length>0?<section class="recent-releases" aria-labelledby="recent-release-heading">
  <header><h2 id="recent-release-heading">Latest releases</h2><span>Intelligence Index, <a href="https://artificialanalysis.ai/" target="_blank" rel="noreferrer">Artificial Analysis</a></span></header>
- <ul>{releases.map(model=><li data-family={model.family}><a href={compareRecordHref(model.id,'benchmark',false,'aa_intelligence_index')} rel="nofollow" title={model.name}>
+ <ul>{releases.map(model=><li data-family={model.family}><a href={compareRecordHref(model.id,'benchmark',false,'aa_intelligence_index')} rel="nofollow" title={displayName(model.name??model.id)}>
   <strong><LabKey provider={model.provider} family={model.family} />{model.family}</strong>
   <b>{typeof model.score==='number'&&Number.isFinite(model.score)?formatIndex(model.score):<span class="release-missing">No score</span>}</b>
   <span><time datetime={model.releaseDate!}>{dateFormat.format(new Date(model.releaseDate!))}</time><em>{model.provider}</em></span>

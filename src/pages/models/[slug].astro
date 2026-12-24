@@ -40,7 +40,7 @@ import LabKey from "../../components/LabKey.astro";
 import ModelLabel from "../../components/models/ModelLabel.astro";
 import TaskTimeNote from "../../components/models/TaskTimeNote.astro";
 import { labFamilyColor } from "../../lib/family-color";
-import { levelName, modelNameParts, modelTitle } from "../../lib/model-name-parts";
+import { displayLevel, levelName, modelNameParts, modelTitle } from "../../lib/model-name-parts";
 import { taskCost, taskTime, taskTokens } from "../../lib/task-format";
 
 export const prerender = true;
@@ -496,7 +496,7 @@ const sourceLinks = [
               {record.experimentalRuns.map((run) => (
                 <tr>
                   <th scope="row"><a href={benchmarkPath(run.benchmarkSlug)}>{run.benchmark}</a></th>
-                  <td>{run.setting ?? "Not recorded"}</td>
+                  <td>{run.setting ? displayLevel(run.setting) : "Not recorded"}</td>
                   <td class="num">{formatExperimentalScore(run)}{run.unit === "native" && run.metric !== "Elo" && run.metric ? <small class="unit-note">{run.metric}</small> : null}</td>
                   {experimentalHas.spread ? <td class="num">{formatExperimentalSpread(run) ?? "None published"}</td> : null}
                   {experimentalHas.samples ? <td class="num">{formatExperimentalSamples(run) ?? "Not recorded"}</td> : null}
@@ -591,7 +591,7 @@ const sourceLinks = [
               </li>
             ))}
           </ul>
-          {record.name === [modelTitle(parts), parts.effort && `(${parts.effort})`].filter(Boolean).join(" ") ? null : <p class="panel-foot">Artificial Analysis lists it as {record.name}</p>}
+          {displayLevel(record.name) === [modelTitle(parts), parts.effort && `(${parts.effort})`].filter(Boolean).join(" ") ? null : <p class="panel-foot">Artificial Analysis lists it as {record.name}</p>}
           <p class="panel-foot">Contents belong to the named sources. <a href="/about#data-use">Use of the data</a> · <a href="/about">How the data is gathered</a>.</p>
         </div>
       </details>

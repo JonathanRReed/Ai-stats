@@ -5,6 +5,7 @@ import { aaAdditionalMetricValues } from "../../../lib/aa-metrics";
 // Pure display helpers for the homepage client script (moved unchanged from Dashboard.astro).
 import {formatPrice as formatCatalogPrice,formatPoints} from "../../../lib/format-utils";
 import {parseFiniteMetricValue} from "../../../lib/metric-values";
+import {displayName} from "../../../lib/model-name-parts";
 
 export const escapeHtml = (value) =>
   String(value ?? "")
@@ -16,7 +17,7 @@ export const escapeHtml = (value) =>
 
 export const toDisplayName = (value, fallback = "-") => {
   const str = String(value ?? "").trim();
-  return str || fallback;
+  return str ? displayName(str) : fallback;
 };
 
 export const cleanSourceUrl = (value) => {

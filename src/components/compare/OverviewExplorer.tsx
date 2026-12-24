@@ -8,6 +8,7 @@ import {usePageData} from '../../lib/use-page-data';
 import {useFamilyLink} from '../../lib/use-family-link';
 
 import '../../styles/compare-explorer.css';
+import {displayName} from '../../lib/model-name-parts';
 import '../../styles/overview-explorer.css';
 
 type Props = { initial: OverviewInitial; catalogUrl: string };
@@ -80,8 +81,8 @@ export default function OverviewExplorer({initial,catalogUrl}: Props) {
     <td>{modelById.get(point.modelId)?.provider??'Unknown provider'}</td><td>{point.receipt.indexVersion??'Unknown'}</td><td>{String(point.x)}</td><td>{String(point.y)}</td>
     <td>{dateLabel(point.receipt.observedAt)}</td><td>{point.receipt.sourceUrl?<a href={point.receipt.sourceUrl} target="_blank" rel="noreferrer">{point.receipt.source}</a>:point.receipt.source}</td>
   </tr>),[series.points,pinned,comparisonUrl,modelById]);
-  const excludedItems = useMemo(()=>series.excluded.map(item=><li key={item.modelId}>{modelById.get(item.modelId)?.name??item.modelId}: {item.reason}</li>),[series.excluded,modelById]);
-  const pickerItems = useMemo(()=>remaining?matchingRows.slice(0,40).map(model=><li key={model.id}><label><input type="checkbox" checked={selectedSet.has(model.id)} onChange={()=>{customSelection.current=true;setSelectedIds(old=>old.includes(model.id)?old.filter(id=>id!==model.id):[...old,model.id]);setShowAllMeasured(false);}}/>{model.name} · {model.provider??'Unknown provider'}</label></li>):null,[remaining,matchingRows,selectedSet]);
+  const excludedItems = useMemo(()=>series.excluded.map(item=><li key={item.modelId}>{displayName(modelById.get(item.modelId)?.name??item.modelId)}: {item.reason}</li>),[series.excluded,modelById]);
+  const pickerItems = useMemo(()=>remaining?matchingRows.slice(0,40).map(model=><li key={model.id}><label><input type="checkbox" checked={selectedSet.has(model.id)} onChange={()=>{customSelection.current=true;setSelectedIds(old=>old.includes(model.id)?old.filter(id=>id!==model.id):[...old,model.id]);setShowAllMeasured(false);}}/>{displayName(model.name)} · {model.provider??'Unknown provider'}</label></li>):null,[remaining,matchingRows,selectedSet]);
 
   const chooseMetric=(next:OverviewMetric)=>{setMetric(next);if(!customSelection.current)setSelectedIds(suggestionIds(next,cohort));setActiveId(null);setPinned(null);};
   return <section className="overview-explorer compare-explorer" aria-label="AA Intelligence Index cost comparison">

@@ -17,6 +17,7 @@ import { formatUsd, reportedCost } from './measure-format';
 import { aaEvidenceNote } from './aa-evidence';
 import { AA_ADDITIONAL_METRIC_IDS, AA_ADDITIONAL_METRICS, isAaAdditionalMetric } from './aa-metrics';
 import { isCurrentMeasuredModel } from './model-spotlight';
+import { displayName } from './model-name-parts';
 import { EXPERIMENTAL_SOURCES } from './publisher-evidence';
 import { datasetMetadata } from './dataset-metadata';
 import { fitDescription, META_DESCRIPTION_MAX } from './meta-description';
@@ -501,7 +502,7 @@ const SOURCE_URLS = {
 export const modelPageTitle = (name: string, catalogSlug?: string): string => {
   // Spell out a trailing plus so punctuation-insensitive search keeps variants distinct.
   // The visible model heading retains the original source name.
-  const searchName = name.replace(/\+\s*$/, ' Plus');
+  const searchName = displayName(name).replace(/\+\s*$/, ' Plus');
   const label = catalogSlug ? `${searchName} (${catalogSlug})` : searchName;
   const detailed = `${label} price, speed, and benchmarks | AI Stats`;
   if (detailed.length <= 70) return detailed;

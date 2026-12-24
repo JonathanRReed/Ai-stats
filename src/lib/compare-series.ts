@@ -2,6 +2,7 @@ import type {CompareState} from './compare-state';
 import {AA_ADDITIONAL_METRICS,isAaAdditionalMetric} from './aa-metrics';
 import {benchmarkHigherIsBetter,epochConditionKey,type EpochObservation} from './epoch-observations';
 import {formatChartNumber} from './compare-geometry';
+import {displayName} from './model-name-parts';
 
 export type ExplorerModel = {
   id:string; name:string; slug?:string; family:string; provider?:string; reasoning?:string;
@@ -203,7 +204,7 @@ export function buildCompareSeries(evidence:ExplorerEvidence,state:CompareState,
     sourceUrl:sourceUrl(model.sourceUrl),observedAt:model.observedAt??null,fetchedAt:model.fetchedAt??null,indexVersion:model.indexVersion??null,
     conditions:model.performancePrompt?{performancePrompt:model.performancePrompt}:null,snapshotId:null});
   const add=(model:ExplorerModel,x:number,y:number,series:string,unit:string,receipt=receiptFor(model),id=model.id,cohortKey:string|null=null)=>{
-    result.points.push({id,modelId:model.id,label:model.name,family:model.family,reasoning:model.reasoning??'unknown',
+    result.points.push({id,modelId:model.id,label:displayName(model.name),family:model.family,reasoning:model.reasoning??'unknown',
       source:model.source,provider:model.provider??model.family,x,y,series,unit,receipt,cohortKey,
       ...(model.releaseDate?{releasedAt:model.releaseDate}:{}),...(finite(model.outputSpeed)&&model.outputSpeed>0?{outputSpeed:model.outputSpeed}:{})});
   };

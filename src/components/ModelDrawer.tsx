@@ -4,6 +4,7 @@ import { parseFiniteMetricValue } from '../lib/metric-values';
 import { getModelContextLength } from '../lib/dashboard-format';
 import { formatIndex, formatPoints } from '../lib/format-utils';
 import { aaAdditionalMetricEntries, type AaAdditionalMetrics } from '../lib/aa-metrics';
+import { displayName } from '../lib/model-name-parts';
 
 type DrawerPhase = 'closed' | 'entering' | 'open' | 'leaving';
 
@@ -556,7 +557,7 @@ export default function ModelDrawer() {
             )}
             <div className="min-w-0">
               <p className="font-mono text-xs text-muted">Model detail</p>
-              <h2 id="model-drawer-title" className="mt-1 text-xl font-black text-text">{model.name}</h2>
+              <h2 id="model-drawer-title" className="mt-1 text-xl font-black text-text">{displayName(model.name)}</h2>
               <p className="font-mono text-sm text-subtle">{provider.providerName}</p>
               {model.slug ? (
                 <a
@@ -695,7 +696,7 @@ export default function ModelDrawer() {
                     </div>
                     <div>
                       <dt className="font-mono text-xs text-subtle">Catalog name</dt>
-                      <dd className="break-words font-mono text-sm font-semibold text-text">{model.openrouter_name || model.name}</dd>
+                      <dd className="break-words font-mono text-sm font-semibold text-text">{model.openrouter_name || displayName(model.name)}</dd>
                     </div>
                     <div>
                       <dt className="font-mono text-xs text-subtle">Modalities</dt>

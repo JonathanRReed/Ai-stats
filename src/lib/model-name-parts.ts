@@ -47,8 +47,16 @@ export function modelNameParts(name: string): ModelNameParts {
   // A level already says the model reasons. Without reasoning, the level is a separate setting and both stay.
   const effort = mode === 'Non-reasoning' ? (level ? `Non-reasoning, ${level.toLowerCase()}` : mode) : level ?? mode;
   const effortStep = mode === 'Non-reasoning' ? 0 : step;
-  return { model, effort, effortStep, qualifiers };
+  return { model: displayLevel(model), effort, effortStep, qualifiers };
 }
+
+/** Sources write one setting as "Xhigh", "xhigh" and "xHigh". Readers see one spelling. */
+export const displayLevel = (text: string): string => text.replace(/\bx-?high\b/gi, (word) => word === word.toLowerCase() ? 'extra high' : 'Extra high');
+/** A recorded name for reading, brackets kept: "Claude Opus 5.6 (Extra high)". Never use it to join or look up a record. */
+export const displayName = (name: string): string => displayLevel(name.replace(/\s*\(([^()]*)\)$/, (_, inside: string) => {
+  const kept = inside.split(',').map((part) => part.trim()).filter((part) => part && !NOISE.test(part));
+  return kept.length ? ` (${kept.join(', ')})` : '';
+}));
 
 /** The model with what changes the measurement, and no effort level: "Gemini 2.5 Flash Preview Sep '25". */
 export const modelTitle = (parts: ModelNameParts): string => [parts.model, ...parts.qualifiers].join(' ');
