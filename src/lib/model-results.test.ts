@@ -44,6 +44,11 @@ test('a name approved for one publisher says nothing about another, and a regist
   const sources = [snapshot('gobench', [row('claude-opus-5-6', 'max', 'go')]), snapshot('livebench-v2', [row('claude-opus-5-6', 'max', 'live')])];
   expect([...reviewedRunPaths(opus, sources, { [opus[0].id]: { gobench: 'go' } }, [], LISTED)]).toEqual([['go', opus[0].path]]);
 });
+test('a level in brackets after the name may change from run to run, and any other bracket may not', () => {
+  const rows = [row('Claude Opus 5.6 (Max)', 'max'), row('Claude Opus 5.6 (Low)', 'low'), row('Claude Opus 5.6 (Preview)', 'max'), row('Claude Opus 5.6 (Max)', null, 'unstated')];
+  const paths = reviewedRunPaths(opus, [snapshot('lmarena-text', rows)], {}, [], { 'Claude Opus 5.6': { 'lmarena-text': ['Claude Opus 5.6'] } });
+  expect([...paths]).toEqual([['Claude Opus 5.6 (Max)@max', opus[1].path], ['Claude Opus 5.6 (Low)@low', opus[0].path]]);
+});
 test('no publisher name is listed for two models, and none carries a preview, a release candidate or a fallback', () => {
   const names = Object.values(RUN_IDENTITIES).flatMap((sources) => Object.entries(sources).flatMap(([source, ids]) => ids.map((id) => `${source} ${id}`)));
   expect(new Set(names).size).toBe(names.length);

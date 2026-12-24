@@ -41,6 +41,12 @@ export const epochNamedRuns = (names: Iterable<string>): NamedRuns => ({
   records: [...new Set(names)].map((name) => ({ systemId: name, modelId: name.replace(EPOCH_LEVEL, ''), label: name, conditions: { reasoningEffort: name.match(EPOCH_LEVEL)?.[1] ?? null } })),
 });
 
+/** LMArena and GDP.pdf put the level in brackets after the name, and it changes with the run. */
+const nameOf = ({ modelId, conditions }: NamedRuns['records'][number]): string => {
+  const level = conditions.reasoningEffort ?? conditions.configuration, end = ` (${String(level).toLowerCase()})`;
+  return modelId.toLowerCase().endsWith(end) ? modelId.slice(0, -end.length) : modelId;
+};
+
 /** The name a run is recorded under to its model page, for the names with a reviewed match. A level with no page of its own goes to the model's best one. */
 export function reviewedRunPaths(
   records: ResultRecord[], sources: NamedRuns[], bindings: VerifiedBindings,
@@ -62,7 +68,7 @@ export function reviewedRunPaths(
     const reviewed = new Map(perTask ? identities.flatMap((identity) => identity.aa && identity[field] ? [[identity[field], identity.aa] as const] : [])
       : Object.entries(runIdentities).flatMap(([name, listed]) => (listed[sourceKey] ?? []).map((id) => [id, name] as const)));
     for (const row of rows) {
-      const levels = byName.get(reviewed.get(perTask ? publisherIdentity(sourceKey, row) : row.modelId) ?? '');
+      const levels = byName.get(reviewed.get(perTask ? publisherIdentity(sourceKey, row) : nameOf(row)) ?? '');
       // A registry association names the record itself, so it stands.
       if (!levels || paths.has(row.systemId)) continue;
       const effort = statedLevel(row.conditions)?.effort ?? null;
@@ -268,7 +274,9 @@ export function buildLevelPanels(records: ResultRecord[], pages: BenchmarkPage[]
         agent: typeof agent === 'string' ? agent : null, score: formatResult(run.value, run.unit), position: line.at(run.value), place: placeOf(cohort, run),
         cells: columns.map((column) => column.cell(run)?.text ?? null),
       };
-    }).sort((a, b) => (a.level?.effortStep ?? -1) - (b.level?.effortStep ?? -1));
+    })
+      // Max and Persistent draw the same full scale, and Persistent goes last.
+      .sort((a, b) => (a.level?.effortStep ?? -1) - (b.level?.effortStep ?? -1) || (a.level?.effort ?? '').localeCompare(b.level?.effort ?? ''));
     const panel: LevelPanel = {
       slug: page.slug, path: page.path, ...heading(page), tab: shortTab(heading(page).name), lowerIsBetter: !cohort.higherIsBetter, of: cohort.leaderboard.length,
       source: sourceOf(page, own[0]), columns: columns.map(({ label, title }) => ({ label, title })), rows,
