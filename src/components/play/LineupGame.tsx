@@ -9,7 +9,7 @@ import { dailyResultText, emptyPairsStats, isPairsStats, lineupStatus, recordPai
 import Blocks from './Blocks';
 import LineupBoard, { type Landing } from './LineupBoard';
 import ResultActions, { CopyResult, type NextDaily, type SetEnd } from './ResultActions';
-import { askedNames, loadLineup, releasePool } from './day-state';
+import { askedNames, endlessReleases, loadLineup, releasePool } from './day-state';
 import { feel } from './juice';
 import SharePicture from './SharePicture';
 import { dailyPicture, PLAY_ADDRESS } from './share-picture';
@@ -169,10 +169,11 @@ function Endless({ data, day, archive, url, active, onDaily }: Props & { onDaily
   const pool = releasePool(data);
   const span = useMemo(() => timelineFor(pool), [pool]);
   const asked = useMemo(() => askedNames(data, day, archive), [data, day, archive]);
+  const open = useMemo(() => endlessReleases(data, day, archive), [data, day, archive]);
   // A run in progress is kept across visits, down to the card in hand.
   const [run, setRun] = useState<LineupRun | null>(() => {
     const known = new Set(pool.map((item) => item.key));
-    return readJson<LineupRun | null>(RUN_KEY, null, (value): value is LineupRun => isLineupRun(value, (key) => known.has(key))) ?? freshRun(pool);
+    return readJson<LineupRun | null>(RUN_KEY, null, (value): value is LineupRun => isLineupRun(value, (key) => known.has(key))) ?? freshRun(open);
   });
   const [best, setBest] = useState<LineupBest>(() => readJson(BEST_KEY, { placed: 0, streak: 0 }, isLineupBest));
   const [bestBefore, setBestBefore] = useState(best.placed);
@@ -189,7 +190,7 @@ function Endless({ data, day, archive, url, active, onDaily }: Props & { onDaily
     const { mark } = judge(line, card, gap);
     const marks = [...now.marks, mark];
     const alive = livesLeft(marks) > 0;
-    const following = alive ? endlessCard(pool, now.seed, lineOf([...line, card]), card) : null;
+    const following = alive ? endlessCard(open, now.seed, lineOf([...line, card]), card) : null;
     const nextRun: LineupRun = { seed: now.seed, marks, keys: following ? [...now.keys, following.key] : now.keys };
     latest.current = nextRun;
     // A finished run is not kept: coming back deals a new one.
@@ -204,7 +205,7 @@ function Endless({ data, day, archive, url, active, onDaily }: Props & { onDaily
   };
   useEffect(() => { if (ended) score.current?.focus({ preventScroll: true }); }, [ended]);
   const again = () => {
-    const dealt = freshRun(pool);
+    const dealt = freshRun(open);
     latest.current = dealt;
     setRun(dealt); setEnded(false); setPick(null); setBestBefore(best.placed);
   };

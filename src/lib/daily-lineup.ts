@@ -85,6 +85,11 @@ function draw(open: Release[], salt: string): Release | null {
 }
 /** One spelling for a release however a game writes it. */
 const plainName = (name: string): string => lineName(releaseName(name) ?? name).toLowerCase();
+/** The releases left once every one of these names is taken out. */
+export function withoutNames(pool: Release[], names: Iterable<string>): Release[] {
+  const out = new Set([...names].map(plainName));
+  return pool.filter((item) => !out.has(plainName(item.name)));
+}
 /** The first of these filters to leave anything. */
 const firstOf = (pool: Release[], filters: Array<(item: Release) => boolean>): Release[] => {
   for (const filter of filters) {

@@ -7,7 +7,7 @@ import { DAILY_IDS, DAILY_NAMES, DAILY_SHORT, DAILY_SLOT, todayShareText, type D
 import { LINEUP_RELEASES } from '../../lib/lineup-releases.fixture';
 import { factFor } from '../../lib/play-facts';
 import { realCandidates, realPoints } from '../../lib/play-pool.fixture';
-import { askedNames, availableDailies, candidatesByKey, countDay, loadBudget, loadLineup, loadMonth, loadPairs, loadPlace, loadStreak, readStatuses, releasePool } from './day-state';
+import { askedNames, availableDailies, candidatesByKey, countDay, endlessReleases, loadBudget, loadLineup, loadMonth, loadPairs, loadPlace, loadStreak, readStatuses, releasePool } from './day-state';
 import { STORE_PREFIX } from './play-utils';
 import { todayPicture } from './share-picture';
 
@@ -44,6 +44,11 @@ test('no game prints what another one asks for that day, over a year of days', (
     const months = loadMonth(data, day, false).keys.map((key) => dated.get(key)!);
     const line = loadLineup(data, day, false).keys.map((key) => dated.get(key)!);
     const cards = loadBudget(data, day, false).hands.flatMap((hand) => hand.cards);
+    // The endless line prints dates too, so it deals none of these, and still has enough for a long run.
+    const endless = endlessReleases(data, day, false);
+    for (const item of [...months, ...line]) expect(endless).not.toContain(item);
+    for (const item of answers) expect(endless.map((release) => release.name)).not.toContain(item.family);
+    expect(endless.length).toBeGreaterThan(pool.length * 0.75);
     expect(line).toHaveLength(LINEUP_CARDS + 1);
 
     // Under budget prints an Index and then a cost: never the dot's, a Place answer's or either side of a pair.

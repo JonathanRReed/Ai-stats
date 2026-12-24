@@ -1,7 +1,7 @@
 /** What each daily of one day holds in this browser, and the set streak. The rules live in src/lib. */
 import { budgetDeck, budgetStatus, dailyHands, isBudgetPlay, MIN_DECK, type BudgetPlay } from '../../lib/budget-game';
 import { chartSpan, dailyPick, guessMark, MAX_GUESSES, parseStats, type GameCandidate, type GameData } from '../../lib/daily-game';
-import { lineupDeal } from '../../lib/daily-lineup';
+import { lineupDeal, withoutNames } from '../../lib/daily-lineup';
 import { MONTH_ROUNDS, monthContext, monthTargets, unpackReleases, type Release } from '../../lib/daily-month';
 import {
   DAILY_IDS, dailyPairs, easiestFirst, fromSingleShot, isLineupPlay, isMonthPlay, isPairsPlay, isPlacePlay, lineupStatus, monthStatus, nameStatus, pairsStatus, placeStatus, placeTargets,
@@ -125,6 +125,12 @@ export function askedNames(data: GameData, day: number, archive: boolean): strin
   const { name, places } = dayDeal(data, day);
   const models = [...(name ? [name.key] : []), ...places, ...loadPairs(data, day, archive).pairs.map((pair) => pair.right)];
   return [...models.map((key) => byKey.get(key)?.family), ...loadMonth(data, day, archive).keys.map((key) => known.get(key))].filter((item) => item !== undefined);
+}
+
+/** What the endless line may deal: it prints dates, so it leaves out every release today's dailies ask about, Line up's own cards included. */
+export function endlessReleases(data: GameData, day: number, archive: boolean): Release[] {
+  const pool = releasePool(data), cards = new Set(loadLineup(data, day, archive).keys);
+  return withoutNames(pool, [...askedNames(data, day, archive), ...pool.filter((item) => cards.has(item.key)).map((item) => item.name)]);
 }
 
 export type DayStatuses = Record<DailyId, DailyStatus>;
