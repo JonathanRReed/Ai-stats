@@ -5,22 +5,30 @@
  */
 import { compareFamilyKey } from './compare-families';
 import type { ExplorerModel } from './compare-series';
+import { levelRow, nothingOn, TOP_LEVELS, type LevelChoice } from './levels';
 import { modelDisplayFacets } from './model-name';
 import { isNoise, modelNameParts, modelTitle } from './model-name-parts';
 
 const LOWER = new Set(['minimal', 'low', 'medium', 'high', 'xhigh']);
-const TOP = new Set(['max', 'persistent']);
 /** One result: the model it belongs to and its level. Null when it has no number here, so it can stand in for nothing. */
 export type LeveledResult = { model: string; level: string | null | undefined } | null;
 
 export function hiddenMax<T>(rows: readonly T[], read: (row: T) => LeveledResult): Set<T> {
   const results = rows.map((row) => [row, read(row)] as const);
   const lower = new Set(results.flatMap(([, result]) => (result && LOWER.has(result.level ?? '') ? [result.model] : [])));
-  return new Set(results.flatMap(([row, result]) => (result && TOP.has(result.level ?? '') && lower.has(result.model) ? [row] : [])));
+  return new Set(results.flatMap(([row, result]) => (result && TOP_LEVELS.has(result.level ?? '') && lower.has(result.model) ? [row] : [])));
 }
 export function withoutMax<T>(rows: readonly T[], read: (row: T) => LeveledResult): T[] {
   const hidden = hiddenMax(rows, read);
   return rows.filter((row) => !hidden.has(row));
+}
+/** The rows a visitor's levels leave. Max goes by the rule above, any other level goes whenever it is off. */
+export function withLevels<T>(rows: readonly T[], read: (row: T) => LeveledResult, choice: LevelChoice): T[] {
+  if (nothingOn(choice)) return [];
+  return (choice.max ? [...rows] : withoutMax(rows, read)).filter((row) => {
+    const result = read(row);
+    return !result || !choice.off.has(levelRow(result.level));
+  });
 }
 
 type CatalogRecord = Pick<ExplorerModel, 'source' | 'provider' | 'family' | 'current' | 'reasoning' | 'indexVersion'>;

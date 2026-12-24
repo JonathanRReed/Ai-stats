@@ -1,4 +1,5 @@
-import { withoutMax } from './max-reasoning';
+import { EVERY_LEVEL, type LevelChoice } from './levels';
+import { withLevels } from './max-reasoning';
 import { modelDisplayFacets } from './model-name';
 import { recordedTaskCost, standsFirst } from './standing-level';
 
@@ -34,24 +35,22 @@ const score = (model: RankableModel, metric: string): number | null => {
 export function rankModelFamilies<T extends RankableModel>(
   models: T[],
   metric: string,
-  options: { limit?: number; query?: string; reasoning?: string[]; higherIsBetter?: boolean; mode?: "families" | "variants"; withMax?: boolean } = {},
+  options: { limit?: number; query?: string; higherIsBetter?: boolean; mode?: "families" | "variants"; levels?: LevelChoice } = {},
 ): RankedModelFamily<T>[] {
   const query = normalized(options.query);
-  const reasoning = new Set((options.reasoning ?? []).map(normalized));
   const groups = new Map<string, RankedModelFamily<T>>();
   const measured = models.flatMap((model) => {
     if (model.current_source_member === false) return [];
     const name = String(model.name ?? "").trim();
     const facets = modelDisplayFacets(name);
     const effort = normalized(model.reasoning && model.reasoning !== "unknown" ? model.reasoning : facets.reasoning);
-    if (reasoning.size && !reasoning.has(effort)) return [];
     const provider = String(model.company_name ?? model.creator_name ?? "Unknown provider").trim() || "Unknown provider";
     const source = String(model.source ?? "aa");
     const key = [source, normalized(provider), normalized(facets.family)].join("\u001f");
     if (query && ![name, provider, facets.family].some((value) => normalized(value).includes(query))) return [];
     return [{ model, source, provider, family: facets.family, effort, key, value: score(model, metric) }];
   }).filter((row) => row.value !== null);
-  const eligible = options.withMax ?? true ? measured : withoutMax(measured, (row) => ({ model: row.key, level: row.effort }));
+  const eligible = withLevels(measured, (row) => ({ model: row.key, level: row.effort }), options.levels ?? EVERY_LEVEL);
 
   const compare = (a: number, b: number) => (options.higherIsBetter === false ? a - b : b - a);
   eligible.forEach((row) => {

@@ -13,7 +13,8 @@ import {nextLeaderboardLimit,visibleLeaderboardRows} from "../../../lib/leaderbo
 import {resolveEpochLeaderboardRunNames} from "../../../lib/epoch-model-display-name";
 import {modelDisplayFacets,qualifierParts} from "../../../lib/model-name";
 import {rankModelFamilies} from "../../../lib/model-family-ranking";
-import {maxShown,onMaxChange} from "../../../lib/max-reasoning-setting";
+import {levelChoice,maxShown,onMaxChange} from "../../../lib/max-reasoning-setting";
+import {EVERY_LEVEL,levelCounts,levelsOffSentence} from "../../../lib/levels";
 import {setLeaderboardCompareAction,setLeaderboardFamilyControlsDisabled,setLeaderboardPanel} from "../../../lib/leaderboard-panels";
 import {leaderboardComparisonHref,leaderboardRunCatalogRecord} from "../../../lib/leaderboard-comparison";
 import {buildBenchmarkCohorts,benchmarkRecordHref,benchmarkRunSettings,leaderboardBarWidth} from '../../../lib/benchmark-leaderboard';
@@ -97,7 +98,7 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
   );
   const familySearchInput = document.getElementById("leaderboard-family-search");
   const familyModeSelect = document.getElementById("leaderboard-family-mode");
-  const reasoningFilters = Array.from(document.querySelectorAll("[data-leaderboard-reasoning]"));
+  const levelsMenu = document.querySelector("#leaderboard [data-levels]");
   const leaderboardVisibleCounts = new Map();
   const leaderboardFooter = (key, shown, total) => `<div class="flex items-center justify-between gap-3 px-3 py-2 text-xs text-muted"><span>${shown} of ${total}${key.startsWith("epoch_")?" runs, every reasoning level":""}${shown>100?". Explore opens the first 100": ""}</span><span class="flex items-center gap-3">${shown < total ? `<button type="button" class="underline underline-offset-2" data-leaderboard-more="${escapeHtml(key)}">Show more</button>` : ""}${shown > 5 ? `<button type="button" class="underline underline-offset-2" data-leaderboard-less="${escapeHtml(key)}">Show fewer</button>` : ""}</span></div>`;
   const openRouterRankSelect = document.getElementById(
@@ -500,10 +501,8 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
 
   const getLeaderboardFilters = () => ({
     query: familySearchInput?.value ?? "",
-    reasoning: reasoningFilters.filter((input) => input.checked).map((input) => input.value),
     mode: familyModeSelect?.value === "variants" ? "variants" : "families",
-    // A ticked level is a choice of its own, so "max" there still shows Max.
-    withMax: maxShown() || reasoningFilters.some((input) => input.checked),
+    levels: levelChoice(),
   });
   const buildTopByBenchmark = (models, epochBenchmarks, epochRuns, epochModelNames = latestEpochModelNames) => {
     const topByBenchmark = {};
@@ -575,8 +574,28 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
     return {rows, compareHref:list.length?`/explore?${params.toString()}`:""};
   };
 
+  /** The rows about to be drawn are for the levels that are on now. */
+  const leaderboardShows = () => {
+    leaderboardPanels.dataset.drawnFor = document.documentElement.dataset.off ?? "";
+    delete leaderboardPanels.dataset.pending;
+  };
+  /** An empty list says which of the two filters emptied it: the search, or the levels that are off. */
+  const emptyLeaderboard = (models, key) => {
+    const {query,levels} = getLeaderboardFilters();
+    if (!rankModelFamilies(models, key, {query, limit:1}).length) return `<p class="leaderboard-empty">No measured model matches “${escapeHtml(query.trim())}”.</p>`;
+    return `<p class="levels-empty" role="status">${levelsOffSentence(levels)} <button type="button" data-levels-default>Back to default</button></p>`;
+  };
+  /** The menu counts the results of the metric in view, whatever is on. */
+  const drawLevelCounts = (models) => {
+    if (!levelsMenu || metricSelect.value.startsWith("epoch_")) return;
+    const variants = rankModelFamilies(models, metricSelect.value, {levels:EVERY_LEVEL}).flatMap((family) => family.variants);
+    const counts = new Map(levelCounts(variants.map((model) => modelDisplayFacets(model.name ?? "").reasoning)).map(({row,count}) => [row,count]));
+    levelsMenu.querySelectorAll("[data-level-count]").forEach((cell) => { cell.textContent = String(counts.get(cell.dataset.levelCount) ?? 0); });
+  };
+
   const renderAaLeaderboardPanels = (models) => {
     if (!leaderboardPanels) return;
+    leaderboardShows();
     const filters = getLeaderboardFilters();
     AA_BENCHMARKS.forEach((config) => {
       const [panel, twin] = Array.from(leaderboardPanels.querySelectorAll('[data-metric]')).filter((candidate) => candidate.dataset.metric === config.key);
@@ -588,8 +607,9 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
       const list = visibleLeaderboardRows(allList, leaderboardVisibleCounts.get(config.key) ?? 5);
       const {rows,compareHref} = leaderboardPanelMarkup(list,config,groups);
       panel.dataset.compareHref = compareHref;
-      panel.innerHTML = list.length ? `<ul class="divide-y divide-highlight-low/40">${rows}</ul>${leaderboardFooter(config.key,list.length,allList.length)}` : `<p class="leaderboard-empty">No measured models match these filters.</p>`;
+      panel.innerHTML = list.length ? `<ul class="divide-y divide-highlight-low/40">${rows}</ul>${leaderboardFooter(config.key,list.length,allList.length)}` : emptyLeaderboard(models,config.key);
     });
+    drawLevelCounts(models);
     bindLeaderboardRows();
     updateLeaderboardCompareLink();
     playBarFill(getActiveLeaderboardPanel());
@@ -642,6 +662,8 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
       ? selectedMetric
       : fallbackMetric;
 
+    leaderboardShows();
+    drawLevelCounts(models);
     leaderboardPanels.innerHTML = benchmarkConfigs
       .map((config) => {
         const allList = topByBenchmark[config.key] ?? [];
@@ -650,7 +672,7 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
         if (!isEpoch) {
           const {rows,compareHref}=leaderboardPanelMarkup(list,config,familiesByBenchmark[config.key]??[]);
           const hiddenAttr = config.key === metricSelect.value ? "" : " hidden";
-          return `<div data-metric="${escapeHtml(config.key)}" data-compare-href="${escapeHtml(compareHref)}" class="overflow-hidden border border-highlight-low/60"${hiddenAttr}>${list.length?`<ul class="divide-y divide-highlight-low/40">${rows}</ul>${leaderboardFooter(config.key,list.length,allList.length)}`:`<p class="leaderboard-empty">No measured models match these filters.</p>`}</div>`;
+          return `<div data-metric="${escapeHtml(config.key)}" data-compare-href="${escapeHtml(compareHref)}" class="overflow-hidden border border-highlight-low/60"${hiddenAttr}>${list.length?`<ul class="divide-y divide-highlight-low/40">${rows}</ul>${leaderboardFooter(config.key,list.length,allList.length)}`:emptyLeaderboard(models,config.key)}</div>`;
         }
         if (!list.length) return "";
 
@@ -1061,20 +1083,28 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
     renderLeaderboard(latestLeaderboardModels, latestEpochBenchmarks, latestEpochRuns);
   }, lifecycle);
 
+  const levelsWait = leaderboardPanels?.querySelector(".levels-wait");
   const refreshFamilyFilters = async () => {
-    if (!await loadLeaderboard() || !isCurrentDashboard()) return;
+    if (!await loadLeaderboard() || !isCurrentDashboard()) {
+      // The rows that wait for other levels say why they are missing. The status line under them says how to retry.
+      if (levelsWait && isCurrentDashboard()) levelsWait.textContent = "The rows for your levels could not load.";
+      return;
+    }
     renderAaLeaderboardPanels(latestLeaderboardModels);
   };
   // The page holds the opening rows both ways and <html data-max> picks one. Rows drawn here since are drawn again.
   const followMax = () => {
-    if (!leaderboardPanels?.querySelector(":scope > .with-max")) return void refreshFamilyFilters();
+    if (!leaderboardPanels?.querySelector(":scope > .with-max") || (leaderboardPanels.dataset.drawnFor ?? "") !== (document.documentElement.dataset.off ?? "")) return void refreshFamilyFilters();
     updateLeaderboardCompareLink();
     playBarFill(getActiveLeaderboardPanel());
   };
   onMaxChange(followMax, lifecycle.signal);
+  // The visitor's levels are already on when this runs. Rows that could not stand for them are drawn now.
+  if ((leaderboardPanels?.dataset.drawnFor ?? "") !== (document.documentElement.dataset.off ?? "")) void refreshFamilyFilters();
   familySearchInput?.addEventListener("input", refreshFamilyFilters, lifecycle);
   familyModeSelect?.addEventListener("change", refreshFamilyFilters, lifecycle);
-  reasoningFilters.forEach((input) => input.addEventListener("change", refreshFamilyFilters, lifecycle));
+  // The rows for other levels come from the full data, so it is asked for as soon as the menu opens.
+  levelsMenu?.addEventListener("toggle", () => { if (levelsMenu.open) void loadLeaderboard(); }, lifecycle);
   leaderboardPanels?.addEventListener("click", async (event) => {
     const button = event.target.closest("[data-leaderboard-more],[data-leaderboard-less]");
     if (!button) return;

@@ -3,6 +3,7 @@ import { benchmarkLead, leaveOutMaxRuns } from './benchmark-leaders';
 import { hiddenMaxRuns } from './benchmark-suggestions';
 import type { LeaderRow } from './benchmark-pages';
 import { catalogLevel, hiddenMax, namedLevel, recordLevel, runLevel, withoutMax } from './max-reasoning';
+import { DEFAULT_LEVELS } from './levels';
 import { rankModelFamilies } from './model-family-ranking';
 import type { ExplorerModel } from './compare-series';
 
@@ -71,6 +72,6 @@ describe('ranks without Max', () => {
   ];
   it('ranks every model by the level that is left, and drops nobody', () => {
     expect(rankModelFamilies(rows, 'score').map((family) => family.best.id)).toEqual(['a-max', 'b', 'c']);
-    expect(rankModelFamilies(rows, 'score', { withMax: false }).map((family) => family.best.id)).toEqual(['b', 'a-high', 'c']);
+    expect(rankModelFamilies(rows, 'score', { levels: DEFAULT_LEVELS }).map((family) => family.best.id)).toEqual(['b', 'a-high', 'c']);
   });
 });

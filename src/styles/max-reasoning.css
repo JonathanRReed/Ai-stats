@@ -15,7 +15,7 @@ html[data-max]:not([data-chart-live]) .max-still{display:block;min-width:0}
 .max-toggle-label>:last-child{opacity:0}
 .max-toggle[aria-pressed="true"]>.max-toggle-label>:first-child{opacity:0}
 .max-toggle[aria-pressed="true"]>.max-toggle-label>:last-child{opacity:1}
-.max-toggle:not([data-live])::before,.max-toggle:not([data-live]) .max-toggle-label>span{transition:none}
+.max-toggle:not([data-live],[data-max-toggle])::before,.max-toggle:not([data-live],[data-max-toggle]) .max-toggle-label>span{transition:none}
 @media(prefers-reduced-motion:reduce){.max-toggle-label>span{transition:none}}
 @media(max-width:760px),(pointer:coarse){.toggle-check.max-toggle{min-height:44px}}
 /* On its own row, the box lines up with the row below it. */

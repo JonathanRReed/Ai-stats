@@ -1,0 +1,42 @@
+@import "./toggle-check.css";
+/* "Max reasoning" and "Levels" side by side. The menu hangs from the pair, so it has the pair's width to fit in. */
+.level-tools{position:relative;display:flex;align-items:center;gap:4px}
+.levels-menu>summary{display:flex;align-items:center;gap:7px;min-height:34px;padding:0 8px;border-radius:var(--radius-md);color:var(--ink-1);font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap;list-style:none;cursor:pointer}
+.levels-menu>summary::-webkit-details-marker{display:none}
+.levels-menu>summary::after{content:"";width:6px;height:6px;margin-top:-3px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg)}
+.levels-menu[open]>summary{background:var(--surface-2);color:var(--ink-0)}
+@media(hover:hover){.levels-menu>summary:hover{background:var(--surface-2);color:var(--ink-0)}}
+.levels-menu>summary:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.levels-panel{position:absolute;right:0;top:calc(100% + 4px);z-index:20;box-sizing:border-box;width:264px;max-height:min(76vh,560px);overflow:auto;padding:4px;border:1px solid var(--line-1);border-radius:var(--radius-lg);background:var(--surface-2);color:var(--ink-0);font-size:13px;scrollbar-width:thin}
+.levels-panel>label{display:grid;grid-template-columns:15px minmax(0,1fr) 17px 3.5ch;align-items:center;gap:10px;min-height:34px;padding:0 10px;border-radius:var(--radius-md);cursor:pointer}
+.levels-panel>label>b{grid-column:4;font-family:var(--font-mono);font-size:12px;font-weight:400;font-variant-numeric:tabular-nums;text-align:right;color:var(--ink-2)}
+.levels-panel svg{grid-column:3;overflow:visible;fill:var(--ink-1)}
+.levels-panel svg .level-rest{fill:var(--line-1)}
+.levels-panel input{appearance:none;box-sizing:border-box;width:15px;height:15px;margin:0;border:1px solid var(--ink-3);border-radius:3px;background:transparent center/11px 11px no-repeat;cursor:pointer}
+.levels-panel input:checked{border-color:var(--signal);background-color:var(--signal);background-image:var(--tick)}
+.levels-panel input:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.levels-panel>label:not(:has(:checked)){color:var(--ink-2)}
+.levels-panel>label:not(:has(:checked)) svg{opacity:.5}
+@media(hover:hover){.levels-panel>label:hover{background:var(--surface-3)}}
+.levels-panel>p{margin:0;padding:4px 10px 10px 35px;font-size:12px;line-height:1.45;color:var(--ink-2);text-wrap:pretty}
+.levels-panel>button{display:block;width:100%;min-height:36px;padding:0 10px;border:0;border-top:1px solid var(--line-0);background:none;color:var(--signal-text);font-size:13px;font-weight:500;text-align:left;cursor:pointer}
+.levels-panel>button:focus-visible{outline:2px solid var(--focus);outline-offset:-2px;border-radius:var(--radius-md)}
+.levels-panel>button[aria-disabled="true"]{color:var(--ink-3);cursor:default}
+@media(max-width:760px),(pointer:coarse){.levels-menu>summary,.levels-panel>label,.levels-panel>button{min-height:44px}}
+
+/* Home's leaderboard. On a phone the pair takes the row under the heading. */
+@media(max-width:640px){
+ .leaderboard-head:has(.level-tools){flex-wrap:wrap;gap:0 1rem}
+ .leaderboard-head>.level-tools{order:3;flex:1 1 100%;margin-left:-8px}
+ .leaderboard-head .levels-panel{left:8px;right:auto;width:min(300px,calc(100vw - 32px))}
+}
+/* Rows drawn for other levels than the visitor's keep their place, unread, until the right ones are here. */
+.levels-wait{display:none}
+#leaderboard-panels[data-pending]{position:relative}
+#leaderboard-panels[data-pending]>[data-metric]{visibility:hidden}
+#leaderboard-panels[data-pending]>.levels-wait{position:absolute;display:block;top:0;left:0;margin:0;padding:.9rem 0;font-size:var(--text-sm);color:var(--ink-2)}
+.levels-empty{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem 1rem;margin:0;padding:1rem 0;font-size:var(--text-sm);color:var(--ink-1)}
+.levels-empty button{min-height:34px;padding:0;border:0;background:none;color:var(--signal-text);font-size:var(--text-sm);font-weight:500;cursor:pointer}
+@media(hover:hover){.levels-empty button:hover{text-decoration:underline;text-underline-offset:3px}}
+.levels-empty button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+@media(max-width:760px),(pointer:coarse){.levels-empty button{min-height:44px}}
