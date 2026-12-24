@@ -757,3 +757,17 @@ html[data-embed] .compare-cohort-notice{display:none}
   .is-merged>.task-head>:nth-last-child(-n+2){display:none}
   .is-merged .task-axis span:first-child{transform:none}
 }
+
+/* Home's chart on a phone: the three measures get a row of their own, so no name breaks in two. */
+@media(max-width:600px){
+  .overview-explorer .overview-chart-heading{grid-template-columns:auto minmax(0,1fr) auto}
+  .overview-explorer .overview-metric-switch{grid-column:1/-1;justify-self:stretch}
+  .overview-explorer .overview-metric-switch button{flex:1 1 auto;padding:0 4px;white-space:nowrap}
+  .overview-explorer .overview-scale{justify-self:start}
+  .overview-explorer .overview-chart-heading .pareto-toggle{justify-self:center;margin:0;padding:0 4px}
+}
+@media(max-width:374px){
+  .overview-explorer .overview-chart-heading{grid-template-columns:minmax(0,1fr) auto}
+  .overview-explorer .overview-scale{grid-column:1/-1}
+  .overview-explorer .overview-chart-heading .pareto-toggle{justify-self:start;margin-left:-4px}
+}

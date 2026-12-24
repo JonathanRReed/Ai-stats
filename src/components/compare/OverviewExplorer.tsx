@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { logOmissions, logOmissionHeading, type ExplorerModel } from '../../lib/compare-series';
-import { buildOverviewSeries, overviewHiddenMax, overviewSelection, overviewObservationDate, retainAvailableProvider, UNKNOWN_VERSION, type OverviewInitial, type OverviewMetric } from '../../lib/overview-series';
+import { buildOverviewSeries, overviewHas, overviewHiddenMax, overviewSelection, overviewObservationDate, retainAvailableProvider, UNKNOWN_VERSION, type OverviewInitial, type OverviewMetric } from '../../lib/overview-series';
 import ComparisonChart from './ComparisonChart';
 import ObservationDetails from './ObservationDetails';
 import {compareFamilyKey} from '../../lib/compare-families';
@@ -9,18 +9,19 @@ import {useMaxShown} from '../../lib/use-max-reasoning';
 import MaxReasoningButton from '../MaxReasoningButton';
 import {usePageData} from '../../lib/use-page-data';
 import {useFamilyLink} from '../../lib/use-family-link';
+import {TASK_TIME,TASK_TIME_METHOD} from '../../lib/compare-task-time';
 
 import '../../styles/compare-explorer.css';
 import {displayName} from '../../lib/model-name-parts';
 import '../../styles/overview-explorer.css';
 
-type Props = { initial: OverviewInitial; catalogUrl: string };
+type Props = { initial: OverviewInitial; catalogUrl: string; /** When Artificial Analysis' time per task was read. */timeReadAt?: string | null };
 const dateFormatter = new Intl.DateTimeFormat('en-US', {month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
 const dateLabel = (value: string | null) => value && Number.isFinite(Date.parse(value))
   ? dateFormatter.format(new Date(value))
   : 'Date unavailable';
 
-export default function OverviewExplorer({initial,catalogUrl}: Props) {
+export default function OverviewExplorer({initial,catalogUrl,timeReadAt=null}: Props) {
   const {data: remaining,failed,retry}=usePageData<Array<[number,ExplorerModel]>>(catalogUrl);
   const everyLevel=useMemo(()=>{
     if(!remaining?.length)return initial.models;
@@ -82,7 +83,8 @@ export default function OverviewExplorer({initial,catalogUrl}: Props) {
   const source=series.points[0]?.receipt;
   const linkedFamily=useFamilyLink(active?.family??null);
   const atSuggestion = !showAllMeasured && selectedIds.length===suggestedIds.length && suggestedIds.every(id=>selectedSet.has(id));
-  const costAvailable = useMemo(()=>remaining?cohort !== UNKNOWN_VERSION && buildOverviewSeries(models,'task-cost',cohort).points.length>0:initial.costAvailable,[remaining,cohort,models,initial.costAvailable]);
+  const costAvailable = useMemo(()=>remaining?overviewHas(models,'task-cost',cohort):initial.costAvailable,[remaining,cohort,models,initial.costAvailable]);
+  const timeAvailable = useMemo(()=>remaining?overviewHas(models,'task-time',cohort):initial.timeAvailable,[remaining,cohort,models,initial.timeAvailable]);
   const comparisonUrl = useCallback((id:string) => `/explore?${new URLSearchParams({chart:metric,m:id,metric:'aa_intelligence_index',scale:series.scale}).toString()}`,[metric,series.scale]);
   const handlePin = useCallback((id:string)=>setPinned(current=>current===id?null:id),[]);
   const handleShowLinear = useCallback(()=>setScale('linear'),[]);
@@ -95,12 +97,13 @@ export default function OverviewExplorer({initial,catalogUrl}: Props) {
   const pickerItems = useMemo(()=>remaining?matchingRows.slice(0,40).map(model=><li key={model.id}><label><input type="checkbox" checked={selectedSet.has(model.id)} onChange={()=>{setChosenIds(selectedSet.has(model.id)?selectedIds.filter(id=>id!==model.id):[...selectedIds,model.id]);setShowAllMeasured(false);}}/>{displayName(model.name)} · {model.provider??'Unknown provider'}</label></li>):null,[remaining,matchingRows,selectedSet,selectedIds]);
 
   const chooseMetric=(next:OverviewMetric)=>{setMetric(next);setActiveId(null);setPinned(null);};
-  return <section className="overview-explorer compare-explorer" data-max-drawn={maxOn||undefined} aria-label="AA Intelligence Index cost comparison">
+  return <section className="overview-explorer compare-explorer" data-max-drawn={maxOn||undefined} aria-label="Models by AA Intelligence Index and what a task takes">
     <header className="overview-chart-heading">
-      <div className="chart-heading"><h2>Cost and Intelligence Index</h2></div>
+      <div className="chart-heading"><h2>{metric===TASK_TIME?'Time':'Cost'} and Intelligence Index</h2></div>
       <div className="chart-controls" aria-label="Overview chart controls">
         <fieldset className="overview-metric-switch scale-buttons" inert={!remaining}><legend>Horizontal axis</legend>
           <button type="button" aria-pressed={metric==='task-cost'} disabled={!costAvailable} onClick={()=>chooseMetric('task-cost')}>Cost per task</button>
+          <button type="button" aria-pressed={metric===TASK_TIME} disabled={!timeAvailable} onClick={()=>chooseMetric(TASK_TIME)}>Time per task</button>
           <button type="button" aria-pressed={metric==='cost-intelligence'} onClick={()=>chooseMetric('cost-intelligence')}>Token price</button>
         </fieldset>
         <div className="overview-scale scale-buttons" role="group" aria-label="Horizontal axis scale">
@@ -122,7 +125,7 @@ export default function OverviewExplorer({initial,catalogUrl}: Props) {
       {pinned?<ObservationDetails series={series} point={active} pinned={Boolean(pinned)} onPin={()=>setPinned(pinned?null:active?.id??null)} onClose={()=>{setPinned(null);setActiveId(null);}}/>:null}
     </div>
     <div className="overview-footer">
-      <p>Source: {source?.sourceUrl?<a href={source.sourceUrl} target="_blank" rel="noreferrer">{source.source}</a>:'Artificial Analysis'}{cohort===UNKNOWN_VERSION?'':` Intelligence Index ${cohort}`}, {dateLabel(remaining?overviewObservationDate(cohortRows,cohort):initial.observedAt)}</p>
+      <p>Source: {source?.sourceUrl?<a href={source.sourceUrl} target="_blank" rel="noreferrer">{source.source}</a>:'Artificial Analysis'}{cohort===UNKNOWN_VERSION?'':` Intelligence Index ${cohort}`}, {dateLabel(remaining?overviewObservationDate(cohortRows,cohort):initial.observedAt)}{metric===TASK_TIME?`. Time is ${TASK_TIME_METHOD}${timeReadAt?`, read ${dateLabel(timeReadAt)}`:''}`:''}</p>
       <a className="overview-open-compare" href={`/explore?${new URLSearchParams({chart:metric}).toString()}`} rel="nofollow">Open in Explore</a>
     </div>
     {failed?<p role="status">Model catalog could not load. <button type="button" onClick={retry}>Retry</button></p>:null}

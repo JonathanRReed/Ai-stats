@@ -1,12 +1,13 @@
 import HorizontalBars from './HorizontalBars';
 import {memo,useId,useMemo,useRef,useState,type CSSProperties,type PointerEvent as ReactPointerEvent,type RefObject} from 'react';
 import {plotGeometry,formatChartNumber,type PlotZoom} from '../../lib/compare-geometry';
-import {axisTick,axisValue,axisWords,fittingTicks,tickTier} from '../../lib/chart-axis';
+import {axisTick,axisValue,axisWords,fittingTicks,tickTier} from '../../lib/compare-axis';
 import {paretoLine} from '../../lib/pareto-line';
 import {nearestMark} from '../../lib/nearest-mark';
 import {byEffort,chartFamilyKey,pointAfterKey} from '../../lib/point-keys';
 import {reasoningLabel} from '../../lib/compare-family-lines';
 import {levelStep} from '../../lib/model-name';
+import {isTimeLabel} from '../../lib/compare-task-time';
 import {compatibleVariantLines,plottableSeriesPoints,EXPLORER_SOURCE_LABELS,type CompareSeries,type SeriesPoint} from '../../lib/compare-series';
 import {familyColor,labFamilyColor} from '../../lib/family-color';
 import {endpointLabels} from '../../lib/endpoint-labels';
@@ -112,7 +113,7 @@ function ComparisonChart({series,referenceFrontier,scale,labels,endpointLane=fal
 
     const extraDomain=(domainPoints??[]).filter(point=>chartScale!=='log'||point.x>0);
     // The plot box itself is 1000 by 1000; the frame's margins are CSS.
-    const plot=plotGeometry([...geometryInput,...extraDomain.map(point=>({...point,id:'domain:'+point.id}))],series.kind,chartScale,U,U+66,0,0,0,zoom,true);
+    const plot=plotGeometry([...geometryInput,...extraDomain.map(point=>({...point,id:'domain:'+point.id}))],series.kind,chartScale,U,U+66,0,0,0,zoom,true,isTimeLabel(series.xLabel));
     const inPlot=(point:{cx:number;cy:number})=>point.cx>=-.5&&point.cx<=U+.5&&point.cy>=-.5&&point.cy<=U+.5;
     const drawn=plot.points.filter(point=>!point.id.startsWith('domain:')) as Array<typeof plot.points[number]&SeriesPoint>;
     const byId=new Map(drawn.map(point=>[point.id,point]));
@@ -166,7 +167,7 @@ function ComparisonChart({series,referenceFrontier,scale,labels,endpointLane=fal
     // Drawn last, so a faded mark never covers a point on the line.
     }).sort((a,b)=>Number(a.isFrontier)-Number(b.isFrontier));
 
-    const xTicks=plot.xTicks.map(tick=>({at:tick.position/U,label:axisTick(tick.value,series.xLabel),tier:tickTier(tick.value,plot.logX)}));
+    const xTicks=plot.xTicks.map(tick=>({at:tick.position/U,label:axisTick(tick.value,series.xLabel),tier:tickTier(tick.value,plot.logX,series.xLabel)}));
     const rightMargin=(width:number)=>laneWidth===null||width<LANE_MIN_WIDTH?16:width<LANE_VALUES_WIDTH?laneWidth:laneWideWidth!;
     // Every tick keeps its mark; which ones keep their label depends on the room.
     const tickRules=widthRuns(240,1400,width=>fittingTicks(xTicks,width-PLOT_LEFT-rightMargin(width))).map(run=>{
@@ -211,7 +212,7 @@ function ComparisonChart({series,referenceFrontier,scale,labels,endpointLane=fal
   // One emphasis rule for lines, points and labels: inspection wins, then a row pointed at, then a held family.
   // While the Pareto line is drawn, its points lead and every other mark steps back. Names and numbers are always `onLine`, so they never fade.
   const emphasis=(key:string,onLine=true)=>key===focusFamily?'focus':paretoLines.length?(onLine?'lead':'back'):focusFamily?'dim':selectedFamilies.has(key)?'plain':'rest';
-  const paretoRule=(displayReference?'no other current model':'no other model shown')+(series.higherXIsBetter?' scores at least as high and is faster, or scores higher at the same speed':' scores at least as high for less, or higher for the same cost');
+  const paretoRule=(displayReference?'no other current model':'no other model shown')+(series.higherXIsBetter?' scores at least as high and is faster, or scores higher at the same speed':isTimeLabel(series.xLabel)?' scores at least as high in less time, or higher in the same time':' scores at least as high for less, or higher for the same cost');
   const radius=(point:SeriesPoint)=>radiusFor?.(point.outputSpeed)??(activeId===point.id?6.5:4.75);
   const beaten=held&&activeInspectable?new Set(dominators(activeInspectable,inspectablePoints,series.higherXIsBetter).map(point=>point.id)):new Set<string>();
   const showBudget=budget!==null&&costAxis;

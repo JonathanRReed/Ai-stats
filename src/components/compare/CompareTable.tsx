@@ -2,7 +2,7 @@ import {useMemo,useState} from 'react';
 import {formatChartNumber} from '../../lib/compare-geometry';
 import type {CompareSeries,SeriesPoint} from '../../lib/compare-series';
 import {reasoningLabel,reasoningRank} from '../../lib/compare-family-lines';
-import {axisWords,exactValue} from '../../lib/chart-axis';
+import {axisWords,exactValue} from '../../lib/compare-axis';
 import {labFamilyColor} from '../../lib/family-color';
 
 type SortKey='label'|'reasoning'|'x'|'y'|'speed'|'released'|'observed';

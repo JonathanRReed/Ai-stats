@@ -1,7 +1,8 @@
 import {Fragment,useId,type CSSProperties,type RefObject} from 'react';
 import {horizontalBarLayout} from '../../lib/horizontal-bar-layout';
 import {formatChartNumber} from '../../lib/compare-geometry';
-import {axisTick,axisWords,exactValue} from '../../lib/chart-axis';
+import {axisTick,axisWords,exactValue,fittingTicks,tickTier} from '../../lib/compare-axis';
+import {isTimeLabel,timeTicks} from '../../lib/compare-task-time';
 import {labFamilyColor} from '../../lib/family-color';
 import {providerIcon} from '../../lib/provider-icons';
 import {EXPLORER_SOURCE_LABELS,type CompareSeries,type SeriesPoint} from '../../lib/compare-series';
@@ -19,7 +20,8 @@ const axisWidth=(width:number)=>width-48-labelColumn(width);
  */
 export default function HorizontalBars({series,points,scale,activeId,onPreview,onPin,svgRef}:Props){
  const scope=scopeClass(useId());
- const layout=horizontalBarLayout(points,scale);
+ const drawn=horizontalBarLayout(points,scale),timed=isTimeLabel(series.yLabel);
+ const layout=timed?{...drawn,ticks:timeAxis(drawn,scale)}:drawn;
  const identity=(point:SeriesPoint)=>[point.label,point.provider,EXPLORER_SOURCE_LABELS[point.source]].filter(Boolean).join(' · ');
  const prices=points.some(p=>p.series==='input'||p.series==='output');
  // One standard error either side of the score. On Log the lower end must stay positive to be drawable.
@@ -30,11 +32,17 @@ export default function HorizontalBars({series,points,scale,activeId,onPreview,o
   return {low:Math.max(0,layout.position(low)),high:layout.position(high)};
  };
  const errors=points.some(point=>point.stderr!==undefined);
- const inspect=(point:SeriesPoint)=>point.label+(prices?' · '+(point.series==='input'?'Input tokens':'Output tokens'):'')+': '+formatChartNumber(point.y)+' '+point.unit+(point.stderr!==undefined?', standard error '+formatChartNumber(point.stderr):'');
+ const inspect=(point:SeriesPoint)=>point.label+(prices?' · '+(point.series==='input'?'Input tokens':'Output tokens'):'')+': '+(timed?exactValue(point.y,series.yLabel)+' per task':formatChartNumber(point.y)+' '+point.unit)+(point.stderr!==undefined?', standard error '+formatChartNumber(point.stderr):'');
  // Tick labels keep 55px apart; on a narrower axis every second or third one steps aside.
  const tickStep=layout.ticks.length>1?Math.abs(layout.ticks[1].position-layout.ticks[0].position):0;
- const tickRules=tickStep?widthRuns(240,2000,width=>Math.max(1,Math.ceil(55/Math.max(tickStep*axisWidth(width),1)))).map(run=>{
-  const hidden=layout.ticks.map((_tick,index)=>index).filter(index=>index%run.value!==0);
+ const kept=(width:number)=>{
+  // Times are not evenly spaced on Log, so those labels are fitted one by one.
+  if(timed)return fittingTicks(layout.ticks.map(tick=>({at:tick.position,label:axisTick(tick.value,series.yLabel),tier:tickTier(tick.value,scale==='log',series.yLabel)})),axisWidth(width));
+  const every=Math.max(1,Math.ceil(55/Math.max(tickStep*axisWidth(width),1)));
+  return layout.ticks.map((_tick,index)=>index).filter(index=>index%every===0);
+ };
+ const tickRules=tickStep?widthRuns(240,2000,kept).map(run=>{
+  const hidden=layout.ticks.map((_tick,index)=>index).filter(index=>!run.value.includes(index));
   return inRun('bars',run,hidden.map(index=>`.${scope} [data-tick="${index}"]`).join(',')+(hidden.length?'{display:none}':''));
  }).join(''):'';
  const move=(event:React.KeyboardEvent<SVGGElement>,id:string)=>{
@@ -89,6 +97,13 @@ export default function HorizontalBars({series,points,scale,activeId,onPreview,o
     </div>;})}
   </div>
  </div>;
+}
+
+/** Ticks at times a reader knows, placed on the axis the bars already have. */
+function timeAxis({position,ticks}:ReturnType<typeof horizontalBarLayout>,scale:'linear'|'log'){
+ const log=scale==='log',from=position(1),perUnit=(log?position(10):position(2))-from;
+ const valueAt=(share:number)=>log?10**((share-from)/perUnit):1+(share-from)/perUnit;
+ return timeTicks([valueAt(0),valueAt(1)],log)?.map(value=>({value,label:String(value),position:position(value)}))??ticks;
 }
 
 // Names wrap only between words, as the SVG labels did: "Non-reasoning" never splits at its hyphen.

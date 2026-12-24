@@ -9,6 +9,8 @@ import type { ComparePreset } from '../../lib/compare-presets';
 import type { ModelMeasures } from '../../lib/compare-delivery';
 import { formatChartNumber } from '../../lib/compare-geometry';
 import { formatUsd } from '../../lib/measure-format';
+import { TASK_TIME } from '../../lib/compare-task-time';
+import { taskTime } from '../../lib/task-format';
 import { displayName } from '../../lib/model-name-parts';
 
 export type ComparePickerPreview = {
@@ -22,7 +24,7 @@ export type ComparePickerPreview = {
 type Props = {
   preview?: ComparePickerPreview;
   models: ExplorerModel[];
-  /** Index, cost per task and speed by record id, for current Artificial Analysis records. */
+  /** Index, cost and time per task, and speed by record id, for current Artificial Analysis records. */
   measures?: ReadonlyMap<string, ModelMeasures>;
   /** Max records this view leaves out: they neither speak for a family nor come along when it is added. */
   leftOut?: ReadonlySet<string>;
@@ -57,10 +59,10 @@ const hasOwnLevel = (records: ExplorerModel[], model: ExplorerModel) => Boolean(
   && records.filter(other => other.reasoning === model.reasoning).length === 1;
 const sameIds = (a: string[], b: string[]) => a.length === b.length && new Set([...a, ...b]).size === a.length;
 const shown = (value: number | null | undefined, format: (value: number) => string) => value === null || value === undefined ? '–' : format(value);
-/** The three numbers of one record, in the columns the list head names. */
-const numbers = (measure: ModelMeasures | undefined) => <>
+/** The three numbers of one record, in the columns the list head names. `timed`: what a task takes in time, not in dollars. */
+const numbers = (measure: ModelMeasures | undefined, timed: boolean) => <>
   <b>{shown(measure?.intelligence, formatChartNumber)}</b>
-  <span>{shown(measure?.cost, formatUsd)}</span>
+  <span>{timed ? shown(measure?.seconds, value => taskTime(value)!) : shown(measure?.cost, formatUsd)}</span>
   <span>{shown(measure?.speed, value => formatChartNumber(Math.round(value)))}</span>
 </>;
 const reasoningLevels = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'persistent', 'unknown'];
@@ -94,6 +96,7 @@ function ModelSelector({
   onBrowseSort,
 }: Props) {
   const resultsId = useId();
+  const timed = chart === TASK_TIME;
   const [page, setPage] = useState(0);
   // Sort choice is owned by the explorer so the desktop rail and the mobile dialog agree;
   // an uncontrolled selector (tests, other pages) keeps local state.
@@ -177,7 +180,7 @@ function ModelSelector({
             ? <img className={`family-mark${mark.mono ? ' is-mono' : ''}`} src={mark.src} alt="" width="14" height="14" loading="lazy" decoding="async" />
             : <span className="family-mark" aria-hidden="true" />}
           <strong>{group.family}</strong>
-          {best ? numbers(best) : <small>{group.source === 'aa' ? group.provider : EXPLORER_SOURCE_LABELS[group.source]}</small>}
+          {best ? numbers(best, timed) : <small>{group.source === 'aa' ? group.provider : EXPLORER_SOURCE_LABELS[group.source]}</small>}
         </button>
         {group.records.length > 1
           ? <details className="family-variants">
@@ -198,7 +201,7 @@ function ModelSelector({
                     {!hasOwnLevel(group.records, model) ? displayName(model.name) : model.reasoning === 'none' ? 'Reasoning off' : reasoningLabel(model.reasoning)}
                     {model.current === false ? ' · Historical' : ''}
                   </strong>
-                  {measures?.has(model.id) ? numbers(measures.get(model.id)) : null}
+                  {measures?.has(model.id) ? numbers(measures.get(model.id), timed) : null}
                 </label>
               ))}
             </div>
@@ -280,7 +283,7 @@ function ModelSelector({
           </div>
         </details>
       </div>
-      {measures?.size ? <div className="family-columns" aria-hidden="true"><span>Model</span><b>Index</b><span>Per task</span><span>Tok/s</span></div> : null}
+      {measures?.size ? <div className="family-columns" aria-hidden="true"><span>Model</span><b>Index</b><span>{timed ? 'Time' : 'Per task'}</span><span>Tok/s</span></div> : null}
       <div className="family-results-scroll" ref={resultsRef} id={resultsId}>
         {hasQuery
           ? <section className="family-section" aria-label="Search results">

@@ -13,12 +13,12 @@ interface Props {
 }
 
 const { models, leaders, leadersWithMax } = Astro.props;
-const {overviewInitial,overviewAsset}=await getDashboardPageData();
+const {overviewInitial,overviewAsset,catalog}=await getDashboardPageData();
 ---
 
 <section class="intelligence-overview" aria-label="Model intelligence and cost overview">
   <div class="overview-chart-lead">
-    <OverviewExplorer client:load initial={overviewInitial} catalogUrl={overviewAsset.url} />
+    <OverviewExplorer client:load initial={overviewInitial} catalogUrl={overviewAsset.url} timeReadAt={catalog.aaPagesReadAt} />
   </div>
   <RecentModelReleases models={models} />
   <LatestModelsStrip models={leaders} modelsWithMax={leadersWithMax} />

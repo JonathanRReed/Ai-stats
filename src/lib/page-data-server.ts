@@ -15,6 +15,7 @@ import {memoizeBuildRead} from './build-read';
 import {AA_LEADERBOARD_CONFIGS} from './dashboard-leaderboard';
 import {expandCatalog,leaveOutMax,pickCatalogRows} from './compare-delivery';
 import {parseCompareState} from './compare-state';
+import {withTaskTime} from './compare-task-time';
 import {getTaskSources} from './task-sources-data';
 import type {TaskData} from './task-view';
 import {compareCatalogScope,groupCompareFamilies} from './compare-families';
@@ -98,7 +99,7 @@ export const getComparePageData=memoizeBuildRead(async()=>{
   ...manifest,
   benchmarks:[],
   delivery:{
-   revision:delivery.revision,charts:delivery.charts,aaMetrics:[],
+   revision:delivery.revision,charts:withTaskTime(delivery).charts,aaMetrics:[],
    suggestedModelIds:{[state.chart]:opening.suggestedModelIds?.[state.chart]},
    leadingModelIds:{[state.chart]:opening.leadingModelIds?.[state.chart]},
    suggestionFrontierCounts:{[state.chart]:opening.suggestionFrontierCounts?.[state.chart]},

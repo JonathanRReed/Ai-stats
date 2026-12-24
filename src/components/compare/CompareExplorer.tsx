@@ -5,12 +5,13 @@ import {displayedComparisonPoints} from '../../lib/compare-displayed-points';
 import {validateBenchmarkAsset} from '../../lib/compare-benchmark-asset';
 import {lazy,Suspense,useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {parseCompareState,hasExplicitCompareSelection,usesSuggestedCompareSelection,benchmarkStartingSelection,readBenchmarkCache,AA_METRIC_LABELS,scoreMetricOptions,changeScoreMetric,type CompareState,type CompareChart} from '../../lib/compare-state';
-import {buildCompareSeries,epochScoreKey,combinedLogOmissions,logOmissionHeading,plottableSeriesPoints,type ExplorerModel} from '../../lib/compare-series';
+import {SCATTER_CHARTS,buildCompareSeries,epochScoreKey,combinedLogOmissions,logOmissionHeading,plottableSeriesPoints,type ExplorerModel} from '../../lib/compare-series';
 import {currentConditionKey,epochConditionKey,type EpochObservation} from '../../lib/epoch-observations';
 import {formatChartNumber} from '../../lib/compare-geometry';
 import {seriesCsv,downloadText,downloadChartPng,downloadChartSvg,copyChartSvg,chartOnlyUrl,chartExportCaption} from '../../lib/compare-export';
 import {availableCompareCharts,availableAaMetrics,selectAaBenchmarkModels,buildComparePresets,canonicalChartMenu,COMPARE_VIEW_LABELS} from '../../lib/compare-presets';
 import {catalogMeasures,compactCatalog,expandCatalog,createMeasurementLoader,hiddenMaxIds,leaveOutMax,type CompareDelivery} from '../../lib/compare-delivery';
+import {TASK_TIME,TASK_TIME_METHOD,recordedSeconds,withTaskTime} from '../../lib/compare-task-time';
 import {hiddenMaxRuns} from '../../lib/benchmark-suggestions';
 import {keepMax,maxShown,setMaxShown} from '../../lib/max-reasoning-setting';
 import {useMaxShown} from '../../lib/use-max-reasoning';
@@ -41,9 +42,9 @@ type Props={models:ExplorerModel[];benchmarks:ExplorerBenchmark[];defaultModelId
 const COPIED_NOTICE='Comparison link copied.';
 const EMPTY_OBSERVATIONS:EpochObservation[]=[];
 const EMPTY_SUGGESTED_IDS:string[]=[];
-const SCATTER_CHARTS:CompareChart[]=['task-cost','cost-intelligence','speed-intelligence','total-cost'];
-export default function CompareExplorer({models:initialModels,benchmarks,defaultModelIds,delivery:fullDelivery,pickerPreview,catalogError=false,onRetryCatalog,taskSourcesUrl}:Props){
+export default function CompareExplorer({models:initialModels,benchmarks,defaultModelIds,delivery:release,pickerPreview,catalogError=false,onRetryCatalog,taskSourcesUrl}:Props){
   const catalogReady=!pickerPreview;
+  const fullDelivery=useMemo(()=>release&&withTaskTime(release),[release]);
   // The catalog and its measurements stay as they are; the button only changes what each view opens on.
   const maxOn=useMaxShown();
   const delivery=useMemo(()=>fullDelivery&&!maxOn?leaveOutMax(fullDelivery):fullDelivery,[fullDelivery,maxOn]);
@@ -52,7 +53,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   const [loaded,setLoaded]=useState(()=>new Map(initialModels.map(model=>[model.id,model])));
   const loader=useMemo(()=>catalogReady&&fullDelivery?createMeasurementLoader(fullDelivery.revision,models,fetch,fullDelivery.assetBase):null,[catalogReady,fullDelivery,models]);
   const [failedMeasurementIds,setFailedMeasurementIds]=useState<string[]>([]);
-  const charts=useMemo(()=>canonicalChartMenu([...(delivery?.charts??availableCompareCharts(models)).map(chart=>chart.id),...(taskSourcesUrl?['task-sources']:[])]),[delivery,models,taskSourcesUrl]);
+  const charts=useMemo(()=>canonicalChartMenu([...(delivery?.charts.map(chart=>chart.id)??[...availableCompareCharts(models).map(chart=>chart.id),...(models.some(model=>recordedSeconds(model.aaTaskSeconds)!==null)?[TASK_TIME]:[])]),...(taskSourcesUrl?['task-sources']:[])]),[delivery,models,taskSourcesUrl]);
   const taskCsv=useRef<(()=>string)|null>(null);
   const presets=useMemo(()=>delivery?.presets??buildComparePresets(models),[delivery,models]);
   const [presetDescription,setPresetDescription]=useState('');
@@ -322,7 +323,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
     u({reasoningEfforts:value==='all'?[]:s.reasoningEfforts.includes(value)?s.reasoningEfforts.filter(reason=>reason!==value):[...s.reasoningEfforts,value]});
   },[]);
   const suggestedSelection=useMemo(()=>suggestedFor(state.chart)??EMPTY_SUGGESTED_IDS,[delivery,models,state.chart]);
-  const listMeasures=useMemo(()=>catalogMeasures(delivery?.catalog??compactCatalog(initialModels)),[delivery,initialModels]);
+  const listMeasures=useMemo(()=>catalogMeasures(delivery?.catalog??compactCatalog(initialModels),delivery?.taskTime?.seconds),[delivery,initialModels]);
   const selectorProps=useMemo(()=>({preview:pickerPreview,measures:listMeasures,leftOut,models:visibleModels,selected:state.modelIds,suggestedIds:suggestedSelection,
     browseOrder:browseRanking.keys,browseBasis:browseRanking.basis,browseSort,onBrowseSort:setBrowseSort,includeHistory:state.includeHistory,chart:state.chart,metricId:state.metricId,
     onHistory:onSelectorHistory,reasoningEfforts:state.reasoningEfforts,query:familyQuery,onQuery:setFamilyQuery,
@@ -341,7 +342,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   const metricName=state.chart==='benchmark'?(epochSlug?benchmarks.find(item=>item.slug===epochSlug)?.name??state.metricId:
     AA_METRIC_LABELS[state.metricId]??state.metricId)+(state.scoreMetricKey?' · '+JSON.parse(state.scoreMetricKey).join(' · '):''):COMPARE_VIEW_LABELS.find(item=>item.id===state.chart)?.label??state.chart;
   const chartCaption=()=>chartExportCaption(displayed.points,metricName,{scale:series.scale,axisLabel:series.kind==='scatter'?series.xLabel:series.yLabel,omitted:logNotice?[...logNotice.selected,...logNotice.reference]:[]})+
-    (asOfMonth?' · models released by '+asOfMonth.slice(0,7):'')+(customY?' · vertical axis: '+customY.label+' (the visitor’s own numbers)':'')+(options.workload?' · monthly cost for a stated workload':'');
+    (asOfMonth?' · models released by '+asOfMonth.slice(0,7):'')+(customY?' · vertical axis: '+customY.label+' (the visitor’s own numbers)':'')+(options.workload?' · monthly cost for a stated workload':'')+(state.chart===TASK_TIME?' · time is '+TASK_TIME_METHOD:'');
   // A picture shows the whole chart at rest, so an open reading is put away for it and then comes back.
   const atRest=async(draw:()=>Promise<void>)=>{const held=pinned;setPinned(null);setHovered(null);
     // The other lines fade back in, which takes --dur-base.
@@ -353,7 +354,8 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   const copyEmbed=async()=>{try{const url=new URL(window.location.href);url.search=sharedParams().toString();
     await navigator.clipboard.writeText(chartOnlyUrl(url.href));setNotice('Chart-only link copied. It opens this chart without the site navigation.');}catch{setNotice('This browser blocked the clipboard. Add embed=1 to the address to get the chart-only view.');}};
   const plotted=useMemo(()=>plottableSeriesPoints(series),[series]);
-  const costAxis=series.kind==='scatter'&&!series.higherXIsBetter;
+  // Dollars across the chart, which is what a budget and score per dollar need. Less time is better too, but it is not money.
+  const costAxis=series.kind==='scatter'&&!series.higherXIsBetter&&state.chart!==TASK_TIME;
   // Start the budget in the middle of the plotted costs (geometric middle, since costs span orders of magnitude).
   const budgetStart=useMemo(()=>{
     if(!costAxis)return null;
@@ -390,7 +392,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   const excludedItems=useMemo(()=>series.excluded.map((item,index)=><li key={item.modelId+index}>{modelById.get(item.modelId)?.name??item.modelId}: {item.reason}</li>),[series.excluded,modelById]);
   const onChartShowLinear=useCallback(()=>actionsRef.current.update({scale:'linear'}),[]);
   const onChartBudget=useCallback((value:number)=>updateOptions({budget:Number(value.toPrecision(4))}),[]);
-  const chartOverlays=useMemo(()=>({budget:costAxis?options.budget:null,budgetBestId:budgetBest?.id??null,budgetBestLabel:budgetBest?.label,onBudget:onChartBudget,budgetLabel:budgetText,valueLines:options.valueLines,sizeBySpeed:options.sizeBySpeed,
+  const chartOverlays=useMemo(()=>({budget:costAxis?options.budget:null,budgetBestId:budgetBest?.id??null,budgetBestLabel:budgetBest?.label,onBudget:onChartBudget,budgetLabel:budgetText,valueLines:costAxis&&options.valueLines,sizeBySpeed:options.sizeBySpeed,
     zoom,onZoom:setZoom,soloFamily:solo,onSolo:setSolo,compareId,today,ghostLine,ghostLabel:ghostLine?'Pareto line today':undefined,domainPoints:timelineToday?.points,frontierFocus:timelineOn,held:pinned!==null}),[
     costAxis,options.budget,budgetBest?.id,budgetBest?.label,onChartBudget,budgetText,options.valueLines,options.sizeBySpeed,
     zoom,solo,compareId,today,ghostLine,timelineToday?.points,timelineOn,pinned]);
@@ -508,6 +510,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
         beatenBy={beatenBy} onInspect={id=>setPinned(id)} onCompare={view==='chart'&&series.kind==='scatter'?()=>setArmed(!armed):undefined} comparing={armed}/></div>}
       {pinned&&active&&displayed.referenceIds.has(active.id)?<p className="reference-inspection-note">On the Pareto line for reference. Not in your selection. <button type="button" onClick={()=>toggle(active.modelId)}>Add to selection</button></p>:null}
       <div className="source-strip"><span>{sourceLinks.length?<>Source: {sourceLinks}</>:'No measurements selected'}</span>
+        {state.chart===TASK_TIME?<span className="time-method">Time is {TASK_TIME_METHOD}{delivery?.taskTime?.readAt?`, read ${formatDay(delivery.taskTime.readAt.slice(0,10))}`:''}</span>:null}
         {series.omittedFromLog.length?<span>{series.omittedFromLog.length} omitted on Log</span>:null}
         {series.excluded.length?<details><summary>{series.excluded.length} selected {series.excluded.length===1?'record has':'records have'} no value here</summary><ul>{excludedItems}</ul></details>:null}</div>
     </div><div className="desktop-family-rail" inert={!catalogReady}><ModelSelector {...selectorProps}/></div></div>}
@@ -517,8 +520,9 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
       <p>Merged first takes out how costly each source’s own tasks are, using the models the sources share. 1× is the middle model among those measured by two or more sources. The range runs from the lowest source to the highest after that adjustment.</p>
       <p>Models and reasoning levels are matched by a reviewed list of names. A name that is not on it stays apart, with one source.</p></>:<>
       <p>Task cost is Artificial Analysis’s weighted average cost across its Intelligence Index tasks, including input, cache, reasoning and answer tokens. It is a benchmark measure, not a real-world task price. Total evaluation cost is AA’s separate spend on the complete evaluation. Neither comes from token price.</p>
+      <p>Time per task is Artificial Analysis’s average for one Intelligence Index task: the output tokens a model writes, divided by its output speed. It is worked out and not clocked, so it leaves out waiting for the first token and running tools.</p>
       <p>Blended price weights input and output tokens 3:1. Missing values are excluded and listed. A recorded zero stays zero.</p>
-      <p>Automatic selections and Pareto lines leave out free models and zero-cost points. Free models stay in search and the Free text routes preset. A model is on the Pareto line when no other model scores at least as high for less, or higher for the same cost. On the speed chart, faster takes the place of cheaper. Pareto lines compare records on the same AA index version and timing settings.</p>
+      <p>Automatic selections and Pareto lines leave out free models and zero-cost points. Free models stay in search and the Free text routes preset. A model is on the Pareto line when no other model scores at least as high for less, or higher for the same cost. On the speed and time charts, faster takes the place of cheaper. Pareto lines compare records on the same AA index version and timing settings.</p>
       </>}
     </details>
     {byTaskSource?null:<details className="explorer-data"><summary>Exact chart data ({displayed.points.length} observations)</summary><div className="exact-table-scroll"><table>

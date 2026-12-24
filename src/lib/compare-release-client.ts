@@ -6,12 +6,12 @@ type Fetcher=(url:string,init?:RequestInit)=>Promise<Response>;
 export const shouldApplyRelease=(firstCheck:boolean,interacted:boolean)=>firstCheck&&!interacted;
 /**
  * A live release may replace the rendered one only if it satisfies the same client contract:
- * the current schema, the current browse-rank policy, data generated no earlier than the
+ * the current schema, the current browse-rank policy, the part that carries the time chart, data generated no earlier than the
  * page, and an entry for every source the page shows. An older-contract release (for example production before this deployment) is ignored
- * rather than silently dropping ranking metadata the page was rendered with.
+ * rather than silently dropping ranking metadata or a tab the page was rendered with.
  */
 export function isCompatibleLiveRelease(manifest:CompareReleaseManifest,notBefore?:string|null,requiredSources:readonly string[]=[]):boolean{
- if(manifest.delivery.automaticSelectionPolicy!==AUTOMATIC_SELECTION_POLICY||manifest.schemaVersion!==RELEASE_SCHEMA||!hasBrowseRankContract(manifest.delivery.catalog))return false;
+ if(manifest.delivery.automaticSelectionPolicy!==AUTOMATIC_SELECTION_POLICY||manifest.schemaVersion!==RELEASE_SCHEMA||!hasBrowseRankContract(manifest.delivery.catalog)||!manifest.delivery.taskTime)return false;
  if(notBefore&&Number.isFinite(Date.parse(notBefore))&&Date.parse(manifest.generatedAt)<Date.parse(notBefore))return false;
  // A release made before a source was added has no entry for it. A source that is only down still has one.
  const listed=new Set(manifest.sources.map(source=>source.sourceKey));

@@ -4,11 +4,15 @@ import { parseCompareState } from './compare-state';
 import {expandSelectionToFamilies} from './compare-family-lines';
 import {compareIndexVersions} from './index-version';
 import {leadingLines} from './leading-lines';
+import {recordedSeconds} from './compare-task-time';
 import {catalogLevel,hiddenMax} from './max-reasoning';
 
-export const OVERVIEW_METRICS = ['task-cost', 'cost-intelligence'] as const;
+export const OVERVIEW_METRICS = ['task-cost', 'task-time', 'cost-intelligence'] as const;
 export type OverviewMetric = typeof OVERVIEW_METRICS[number];
 export const UNKNOWN_VERSION = 'unknown';
+/** What the horizontal axis reads from a model, or null when it is not recorded. */
+const measureOf = (metric: OverviewMetric) => (model: ExplorerModel) =>
+  metric === 'task-cost' ? model.aaTaskCost : metric === 'task-time' ? recordedSeconds(model.aaTaskSeconds) : model.priceBlended;
 export function retainAvailableProvider(current:string,available:string[]):string{
   return current&&available.includes(current)?current:'';
 }
@@ -61,19 +65,21 @@ export function overviewObservationDate(models: ExplorerModel[], cohort: string)
 
 export function overviewSuggestions(models:ExplorerModel[],metric:OverviewMetric,cohort:string,provider=''):string[]{
   const rows=models.filter(model=>model.indexVersion===cohort&&(!provider||(model.provider??'Unknown provider')===provider));
-  const cost=(model:ExplorerModel)=>metric==='task-cost'?model.aaTaskCost:model.priceBlended;
-  return [...new Set([...automaticFrontier(rows,cost).modelIds,...leadingLines(rows,cost)])];
+  const measure=measureOf(metric);
+  return [...new Set([...automaticFrontier(rows,measure).modelIds,...leadingLines(rows,measure)])];
 }
 
 /** The Max records this chart leaves out until "Max reasoning" is on. */
 export function overviewHiddenMax(models:ExplorerModel[],metric:OverviewMetric,cohort:string):Set<ExplorerModel>{
- const cost=(model:ExplorerModel)=>metric==='task-cost'?model.aaTaskCost:model.priceBlended;
- return hiddenMax(models,catalogLevel(model=>model.indexVersion===cohort&&typeof model.intelligence==='number'&&typeof cost(model)==='number'));
+ const measure=measureOf(metric);
+ return hiddenMax(models,catalogLevel(model=>model.indexVersion===cohort&&typeof model.intelligence==='number'&&typeof measure(model)==='number'));
 }
 /** The Pareto line and the leading models, each with its reasoning levels: the same rule as Explore. */
 export const overviewSelection=(models:ExplorerModel[],metric:OverviewMetric,cohort:string,provider=''):string[]=>
  expandSelectionToFamilies(models,overviewSuggestions(models,metric,cohort,provider));
 
+/** Whether one index version has anything to show against this measure. */
+export const overviewHas=(models:ExplorerModel[],metric:OverviewMetric,cohort:string)=>cohort!==UNKNOWN_VERSION&&buildOverviewSeries(models,metric,cohort).points.length>0;
 export function buildOverviewInitial(models:ExplorerModel[],metric=defaultOverviewMetric(models)){
  const cohorts=overviewCohorts(models);
  const cohort=cohorts[0]??UNKNOWN_VERSION;
@@ -89,7 +95,7 @@ export function buildOverviewInitial(models:ExplorerModel[],metric=defaultOvervi
   withMeasure:cohortModels.filter(model=>metric==='task-cost'?typeof model.aaTaskCost==='number'&&model.aaTaskCost>0:typeof model.priceBlended==='number').length,
   cohortSize:cohortModels.length,
   observedAt:overviewObservationDate(cohortModels,cohort),
-  costAvailable:cohort!==UNKNOWN_VERSION&&buildOverviewSeries(models,'task-cost',cohort).points.length>0,
+  costAvailable:overviewHas(models,'task-cost',cohort),timeAvailable:overviewHas(models,'task-time',cohort),
  };
 }
 
