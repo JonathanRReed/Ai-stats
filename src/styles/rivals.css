@@ -8,6 +8,8 @@
 .rv-table thead th:last-child { width: 16%; }
 .rv-table thead th:first-child { width: auto; }
 .rv .list-search { flex: 0 1 20rem; }
+/* As tall as its Clear button, which comes with the script. */
+.rv .list-status:not(:empty) { min-height: 32px; }
 .rv-table thead th:not(:first-child) { padding-left: 0; }
 .rv-table .dt-sort::before { position: absolute; right: calc(100% + 4px); }
 .rv-table tbody :is(th, td) { height: 38px; }
