@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
+import { closestFamilies } from './closest-families';
 import { catalogIndex } from './model-catalog';
-import { closestFamilies, groupFamilies } from './model-search-families';
+import { groupFamilies } from './model-search-families';
 
 const page = (n: string, i: number | null, p = 'Anthropic · Artificial Analysis') => ({ n, p, i, u: `/models/${n}` });
 const opus = [

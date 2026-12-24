@@ -1,5 +1,5 @@
 /** What a visitor has asked the Models list for, kept in the address so Back and a shared link bring it back. */
-import { MODEL_COLUMNS, type Direction, type ModelColumn } from './model-list';
+import { MODEL_COLUMNS, type Direction, type ModelColumn } from './model-columns';
 
 export type ModelListState = {
   view: 'labs' | 'table';
