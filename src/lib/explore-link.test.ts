@@ -41,15 +41,24 @@ describe('old /compare explorer links', () => {
   });
 
   test('a link with its own view holds the chart area, and lets go if the view never arrives', () => {
+    let drawn = false, late: string | undefined;
     const hold = (search: string, max?: string, off?: string) => {
-      const document = { documentElement: { dataset: { max, off } as { max?: string; off?: string; viewPending?: string; sharedView?: string } } };
+      const document = { documentElement: { dataset: { max, off } as { max?: string; off?: string; viewPending?: string; viewLate?: string; sharedView?: string } } };
       let release = () => {}, wait = 0;
       new Function('location', 'document', 'setTimeout', EXPLORE_HOLD)({ search }, document, (run: () => void, after: number) => { release = run; wait = after; });
       const held = document.documentElement.dataset.viewPending === '1';
+      if (drawn) delete document.documentElement.dataset.viewPending;
       release();
+      late = document.documentElement.dataset.viewLate;
       return [held, wait, document.documentElement.dataset.viewPending, document.documentElement.dataset.sharedView];
     };
     expect(hold('?view=bars')).toEqual([true, 8000, undefined, '1']);
+    // The default chart then stands in for the link's own, and the page says so.
+    expect(late).toBe('1');
+    drawn = true;
+    expect(hold('?view=bars')).toEqual([true, 8000, undefined, '1']);
+    expect(late).toBeUndefined();
+    drawn = false;
     expect(hold('?view=bars', '1')).toEqual([true, 8000, undefined, '1']);
     expect(hold('?utm_source=x')).toEqual([false, 0, undefined, undefined]);
     // The page has a drawing with Max, so a visitor who keeps it on waits for nothing.

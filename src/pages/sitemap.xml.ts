@@ -79,7 +79,7 @@ export const GET: APIRoute = async ({ site }) => {
   const pageUrls = SITE_PAGES.map((page) =>
     entry(
       new URL(page.path, origin).href,
-      page.dataDriven ? dataDrivenDate : STATIC_PAGE_DATE_MODIFIED,
+      page.dataDriven ? dataDrivenDate : page.dateModified ?? STATIC_PAGE_DATE_MODIFIED,
       page.changefreq,
       page.priority,
     ),

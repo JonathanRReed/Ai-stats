@@ -1,4 +1,5 @@
 ---
+import faces from "../styles/faces.css?url";
 import { scriptSafeJson } from "../lib/script-json";
 import "../styles/tailwind.css";
 import { STATIC_PAGE_DATE_MODIFIED } from "../lib/site-pages";
@@ -12,7 +13,6 @@ interface Props {
   noindex?: boolean;
   robots?: string;
   dateModified?: string;
-  preloadMono?: boolean;
 }
 
 const siteName = "AI Stats";
@@ -28,7 +28,6 @@ const {
   // Static pages keep the last editorial revision date; data-driven pages pass
   // the real refresh date from src/lib/data-freshness.ts.
   dateModified = STATIC_PAGE_DATE_MODIFIED,
-  preloadMono = true,
 } = Astro.props;
 
 const canonicalPathname = Astro.url.pathname
@@ -84,29 +83,38 @@ const pageSchema = {
       <link rel="preload" href="/jonathan.avif" as="image" fetchpriority="high" />
     )}
 
-    <!-- Critical theme background and @font-face declarations inline so pages never flash white
-         or block on an external fonts.css request when switching pages. Each upright face has a small
-         file with the characters these pages use, and the full file answers for the other letters. Its range
-         stops before the shapes and symbols no file holds, since a browser fetches the file to find that out.
-         public/fonts/fonts.css repeats these rules; keep the two alike. -->
+    <!-- Critical theme background inline so pages never flash white. The five upright faces come in one cached
+         stylesheet with the files inside it. The first paint waits for it as for any stylesheet, so text shows in our
+         fonts from the start and nothing swaps. It holds the characters these pages use. The full files below answer for
+         other letters, and their range stops before the shapes and symbols no file holds, since a browser fetches the
+         file to find that out. -->
     <style is:inline>
       html{background:#090b0d;color:#f2f1ea;color-scheme:dark}
       html[data-theme="light"],html.light{background:#efede8;color:#131416;color-scheme:light}
-      @font-face{font-family:"Nebula Sans";src:url("/fonts/nebula-sans/NebulaSans-Book-latin.woff2") format("woff2");font-weight:400;font-style:normal;font-display:optional;unicode-range:U+0020-007E,U+00A0-00FF,U+2009,U+2013,U+2014,U+2018-201E,U+2020,U+2022,U+2026,U+2032,U+2033,U+2039,U+203A,U+20AC,U+2122,U+2190-2193,U+2212,U+2248,U+2260,U+2264,U+2265}
-      @font-face{font-family:"Nebula Sans";src:url("/fonts/nebula-sans/NebulaSans-Book.woff2") format("woff2");font-weight:400;font-style:normal;font-display:optional;unicode-range:U+0100-2008,U+200A-2012,U+2015-2017,U+201F,U+2021,U+2023-2025,U+2027-2031,U+2034-2038,U+203B-20AB,U+20AD-2121,U+2123-218F,U+2194-2211,U+FB00-FB04}
+      @font-face{font-family:"Nebula Sans";src:url("/fonts/nebula-sans/NebulaSans-Book.woff2") format("woff2");font-weight:400;font-style:normal;font-display:optional;unicode-range:U+00A1-00AF,U+00B3-00B6,U+00B8-00BC,U+00BE-00C8,U+00CA-00D5,U+00D8-00DB,U+00DD-00DF,U+00EC,U+00EE,U+00F0,U+00F2,U+00F5,U+00F9,U+00FB,U+00FD-2012,U+2015-2017,U+201A-201B,U+201E-2021,U+2023-2025,U+2027-2038,U+203B-20AB,U+20AD-218F,U+2194-2211,U+2260,U+FB00-FB04}
       @font-face{font-family:"Nebula Sans";src:url("/fonts/nebula-sans/NebulaSans-BookItalic.woff2") format("woff2");font-weight:400;font-style:italic;font-display:swap}
-      @font-face{font-family:"Nebula Sans";src:url("/fonts/nebula-sans/NebulaSans-Medium-latin.woff2") format("woff2");font-weight:500;font-style:normal;font-display:optional;unicode-range:U+0020-007E,U+00A0-00FF,U+2009,U+2013,U+2014,U+2018-201E,U+2020,U+2022,U+2026,U+2032,U+2033,U+2039,U+203A,U+20AC,U+2122,U+2190-2193,U+2212,U+2248,U+2260,U+2264,U+2265}
-      @font-face{font-family:"Nebula Sans";src:url("/fonts/nebula-sans/NebulaSans-Medium.woff2") format("woff2");font-weight:500;font-style:normal;font-display:optional;unicode-range:U+0100-2008,U+200A-2012,U+2015-2017,U+201F,U+2021,U+2023-2025,U+2027-2031,U+2034-2038,U+203B-20AB,U+20AD-2121,U+2123-218F,U+2194-2211,U+FB00-FB04}
-      @font-face{font-family:"Nebula Sans";src:url("/fonts/nebula-sans/NebulaSans-Semibold-latin.woff2") format("woff2");font-weight:600;font-style:normal;font-display:optional;unicode-range:U+0020-007E,U+00A0-00FF,U+2009,U+2013,U+2014,U+2018-201E,U+2020,U+2022,U+2026,U+2032,U+2033,U+2039,U+203A,U+20AC,U+2122,U+2190-2193,U+2212,U+2248,U+2260,U+2264,U+2265}
-      @font-face{font-family:"Nebula Sans";src:url("/fonts/nebula-sans/NebulaSans-Semibold.woff2") format("woff2");font-weight:600;font-style:normal;font-display:optional;unicode-range:U+0100-2008,U+200A-2012,U+2015-2017,U+201F,U+2021,U+2023-2025,U+2027-2031,U+2034-2038,U+203B-20AB,U+20AD-2121,U+2123-218F,U+2194-2211,U+FB00-FB04}
-      @font-face{font-family:"Nebula Sans";src:url("/fonts/nebula-sans/NebulaSans-Bold-latin.woff2") format("woff2");font-weight:700;font-style:normal;font-display:optional;unicode-range:U+0020-007E,U+00A0-00FF,U+2009,U+2013,U+2014,U+2018-201E,U+2020,U+2022,U+2026,U+2032,U+2033,U+2039,U+203A,U+20AC,U+2122,U+2190-2193,U+2212,U+2248,U+2260,U+2264,U+2265}
-      @font-face{font-family:"Nebula Sans";src:url("/fonts/nebula-sans/NebulaSans-Bold.woff2") format("woff2");font-weight:700;font-style:normal;font-display:optional;unicode-range:U+0100-2008,U+200A-2012,U+2015-2017,U+201F,U+2021,U+2023-2025,U+2027-2031,U+2034-2038,U+203B-20AB,U+20AD-2121,U+2123-218F,U+2194-2211,U+FB00-FB04}
+      @font-face{font-family:"Nebula Sans";src:url("/fonts/nebula-sans/NebulaSans-Medium.woff2") format("woff2");font-weight:500;font-style:normal;font-display:optional;unicode-range:U+00A1-00AF,U+00B3-00B6,U+00B8-00BC,U+00BE-00C8,U+00CA-00D5,U+00D8-00DB,U+00DD-00DF,U+00EC,U+00EE,U+00F0,U+00F2,U+00F5,U+00F9,U+00FB,U+00FD-2012,U+2015-2017,U+201A-201B,U+201E-2021,U+2023-2025,U+2027-2038,U+203B-20AB,U+20AD-218F,U+2194-2211,U+2260,U+FB00-FB04}
+      @font-face{font-family:"Nebula Sans";src:url("/fonts/nebula-sans/NebulaSans-Semibold.woff2") format("woff2");font-weight:600;font-style:normal;font-display:optional;unicode-range:U+00A1-00AF,U+00B3-00B6,U+00B8-00BC,U+00BE-00C8,U+00CA-00D5,U+00D8-00DB,U+00DD-00DF,U+00EC,U+00EE,U+00F0,U+00F2,U+00F5,U+00F9,U+00FB,U+00FD-2012,U+2015-2017,U+201A-201B,U+201E-2021,U+2023-2025,U+2027-2038,U+203B-20AB,U+20AD-218F,U+2194-2211,U+2260,U+FB00-FB04}
+      @font-face{font-family:"Nebula Sans";src:url("/fonts/nebula-sans/NebulaSans-Bold.woff2") format("woff2");font-weight:700;font-style:normal;font-display:optional;unicode-range:U+00A1-00AF,U+00B3-00B6,U+00B8-00BC,U+00BE-00C8,U+00CA-00D5,U+00D8-00DB,U+00DD-00DF,U+00EC,U+00EE,U+00F0,U+00F2,U+00F5,U+00F9,U+00FB,U+00FD-2012,U+2015-2017,U+201A-201B,U+201E-2021,U+2023-2025,U+2027-2038,U+203B-20AB,U+20AD-218F,U+2194-2211,U+2260,U+FB00-FB04}
       @font-face{font-family:"Nebula Sans";src:url("/fonts/nebula-sans/NebulaSans-BoldItalic.woff2") format("woff2");font-weight:700;font-style:italic;font-display:swap}
       @font-face{font-family:"Nebula Sans Fallback";src:local("Arial");size-adjust:98%;ascent-override:92%;descent-override:22%}
-      @font-face{font-family:"JetBrains Mono";src:url("/fonts/jetbrains-mono/JetBrainsMono-Variable-latin.woff2") format("woff2");font-weight:100 800;font-style:normal;font-display:optional;unicode-range:U+0020-007E,U+00A0-00FF,U+2009,U+2013,U+2014,U+2018-201E,U+2020,U+2022,U+2026,U+2032,U+2033,U+2039,U+203A,U+20AC,U+2122,U+2190-2193,U+2212,U+2248,U+2260,U+2264,U+2265}
-      @font-face{font-family:"JetBrains Mono";src:url("/fonts/jetbrains-mono/JetBrainsMono-Variable.woff2") format("woff2");font-weight:100 800;font-style:normal;font-display:optional;unicode-range:U+0100-2008,U+200A-2012,U+2015-2017,U+201F,U+2021,U+2023-2025,U+2027-2031,U+2034-2038,U+203B-20AB,U+20AD-2121,U+2123-218F,U+2194-2211,U+FB00-FB04}
+      @font-face{font-family:"JetBrains Mono";src:url("/fonts/jetbrains-mono/JetBrainsMono-Variable.woff2") format("woff2");font-weight:100 800;font-style:normal;font-display:optional;unicode-range:U+00A1-00AF,U+00B3-00B6,U+00B8-00BC,U+00BE-00C8,U+00CA-00D5,U+00D8-00DB,U+00DD-00DF,U+00EC,U+00EE,U+00F0,U+00F2,U+00F5,U+00F9,U+00FB,U+00FD-2012,U+2015-2017,U+201A-201B,U+201E-2021,U+2023-2025,U+2027-2038,U+203B-20AB,U+20AD-218F,U+2194-2211,U+2260,U+FB00-FB04}
       @font-face{font-family:"JetBrains Mono";src:url("/fonts/jetbrains-mono/JetBrainsMono-Variable-Italic.woff2") format("woff2");font-weight:100 800;font-style:italic;font-display:swap}
     </style>
+    <!-- The first paint waits for this file and nothing else, so on a stuck connection the wait ends after 3 seconds. The
+         page then keeps the fallback font: a file that arrives later is saved for the next page and changes nothing here. -->
+    <script is:inline>
+      setTimeout(() => {
+        const faces = document.getElementById('faces');
+        if (faces && !faces.sheet) faces.media = 'not all';
+      }, 3000);
+    </script>
+    <link id="faces" rel="stylesheet" href={faces} />
+    <!-- A file inside a stylesheet is unpacked only when some text needs it, which left the first paint without text for
+         a moment. Asked for here, the faces are ready sooner. -->
+    <script is:inline>
+      for (const face of ['400 1em "Nebula Sans"', '500 1em "Nebula Sans"', '600 1em "Nebula Sans"', '700 1em "Nebula Sans"', '1em "JetBrains Mono"']) document.fonts.load(face);
+    </script>
     <!-- Hold first paint until the whole header is parsed, so its buttons never arrive late. -->
     <link rel="expect" blocking="render" href="#header-end" />
 
@@ -146,15 +154,6 @@ const pageSchema = {
         }
       })();
     </script>
-
-    <!-- Ecosystem type, self-hosted (cached immutably via _headers) -->
-    <link rel="preload" href="/fonts/nebula-sans/NebulaSans-Book-latin.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="/fonts/nebula-sans/NebulaSans-Medium-latin.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="/fonts/nebula-sans/NebulaSans-Semibold-latin.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="/fonts/nebula-sans/NebulaSans-Bold-latin.woff2" as="font" type="font/woff2" crossorigin />
-    {preloadMono && (
-      <link rel="preload" href="/fonts/jetbrains-mono/JetBrainsMono-Variable-latin.woff2" as="font" type="font/woff2" crossorigin />
-    )}
 
     <!-- SEO Meta Tags -->
     <title>{title}</title>

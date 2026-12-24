@@ -1,6 +1,7 @@
 import {readAppReleaseArtifacts} from './publish-app-release.mjs';
 import { readdir, readFile } from 'node:fs/promises';
 import { join, relative, resolve } from 'node:path';
+import { checkPageWeights } from './page-weight.mjs';
 
 export function validateComparisonBuild(data) {
   if (!data || !Array.isArray(data.validModels) || data.validModels.length < 2) {
@@ -70,6 +71,9 @@ export async function validateDataFiles(directory, leastBytes = LEAST_BYTES, lea
   return { dataFiles: checked, sizes: Object.keys(leastBytes).length, folders: Object.keys(leastFiles).length };
 }
 
+/** The most kB a first visit may load, by kind of page: the heaviest on 2026-12-24 plus about 5%. Over it, a pull request fails and a build of main warns (weightStops). */
+const MOST_KB = { 'index.html': 353, 'explore.html': 466, 'play.html': 297, 'market.html': 167, 'models/': 159, 'benchmarks/': 191, 'labs/': 142, 'compare/': 123, '*': 161 };
+
 if (import.meta.main) {
   console.log('Validated data files:', await validateDataFiles('dist'));
   for (const page of ['index.html', 'explore.html', 'compare.html']) {
@@ -77,6 +81,7 @@ if (import.meta.main) {
     if (length >= 1_000_000) throw new Error(`Release blocked: ${page} is ${length} bytes. Initial HTML must be under 1 MB.`);
     console.log(`Validated initial HTML: ${page} (${length} bytes)`);
   }
+  console.log('Validated first visit sizes:', checkPageWeights('dist', MOST_KB, process.env, console.warn));
   const data = JSON.parse(await readFile(resolve('dist/api/compare-initial.json'), 'utf8'));
   console.log('Validated populated comparison build:', validateComparisonBuild(data));
   const release=await readAppReleaseArtifacts('dist');

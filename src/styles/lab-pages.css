@@ -31,7 +31,9 @@
 
 .lab-timeline-box:not(:has(.show-rest :checked)) .u { display: none; }
 .lab-models > select { display: none; }
-@media (max-width: 860px) { .lab-models > select { display: block; width: 100%; min-height: 44px; padding: 0 var(--space-3); border: 1px solid var(--line-1); border-radius: var(--radius-sm); background: var(--surface-1); color: var(--ink-0); font: inherit; font-size: var(--text-sm); } }
+@media (max-width: 860px) { .lab-models > select { display: block; width: 100%; min-height: 44px; padding: 0 var(--space-3); border: 1px solid var(--line-1); border-radius: var(--radius-sm); color: var(--ink-0); font: inherit; font-size: var(--text-sm);
+  /* Safari ignores the height of a menu it draws itself, so the arrow is drawn here, as on the Models page. */
+  appearance: none; padding-right: 1.9rem; background: linear-gradient(45deg, transparent 50%, var(--ink-2) 50%) right 14px center / 4px 4px no-repeat, linear-gradient(-45deg, transparent 50%, var(--ink-2) 50%) right 10px center / 4px 4px no-repeat, var(--surface-1); } }
 @media (max-width: 860px) { .ml .ml-flat.lab-models .ml-table tbody td.c-day { right: 44px; top: 10px; } .ml .ml-flat.lab-models .ml-table tbody th { padding-right: 130px; } }
 @media (scripting: none) { .lab-models > select { display: none; } }
 /* One row per model, opening to its levels -------------------------------- */

@@ -6,6 +6,8 @@ import {
   navAriaCurrent,
   type NavKey,
 } from "../lib/site-nav";
+import earlyTaps from "../generated/early-taps.js?raw";
+import headerScript from "../generated/header.js?raw";
 
 interface Props {
   /** Which nav entry this page belongs to. Pages outside the nav (404) pass nothing or their own key. */
@@ -136,6 +138,8 @@ const moreIsCurrent = [...moreLinks, ...projectLinks].some((link) => link.key ==
     </ul>
   </nav>
 </header>
+{/* Ahead of the mark the first paint waits for (Layout.astro), so the header answers from the moment it shows. */}
+<script is:inline set:html={headerScript + earlyTaps} />
 <span id="header-end" hidden></span>
 
 <style is:global>
@@ -463,5 +467,3 @@ const moreIsCurrent = [...moreLinks, ...projectLinks].some((link) => link.key ==
     }
   }
 </style>
-
-<script is:inline src="/header.js" defer></script>

@@ -14,7 +14,7 @@ import { getHeadToHeadData } from "../lib/head-to-head-data";
 import { getModelCatalogData } from "../lib/model-catalog-data";
 import { MATCHUP_TOP_FAMILIES, compareHrefFor, latestObservation, topRecord } from "../lib/head-to-head";
 import { advantage, changeText, columnBar, columnScale, measureValues, RIVAL_MEASURES, tint, type Measure } from "../lib/compare-measures";
-import { RIVAL_FLAG, rivalsPath } from "../lib/rival-list";
+import { FILTER_ROWS, RIVAL_FLAG, rivalsPath } from "../lib/rival-list";
 import { modelNameParts } from "../lib/model-name-parts";
 import { pricePair } from "../lib/task-format";
 import { formatIsoDay } from "../lib/data-freshness";
@@ -176,6 +176,7 @@ const jsonLd = JSON.stringify({
             </tbody>
           </table>
           <label class="show-rest" hidden={rivals.length <= SHOWN + 1}><input type="checkbox" /><span class="if-off">Show </span><span class="if-on">Hide </span><span data-rest>{rivals.length - 1 - SHOWN} more</span></label>
+          <script is:inline set:html={FILTER_ROWS} />
           <p class="list-foot"><TaskTimeNote readAt={aaPagesReadAt} /><span>Price differences use the blend of 3 input tokens to 1 output</span></p>
         </section>
 

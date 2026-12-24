@@ -85,3 +85,5 @@ html:not([data-off]) .bl-table .at-levels,html[data-off] .bl-table tr[data-drawn
 :is(html[data-off]:not([data-chart-live]),.compare-explorer:has(.chart-hold:is([data-wait],[data-lost]))) :is(.chart-notes,.source-strip,.desktop-family-rail,.explorer-data,.overview-exact-data){visibility:hidden}
 :is(html[data-off]:not([data-chart-live]) .chart-hold,.chart-hold[data-wait])::after{content:"Loading the chart for your levels";visibility:visible;position:absolute;left:0;top:1rem;white-space:nowrap;font:400 var(--text-sm)/1.4 var(--font-sans);color:var(--ink-1);animation:level-wait 1ms .6s both}
 .plot-empty-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+/* One word at a time: a link's own note speaks while its view is held, and a chart that waits for its levels is not the default one. */
+html[data-view-pending] .chart-hold::after,.explorer-workspace:has(.chart-hold:is([data-wait],[data-lost]))::before,html[data-view-late][data-off]:not([data-chart-live]) .explorer-workspace::before{content:none!important}

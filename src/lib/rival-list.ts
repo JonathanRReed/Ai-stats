@@ -14,6 +14,15 @@ export const RIVAL_PARAMS = ['vs', 'sort', 'dir', 'grid', 'q'] as const;
 /** Marks <html> before first paint when the address asks for another view, so the default one never flashes. */
 export const RIVAL_FLAG = `try{if(/[?&](${RIVAL_PARAMS.join('|')})=/.test(location.search))document.documentElement.dataset.filtering="1"}catch{}`;
 
+/** The words a search asks for. "vs" is how people write a pair, and no model's name. */
+export const rivalTerms = (value: string): string[] => value.toLowerCase().split(/\s+/).filter((term) => term && term !== 'vs' && term !== 'versus');
+/**
+ * Inline, right after the rows and their "Show" label: a ?q= link opens on its own rows. The page's script does the same
+ * later, but on a slow phone it arrives after the held list has had to show, so every row came and then most of them went.
+ * Any other part of the address still waits for that script.
+ */
+export const FILTER_ROWS = `try{var L=document.currentScript.previousElementSibling,v=document.getElementById("rivals-search").value.trim(),w=v.toLowerCase().split(/\\s+/).filter(function(t){return t&&t!="vs"&&t!="versus"}),R=Array.from(L.previousElementSibling.querySelectorAll(".rv-rows tr")),n=0;if(w.length){R.forEach(function(r){r.classList.remove("u");if(!r.hidden&&w.every(function(t){return r.dataset.q.includes(t)}))n++;else r.hidden=true});L.hidden=true;document.getElementById("rivals-status").textContent=n?n+" of "+(R.length-1)+" rivals":"No rival matches \u201c"+v+"\u201d"}if(!/[?&](${RIVAL_PARAMS.filter((name) => name !== 'q').join('|')})=/.test(location.search))delete document.documentElement.dataset.filtering}catch(e){}`;
+
 const measureOf = (key: string | null): Measure | undefined => RIVAL_MEASURES.find((measure) => measure.key === key);
 export const bestFirst = (key: string): RivalState['dir'] => (measureOf(key)!.best === 'high' ? 'desc' : 'asc');
 /** A second press on the sorted column turns it round; a new column opens with its best value first. */

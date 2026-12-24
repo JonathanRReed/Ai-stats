@@ -8,6 +8,8 @@
 .rv-table thead th:last-child { width: 16%; }
 .rv-table thead th:first-child { width: auto; }
 .rv .list-search { flex: 0 1 20rem; }
+/* As tall as its Clear button, which comes with the script. */
+.rv .list-status:not(:empty) { min-height: 32px; }
 .rv-table thead th:not(:first-child) { padding-left: 0; }
 .rv-table .dt-sort::before { position: absolute; right: calc(100% + 4px); }
 .rv-table tbody :is(th, td) { height: 38px; }
@@ -118,3 +120,5 @@
   .rv-table .rv-base select { width: 100%; min-height: 44px; margin: 0 0 4px; }
   .rv-table .rv-base .rv-cell:not([data-k="index"]) .rv-d { display: none; }
 }
+/* The narrowest phones: the price column kept its desktop width and pushed the page wider than the screen. */
+@media (max-width: 379.98px) { .rv-table .rv-cell[data-k="price"] .rv-v { width: auto; letter-spacing: -0.07em; } }

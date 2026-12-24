@@ -38,6 +38,18 @@ export function readState(search: URLSearchParams): ModelListState {
     days: DAYS_FILTERS.find(({ value }) => value === search.get('days'))?.value ?? '',
   };
 }
+/** Where the list's height is kept when a visitor leaves, for each filter. */
+const HEIGHT_KEY = 'aistats:models-height:';
+/**
+ * Inline snippet placed before the list. On the way Back the list is as tall as the visitor left it until the list
+ * script has filtered it, so a browser that restores the scroll position early can reach a row far down.
+ */
+export const HOLD_HEIGHT = `try{var n=Number(sessionStorage.getItem("${HEIGHT_KEY}"+location.search));if(performance.getEntriesByType("navigation")[0].type==="back_forward"&&n>0&&n<200000)document.documentElement.style.setProperty("--ml-held",n+"px")}catch{}`;
+/** Keeps the height for HOLD_HEIGHT, and lets go of the one held. */
+export function keepHeight(list: HTMLElement): void {
+  document.documentElement.style.removeProperty('--ml-held');
+  addEventListener('pagehide', () => { try { sessionStorage.setItem(HEIGHT_KEY + location.search, String(list.offsetHeight)); } catch { /* storage blocked */ } });
+}
 /** The same address with this state in it. Defaults are left out, and other parameters and the hash stay. */
 export function writeState(href: string, state: ModelListState): string {
   const url = new URL(href);

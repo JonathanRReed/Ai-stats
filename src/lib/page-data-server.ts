@@ -11,7 +11,9 @@ import {getOpenRouterUsageSnapshot} from './openrouter-usage-server';
 import {packUsageSnapshot,usageModels,usageNames,splitUsageHistory} from './openrouter-usage';
 import {OPENROUTER_IDS} from './usage-identities';
 import {buildOverviewInitial} from './overview-series';
-import {enrichModelsWithPublicCatalogData,getPublicCatalogModels} from './supabase';
+import {enrichModelsWithPublicCatalogData,getPublicCatalogModels,type AaModel} from './supabase';
+import {displayName} from './model-name-parts';
+import {hiddenMax,recordLevel} from './max-reasoning';
 import {memoizeBuildRead} from './build-read';
 import {recordedTaskCost} from './standing-level';
 import {AA_LEADERBOARD_CONFIGS} from './dashboard-leaderboard';
@@ -30,6 +32,18 @@ function pageDataAsset(name:string,value:unknown){
  const asset=name+'-'+createHash('sha256').update(body).digest('hex').slice(0,24);
  return {asset,body,url:'/api/page-data/'+asset+'.json'};
 }
+
+const TASK_METRICS=['aa_coding_index','livecodebench','aa_intelligence_index','gpqa','hle','median_output_tokens_per_second','price_1m_blended_3_to_1'] as const;
+/** The models "Compare by task" ranks. */
+function taskModels(models:AaModel[]){
+ const hidden=hiddenMax(models,recordLevel(()=>true));
+ return models.map(model=>({
+  id:model.id,...(hidden.has(model)?{hiddenMax:true as const}:{}),label:displayName(model.name??model.id),
+  provider:model.company_name??model.creator_name??'Unknown provider',inputPrice:model.price_1m_input_tokens,outputPrice:model.price_1m_output_tokens,
+  metrics:Object.fromEntries(TASK_METRICS.map(key=>[key,model[key]])),
+ }));
+}
+export type TaskModel=ReturnType<typeof taskModels>[number];
 
 /** Only the cost that settles a tied score, in the shape a database row has. */
 const leanCost=(cost:number|null)=>cost===null?{}:{source_metadata:{index_cost:{cost_per_task:{total_cost:cost}}}};
@@ -60,22 +74,23 @@ export const getDashboardPageData=memoizeBuildRead(async()=>{
   })),
  });
 
+ const tasks=taskModels(currentMeasuredModels),taskModelsAsset=pageDataAsset('tasks',tasks);
  const overviewModels=buildExplorerCatalog(currentMeasuredModels,[]);
  const overviewInitial=buildOverviewInitial(overviewModels);
  const sent=new Set(overviewInitial.models.map(model=>model.id));
  const overviewAsset=pageDataAsset('overview',overviewModels.flatMap((model,index)=>sent.has(model.id)?[]:[[index,model]]));
- return {catalog,publicCatalogs,models,currentMeasuredModels,epoch,benchmarkAttributions,leaderboardAsset,overviewInitial,overviewAsset};
+ return {catalog,publicCatalogs,models,currentMeasuredModels,epoch,benchmarkAttributions,leaderboardAsset,overviewInitial,overviewAsset,tasks,taskModelsAsset};
 });
 
+/** `props` draws the usage chart. `asset` is the same as a file, for the script that brings the drawing to life. */
 export const getUsagePageData=memoizeBuildRead(async()=>{
  const [data,catalogs]=await Promise.all([getOpenRouterUsageSnapshot(),getPublicCatalogModels()]);
- if(!data?.snapshot)return {packed:null,models:[],names:{},receipt:null,history:null};
+ if(!data?.snapshot)return {props:{packed:null},asset:null,history:null};
  const models=usageModels(data.snapshot);
  const {recent,history}=splitUsageHistory(data.snapshot);
- return {
-  packed:packUsageSnapshot(recent),models,names:usageNames(models,catalogs.openRouterModels,OPENROUTER_IDS),receipt:data.receipt,
-  history:history.length?pageDataAsset('usage',history):null,
- };
+ const older=history.length?pageDataAsset('usage',history):null;
+ const props={packed:packUsageSnapshot(recent),models,names:usageNames(models,catalogs.openRouterModels,OPENROUTER_IDS),historyUrl:older?.url,receipt:data.receipt};
+ return {props,asset:pageDataAsset('usage-recent',props),history:older};
 });
 
 /** What Explore's HTML needs to draw one opening view: `opening` holds the selections, `manifest` the models it starts on. */

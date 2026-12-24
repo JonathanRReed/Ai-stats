@@ -4,7 +4,7 @@
  */
 import { advantage, changeText, columnBar, columnScale, RIVAL_MEASURES, tint, type Measure } from '../../lib/compare-measures';
 import { compareHrefForFamilies } from '../../lib/head-to-head-search';
-import { pressSort, readRivals, writeRivals, type RivalState } from '../../lib/rival-list';
+import { pressSort, readRivals, rivalTerms, writeRivals, type RivalState } from '../../lib/rival-list';
 import { bindSearchField } from '../../lib/search-field';
 import { matchupPath } from '../../lib/site-routes';
 import { sortByMeasure } from '../models/model-table-sort';
@@ -92,7 +92,7 @@ if (root && raw) {
     if (state.grid !== drawnGrid) drawGrid(state.grid);
     for (const button of switches) button.setAttribute('aria-pressed', String(button.dataset.grid === state.grid));
 
-    const terms = input.value.toLowerCase().split(/\s+/).filter((term) => term && term !== 'vs' && term !== 'versus');
+    const terms = rivalTerms(input.value);
     const column = RIVAL_MEASURES.findIndex((measure) => measure.key === state.sort);
     const sorted = sortByMeasure(rows, (row) => row.values[column], state.dir);
     body.append(...sorted.map((row) => row.tr));

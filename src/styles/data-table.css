@@ -92,7 +92,7 @@
 @media (max-width: 860px) { .list-tools :is(input[type="search"], select), .list-switch button, .text-button { min-height: 44px; } .show-rest { min-height: 44px; line-height: 44px; } }
 
 /* Models list ------------------------------------------------------------ */
-.ml { --w-index: 196px; --w-cost: 100px; --w-time: 98px; --w-in: 72px; --w-out: 76px; --w-speed: 76px; --w-day: 112px; --w-end: 28px; --w-lab: 188px; min-width: 0; }
+.ml { --w-index: 196px; --w-cost: 100px; --w-time: 98px; --w-in: 72px; --w-out: 76px; --w-speed: 76px; --w-day: 112px; --w-end: 28px; --w-lab: 188px; min-width: 0; min-height: var(--ml-held, 0); }
 .ml-grid { display: grid; grid-template-columns: minmax(0, 1fr) var(--w-index) var(--w-cost) var(--w-time) var(--w-in) var(--w-out) var(--w-speed) var(--w-day) var(--w-end); align-items: center; }
 .ml-head { position: sticky; top: var(--header-h); z-index: 3; background: var(--surface-0); border-bottom: 1px solid var(--line-1); }
 .ml-head > * { justify-self: end; margin-right: var(--space-2); }
@@ -289,3 +289,16 @@
 }
 @media (prefers-reduced-motion: reduce) { .ml-toggle::before, .ml-chevron::before { transition: none; } }
 @media (forced-colors: active) { .track::after, .fx::before, .dt-sort::before { forced-color-adjust: none; } }
+
+/* The narrowest phones: Labs drops the small pace drawing and keeps its number, so the release date has room. */
+@media (max-width: 379.98px) {
+  .lb-table tbody tr { column-gap: var(--space-2); }
+  .lb-pace svg { display: none; }
+}
+/* Models: a long level name wraps before it meets the date, and each filter shows its whole label. */
+@media (max-width: 379.98px) {
+  .ml-lab > summary .ml-lead { padding-right: 38px; }
+  #models-find select { padding: 0 18px 0 var(--space-2); font-size: .8125rem; background-position: right 10px center, right 6px center; }
+}
+/* Benchmarks: the whole search hint fits. What a visitor types keeps its size. */
+@media (max-width: 379.98px) { #bench-search::placeholder { font-size: var(--text-sm); } }
