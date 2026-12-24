@@ -6,7 +6,8 @@
  * Left apart on purpose, because no publisher says they are the same model: Step 5 and Step 5 Preview,
  * Gemini 3.1 Pro and its preview, Amazon Ergo and Ergo 1.0, Inkling 2 Small and Inkling Small 2,
  * Muse Glimmer 1.5 and its 30B, Muse Spark 1.3 (Max) and "Muse Spark 1.3 Max", and dated versions such
- * as DeepSeek V4 Pro 0813, Qwen 3.8 Max 0902 and Ergo 1.0 (12/11/26).
+ * as DeepSeek V4 Pro 0813, Qwen 3.8 Max 0902 and Ergo 1.0 (12/11/26). Terminal-Bench dates its Mistral Large 4
+ * 2026-10-06, which is the preview.
  */
 export type TaskIdentity = { name: string; aa?: string; terminalBench?: string; deepswe?: string; vals?: string };
 
@@ -65,7 +66,7 @@ export const TASK_IDENTITIES: TaskIdentity[] = [
   { name: 'MiMo V2.6 Pro', aa: 'MiMo-V2.6-Pro', terminalBench: 'MiMo V2.6 Pro', vals: 'xiaomi/mimo-v2.6-pro' },
   { name: 'MiniMax-M3', terminalBench: 'MiniMax M3', vals: 'minimax/MiniMax-M3' },
   { name: 'MiniMax-M4', aa: 'MiniMax-M4', vals: 'minimax/MiniMax-M4' },
-  { name: 'Mistral Large 4', aa: 'Mistral Large 4', terminalBench: 'Mistral Large 4', vals: 'mistralai/mistral-large-4-oss' },
+  { name: 'Mistral Large 4', aa: 'Mistral Large 4', vals: 'mistralai/mistral-large-4-oss' },
   { name: 'Mistral 5 Flash', aa: 'Mistral 5 Flash', vals: 'mistralai/mistral-5-flash' },
   { name: 'Mistral 5 Nano', aa: 'Mistral 5 Nano', vals: 'mistralai/mistral-5-nano' },
   { name: 'Muse Ember', terminalBench: 'Muse Ember', vals: 'meta/muse-ember' },

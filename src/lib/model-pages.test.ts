@@ -267,3 +267,14 @@ test("experimental scores require an explicit binding for the source and system"
     verifiedBindings: { [astra.id]: { "epoch-ai": systemId } },
   }).experimentalRuns).toEqual([]);
 });
+
+test('a quantization OpenRouter calls "unknown" is a missing value, not a format',()=>{
+ const quantizations=(values:string[])=>buildModelPageRecords([model({openrouter_endpoint_quantizations:values} as Partial<AaModel>)])[0].catalog.quantizations;
+ expect(quantizations(['unknown','fp8','Unknown'])).toEqual(['fp8']);
+ expect(quantizations(['unknown'])).toEqual([]);
+});
+test('the text form names both context lengths when the sources disagree, and one when they agree',()=>{
+ const text=(aa:number,router:number)=>modelRecordToText(buildModelPageRecords([model({aa_context_window:aa,openrouter_context_length:router})])[0]);
+ expect(text(1048576,262144)).toContain('- Context length (Artificial Analysis): 1,048,576 tokens\n- Context length (OpenRouter): 262,144 tokens');
+ expect(text(192000,192000)).toContain('- Context length (Artificial Analysis and OpenRouter): 192,000 tokens');
+});

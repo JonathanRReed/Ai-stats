@@ -52,3 +52,9 @@ test('a name keeps its brackets, one spelling of the level and no router noise',
   expect(displayName('Claude Fable 5.2 (unknown)')).toBe('Claude Fable 5.2');
   expect(displayName('Beam 2.0 (Pre-RL Checkpoint)')).toBe('Beam 2.0 (Pre-RL Checkpoint)');
 });
+
+test('a name the source puts in brackets stays in the model', () => {
+  expect(parts('GPT 6.3 (Astra)')).toEqual(['GPT 6.3 Astra', null, []]);
+  expect(parts('GPT 6.3 (Astra) (Max)')).toEqual(['GPT 6.3 Astra', 'Max', []]);
+  expect(parts('Mistral 5 Flash (Preview)')).toEqual(['Mistral 5 Flash', null, ['Preview']]);
+});

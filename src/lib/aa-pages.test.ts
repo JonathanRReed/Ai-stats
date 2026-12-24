@@ -19,3 +19,12 @@ test("values join by ID only, and a model without a page record gains nothing", 
   expect(stranger).toEqual({ id: "elsewhere", name: row.name });
   expect(attachAaPages([{ id: row.id }], null)).toEqual([{ id: row.id }]);
 });
+
+test("the context window joins under its own name, and a snapshot from before it was read still works", () => {
+  const { contextWindowTokens, ...older } = saved.records.find((item) => item.contextWindowTokens)!;
+  expect(attachAaPages([{ id: older.id }], saved)[0].aa_context_window).toBe(contextWindowTokens!);
+  const before = parseAaPages({ schemaVersion: 1, ...saved, records: [older] });
+  expect(before?.records).toHaveLength(1);
+  expect(attachAaPages([{ id: older.id }], before)[0].aa_context_window).toBeNull();
+  expect(parseAaPages({ schemaVersion: 1, ...saved, records: [{ ...older, contextWindowTokens: -1 }] })).toBeNull();
+});

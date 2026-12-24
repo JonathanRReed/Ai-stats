@@ -12,16 +12,19 @@ const { position } = Astro.props;
 const color = labFamilyColor(position.family, position.provider);
 const dateFormatter = new Intl.DateTimeFormat("en-US", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
 const dataDate = position.dataDate ? dateFormatter.format(new Date(`${position.dataDate}T00:00:00Z`)) : null;
-const others = position.cohortSize - 1;
+const others = position.cohortSize - position.familyCount;
+// With nothing to list beside it, the chart takes the whole row.
+const alone = position.dominators.total === 0;
 ---
 <section class="model-position compare-explorer" aria-labelledby="position-heading">
   <header class="model-section-head">
     <h2 id="position-heading">Where it sits</h2>
   </header>
 
-  <div class="position-layout">
+  <div class:list={["position-layout", { "is-alone": alone }]}>
     <figure class="position-figure">
       <div class="position-plot">
+        {alone ? <ModelPositionChart position={position} size="full" color={color} labelId="position-summary" /> : null}
         <ModelPositionChart position={position} size="wide" color={color} labelId="position-summary" />
         <ModelPositionChart position={position} size="narrow" color={color} labelId="position-summary" />
       </div>

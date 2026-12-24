@@ -16,6 +16,7 @@ export function receiptLabel(label: string): string {
     .replace(/ per 1M tokens/, '')
     .replace(/ price(?=$|,)/, '')
     .replace(/ Index$/, '')
+    .replace(/ tokens per Index task$/, ' per Index task')
     .replace(/, 3:1 input to output$/, ', 3:1');
   return short.charAt(0).toUpperCase() + short.slice(1);
 }

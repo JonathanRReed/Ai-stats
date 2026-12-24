@@ -74,6 +74,8 @@
 .cl-more:hover span { color: var(--ink-0); text-decoration-color: currentColor; }
 .cl-more:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 2px; }
 .cl-table tbody:not(:has(.cl-more :checked)) .is-more { display: none; }
+/* Space under the benchmark's name, not a missing value. */
+.cl-table td.cl-gap:empty::before { content: none; }
 .cl-table tbody:has(.cl-more :checked) tr:not(:last-child) > * { border-bottom-color: transparent; }
 .cl-block:not(:has(.show-rest :checked)) .is-rest { display: none; }
 .cl-left { color: var(--ink-2) !important; font-size: var(--text-xs); }
@@ -116,7 +118,7 @@
   .cl-models thead th:nth-child(n + 3), .cl-results thead th:nth-child(2), .cl-revisions thead th:nth-child(n + 2):not(:last-child) { position: absolute; width: 1px !important; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .cl-table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 var(--space-3); padding-block: 7px; border-bottom: 1px solid var(--line-0); }
   .cl-table tbody :is(th, td):nth-child(n) { display: block; width: auto; height: auto; padding: 1px 0 !important; border: 0; }
-  .cl-table tbody .cl-gap { display: none; }
+  .cl-table tbody td.cl-gap { display: none; }
   .cl-table tbody th { grid-column: 1 / -1; font-weight: 500; }
   .cl-models tbody th { grid-column: 1; }
   .cl-levels { grid-column: 1 / -1; }

@@ -31,7 +31,7 @@ const PROVIDER_PATTERNS: Array<[RegExp, keyof typeof ICONS]> = [
 ];
 
 const FAMILY_PATTERNS: Array<[RegExp, keyof typeof ICONS]> = [
-  [/^(gpt|o[1-9]\b|chatgpt)/i, 'openai'], [/^claude/i, 'anthropic'], [/^(gemini|gemma)/i, 'google'], [/^(llama|muse)/i, 'meta'],
+  [/^(gpt|o[1-9]\b|chatgpt)/i, 'openai'], [/^(claude|opus|sonnet|haiku|fable)\b/i, 'anthropic'], [/^(gemini|gemma)/i, 'google'], [/^(llama|muse)/i, 'meta'],
   [/^(mistral|codestral|pixtral|ministral)/i, 'mistral'], [/^command/i, 'cohere'], [/^deepseek/i, 'deepseek'], [/^qwen/i, 'alibaba'],
   [/^grok/i, 'xai'], [/^kimi/i, 'moonshot'], [/^sonar/i, 'perplexity'], [/^(doubao|seed)/i, 'bytedance'], [/^minimax/i, 'minimax'], [/^glm/i, 'zai'],
 ];

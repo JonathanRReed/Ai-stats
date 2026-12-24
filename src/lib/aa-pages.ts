@@ -8,11 +8,14 @@ import { AA_PAGES_ENABLED } from '../../scripts/aa-pages.mjs';
 
 export type AaPageRecord = {
   id: string; name: string;
+  /** Absent from a snapshot saved before this was read. The next daily read adds it. */
+  contextWindowTokens?: number | null;
   /** AA's weighted averages per Intelligence Index task. Its seconds are output tokens divided by output speed, not a clocked run. */
   secondsPerTask: number | null; inputTokensPerTask: number | null; outputTokensPerTask: number | null; reasoningTokensPerTask: number | null;
 };
 export type AaPagesSnapshot = { fetchedAt: string; sourceUrls: string[]; records: AaPageRecord[] };
 export type AaPageFields = {
+  aa_context_window?: number | null;
   aa_task_seconds?: number | null; aa_task_input_tokens?: number | null; aa_task_output_tokens?: number | null; aa_task_reasoning_tokens?: number | null;
 };
 
@@ -23,7 +26,7 @@ export function parseAaPages(value: unknown): AaPagesSnapshot | null {
   const data = value as (AaPagesSnapshot & { schemaVersion?: number }) | null;
   if (data?.schemaVersion !== 1 || !Number.isFinite(Date.parse(data.fetchedAt)) || !Array.isArray(data.records)) return null;
   const valid = data.records.every((row) => typeof row?.id === 'string' && typeof row.name === 'string'
-    && NUMBERS.every((key) => measured(row[key])));
+    && measured(row.contextWindowTokens ?? null) && NUMBERS.every((key) => measured(row[key])));
   return valid && new Set(data.records.map((row) => row.id)).size === data.records.length ? data : null;
 }
 
@@ -33,7 +36,7 @@ export function attachAaPages<T extends { id: string }>(models: T[], snapshot: A
   return models.map((model) => {
     const row = byId.get(model.id);
     return row ? {
-      ...model, aa_task_seconds: row.secondsPerTask, aa_task_input_tokens: row.inputTokensPerTask,
+      ...model, aa_context_window: row.contextWindowTokens ?? null, aa_task_seconds: row.secondsPerTask, aa_task_input_tokens: row.inputTokensPerTask,
       aa_task_output_tokens: row.outputTokensPerTask, aa_task_reasoning_tokens: row.reasoningTokensPerTask,
     } : model;
   });

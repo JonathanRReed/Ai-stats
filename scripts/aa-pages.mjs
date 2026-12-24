@@ -1,6 +1,6 @@
 /**
- * Artificial Analysis shows two measurements on its public pages that its free API leaves out: time and
- * tokens per Intelligence Index task. Two pages are read at most once a day, and nothing else is kept from
+ * Artificial Analysis shows three things on its public pages that its free API leaves out: time and tokens
+ * per Intelligence Index task, and the context window. Two pages are read at most once a day, and nothing else is kept from
  * them. Models carry the same IDs as the API, so nothing is matched by name.
  */
 /** The one switch. False stops the reads and takes these values off the site on the next build. */
@@ -69,6 +69,7 @@ export function normalizeAaPages({ leaderboard, models: modelsPage, fetchedAt })
     const output = more.intelligenceIndexOutputTokensPerTask ?? {};
     const record = {
       id, name,
+      contextWindowTokens: positive(row.contextWindowTokens),
       secondsPerTask: positive(row.intelligenceIndexTimePerTask),
       inputTokensPerTask: positive(more.intelligenceIndexInputTokensPerTask),
       outputTokensPerTask: positive(output.output),
@@ -80,11 +81,12 @@ export function normalizeAaPages({ leaderboard, models: modelsPage, fetchedAt })
     }
     models += 1;
     // Only a model with something to show is kept.
-    if (record.secondsPerTask !== null || record.outputTokensPerTask !== null) records.push(record);
+    if (record.contextWindowTokens !== null || record.secondsPerTask !== null || record.outputTokensPerTask !== null) records.push(record);
   }
   if (models < MIN_MODELS) throw new Error('Artificial Analysis leaderboard held only ' + models + ' models');
   if (records.filter(record => record.secondsPerTask !== null).length < MIN_TIMED) throw new Error('Artificial Analysis leaderboard no longer lists time per task');
   if (!records.some(record => record.outputTokensPerTask !== null)) throw new Error('Artificial Analysis models page no longer lists tokens per task');
+  if (!records.some(record => record.contextWindowTokens !== null)) throw new Error('Artificial Analysis leaderboard no longer lists context windows');
   records.sort((a, b) => a.id < b.id ? -1 : 1);
   return { schemaVersion: AA_PAGES_SCHEMA, source: 'Artificial Analysis', sourceUrls: [AA_LEADERBOARD_URL, AA_MODELS_URL], fetchedAt, records };
 }

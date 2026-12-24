@@ -5,15 +5,16 @@
 import { sortByMeasure } from '../models/model-table-sort';
 
 export type ValueColumn = { key: string; missing: string; best: 'asc' | 'desc' };
-type Options = { table: HTMLTableElement; columns: readonly ValueColumn[]; rest: HTMLLabelElement | null; noun?: string; sortBox?: HTMLSelectElement | null };
+type Options = { table: HTMLTableElement; columns: readonly ValueColumn[]; rest: HTMLLabelElement | null; noun?: string; sortBox?: HTMLSelectElement | null;
+  /** Each tbody is one entry that sorts and hides as a whole, with its values on the tbody. */ grouped?: boolean };
 
-export function bindValueTable({ table, columns, rest, noun = '', sortBox }: Options) {
-  const body = table.tBodies[0], first = columns[0];
-  const rows = [...body.rows].map((tr) => ({ tr, values: tr.dataset.v!.split(',').map((text) => text ? Number(text) : null) }));
+export function bindValueTable({ table, columns, rest, noun = '', sortBox, grouped = false }: Options) {
+  const body = grouped ? table : table.tBodies[0], first = columns[0];
+  const rows = [...(grouped ? table.tBodies : table.tBodies[0].rows)].map((tr) => ({ tr, values: tr.dataset.v!.split(',').map((text) => text ? Number(text) : null) }));
   const search = new URLSearchParams(location.search), way = search.get('dir');
   let column = columns.find(({ key }) => key === search.get('sort')) ?? first;
   let dir = way === 'asc' || way === 'desc' ? way : column.best;
-  let keep: ((tr: HTMLTableRowElement) => boolean) | null = null;
+  let keep: ((tr: HTMLElement) => boolean) | null = null;
 
   const show = (): number => {
     const at = columns.indexOf(column);
