@@ -68,6 +68,8 @@ const DAILY_STEPS: Array<[least: number, most: number]> = [[11, 60], [8, 60], [5
 /** The endless game closes in more slowly, because a run should last. */
 const endlessStep = (step: number): [number, number] => { const most = Math.max(2, 24 * 0.86 ** step); return [most / 2.5, most * 2]; };
 
+/** No two of a day's cards came out closer together than this, so every neighbour is clearly before or after. */
+export const DAILY_GAP_DAYS = 30;
 /** No release returns to the daily for this many days. */
 const REST_DAYS = 4;
 /** One release from each lab at most twice, and from each quarter at most twice, so no day is one lab or one season. */
@@ -94,7 +96,7 @@ const firstOf = (pool: Release[], filters: Array<(item: Release) => boolean>): R
  * The day's nine releases: the one on the table, then eight to place, in order. The same for
  * everyone. `avoid` holds names whose date another of today's games asks for or prints.
  *
- * No two are ever a tie, so each card of a day has exactly one right gap.
+ * No two are ever within DAILY_GAP_DAYS or a tie, so each card of a day has exactly one right gap.
  */
 export function lineupDeal(pool: Release[], day: number, avoid: Iterable<string> = []): Release[] {
   if (!Number.isInteger(day) || day < 0) return [];
@@ -110,7 +112,7 @@ export function lineupDeal(pool: Release[], day: number, avoid: Iterable<string>
   const dealt = [first];
   for (let step = 0; step < LINEUP_CARDS; step++) {
     const [least, most] = DAILY_STEPS[step];
-    const fits = (item: Release) => dealt.every((other) => clearlyBefore(item, other) || clearlyBefore(other, item)) &&
+    const fits = (item: Release) => dealt.every((other) => Math.abs(daysBetween(item.date, other.date)) >= DAILY_GAP_DAYS && (clearlyBefore(item, other) || clearlyBefore(other, item))) &&
       dealt.filter((other) => other.lab === item.lab).length < MOST_ALIKE && dealt.at(-1)!.lab !== item.lab &&
       dealt.filter((other) => quarterOf(other) === quarterOf(item)).length < MOST_ALIKE;
     const known = (item: Release) => step > 1 || OPENING_LABS.has(item.lab);
@@ -179,6 +181,14 @@ const after = (days: number, name: string): string => (days === 0 ? `the same da
 export function verdict({ off }: Placed): string {
   const places = Math.abs(off);
   return off === 0 ? 'Right.' : `${places === 1 ? 'One place' : `${places} places`} too ${off < 0 ? 'early' : 'late'}.`;
+}
+/** Says so when either order was right, naming the closest card the new one ties with. Null when there is no tie. */
+export function tieSentence(line: Release[], card: Release): string | null {
+  const apart = (item: Release) => Math.abs(daysBetween(item.date, card.date));
+  const tied = line.filter((item) => item.key !== card.key && !clearlyBefore(item, card) && !clearlyBefore(card, item)).sort((a, b) => apart(a) - apart(b))[0];
+  if (!tied) return null;
+  const when = apart(tied) === 0 ? 'the same day' : apart(tied) > TIE_DAYS ? 'in the same month' : `${elapsed(apart(tied))} apart`;
+  return `${card.name} and ${tied.name} came out ${when}, so either order is right.`;
 }
 /** The gap to the cards either side, once it is where it belongs. */
 export function gapSentence(line: Release[], card: Release): string {

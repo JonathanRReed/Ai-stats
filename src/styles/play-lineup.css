@@ -10,7 +10,7 @@ html[data-play-hash="lineup"] .play-root:has(> [data-frame="lineup"]) > [data-fr
 html[data-play-hash="lineup"] .play-root:not([data-ready]) .play-modes button[data-game="lineup"] { z-index: 1; background: var(--surface-2); border-color: var(--ink-2); color: var(--ink-0); box-shadow: inset 0 3px 0 var(--game), inset 0 -2px 0 var(--ink-0); }
 html[data-play-started] .play-panel[data-frame] .lu { visibility: hidden; }
 
-.lu { --place: 3rem; --half: calc(var(--place) / 2); --slide: 190ms var(--play-ease-out); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); scroll-margin-top: calc(var(--header-h) + var(--space-1)); }
+.lu { --place: 2.75rem; --half: calc(var(--place) / 2); --slide: 190ms var(--play-ease-out); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); scroll-margin-top: calc(var(--header-h) + var(--space-1)); }
 .lu p { margin: 0; }
 .lu-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--control-h); }
 .lu-head h2 { margin: 0; font-size: var(--text-lg); font-weight: 600; color: var(--ink-0); white-space: nowrap; }
@@ -23,6 +23,15 @@ html[data-play-started] .play-panel[data-frame] .lu { visibility: hidden; }
 .lu-lives { display: inline-flex; gap: 4px; }
 .lu-lives i { width: 11px; height: 11px; border: 1.5px solid var(--ink-3); border-radius: 50%; transition: background-color var(--dur-slow), border-color var(--dur-slow); }
 .lu-lives i.is-left { border-color: var(--bad); background: var(--bad); }
+
+/* Five games and Endless share one row on a phone, so the table and the hand still fit under them. */
+@media (max-width: 860px) {
+  .play-modes:has(> :nth-child(6):last-child) { grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(0, 0.92fr); }
+}
+@media (max-width: 480px) {
+  .play-modes:has(> :nth-child(6):last-child) button { padding-inline: 4px 2px; }
+  .play-modes:has(> :nth-child(6):last-child) :is(.play-mode-name, .play-mode-state) { font-size: 0.6875rem; letter-spacing: -0.01em; }
+}
 
 /* The table ---------------------------------------------------------------- */
 .lu-scroll { min-width: 0; }
@@ -134,7 +143,7 @@ html[data-play-started] .play-panel[data-frame] .lu { visibility: hidden; }
 @keyframes lu-thread { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 
 @media (min-width: 1024px) {
-  .lu { --place: max(6.5rem, 100cqw / var(--places)); --tall: 11rem; container-type: inline-size; }
+  .lu { gap: var(--space-3); --place: max(6.5rem, 100cqw / var(--places)); --tall: 11rem; container-type: inline-size; }
   .lu-scroll { overflow: auto hidden; }
   .lu-table { grid-template-columns: minmax(0, 1fr); grid-template-rows: var(--tall) 5.5rem; width: calc(var(--places) * var(--place)); height: auto; justify-items: center; }
   .lu-line { grid-column: 1; grid-row: 1; display: flex; height: 100%; padding: 0 var(--half); }

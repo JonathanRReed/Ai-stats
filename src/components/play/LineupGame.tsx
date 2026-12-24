@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { puzzleNumber, type BlockMark, type GameData } from '../../lib/daily-game';
 import {
   currentStreak, elapsed, endlessCard, gapSentence, isLineupBest, isLineupRun, judge, lineOf, LINEUP_LIVES, lineupFact, livesLeft, longestStreak, newLineupRun,
-  placedRight, tightestCall, verdict, type LineupBest, type LineupRun,
+  placedRight, tieSentence, tightestCall, verdict, type LineupBest, type LineupRun,
 } from '../../lib/daily-lineup';
 import { timelineFor, type Release } from '../../lib/daily-month';
 import { dailyResultText, emptyPairsStats, isPairsStats, lineupStatus, recordPairsDay, totalMoment, type LineupPlay, type PairsStats } from '../../lib/daily-set';
@@ -33,11 +33,14 @@ function useLine(pool: Release[], keys: string[], marks: BlockMark[]) {
   }, [byKey, keys, marks]);
 }
 
+/** A tie says it was one; otherwise the card's distance from its neighbours. */
+const landed = (line: Release[], last: Release, off: number | null): string => (off ? null : tieSentence(line, last)) ?? gapSentence(line, last);
+
 /** What the last card taught. Before the first, the question itself. */
 function Note({ pool, line, last, off, card }: { pool: Release[]; line: Release[]; last: Release | null; off: number | null; card: Release | null }) {
   if (!last) return card && line.length ? <p className="lu-ask">Did <b style={labStyle(card.name, card.lab)}>{card.name}</b> come out before or after <b style={labStyle(line[0].name, line[0].lab)}>{line[0].name}</b>?</p> : null;
   return <p>
-    {off !== null ? <strong className={off ? 'is-miss' : 'is-hit'}>{verdict({ off })}</strong> : null} {gapSentence(line, last)}{' '}
+    {off !== null ? <strong className={off ? 'is-miss' : 'is-hit'}>{verdict({ off })}</strong> : null} {landed(line, last, off)}{' '}
     <span>{lineupFact(pool, last, FORMAT)}</span>
   </p>;
 }
@@ -150,7 +153,7 @@ const Stats = ({ rows }: { rows: Array<[string, ReactNode]> }) =>
 /** Reads out the answer just given and the card that follows it. Quiet when a saved game opens. */
 function Live({ line, last, off, card, fresh }: { line: Release[]; last: Release | null; off: number | null; card: Release | null; fresh: boolean }) {
   return <p className="sr-only" role="status" aria-live="polite">
-    {fresh && last && off !== null ? `${verdict({ off })} ${gapSentence(line, last)}${card ? ` Next card: ${card.name}, ${card.lab}.` : ''}` : ''}
+    {fresh && last && off !== null ? `${verdict({ off })} ${landed(line, last, off)}${card ? ` Next card: ${card.name}, ${card.lab}.` : ''}` : ''}
   </p>;
 }
 

@@ -124,7 +124,6 @@ export default function LineupBoard({ span, line, marks, card, onPlace, head, no
   /** Set from the drop until the next card has arrived. One drop, one answer. */
   const busy = useRef(false);
   const before = useRef<{ cards: Map<string, DOMRect>; slot: DOMRect | null } | null>(null);
-  const settled = useRef(line.length > 1);
   const drag = useRef<{ id: number; x: number; y: number; grabX: number; grabY: number; atX: number; atY: number; moving: boolean; left: boolean; frame: number } | null>(null);
   const timers = useRef<number[]>([]);
   useEffect(() => () => { timers.current.forEach((timer) => window.clearTimeout(timer)); if (drag.current) cancelAnimationFrame(drag.current.frame); }, []);
@@ -195,11 +194,7 @@ export default function LineupBoard({ span, line, marks, card, onPlace, head, no
     }
     if (item) {
       feel(hit ? 'medium' : 'miss', hit ? item.querySelector('.lu-face') : null);
-      const behavior = prefersReducedMotion() ? 'auto' : 'smooth';
-      // Play has started: on a phone the whole table moves up into view, once.
-      if (!settled.current && !across()) root.current!.scrollIntoView({ block: 'start', behavior });
-      else item.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior });
-      settled.current = true;
+      item.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
     }
   }, [landing]);
 
