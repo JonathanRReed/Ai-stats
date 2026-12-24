@@ -11,7 +11,8 @@ export default defineConfig({
   trailingSlash: 'never',
   build: {
     format: 'file',
-    inlineStylesheets: 'never',
+    // In the page, so the first paint waits for one request less than with files. Fonts are the exception (Layout.astro).
+    inlineStylesheets: 'always',
   },
   integrations: [react(), siteData()],
   // Hover (and keyboard focus) prefetch for internal pages. Nothing is prefetched by
