@@ -24,9 +24,10 @@
 .changes-page:not([data-show="all"]) :is(.cl-day, .cl-day [data-kind]) { display: none; }
 .changes-page[data-show="models"] :is(.cl-day[data-kinds~="models"], .cl-day [data-kind="models"]),
 .changes-page[data-show="results"] :is(.cl-day[data-kinds~="results"], .cl-day [data-kind="results"]),
-.changes-page[data-show="revisions"] :is(.cl-day[data-kinds~="revisions"], .cl-day [data-kind="revisions"]) { display: revert; }
+.changes-page[data-show="revisions"] :is(.cl-day[data-kinds~="revisions"], .cl-day [data-kind="revisions"]),
+.changes-page[data-show="ratings"] :is(.cl-day[data-kinds~="ratings"], .cl-day [data-kind="ratings"]) { display: revert; }
 .changes-page[data-show] .cl-day table[data-kind="models"] { display: table; }
-.changes-page:is([data-show="results"], [data-show="revisions"]) .cl-day table[data-kind="models"] { display: none; }
+.changes-page:is([data-show="results"], [data-show="revisions"], [data-show="ratings"]) .cl-day table[data-kind="models"] { display: none; }
 
 /* Tables ---------------------------------------------------------------- */
 .cl-table { table-layout: fixed; }
@@ -98,7 +99,7 @@
 /* Phones: each row is a small block, name first and its number at the right. */
 @media (max-width: 700px) {
   .cl-bar, .cl-bar .list-switch { width: 100%; }
-  .cl-bar .list-switch button { flex: 1 1 auto; padding-inline: var(--space-2); }
+  .cl-bar .list-switch button { flex: 1 1 auto; padding-inline: 5px; font-size: .8125rem; }
   .cl-bar button span { display: block; margin: 0; line-height: 1.2; }
   .cl-bar select { width: 100%; }
   .cl-day h2 { flex-basis: 100%; }
@@ -106,7 +107,7 @@
   .cl-day h2 { margin-left: -16px; }
   .cl-table, .cl-table tbody { display: block; }
   .changes-page[data-show] .cl-day table[data-kind="models"] { display: block; }
-  .changes-page:is([data-show="results"], [data-show="revisions"]) .cl-day table[data-kind="models"] { display: none; }
+  .changes-page:is([data-show="results"], [data-show="revisions"], [data-show="ratings"]) .cl-day table[data-kind="models"] { display: none; }
   .cl-table thead { display: block; }
   .cl-table thead tr { display: flex; align-items: baseline; gap: var(--space-3); padding-block: 4px; border-bottom: 1px solid var(--line-0); }
   .cl-table thead th { width: auto !important; height: auto; padding: 0; border: 0; }

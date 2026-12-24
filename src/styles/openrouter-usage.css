@@ -106,7 +106,7 @@
 .usage-ranked tbody td:nth-child(4)::before{content:"Average "}
 .usage-ranked tbody td:is(:nth-child(3),:nth-child(5)){white-space:nowrap}
 .usage-ranked tbody td:nth-child(5){grid-column:2/-1}
-.usage-ranked tbody td:nth-child(5)::before{content:"Change "}
+.usage-ranked tbody td:nth-child(5)::before{content:"Points "}
 }
 @media(pointer:coarse){.usage-model-list label{min-height:44px;align-items:center}}
 

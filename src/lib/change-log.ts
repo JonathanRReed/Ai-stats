@@ -10,7 +10,7 @@ import {formatPoints} from './format-utils';
 import {displayLevel, displayName, modelNameParts, modelTitle} from './model-name-parts';
 
 export type ChangeWindow = {start: string; end: string};
-export type ChangeKind = 'models' | 'results' | 'revisions';
+export type ChangeKind = 'models' | 'results' | 'revisions' | 'ratings';
 
 const day = (value: string | null | undefined): string | null => {
   if (!value) return null;
@@ -39,12 +39,16 @@ export type ModelChange = {
   id: string; date: string; timestamp: string;
   /** Added: released before the window or on no recorded date, and first seen inside it. */
   added: boolean; releaseDate: string | null;
+  /** A level of a model that was already out, so the row is not a new model. */
+  newLevel: boolean;
   name: string; provider: string; path: string | null;
   /** Highest effort first. */
   levels: ModelLevel[];
   /** The best level's Index, with the price and speed measured at that same level. */
   index: number | null; price: number | null; speed: number | null;
 };
+
+const modelKey = (record: ModelRecord) => JSON.stringify([record.provider, modelTitle(modelNameParts(record.name))]);
 
 /**
  * One entry per model, whatever number of effort levels it has. A model released inside the window
@@ -56,13 +60,15 @@ export type ModelChange = {
  */
 export function modelChanges(records: ModelRecord[], window: ChangeWindow, observationStart: string | null): ModelChange[] {
   const groups = new Map<string, {date: string; added: boolean; members: ModelRecord[]}>();
+  const sameModel = new Map<string, ModelRecord[]>();
   for (const record of records) {
+    sameModel.set(modelKey(record), [...(sameModel.get(modelKey(record)) ?? []), record]);
     if (record.current === false) continue;
     const released = day(record.releaseDate), seen = day(record.firstSeen);
     const releasedEarlier = released === null || released < window.start, onRelease = inWindow(released, window);
     if (!onRelease && !(releasedEarlier && inWindow(seen, window) && seen !== observationStart)) continue;
     const date = (onRelease ? released : seen) as string;
-    const key = JSON.stringify([date, onRelease, record.provider, modelTitle(modelNameParts(record.name))]);
+    const key = JSON.stringify([date, onRelease, modelKey(record)]);
     const group = groups.get(key) ?? {date, added: !onRelease, members: []};
     group.members.push(record);
     groups.set(key, group);
@@ -72,8 +78,11 @@ export function modelChanges(records: ModelRecord[], window: ChangeWindow, obser
     const sorted = [...members].sort((a, b) => step(b) - step(a) || a.name.localeCompare(b.name));
     const best = sorted.reduce((held, record) => (record.index ?? -Infinity) > (held.index ?? -Infinity) ? record : held);
     const first = [...members].sort((a, b) => (a.firstSeen ?? '9').localeCompare(b.firstSeen ?? '9') || a.id.localeCompare(b.id))[0];
+    const effort = (record: ModelRecord) => modelNameParts(record.name).effort;
+    const earlier = (sameModel.get(modelKey(best)) ?? []).filter((record) => (day(record.releaseDate) ?? day(record.firstSeen) ?? date) < date);
     return {
       id: `${added ? 'model-added' : 'model-release'}:${first.id}`, date, timestamp: stamp(added ? first.firstSeen as string : date), added,
+      newLevel: earlier.length > 0 && members.every((record) => effort(record) !== null && !earlier.some((other) => effort(other) === effort(record))),
       releaseDate: day(best.releaseDate), name: modelTitle(modelNameParts(best.name)), provider: best.provider, path: best.path,
       levels: sorted.map((record) => ({name: modelNameParts(record.name).effort, path: record.path, index: record.index})),
       index: best.index, price: best.price, speed: best.speed,
@@ -136,19 +145,31 @@ export function resultChanges(histories: SourceHistory[], window: ChangeWindow, 
   })).sort((a, b) => Number(b.newBenchmark) - Number(a.newBenchmark) || a.rows[0].rank - b.rows[0].rank || a.benchmark.localeCompare(b.benchmark));
 }
 
-/** Revised scores per benchmark per day, largest move first. */
-export function revisionChanges(histories: SourceHistory[], window: ChangeWindow, names: ChangeNames): RevisionChange[] {
+/** What a source calls a rating. Epoch AI records the arena's rating under its own metric name and no unit. */
+const RATING_METRICS = ['Elo', 'Arena rating', 'Arena Score'];
+/**
+ * A rating is recomputed for every model each time a match or a vote comes in, so it moves at every update
+ * with nobody correcting anything. Decided by the measure alone: how far it moved says nothing about why.
+ */
+export const isRating = (row: {unit: string | null; metric: string | null}): boolean => row.unit === 'elo' || RATING_METRICS.includes(row.metric ?? '');
+
+/** Scores a source corrected, and ratings that moved, are two different kinds of news. */
+export const revisionChanges = (histories: SourceHistory[], window: ChangeWindow, names: ChangeNames) => scoreChanges('score-revised', (row) => !isRating(row), histories, window, names);
+export const ratingChanges = (histories: SourceHistory[], window: ChangeWindow, names: ChangeNames) => scoreChanges('ratings-moved', isRating, histories, window, names);
+
+/** One entry per benchmark per day, largest move first. */
+function scoreChanges(kind: string, keep: (row: SourceHistory['revisions'][number]) => boolean, histories: SourceHistory[], window: ChangeWindow, names: ChangeNames): RevisionChange[] {
   return histories.flatMap((history) => {
     const groups = new Map<string, {date: string; rows: SourceHistory['revisions']}>();
     for (const revision of history.revisions) {
       const date = day(revision.afterFetchedAt);
-      if (!inWindow(date, window)) continue;
+      if (!inWindow(date, window) || !keep(revision)) continue;
       const key = `${date}|${revision.benchmarkSlug}`, group = groups.get(key) ?? {date, rows: []};
       group.rows.push(revision);
       groups.set(key, group);
     }
     return [...groups.values()].map(({date, rows}) => ({
-      ...entry('score-revised', date, rows[0].afterFetchedAt, history.source, rows[0], names),
+      ...entry(kind, date, rows[0].afterFetchedAt, history.source, rows[0], names),
       rows: [...rows].sort((a, b) => Math.abs(b.after - b.before) - Math.abs(a.after - a.before) || a.model.localeCompare(b.model))
         .map((row): RevisionRow => ({...subject(row, names), ...formatRevision(row.before, row.after, row.unit)})),
     }));
@@ -157,24 +178,25 @@ export function revisionChanges(histories: SourceHistory[], window: ChangeWindow
 
 /* Days -------------------------------------------------------------------- */
 
-/** Results and revisions are null when the build could not read the history, which is not the same as none. */
-export type Changes = {models: ModelChange[]; results: ResultChange[] | null; revisions: RevisionChange[] | null};
-export type ChangeDay = {date: string; models: ModelChange[]; results: ResultChange[]; revisions: RevisionChange[]};
+/** Results, revisions and ratings are null when the build could not read the history, which is not the same as none. */
+export type Changes = {models: ModelChange[]; results: ResultChange[] | null; revisions: RevisionChange[] | null; ratings: RevisionChange[] | null};
+export type ChangeDay = {date: string; models: ModelChange[]; results: ResultChange[]; revisions: RevisionChange[]; ratings: RevisionChange[]};
 
 /** Newest day first. A day with nothing on it is left out. */
 export function groupByDay(changes: Changes): ChangeDay[] {
   const days = new Map<string, ChangeDay>();
-  const on = (date: string) => days.get(date) ?? days.set(date, {date, models: [], results: [], revisions: []}).get(date)!;
+  const on = (date: string) => days.get(date) ?? days.set(date, {date, models: [], results: [], revisions: [], ratings: []}).get(date)!;
   for (const item of changes.models) on(item.date).models.push(item);
   for (const item of changes.results ?? []) on(item.date).results.push(item);
   for (const item of changes.revisions ?? []) on(item.date).revisions.push(item);
+  for (const item of changes.ratings ?? []) on(item.date).ratings.push(item);
   return [...days.values()].sort((a, b) => b.date.localeCompare(a.date));
 }
 
 const sum = (items: Array<{rows: unknown[]}> | null) => items && items.reduce((total, item) => total + item.rows.length, 0);
-/** How many models, results and scores changed. Null is unknown and must never be printed as a number. */
+/** How many models are new, and how many results, scores and ratings changed. Null is unknown and must never be printed as a number. */
 export const changeCounts = (changes: Changes): Record<ChangeKind, number | null> =>
-  ({models: changes.models.length, results: sum(changes.results), revisions: sum(changes.revisions)});
+  ({models: changes.models.filter((item) => !item.newLevel).length, results: sum(changes.results), revisions: sum(changes.revisions), ratings: sum(changes.ratings)});
 
 /* Feed -------------------------------------------------------------------- */
 
@@ -183,18 +205,20 @@ const listed = (texts: string[], limit = 20) => texts.slice(0, limit).join('; ')
 const label = (row: Subject) => displayName(row.name) + (row.detail ? ` (${displayLevel(row.detail)})` : '');
 
 type FeedEntry = {id: string; date: string; timestamp: string; title: string; path: string | null; summary: string};
+const scoreEntry = (what: string, item: RevisionChange): FeedEntry => ({...item, title: `${what}: ${item.benchmark}`,
+  summary: `${listed(item.rows.map((row) => `${label(row)}: ${row.before} → ${row.after}`))} Source: ${item.source}.`});
 function feedEntries(group: ChangeDay): FeedEntry[] {
   return [
     ...group.models.map((item) => {
       const scores = item.levels.filter((level) => level.index !== null).map((level) => `${level.name ? `${level.name} ` : ''}${formatPoints(level.index as number)}`);
       const summary = [`${item.provider}.`, scores.length ? `AA Intelligence Index: ${scores.join(', ')}.` : null,
         item.added ? item.releaseDate ? `Released ${item.releaseDate}.` : 'Release date not recorded.' : null, 'Source: Artificial Analysis.'].filter(Boolean).join(' ');
-      return {...item, title: `${item.added ? 'Model added' : 'Model released'}: ${item.name}`, summary};
+      return {...item, title: item.newLevel ? `New level: ${item.name} ${item.levels.map((level) => level.name).join(', ')}` : `${item.added ? 'Model added' : 'Model released'}: ${item.name}`, summary};
     }),
     ...group.results.map((item) => ({...item, title: `${item.newBenchmark ? 'New benchmark' : 'New results recorded'}: ${item.benchmark}`,
       summary: `${listed(item.rows.map((row) => `${label(row)} ${row.score}, ranked ${row.rank} of ${row.of}`))} Source: ${item.source}.`})),
-    ...group.revisions.map((item) => ({...item, title: `Scores revised: ${item.benchmark}`,
-      summary: `${listed(item.rows.map((row) => `${label(row)}: ${row.before} → ${row.after}`))} Source: ${item.source}.`})),
+    ...group.revisions.map((item) => scoreEntry('Scores revised', item)),
+    ...group.ratings.map((item) => scoreEntry('Ratings moved', item)),
   ];
 }
 

@@ -28,11 +28,22 @@ const format = (options: Intl.DateTimeFormatOptions) => (value: string) =>
 const shortDay = format({}), longDay = format({ weekday: "short" });
 const count = (value: number, one: string, many = `${one}s`) => `${value.toLocaleString("en-US")} ${value === 1 ? one : many}`;
 
+const modelCount = (models: Array<{ newLevel: boolean }>) => {
+  const levels = models.filter((model) => model.newLevel).length, whole = models.length - levels;
+  return [whole ? count(whole, "model") : null, levels ? count(levels, "model with a new level", "models with a new level") : null].filter(Boolean).join(", ");
+};
+
 const kinds: Array<{ kind: ChangeKind; label: string }> = [
   { kind: "models", label: "Models" },
   { kind: "results", label: "New results" },
   { kind: "revisions", label: "Revised scores" },
+  { kind: "ratings", label: "Ratings" },
 ];
+/** Two tables of the same shape: a score its source corrected, and a rating that moves at every update. */
+const scoreTables = [
+  { kind: "revisions", heading: "Revised scores", more: "more revised score" },
+  { kind: "ratings", heading: "Ratings moved", more: "more rating" },
+] as const;
 /** Some sources put the level in a field of its own ("Codex CLI, max"). It draws the same way as a level in the name; the rest is the setup. */
 const rowLabel = (row: { name: string; detail: string | null }) => {
   const parts = modelNameParts(row.name);
@@ -87,8 +98,8 @@ const jsonLd = JSON.stringify({
       </select>
     </div>
 
-    {unknown.length ? <p class="cl-unknown" role="status">New results and revised scores could not be read for this version of the page. Only models are listed.</p>
-      : log.behindSince ? <p class="cl-unknown" role="status">New results and revised scores are listed up to {shortDay(log.behindSince)}.</p> : null}
+    {unknown.length ? <p class="cl-unknown" role="status">New results, revised scores and ratings could not be read for this version of the page. Only models are listed.</p>
+      : log.behindSince ? <p class="cl-unknown" role="status">New results, revised scores and ratings are listed up to {shortDay(log.behindSince)}.</p> : null}
 
     <section class="cl-days" aria-label="Changes by day">
       {log.days.map((group, dayIndex) => (
@@ -96,9 +107,10 @@ const jsonLd = JSON.stringify({
           open={dayIndex < OPEN_DAYS} data-fold={dayIndex >= PHONE_OPEN_DAYS && dayIndex < OPEN_DAYS ? "" : undefined}>
           <summary>
             <h2><time datetime={group.date}>{longDay(group.date)}</time></h2>
-            {group.models.length ? <span data-kind="models">{count(group.models.length, "model")}</span> : null}
+            {group.models.length ? <span data-kind="models">{modelCount(group.models)}</span> : null}
             {group.results.length ? <span data-kind="results">{count(group.results.reduce((sum, item) => sum + item.rows.length, 0), "new result")}</span> : null}
             {group.revisions.length ? <span data-kind="revisions">{count(group.revisions.reduce((sum, item) => sum + item.rows.length, 0), "revised score")}</span> : null}
+            {group.ratings.length ? <span data-kind="ratings">{count(group.ratings.reduce((sum, item) => sum + item.rows.length, 0), "rating moved", "ratings moved")}</span> : null}
           </summary>
 
           {group.models.length ? (
@@ -106,7 +118,7 @@ const jsonLd = JSON.stringify({
               <thead><tr><th scope="col">Models</th><th scope="col" class="n">Index</th><th scope="col">Levels</th><th scope="col" class="n">Blended, per 1M</th><th scope="col" class="n">Tokens/s</th></tr></thead>
               <tbody>{group.models.map((model) => (
                 <tr>
-                  <th scope="row"><LabKey provider={model.provider} family={model.name} />{model.path ? <a href={model.path}>{model.name}</a> : model.name}<small>{model.provider}{model.added ? <>, {model.releaseDate ? `released ${shortDay(model.releaseDate)}` : "no release date"}</> : null}</small></th>
+                  <th scope="row"><LabKey provider={model.provider} family={model.name} />{model.path ? <a href={model.path}>{model.name}</a> : model.name}{model.newLevel ? <em>{model.levels.length > 1 ? "New levels" : "New level"}</em> : null}<small>{model.provider}{model.added ? <>, {model.releaseDate ? `released ${shortDay(model.releaseDate)}` : "no release date"}</> : null}</small></th>
                   <td class="n cl-index">{model.index === null ? null : <><span class="cl-range" style={`--lab-top:${indexTop}`} aria-hidden="true">{model.levels.map((level) => level.index === null ? null : <i style={`--v:${level.index}`} />)}</span><b>{formatPoints(model.index)}</b></>}</td>
                   <td class="cl-levels">{model.levels.length === 1 && !model.levels[0].name ? null : <ul>{model.levels.map((level) => <li>{level.path ? <a href={level.path}>{level.name ?? "Default"}</a> : level.name ?? "Default"}{level.index === null ? null : <b>{formatPoints(level.index)}</b>}</li>)}</ul>}</td>
                   <td class="n" data-unit="per 1M">{model.price === null ? null : formatUsd(model.price)}</td>
@@ -135,23 +147,23 @@ const jsonLd = JSON.stringify({
             </div>
           ) : null}
 
-          {group.revisions.length ? (
-            <div class="cl-block" data-kind="revisions">
+          {scoreTables.map(({ kind, heading, more }) => group[kind].length ? (
+            <div class="cl-block" data-kind={kind}>
               <table class="dt cl-table cl-revisions">
-                <thead><tr><th scope="col">Revised scores</th><th scope="col">Largest change</th><th scope="col" class="n">Old</th><th scope="col" class="n">New</th><th scope="col" class="n">Change</th></tr></thead>
-                {group.revisions.map((item, index) => (
+                <thead><tr><th scope="col">{heading}</th><th scope="col">Largest change</th><th scope="col" class="n">Old</th><th scope="col" class="n">New</th><th scope="col" class="n">Change</th></tr></thead>
+                {group[kind].map((item, index) => (
                   <tbody class={index >= BENCHMARK_LEAD ? "is-rest" : undefined}>{item.rows.slice(0, ROW_LIMIT).map((row) => ({ ...row, ...rowLabel(row) })).map((row, rowIndex) => (
                     <tr class={rowIndex ? "is-more" : undefined}>
                       {rowIndex ? <td class="cl-gap" /> : <th scope="row">{item.path ? <a href={item.path}>{item.benchmark}</a> : item.benchmark}{item.benchmark.includes(item.source) ? null : <small>{item.source}</small>}</th>}
-                      <td class="cl-model"><LabKey provider={row.lab} family={row.parts.model} /><ModelLabel parts={row.parts} />{row.setup ? <small>{row.setup}</small> : null}{!rowIndex && item.rows.length > 1 ? <label class="cl-more"><input type="checkbox" aria-label={`Show ${count(item.rows.length - 1, "more revised score")} on ${item.benchmark}`} /><span>{item.rows.length - 1} more</span></label> : null}</td>
+                      <td class="cl-model"><LabKey provider={row.lab} family={row.parts.model} /><ModelLabel parts={row.parts} />{row.setup ? <small>{row.setup}</small> : null}{!rowIndex && item.rows.length > 1 ? <label class="cl-more"><input type="checkbox" aria-label={`Show ${count(item.rows.length - 1, more)} on ${item.benchmark}`} /><span>{item.rows.length - 1} more</span></label> : null}</td>
                       <td class="n cl-old">{row.before}</td><td class="n cl-new">{row.after}</td><td class="n cl-change">{row.change}</td>
                     </tr>
                   ))}{item.rows.length > ROW_LIMIT ? <tr class="is-more"><td class="cl-gap" /><td class="cl-left" colspan="4">{item.rows.length - ROW_LIMIT} smaller changes</td></tr> : null}</tbody>
                 ))}
               </table>
-              {group.revisions.length > BENCHMARK_LEAD ? <label class="show-rest"><input type="checkbox" /><span class="if-off">Show {count(group.revisions.length - BENCHMARK_LEAD, "more benchmark")}</span><span class="if-on">Show fewer</span></label> : null}
+              {group[kind].length > BENCHMARK_LEAD ? <label class="show-rest"><input type="checkbox" /><span class="if-off">Show {count(group[kind].length - BENCHMARK_LEAD, "more benchmark")}</span><span class="if-on">Show fewer</span></label> : null}
             </div>
-          ) : null}
+          ) : null)}
         </details>
       ))}
     </section>
@@ -165,6 +177,7 @@ const jsonLd = JSON.stringify({
           <li>Price and speed belong to the level with the best Index.</li>
           <li>A result is new on the day AI Stats first read it from the source. Its rank is its place on that day, counting each model and level once.</li>
           <li>A score is revised when the source changes the number for the same model, settings and benchmark version.</li>
+          <li>An arena or Elo rating is worked out again for every model at each update, so its moves are counted apart from revised scores.</li>
           <li>Price changes are not listed, because AI Stats keeps only current prices.</li>
         </ul>
         {log.sources ? (
@@ -193,8 +206,8 @@ const jsonLd = JSON.stringify({
       page.dataset.show = kind;
       buttons.forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.kind === kind)));
       for (const option of dates.options) option.hidden = option.disabled = kind !== "all" && Boolean(option.value) && !option.dataset.kinds?.split(" ").includes(kind);
-      // These two lists are short, so they read best with every day open.
-      if (kind === "models" || kind === "revisions") page.querySelectorAll<HTMLDetailsElement>(`.cl-day[data-kinds~="${kind}"]`).forEach((day) => { day.open = true; });
+      // These lists are short, so they read best with every day open.
+      if (kind === "models" || kind === "revisions" || kind === "ratings") page.querySelectorAll<HTMLDetailsElement>(`.cl-day[data-kinds~="${kind}"]`).forEach((day) => { day.open = true; });
     };
     page.querySelector(".cl-bar")!.addEventListener("click", (event) => {
       const kind = (event.target as Element).closest<HTMLElement>("button")?.dataset.kind;

@@ -24,9 +24,10 @@ const held={...snapshot,startDate:'2026-10-01',endDate:'2026-10-03',missingDays:
 test('usage window line tells the days the snapshot holds, and the ranked table states its rules',()=>{
  const html=renderToStaticMarkup(createElement(OpenRouterUsage,{packed:packUsageSnapshot(held)}));
  expect(html).toContain('200 tokens, 3 of 30 days, from Oct 1 (UTC), 1 day has no data');
- for(const text of ['Falling','−20.0 pp','Average when ranked','Since Oct 1','Not ranked'])expect(html).toContain(text);
+ for(const text of ['Falling, in points since Oct 1','−20.0','Average when ranked','Points since Oct 1','Not ranked'])expect(html).toContain(text);
  expect(html).toContain('A model&#x27;s share is unknown on days outside the top 50.');
  expect(html).not.toContain('Rising');
+ expect(html).not.toMatch(/\bpp\b/);
  expect(html.indexOf('</aside>')).toBeLessThan(html.indexOf('Average when ranked'));
 });
 test('an empty window shows no movers, no ranked table and no zeros',()=>{

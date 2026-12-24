@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import {
-  atomFeed, changeCounts, changeWindow, formatRevision, groupByDay, modelChanges, resultChanges, revisionChanges,
+  atomFeed, changeCounts, changeWindow, formatRevision, groupByDay, modelChanges, ratingChanges, resultChanges, revisionChanges,
   type ChangeNames, type ModelRecord,
 } from "./change-log";
 import type { SourceHistory } from "./change-history";
@@ -54,6 +54,39 @@ test("effort levels of one model are one row, highest effort first, with price a
   expect(joined.levels).toHaveLength(3);
 });
 
+test("a level that comes out after its model is a new level of it, not a new model", () => {
+  const max = model("max", "2026-10-05", "2026-10-05T00:00:00Z", { name: "GPT-6.3 Astra (Max)" });
+  const persistent = model("persistent", "2026-10-20", "2026-10-20T00:00:00Z", { name: "GPT-6.3 Astra (Persistent)" });
+  const changes = modelChanges([max, persistent, model("other", "2026-10-20", null)], window, null);
+  expect(changes.map((item) => [item.name, item.date, item.newLevel]).sort()).toEqual([["GPT-6.3 Astra", "2026-10-05", false], ["GPT-6.3 Astra", "2026-10-20", true], ["Model other", "2026-10-20", false]]);
+  expect(changes.find((item) => item.newLevel)!.levels.map((level) => level.name)).toEqual(["Persistent"]);
+  expect(changeCounts({ models: changes, results: [], revisions: [], ratings: [] }).models).toBe(2);
+  // The model may have come out before the window began.
+  const old = { ...max, releaseDate: "2026-06-01", firstSeen: "2026-06-01T00:00:00Z" };
+  expect(modelChanges([old, persistent], window, null)).toMatchObject([{ newLevel: true }]);
+  // A level released with the others belongs to their row.
+  expect(modelChanges([max, { ...persistent, releaseDate: "2026-10-05" }], window, null)).toMatchObject([{ newLevel: false, levels: [{ name: "Max" }, { name: "Persistent" }] }]);
+  const xml = atomFeed(groupByDay({ models: changes, results: [], revisions: [], ratings: [] }), { origin: "https://aistats.example.com", pagePath: "/changes", feedPath: "/changes.xml", updated: "2026-10-20T00:00:00Z" });
+  expect(xml).toContain("<title>New level: GPT-6.3 Astra Persistent</title>");
+});
+
+test("a rating that moves is not a revised score, however far it moves; any other changed score is", () => {
+  const change = (benchmarkSlug: string, unit: string | null, metric: string, before: number, after: number) => ({
+    benchmarkSlug, benchmarkName: benchmarkSlug, model: "A", detail: null, unit, metric, before, after, beforeFetchedAt: "2026-10-01T10:00:00Z", afterFetchedAt: "2026-10-02T10:00:00Z",
+  });
+  const histories = [history({ revisions: [
+    change("lmarena_text", "elo", "Arena rating", 1500, 1501), change("gobench", "elo", "Elo", 1500, 1900),
+    // Epoch AI records WebDev Arena's rating with no unit of its own.
+    change("webdev_arena_external", null, "Arena Score", 1600, 1610), change("webdev_arena_external", "native", "Arena Score", 1610, 1612),
+    change("hle", "fraction", "Accuracy", 0.5, 0.5001), change("ale_bench", "native", "Performance", 1600, 1610), change("forecastbench", "percent", "Overall score", 61, 65),
+  ] })];
+  const revisions = revisionChanges(histories, window, names), ratings = ratingChanges(histories, window, names);
+  expect(revisions.map((item) => item.benchmark)).toEqual(["ale_bench", "forecastbench", "hle"]);
+  expect(ratings.map((item) => item.benchmark)).toEqual(["gobench", "lmarena_text", "webdev_arena_external"]);
+  expect(changeCounts({ models: [], results: [], revisions, ratings })).toMatchObject({ revisions: 3, ratings: 4 });
+  expect(ratings[0].id).toBe("ratings-moved:2026-10-02|epoch-ai|gobench");
+});
+
 test("a model with nothing measured keeps every value missing", () => {
   expect(modelChanges([model("x", "2026-10-05", null)], window, null)[0]).toMatchObject({ index: null, price: null, speed: null });
 });
@@ -90,9 +123,9 @@ test("new results carry their rank, and a benchmark without a page is not linked
 });
 
 test("what the build could not read is unknown, never zero; a history with no changes is zero", () => {
-  expect(changeCounts({ models: [], results: null, revisions: null })).toEqual({ models: 0, results: null, revisions: null });
-  expect(changeCounts({ models: [], results: [], revisions: [] })).toEqual({ models: 0, results: 0, revisions: 0 });
-  expect(changeCounts({ models: [], results: resultChanges(results, window, names), revisions: [] }).results).toBe(3);
+  expect(changeCounts({ models: [], results: null, revisions: null, ratings: null })).toEqual({ models: 0, results: null, revisions: null, ratings: null });
+  expect(changeCounts({ models: [], results: [], revisions: [], ratings: [] })).toEqual({ models: 0, results: 0, revisions: 0, ratings: 0 });
+  expect(changeCounts({ models: [], results: resultChanges(results, window, names), revisions: [], ratings: [] }).results).toBe(3);
 });
 
 test("the log says when its history is older than the snapshots beside it", () => {
@@ -100,12 +133,12 @@ test("the log says when its history is older than the snapshots beside it", () =
   expect(historyBehind(["2026-10-05T00:00:00Z"], "2026-10-05T09:00:00Z")).toBeNull();
 });
 
-const days = groupByDay({ models: modelChanges([model("a&b", "2026-10-03", null, { name: "A <b> & \"c\"", index: 61.2 })], window, null), results: resultChanges(results, window, names), revisions: null });
+const days = groupByDay({ models: modelChanges([model("a&b", "2026-10-03", null, { name: "A <b> & \"c\"", index: 61.2 })], window, null), results: resultChanges(results, window, names), revisions: null, ratings: null });
 const feed = (updated: string) => atomFeed(days, { origin: "https://aistats.example.com", pagePath: "/changes", feedPath: "/changes.xml", updated });
 
 test("days are newest first, and an empty day is left out", () => {
   expect(days.map((group) => [group.date, group.models.length, group.results.length])).toEqual([["2026-10-04", 0, 2], ["2026-10-03", 1, 0]]);
-  expect(groupByDay({ models: [], results: [], revisions: [] })).toEqual([]);
+  expect(groupByDay({ models: [], results: [], revisions: [], ratings: [] })).toEqual([]);
 });
 
 test("the Atom feed escapes text, uses absolute links and one entry per change", () => {

@@ -21,8 +21,8 @@ const windowLine=(summary:UsageSummary)=>{
   summary.days===summary.requestedDays?`${monthDay(summary.windowStart)} to ${monthDay(summary.windowEnd)} (UTC)`:`${summary.days} of ${summary.requestedDays} days, from ${monthDay(summary.snapshotStart)} (UTC)`,
   gaps>0?`${gaps} ${gaps===1?'day has':'days have'} no data`:null].filter(Boolean).join(', ');
 };
-/** A change in share. A model outside the top 50 on one end day has a least change, never an exact one. */
-const points=(pp:number,atLeast=false)=>{const text=Math.abs(pp).toFixed(1);return (text==='0.0'?'':pp>0?'+':'−')+text+' pp'+(atLeast?' or more':'');};
+/** A change in share, in points; the headings carry the unit. A model outside the top 50 on one end day has a least change, never an exact one. */
+const points=(pp:number,atLeast=false)=>{const text=Math.abs(pp).toFixed(1);return (text==='0.0'?'':pp>0?'+':'−')+text+(atLeast?' or more':'');};
 /** Daily share as bars on the row's own scale. An empty place is a day outside the top 50 or without data. */
 const Trend=({daily}:{daily:Array<number|null>})=>{
  const top=Math.max(...daily.map(value=>value??0))||1;
@@ -83,7 +83,7 @@ export default function OpenRouterUsage({packed,models:initialModels,names={},hi
  // Days are equal columns of the plot box (openrouter-usage.css), placed in percentages so the drawing holds at any width.
  const columns=Math.max(1,series.days.length),column=(index:number)=>pct(index/columns);
  const filtered=matches.slice(0,30),atLimit=selected.length>=USAGE_PLOTTED,full=atLimit&&picked!==null;
- const moverList=(title:string,moves:typeof movers.rising)=>moves.length?<div><h3>{title}</h3><ul>{moves.map(move=><li key={move.key}>
+ const moverList=(title:string,moves:typeof movers.rising)=>moves.length?<div><h3>{title}, in points since {monthDay(summary.firstDataDay!)}</h3><ul>{moves.map(move=><li key={move.key}>
   <i aria-hidden="true" data-plotted={selected.includes(move.key)||undefined} style={selected.includes(move.key)?{background:color(move.key)}:undefined}/>{modelName(move.key)}<b>{points(move.pp,move.atLeast)}</b></li>)}</ul></div>:null;
  const inspect=(index:number)=>{setActiveDate(series.days[index].date);dayRefs.current[index]?.focus();};
  /** Before anything is picked, a new model takes the place of the least used one. After that, a full chart waits for a removal. */
@@ -149,7 +149,7 @@ export default function OpenRouterUsage({packed,models:initialModels,names={},hi
    <h3 id="usage-ranked-title" className="sr-only">Share by model</h3>
    {full?<p role="status">Eight models plotted. Remove one to plot another.</p>:null}
    <div className="usage-ranked-scroll" role="region" aria-label="Share by model" tabIndex={0}><table>
-    <thead><tr><th scope="col">Model</th><th scope="col">Trend</th><th scope="col">{monthDay(summary.lastDataDay!)}</th><th scope="col">Average when ranked</th><th scope="col">Since {monthDay(summary.firstDataDay!)}</th></tr></thead>
+    <thead><tr><th scope="col">Model</th><th scope="col">Trend</th><th scope="col">{monthDay(summary.lastDataDay!)}</th><th scope="col">Average when ranked</th><th scope="col">Points since {monthDay(summary.firstDataDay!)}</th></tr></thead>
     <tbody>{(allRows?summary.rows:summary.rows.slice(0,USAGE_PLOTTED+2)).map(row=>{const change=row.changePp??row.changeAtLeastPp,plotted=selected.includes(row.key);return <tr key={row.key}>
      <th scope="row"><button type="button" className="usage-ranked-model" aria-pressed={plotted}
       aria-label={`Plot ${names[row.key]?.name??row.key}`} disabled={!plotted&&full} onClick={()=>toggle(row.key)}><i aria-hidden="true" style={plotted?{background:color(row.key)}:undefined}/>{modelName(row.key)}</button></th>

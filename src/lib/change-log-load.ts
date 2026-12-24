@@ -7,7 +7,7 @@ import {getModelCatalogData} from './model-catalog-data';
 import {getBenchmarkPageData} from './benchmark-pages-data';
 import {PUBLISHER_NAMES} from './publisher-evidence';
 import {readChangeHistory} from './change-history';
-import {changeCounts, changeWindow, groupByDay, modelChanges, resultChanges, revisionChanges, type Changes, type ChangeNames} from './change-log';
+import {changeCounts, changeWindow, groupByDay, modelChanges, ratingChanges, resultChanges, revisionChanges, type Changes, type ChangeNames} from './change-log';
 
 export const CHANGE_WINDOW_DAYS = 90;
 
@@ -42,6 +42,7 @@ async function load(now = new Date()) {
     models,
     results: history && resultChanges(history.sources, window, names),
     revisions: history && revisionChanges(history.sources, window, names),
+    ratings: history && ratingChanges(history.sources, window, names),
   };
   const days = groupByDay(changes);
 
@@ -50,7 +51,7 @@ async function load(now = new Date()) {
     sources: history?.sources.map((source) => ({name: names.source(source.source), first: source.firstFetchedAt, last: source.lastFetchedAt})) ?? null,
     /** The last day the history covers, when the snapshots in this build are newer than it. */
     behindSince: history && historyBehind(history.sources.map((source) => source.lastFetchedAt), catalog.epoch.fetchedAt ?? null),
-    updated: days.flatMap((group) => [...group.models, ...group.results, ...group.revisions]).map((item) => item.timestamp).sort().at(-1) ?? now.toISOString(),
+    updated: days.flatMap((group) => [...group.models, ...group.results, ...group.revisions, ...group.ratings]).map((item) => item.timestamp).sort().at(-1) ?? now.toISOString(),
   };
 }
 
