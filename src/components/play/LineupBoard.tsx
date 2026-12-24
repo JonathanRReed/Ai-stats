@@ -311,6 +311,11 @@ export default function LineupBoard({ span, line, marks, card, onPlace, head, no
   // A gap chosen by key may be off screen on a long line.
   useEffect(() => { if (gap !== null && !drag.current) slot.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [gap]);
 
+  // On a long line the score lands below the fold, so it is brought up. In a day's line it is already in view.
+  useEffect(() => {
+    if (finished) tray.current?.firstElementChild?.nextElementSibling?.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+  }, [finished]);
+
   const spoken = gap === null ? 'Not placed yet'
     : [gap ? `after ${line[gap - 1].name}, ${formatDay(line[gap - 1].date)}` : '', gap < line.length ? `before ${line[gap].name}, ${formatDay(line[gap].date)}` : ''].filter(Boolean).join(' and ');
 
@@ -335,7 +340,7 @@ export default function LineupBoard({ span, line, marks, card, onPlace, head, no
           onPointerDown={press} onPointerMove={move} onPointerUp={(event) => drop(event, true)} onPointerCancel={(event) => drop(event, false)} onKeyDown={pressed}>
           <LabMark lab={card.lab} name={card.name} className="lu-mark" />
           <p className="lu-name">{card.name}</p>
-          <p className="lu-lab"><span>{card.lab}</span>{card.price !== null ? <span className="play-num">{formatMoney(card.price)} <small>per 1M tokens</small></span> : null}</p>
+          <p className="lu-lab"><span>{card.lab}</span>{card.price !== null ? <span className="play-num">{formatMoney(card.price)} <small>/1M<span> tokens</span></small></span> : null}</p>
           <p className="lu-date" aria-hidden="true"><b>?</b></p>
         </div>
       </div>

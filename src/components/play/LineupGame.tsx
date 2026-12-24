@@ -61,7 +61,9 @@ export default function LineupGame(props: Props) {
   const [moved, setMoved] = useState(false);
   const show = (value: boolean) => { writeStore(VIEW_KEY, value ? 'endless' : 'daily', false); setEndless(value); setMoved(true); };
   const root = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (moved) root.current?.querySelector<HTMLElement>('.lu-hand, h2')?.focus({ preventScroll: true }); }, [endless, moved]);
+  useEffect(() => {
+    if (moved) (root.current?.querySelector<HTMLElement>('.lu-hand') ?? root.current?.querySelector('h2'))?.focus({ preventScroll: true });
+  }, [endless, moved]);
   return <div ref={root} className="play-anchor">
     {endless ? <Endless {...props} onDaily={() => show(false)} /> : <Daily {...props} onEndless={() => show(true)} />}
   </div>;
@@ -128,7 +130,7 @@ function Daily({ data, day, archive, url, active, next, end, onEndless }: Props 
     <Live line={line} last={last} off={off} card={card} fresh={play.marks.length > dealt.marks.length} />
     <LineupBoard span={span} line={line} marks={markOf} card={card} onPlace={place} active={active} finished={finishedHere} note={done && ended && !finishedHere ? null : note}
       head={<>
-        <h2 className={ended ? 'play-game-name' : undefined} data-game="lineup">{ended ? (archive ? `Archive line #${puzzleNumber(day)}` : `Line #${puzzleNumber(day)}`) : `${archive ? 'Archive card' : 'Card'} ${Math.min(play.marks.length + (card ? 1 : 0), total)} of ${total}`}</h2>
+        <h2 tabIndex={-1} className={ended ? 'play-game-name' : undefined} data-game="lineup">{ended ? (archive ? `Archive line #${puzzleNumber(day)}` : `Line #${puzzleNumber(day)}`) : `${archive ? 'Archive card' : 'Card'} ${Math.min(play.marks.length + (card ? 1 : 0), total)} of ${total}`}</h2>
         <Blocks marks={status.marks} current={ended ? undefined : play.marks.length} size="lg" />
         {ended || archive ? null : <button type="button" className="play-text-button" onClick={onEndless}>Endless line</button>}
       </>}
