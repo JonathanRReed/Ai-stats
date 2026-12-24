@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { packValues, unpackValues } from './model-columns';
 import { buildModelRows, groupByLab, indexCeiling } from './model-list';
-import { DEFAULT_STATE, passes, pressColumn, readState, writeState } from './model-list-state';
+import { DEFAULT_STATE, passes, pressColumn, readState, writeState, HOLD_STATUS } from './model-list-state';
 import { taskTime, taskTokens, tokenPrice } from './task-format';
 
 const record = (id: string, name: string, provider: string, index: number | null, speed: number | null = null) => ({
@@ -72,4 +72,19 @@ test('task numbers read in people units', () => {
   expect([820, 5230, 52585, 999_800, 21_414_046].map(taskTokens)).toEqual(['820', '5.2k', '53k', '1M', '21M']);
   expect([taskTime(null), taskTokens(null), tokenPrice(null)]).toEqual([null, null, null]);
   expect([tokenPrice(4), tokenPrice(0.0048), tokenPrice(0)]).toEqual(['$4.00', '$0.0048', '$0.00']);
+});
+
+test('a filtered Models link holds the status line before the list script runs, and only then', () => {
+  const held = (search: string) => {
+    const line = { innerHTML: '' };
+    new Function('location', 'document', HOLD_STATUS)({ search }, { currentScript: { previousElementSibling: line } });
+    return line.innerHTML !== '';
+  };
+  for (const search of ['?q=claude', '?effort=6', '?effort=0', '?effort=best', '?days=30', '?sort=cost&q=gpt']) expect(held(search), search).toBe(true);
+  for (const search of ['', '?q=%20', '?sort=cost', '?view=table', '?effort=bogus', '?days=1']) expect(held(search), search).toBe(false);
+});
+test('the held line sits right after the status line, which the list script then writes over', async () => {
+  const page = await Bun.file('src/pages/models/index.astro').text();
+  expect(page).toMatch(/id="models-search-status" role="status"><\/p>\s*<script is:inline set:html=\{HOLD_STATUS\}/);
+  expect(await Bun.file('src/components/models/models-list.ts').text()).toContain("status.textContent = '';");
 });

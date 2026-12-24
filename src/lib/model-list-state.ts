@@ -38,6 +38,11 @@ export function readState(search: URLSearchParams): ModelListState {
     days: DAYS_FILTERS.find(({ value }) => value === search.get('days'))?.value ?? '',
   };
 }
+/**
+ * Inline snippet placed right after the status line. A link that filters gets that line's height before first paint,
+ * so nothing moves when the count arrives. WebKit restores the scroll position in between, and Back landed too far down.
+ */
+export const HOLD_STATUS = `try{var s=new URLSearchParams(location.search);if((s.get("q")||"").trim()||${JSON.stringify(EFFORT_FILTERS.flatMap(({ value }) => value || []))}.includes(s.get("effort"))||${JSON.stringify(DAYS_FILTERS.flatMap(({ value }) => value || []))}.includes(s.get("days")))document.currentScript.previousElementSibling.innerHTML='<button type="button" class="text-button" style="visibility:hidden">Clear</button>'}catch{}`;
 /** The same address with this state in it. Defaults are left out, and other parameters and the hash stay. */
 export function writeState(href: string, state: ModelListState): string {
   const url = new URL(href);

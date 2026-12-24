@@ -17,7 +17,7 @@ import { getModelRows } from "../../lib/model-rows-data";
 import TaskTimeNote from "../../components/models/TaskTimeNote.astro";
 import { MODEL_COLUMNS } from "../../lib/model-columns";
 import { groupByLab, indexCeiling } from "../../lib/model-list";
-import { DAYS_FILTERS, EFFORT_FILTERS } from "../../lib/model-list-state";
+import { DAYS_FILTERS, EFFORT_FILTERS, HOLD_STATUS } from "../../lib/model-list-state";
 import { taskCost, taskTime, tokenPrice } from "../../lib/task-format";
 import ModelLabel from "../../components/models/ModelLabel.astro";
 import ModelTable from "../../components/models/ModelTable.astro";
@@ -114,6 +114,7 @@ import { labFamilyColor } from "../../lib/family-color";
           </div>
         </div>
         <p class="list-status" id="models-search-status" role="status"></p>
+        <script is:inline set:html={HOLD_STATUS} />
       ) : null}
     </header>
     <CohortNotice />
