@@ -22,6 +22,12 @@ export async function collectDirectBenchmarks({fetchImpl=(input,init)=>globalThi
   if(Buffer.byteLength(body)>32*1024*1024)throw new Error('Publisher response exceeds size limit');
   return json?JSON.parse(body):body;
  };
+ /** The dataset server loads a table before its first filtered answer, often for longer than one read may wait. Asking again finds it loaded. */
+ const readAfterLoad=async(url,tries=3)=>{
+  for(let attempt=1;;attempt+=1){
+   try{return await read(url);}catch(error){if(attempt>=tries||error?.name!=='TimeoutError')throw error;}
+  }
+ };
  const github=async repo=>{
   const ref=await read('https://api.github.com/repos/'+repo+'/git/ref/heads/main');
   const sha=ref?.object?.sha;if(!/^[a-f0-9]{40}$/.test(sha??''))throw new Error('Invalid publisher commit');
@@ -73,7 +79,7 @@ export async function collectDirectBenchmarks({fetchImpl=(input,init)=>globalThi
    const url=new URL('https://datasets-server.huggingface.co/filter');
    url.search=new URLSearchParams({dataset:'lmarena-ai/leaderboard-dataset',config,split:'latest',
     where:`"category" = 'overall'`,offset:String(offset),length:'100'}).toString().replaceAll('+','%20');
-   const page=await read(url);
+   const page=await readAfterLoad(url);
    total??=page.num_rows_total;
    if(page.partial!==false||!Number.isSafeInteger(total)||total<=0||total>5000||page.num_rows_total!==total||
     !Array.isArray(page.rows)||page.rows.length!==Math.min(100,total-offset)||page.rows.some(row=>row.truncated_cells?.length!==0)){
