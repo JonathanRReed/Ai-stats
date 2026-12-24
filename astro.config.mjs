@@ -3,6 +3,7 @@ import { defineConfig } from 'astro/config';
 import react from '@astrojs/react';
 import tailwindcss from '@tailwindcss/vite';
 import { siteData } from './scripts/site-data-integration.mjs';
+import { chartScripts } from './scripts/chart-scripts-integration.mjs';
 import { scriptGroups } from './scripts/script-groups.mjs';
 
 // https://astro.build/config
@@ -14,7 +15,7 @@ export default defineConfig({
     // In the page, so the first paint waits for one request less than with files. Fonts are the exception (Layout.astro).
     inlineStylesheets: 'always',
   },
-  integrations: [react(), siteData()],
+  integrations: [react(), siteData(), chartScripts()],
   vite: {
     plugins: [tailwindcss()],
     environments: { client: { build: { rolldownOptions: { output: { codeSplitting: { groups: scriptGroups } } } } } },
