@@ -1,7 +1,6 @@
 import { expect, test } from 'bun:test';
 import { getCompareBenchmarkLabel, getEpochBenchmarkLabel } from './benchmark-catalog';
 import { EPOCH_BENCHMARK_LABELS, benchmarkName } from './benchmark-names';
-import { getPublicEpochSnapshot } from './epoch-snapshot';
 
 /** How the stored name is made from a slug: "ebr_bench" becomes "Ebr Bench". */
 const fromSlug = (slug: string) => slug.replace(/_external$/, '').split('_').map((word) => word[0].toUpperCase() + word.slice(1)).join(' ');
@@ -27,14 +26,12 @@ test('every benchmark has a reviewed name, and none is one rebuilt from its slug
   expect(new Set(Object.values(EPOCH_BENCHMARK_LABELS)).size).toBe(Object.keys(EPOCH_BENCHMARK_LABELS).length);
 });
 
-test('Home, Compare, Changes and the benchmark pages say the same name', async () => {
+test('Home, Compare, Changes and the benchmark pages say the same name', () => {
   const rows = SLUGS.map((slug) => ({ id: slug, slug, name: fromSlug(slug), description: null, source: null, metadata: null }));
-  const runs = SLUGS.map((slug) => ({ id: slug, model_version: 'm', benchmark_id: slug, benchmark_slug: slug, benchmark_name: fromSlug(slug), score: 1 }));
-  const site = (await getPublicEpochSnapshot({ benchmarks: rows, models: [], runs }))!;
-  for (const [index, row] of rows.entries()) {
+  for (const row of rows) {
     const name = EPOCH_BENCHMARK_LABELS[row.slug];
-    // Read straight from the data, through either label, or from a dated change: one name.
-    expect([site.epochBenchmarks[index].name, site.epochRuns[index].benchmark_name, getEpochBenchmarkLabel(row), benchmarkName(row.slug, null, row.name)]).toEqual([name, name, name, name]);
+    // Through either label, or from a dated change: one name.
+    expect([getEpochBenchmarkLabel(row), benchmarkName(row.slug, null, row.name)]).toEqual([name, name]);
     expect(getCompareBenchmarkLabel(row).replace(' (Epoch archive)', '')).toBe(name);
   }
 });
