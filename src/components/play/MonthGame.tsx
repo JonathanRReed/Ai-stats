@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { dealFor, releasePool } from '../../lib/daily-deals';
 import { PLACE_MAX, puzzleNumber, type GameData } from '../../lib/daily-game';
 import { monthOf, monthScore, shortMonth, timelineFor, type Release } from '../../lib/daily-month';
 import {
@@ -9,7 +10,7 @@ import Blocks from './Blocks';
 import MonthRound from './MonthRound';
 import ResultActions, { type NextDaily, type SetEnd } from './ResultActions';
 import { Pins, Years } from './Timeline';
-import { loadMonth, releasePool } from './day-state';
+import { loadMonth } from './day-state';
 import { announceStore, daySlot, labStyle, readDay, readJson, writeStore } from './play-utils';
 import { feel } from './juice';
 import { dailyPicture } from './share-picture';
@@ -29,6 +30,7 @@ export default function MonthGame({ data, day, archive, url, next, end }: Props)
   const pool = releasePool(data);
   const byKey = useMemo(() => new Map(pool.map((item) => [item.key, item])), [pool]);
   const span = useMemo(() => timelineFor(pool), [pool]);
+  const quiet = useMemo(() => new Set(dealFor(data, day).lineup), [data, day]);
   // This component only renders in the browser once the day is known, so storage is safe to read here.
   const [play, setPlay] = useState<MonthPlay>(() => loadMonth(data, day, archive));
   /** The release whose date is on screen, until the player moves on. */
@@ -97,7 +99,7 @@ export default function MonthGame({ data, day, archive, url, next, end }: Props)
 
   if (practice) {
     return <div ref={root} className="play-anchor">
-      <MonthRound key={`practice-${practice.number}`} pool={pool} target={practice.target} title={`Practice date ${practice.number}`}
+      <MonthRound key={`practice-${practice.number}`} pool={pool} quiet={quiet} target={practice.target} title={`Practice date ${practice.number}`}
         aside={<button type="button" className="play-text-button" onClick={() => setPractice(null)}>Back to the daily</button>}
         locked={practice.pick} fresh={practice.pick !== null} takeFocus={moved}
         onLock={(month) => setPractice({ ...practice, pick: month })} onward={{ label: 'Next round', go: another }} />
@@ -107,7 +109,7 @@ export default function MonthGame({ data, day, archive, url, next, end }: Props)
   const target = done ? null : byKey.get(play.keys[index]);
   if (target) {
     return <div ref={root} className="play-anchor">
-      <MonthRound key={`${day}-${index}`} pool={pool} target={target} title={`${archive ? 'Archive date' : 'Date'} ${index + 1} of ${play.keys.length}`}
+      <MonthRound key={`${day}-${index}`} pool={pool} quiet={quiet} target={target} title={`${archive ? 'Archive date' : 'Date'} ${index + 1} of ${play.keys.length}`}
         progress={{ marks: monthStatus({ ...play, scores: showing === null ? play.scores : play.scores.slice(0, showing + 1) }).marks, current: index }}
         locked={showing === null ? null : play.picks[showing]} fresh={showing !== null} takeFocus={moved}
         onLock={lock} onward={{ label: index + 1 >= play.keys.length ? 'See your total' : 'Next release', go: moveOn }} />

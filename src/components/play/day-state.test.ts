@@ -1,13 +1,17 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { budgetDeck, dollars, MIN_DECK } from '../../lib/budget-game';
-import { dailyPick, type GameCandidate, type GameData } from '../../lib/daily-game';
+import savedDeals from '../../data/daily-deals.json';
+import { candidatesByKey, dataForDay, dealFor, emptyDeals, releasePool, type DealsFile } from '../../lib/daily-deals';
+import { addDay } from '../../lib/daily-deals-writer';
+import type { GameCandidate, GameData } from '../../lib/daily-game';
 import { LINEUP_CARDS, lineupFact } from '../../lib/daily-lineup';
 import { monthContext } from '../../lib/daily-month';
 import { DAILY_IDS, DAILY_NAMES, DAILY_SHORT, DAILY_SLOT, todayShareText, type DailyId } from '../../lib/daily-set';
 import { LINEUP_RELEASES } from '../../lib/lineup-releases.fixture';
 import { factFor } from '../../lib/play-facts';
 import { realCandidates, realPoints } from '../../lib/play-pool.fixture';
-import { askedNames, availableDailies, candidatesByKey, countDay, endlessReleases, loadBudget, loadLineup, loadMonth, loadPairs, loadPlace, loadStreak, readStatuses, releasePool } from './day-state';
+import { askedNames, availableDailies, countDay, endlessReleases, loadBudget, loadGuesses, loadLineup, loadMonth, loadPairs, loadPlace, loadStreak, nameAnswer, readStatuses } from './day-state';
+import { LIVE_DAY, LIVE_STORAGE } from './live-storage.fixture';
 import { STORE_PREFIX } from './play-utils';
 import { todayPicture } from './share-picture';
 
@@ -33,12 +37,13 @@ const put = (key: string, value: unknown) => store.set(STORE_PREFIX + key, typeo
 
 /* One game never answers another -------------------------------------------- */
 
-test('no game prints what another one asks for that day, over a year of days', () => {
-  const pool = releasePool(data), byKey = candidatesByKey(data), dated = new Map(pool.map((item) => [item.key, item]));
-  const model = (key: string) => byKey.get(key)!;
-  expect(budgetDeck(data).length).toBeGreaterThanOrEqual(MIN_DECK);
-  for (const day of YEAR) {
-    const dot = dailyPick(data.candidates, day, 'guess')!;
+/** Plays every day's screens against each other. `data` is what the page holds, saved deals included. */
+function expectNoLeaks(data: GameData, days: number[]) {
+  for (const day of days) {
+    const view = dataForDay(data, day);
+    const pool = releasePool(view), byKey = candidatesByKey(view), dated = new Map(pool.map((item) => [item.key, item]));
+    const model = (key: string) => byKey.get(key)!;
+    const dot = model(dealFor(data, day).name!);
     const answers: GameCandidate[] = [dot, ...loadPlace(data, day, false).keys.map(model)];
     const { pairs } = loadPairs(data, day, false);
     const months = loadMonth(data, day, false).keys.map((key) => dated.get(key)!);
@@ -58,11 +63,12 @@ test('no game prints what another one asks for that day, over a year of days', (
     }
     // The fact under a reveal in the other games never prints a cost Under budget hides.
     for (const item of [...answers, ...pairs.map((pair) => model(pair.right))]) {
-      const fact = factFor(data, item);
+      const fact = factFor(view, item);
       expect(cards.filter((card) => fact.startsWith(`${card.family} scores `) && fact.includes(` for ${dollars(card.cents)} `))).toEqual([]);
     }
     // Guess the month names its neighbours with their dates, so none of them is a card.
-    for (const target of months) for (const named of [target, ...monthContext(pool, target).named]) expect(line).not.toContain(named);
+    const quiet = new Set(line.map((item) => item.key));
+    for (const target of months) for (const named of [target, ...monthContext(pool, target, quiet).named]) expect(line).not.toContain(named);
     // Line up's own facts name nothing still to be answered.
     const asked = askedNames(data, day, false);
     line.slice(1).forEach((card, step) => {
@@ -71,7 +77,78 @@ test('no game prints what another one asks for that day, over a year of days', (
       for (const name of [...answers.map((item) => item.family), ...months.map((item) => item.name), ...later]) expect(fact).not.toContain(`had ${name} out`);
     });
   }
+}
+
+test('no game prints what another one asks for that day, over a year of days', () => {
+  expect(budgetDeck(data).length).toBeGreaterThanOrEqual(MIN_DECK);
+  expectNoLeaks(data, YEAR);
 }, 60_000);
+
+/** The fixture names a model's own record by family; the page names it by id. */
+const pointOf = (model: GameCandidate) => realPoints.find((point) => point.family === model.key && point.y === model.index && point.x === model.cost)!.id;
+/** The data on a later day: a model gone, one new at the top, and an Index, a cost and a date corrected here and there. */
+function drifted(step: number): GameData {
+  const gone = realCandidates[(step * 7) % realCandidates.length].key;
+  const shift = (key: string, value: number) => (((key.length * 31 + key.charCodeAt(0) + step) % 9) === 0 ? value : 0);
+  const candidates = realCandidates.filter((item) => item.key !== gone).map((item) => ({ ...item, pointId: pointOf(item), index: item.index + shift(item.key, 3), cost: item.cost * (1 + shift(item.key, 0.4)) }));
+  const newcomer: GameCandidate = { ...realCandidates[0], key: `new-${step}`, family: `New ${step}`, name: `New ${step}`, pointId: `new-${step}`, index: 70, cost: 4, release: '2026-12-20' };
+  const points = [...realPoints.filter((point) => point.family !== gone).map((point) => ({ ...point, y: point.y + shift(point.family, 3), x: point.x * (1 + shift(point.family, 0.4)) })),
+    { id: newcomer.pointId, family: newcomer.key, x: 4, y: 70, release: newcomer.release }];
+  const releases = LINEUP_RELEASES.split('\n').filter((_, row) => (row + step) % 23 !== 0).map((line, row) => ((row + step) % 17 ? line : line.replace(/\|(\d{4}-\d{2})-\d{2}\|/, '|$1-28|'))).join('\n');
+  return { ...data, points, candidates: [newcomer, ...candidates], placeable: [newcomer, ...candidates].filter((item) => item.release).map((item) => item.key), releases };
+}
+
+test('nor when every day was saved from different data and is played on newer data still', () => {
+  // The refresh saves a day at a time, and a model leaves or changes in between.
+  let file: DealsFile = emptyDeals();
+  const variants = Array.from({ length: 12 }, (_, step) => drifted(step));
+  YEAR.forEach((day, index) => { file = addDay(file, variants[Math.floor(index / 3) % variants.length], day); });
+  expectNoLeaks({ ...drifted(99), saved: JSON.stringify(file) }, YEAR);
+}, 60_000);
+
+/* Progress the live site stored -------------------------------------------------- */
+
+/** The page as it opens for a player of the live site: today's saved deals, on data the pool has moved on from. */
+const nowPage: GameData = { ...data, releases: LINEUP_RELEASES.split('\n').filter((line) => !line.startsWith('o1-pro|')).join('\n'), saved: JSON.stringify(savedDeals) };
+const stored = <T,>(key: string): T => JSON.parse(LIVE_STORAGE[STORE_PREFIX + key]) as T;
+const openLive = () => { for (const [key, value] of Object.entries(LIVE_STORAGE)) store.set(key, value); };
+
+test('a game the live site stored keeps its own deal and its score', () => {
+  openLive();
+  expect(loadPairs(nowPage, LIVE_DAY, false)).toEqual(stored('pairs:53'));
+  expect(loadPairs(nowPage, 49, true)).toEqual(stored('archive:pairs:49'));
+  expect(loadPlace(nowPage, LIVE_DAY, false)).toEqual(stored('place5:53'));
+  expect(loadMonth(nowPage, LIVE_DAY, false)).toEqual(stored('month:53'));
+  expect(loadMonth(nowPage, 50, true)).toEqual(stored('archive:month:50'));
+  expect(loadGuesses(nowPage, LIVE_DAY, false)).toEqual(stored('guess:53'));
+  expect(nameAnswer(nowPage, LIVE_DAY, false)?.key).toBe(LIVE_STORAGE[STORE_PREFIX + 'answer:guess:53']);
+  const now = readStatuses(nowPage, LIVE_DAY, false);
+  expect(Object.values(now).map((status) => [status.state, status.score])).toEqual([['done', '4/10'], ['playing', '1 of 6'], ['playing', '2 of 5'], ['playing', '3 of 5'], ['new', ''], ['new', '']]);
+  expect(loadStreak(LIVE_DAY)).toMatchObject({ current: 1, best: 1, lastDay: LIVE_DAY });
+  // Opening the page wrote over none of it.
+  for (const [key, value] of Object.entries(LIVE_STORAGE)) expect(store.get(key)).toBe(value);
+});
+
+test('a stored game that differs from the saved deal is not dealt over', () => {
+  const other = dealFor(nowPage, LIVE_DAY - 3);
+  put(`pairs:${LIVE_DAY}`, { pairs: other.pairs, marks: ['hit'], picks: ['higher'] });
+  put(`place5:${LIVE_DAY}`, { keys: other.place, picks: [40], scores: [500], hinted: [0] });
+  put(`answer:guess:${LIVE_DAY}`, other.name!);
+  expect(loadPairs(nowPage, LIVE_DAY, false).pairs).toEqual(other.pairs);
+  expect(loadPlace(nowPage, LIVE_DAY, false).keys).toEqual(other.place);
+  expect(nameAnswer(nowPage, LIVE_DAY, false)?.key).toBe(other.name!);
+});
+
+test('a half-played game keeps its rounds when a release it still asks for has left the data', () => {
+  openLive();
+  const before = stored<{ keys: string[]; picks: number[]; scores: number[] }>('archive:month:51');
+  expect(before.keys.at(-1)).toBe('openai-o1-pro');
+  const play = loadMonth(nowPage, 51, true);
+  expect(play).toMatchObject({ picks: before.picks, scores: before.scores });
+  expect(play.keys.slice(0, 4)).toEqual(before.keys.slice(0, 4));
+  expect(dealFor(nowPage, 51).month).toContain(play.keys[4]);
+  expect(new Set(play.keys).size).toBe(5);
+});
 
 /* The streak ---------------------------------------------------------------- */
 

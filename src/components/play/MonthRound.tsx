@@ -32,6 +32,8 @@ export function monthInYear(span: { first: number; last: number }, year: number,
 
 type Props = {
   pool: Release[];
+  /** Keys of releases Line up still asks to date today. The reveal never names one. */
+  quiet?: ReadonlySet<string>;
   /** Null in the server HTML: the same boxes, empty, until the browser knows the day. */
   target: Release | null;
   title: string;
@@ -47,7 +49,7 @@ type Props = {
   takeFocus: boolean;
 };
 
-export default function MonthRound({ pool, target, title, progress, aside, locked, fresh, onLock, onward, takeFocus }: Props) {
+export default function MonthRound({ pool, quiet, target, title, progress, aside, locked, fresh, onLock, onward, takeFocus }: Props) {
   const [value, setValue] = useState<number | null>(null);
   const [message, setMessage] = useState('');
   const span = timelineFor(pool);
@@ -79,7 +81,7 @@ export default function MonthRound({ pool, target, title, progress, aside, locke
   };
 
   const numbers = target ? releaseNumbers(target) : [];
-  const context = done && target ? monthContext(pool, target) : null;
+  const context = done && target ? monthContext(pool, target, quiet) : null;
   const mates = done && target ? pool.filter((item) => item.lab === target.lab && item.key !== target.key).map((item) => monthOf(item.date)) : undefined;
   const pick = locked ?? value;
 

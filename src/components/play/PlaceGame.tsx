@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { candidatesByKey, placePool } from '../../lib/daily-deals';
 import { placementError, placementScore, PLACE_MAX, puzzleNumber, type GameCandidate, type GameData } from '../../lib/daily-game';
 import {
   dailyResultText, emptyPlaceStats, formatScore, isPlaceStats, placeStatus, recordPlaceDay, totalMoment, totalScore, type PlacePlay, type PlaceStats,
@@ -8,7 +9,7 @@ import Blocks from './Blocks';
 import FactLine from './FactLine';
 import PlaceRound, { PlaceChart } from './PlaceRound';
 import ResultActions, { type NextDaily, type SetEnd } from './ResultActions';
-import { candidatesByKey, loadPlace, placePool } from './day-state';
+import { loadPlace } from './day-state';
 import { announceStore, daySlot, formatIndex, labStyle, readDay, readJson, readStore, writeStore } from './play-utils';
 import { feel } from './juice';
 import { dailyPicture } from './share-picture';
@@ -64,7 +65,7 @@ export default function PlaceGame({ data, day, archive, url, next, end }: Props)
     setShowing(step);
     const finished = nextPlay.picks.length >= nextPlay.keys.length;
     if (finished && !archive) {
-      const errors = nextPlay.picks.map((pick, position) => placementError(pick, byKey.get(nextPlay.keys[position])!.index));
+      const errors = nextPlay.picks.flatMap((pick, position) => { const model = byKey.get(nextPlay.keys[position]); return model ? [placementError(pick, model.index)] : []; });
       const record = recordPlaceDay(readJson('stats:place', emptyPlaceStats(), isPlaceStats), day, errors, totalScore(nextPlay.scores));
       writeStore('stats:place', JSON.stringify(record), false);
       setStats(record);

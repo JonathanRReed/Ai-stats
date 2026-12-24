@@ -1,63 +1,59 @@
 /** What each daily of one day holds in this browser, and the set streak. The rules live in src/lib. */
-import { budgetDeck, budgetStatus, dailyHands, isBudgetPlay, MIN_DECK, type BudgetPlay } from '../../lib/budget-game';
-import { chartSpan, dailyPick, guessMark, MAX_GUESSES, parseStats, type GameCandidate, type GameData } from '../../lib/daily-game';
-import { lineupDeal, withoutNames } from '../../lib/daily-lineup';
-import { MONTH_ROUNDS, monthContext, monthTargets, unpackReleases, type Release } from '../../lib/daily-month';
+import { budgetDeck, budgetStatus, isBudgetPlay, MIN_DECK, type BudgetPlay } from '../../lib/budget-game';
+import { candidatesByKey, dataForDay, dealFor, releasePool, savedGames } from '../../lib/daily-deals';
+import { chartSpan, guessMark, MAX_GUESSES, parseStats, type GameCandidate, type GameData } from '../../lib/daily-game';
+import { withoutNames } from '../../lib/daily-lineup';
+import { MONTH_ROUNDS, type Release } from '../../lib/daily-month';
 import {
-  DAILY_IDS, dailyPairs, easiestFirst, fromSingleShot, isLineupPlay, isMonthPlay, isPairsPlay, isPlacePlay, lineupStatus, monthStatus, nameStatus, pairsStatus, placeStatus, placeTargets,
+  DAILY_IDS, fromSingleShot, isLineupPlay, isMonthPlay, isPairsPlay, isPlacePlay, lineupStatus, monthStatus, nameStatus, pairsStatus, placeStatus,
   type DailyId, type DailyStatus, type LineupPlay, type MonthPlay, type PairsPlay, type PlacePlay,
 } from '../../lib/daily-set';
-import { factRival } from '../../lib/play-facts';
 import { parseStreak, recordDay, seedStreak, settleStreak, type SetStreak } from '../../lib/daily-streak';
 import { parseJson, readDay, readStore, STORE_PREFIX, writeStore } from './play-utils';
 
 const isKeyList = (value: unknown): value is string[] => Array.isArray(value) && value.every((item) => typeof item === 'string');
-/** Every model a stored game might name, including any that has slipped out of the pool since. */
-export const candidatesByKey = (data: GameData) => new Map([...(data.reserve ?? []), ...data.candidates].map((candidate) => [candidate.key, candidate]));
-export const placePool = (data: GameData): GameCandidate[] => {
-  const keys = new Set(data.placeable);
-  return data.candidates.filter((candidate) => keys.has(candidate.key));
-};
 
-const releaseCache = new WeakMap<GameData, Release[]>();
-/** The "Guess the month" pool, unpacked once. */
-export function releasePool(data: GameData): Release[] {
-  let pool = releaseCache.get(data);
-  if (!pool) releaseCache.set(data, pool = unpackReleases(data.releases ?? ''));
-  return pool;
+/* A stored game always keeps its own deal. Without one, the day opens on its saved deal. */
+
+/**
+ * A stored deal, playable to the end. Rounds already played stay as they are. A round still to come
+ * that names a model no data here holds is swapped for one of the day's own, so no progress is lost.
+ */
+function playable<T>(stored: T[], played: number, known: (round: T) => boolean, dealt: T[]): T[] {
+  if (stored.every((round, step) => step < played || known(round))) return stored;
+  const has = new Set(stored.map((round) => JSON.stringify(round)));
+  const spare = dealt.filter((round) => !has.has(JSON.stringify(round)));
+  return stored.flatMap((round, step) => (step < played || known(round) ? [round] : spare.splice(0, 1)));
 }
 
-type DayDeal = { name: GameCandidate | null; places: string[] };
-/** The day's mystery dot and five releases to place. The pairs are dealt around both. */
-function dayDeal(data: GameData, day: number): DayDeal {
-  const name = dailyPick(data.candidates, day, 'guess');
-  const places = easiestFirst(placeTargets(placePool(data), day, name ? [name.key] : []), data.candidates);
-  return { name, places: places.map((item) => item.key) };
+/** The day's mystery dot, before anything this browser stored. */
+export function dealtName(data: GameData, day: number): GameCandidate | null {
+  const { name } = dealFor(data, day);
+  return (name && candidatesByKey(dataForDay(data, day)).get(name)) || null;
 }
-
-function nameAnswer(data: GameData, day: number, archive: boolean): GameCandidate | null {
+/** The answer this visitor was shown, or the dealt one. */
+export function nameAnswer(data: GameData, day: number, archive: boolean): GameCandidate | null {
   const stored = readDay('answer:guess', day, archive);
-  return (stored ? candidatesByKey(data).get(stored) : undefined) ?? dailyPick(data.candidates, day, 'guess');
+  return (stored ? candidatesByKey(dataForDay(data, day)).get(stored) : undefined) ?? dealtName(data, day);
 }
 export function loadGuesses(data: GameData, day: number, archive: boolean): string[] {
-  const byKey = candidatesByKey(data);
+  const byKey = candidatesByKey(dataForDay(data, day));
   return parseJson(readDay('guess', day, archive), [], isKeyList).filter((key) => byKey.has(key)).slice(0, MAX_GUESSES);
 }
 
-/** The pairs as first dealt, or a fresh deal. A finished play is never dealt over. */
 export function loadPairs(data: GameData, day: number, archive: boolean): PairsPlay {
-  const byKey = candidatesByKey(data);
+  const byKey = candidatesByKey(dataForDay(data, day));
+  const { pairs } = dealFor(data, day);
   const stored = parseJson<PairsPlay | null>(readDay('pairs', day, archive), null, isPairsPlay);
-  if (stored && (stored.marks.length >= stored.pairs.length || stored.pairs.every((pair) => byKey.has(pair.left) && byKey.has(pair.right)))) return stored;
-  const deal = dayDeal(data, day);
-  return { pairs: dailyPairs(data.candidates, day, [...(deal.name ? [deal.name.key] : []), ...deal.places]), marks: [], picks: [] };
+  if (stored) return { ...stored, pairs: playable(stored.pairs, stored.marks.length, (pair) => byKey.has(pair.left) && byKey.has(pair.right), pairs) };
+  return { pairs, marks: [], picks: [] };
 }
 
 export function loadPlace(data: GameData, day: number, archive: boolean): PlacePlay {
-  const byKey = candidatesByKey(data);
+  const byKey = candidatesByKey(dataForDay(data, day));
+  const { place: places } = dealFor(data, day);
   const stored = parseJson<PlacePlay | null>(readDay('place5', day, archive), null, isPlacePlay);
-  if (stored && (stored.scores.length >= stored.keys.length || stored.keys.every((key) => byKey.has(key)))) return stored;
-  const { places } = dayDeal(data, day);
+  if (stored) return { ...stored, keys: playable(stored.keys, stored.scores.length, (key) => byKey.has(key), places) };
   // A pick from the single-shot version, kept as round one.
   const single = Number(readStore(`place:${day}`) ?? NaN);
   const first = byKey.get(readStore(`answer:place:${day}`) ?? places[0] ?? '');
@@ -66,78 +62,48 @@ export function loadPlace(data: GameData, day: number, archive: boolean): PlaceP
 }
 
 export function loadMonth(data: GameData, day: number, archive: boolean): MonthPlay {
-  const known = new Set(releasePool(data).map((item) => item.key));
+  const known = new Set(releasePool(dataForDay(data, day)).map((item) => item.key));
+  const { month } = dealFor(data, day);
   const stored = parseJson<MonthPlay | null>(readDay('month', day, archive), null, isMonthPlay);
-  if (stored && (stored.scores.length >= stored.keys.length || stored.keys.every((key) => known.has(key)))) return stored;
-  // Another daily prints these dates outright, so they are not asked here.
-  const { name, places } = dayDeal(data, day);
-  const byKey = candidatesByKey(data);
-  const shown = [name, ...places.map((key) => byKey.get(key))].flatMap((item) => (item ? [item.family] : []));
-  return { keys: monthTargets(releasePool(data), day, shown).map((item) => item.key), picks: [], scores: [] };
+  if (stored) return { ...stored, keys: playable(stored.keys, stored.scores.length, (key) => known.has(key), month) };
+  return { keys: month, picks: [], scores: [] };
 }
-
-const budgetCache = new WeakMap<GameData, Map<number, BudgetPlay>>();
-/** The three hands as first dealt, or a fresh deal. A stored hand carries its own cards, so it never needs today's data. */
-export function loadBudget(data: GameData, day: number, archive: boolean): BudgetPlay {
-  const stored = parseJson<BudgetPlay | null>(readDay('budget', day, archive), null, isBudgetPlay);
-  if (stored) return stored;
-  const dealt = budgetCache.get(data) ?? new Map<number, BudgetPlay>();
-  budgetCache.set(data, dealt);
-  let play = dealt.get(day);
-  if (!play) {
-    // Cards show an Index and then a cost, so the other dailies' answers and the pairs' own records stay out.
-    const { name, places } = dayDeal(data, day);
-    const answers = [...(name ? [name.key] : []), ...places];
-    const byKey = candidatesByKey(data);
-    const pairs = dailyPairs(data.candidates, day, answers);
-    const asked = pairs.flatMap((pair) => [pair.left, pair.right]).flatMap((key) => byKey.get(key)?.pointId ?? []);
-    // The fact under each reveal in those games can print one more record's cost.
-    const told = [...answers, ...pairs.map((pair) => pair.right)].flatMap((key) => { const model = byKey.get(key); return (model && factRival(data, model)?.id) ?? []; });
-    dealt.set(day, play = { hands: dailyHands(budgetDeck(data), day, answers, [...asked, ...told]), at: 0 });
-  }
-  return play;
-}
+/** A stored hand carries its own cards, so it never needs today's data. */
+export const loadBudget = (data: GameData, day: number, archive: boolean): BudgetPlay =>
+  parseJson<BudgetPlay | null>(readDay('budget', day, archive), null, isBudgetPlay) ?? { hands: dealFor(data, day).budget, at: 0 };
 export function loadLineup(data: GameData, day: number, archive: boolean): LineupPlay {
-  const pool = releasePool(data);
-  const known = new Map(pool.map((item) => [item.key, item]));
+  const known = new Set(releasePool(dataForDay(data, day)).map((item) => item.key));
   const stored = parseJson<LineupPlay | null>(readDay('lineup', day, archive), null, isLineupPlay);
   if (stored && (stored.marks.length >= stored.keys.length - 1 || stored.keys.every((key) => known.has(key)))) return stored;
-  // This game prints dates, so it leaves out every release another daily asks about.
-  const { name, places } = dayDeal(data, day);
-  const byKey = candidatesByKey(data);
-  const dates = loadMonth(data, day, archive).keys.flatMap((key) => known.get(key) ?? []);
-  // Guess the month also names what came out around each answer, which would date a card just as well.
-  const told = dates.flatMap((target) => monthContext(pool, target).named);
-  const asked = [name?.family, ...places.map((key) => byKey.get(key)?.family), ...[...dates, ...told].map((item) => item.name)];
-  return { keys: lineupDeal(pool, day, asked.filter((item) => item !== undefined)).map((item) => item.key), picks: [], marks: [] };
+  return { keys: dealFor(data, day).lineup, picks: [], marks: [] };
 }
 
-/** The dailies on offer that today's data can fill, in order. */
+/** The dailies on offer that a saved day holds or today's data can fill, in order. */
 export function availableDailies(data: GameData): DailyId[] {
-  const dated = releasePool(data).length >= MONTH_ROUNDS;
+  const saved = savedGames(data), dated = releasePool(data).length >= MONTH_ROUNDS;
   const fits: Record<DailyId, boolean> = { pairs: true, name: true, place: data.placeable.length > 0, month: dated, lineup: dated, budget: budgetDeck(data).length >= MIN_DECK };
-  return DAILY_IDS.filter((id) => fits[id]);
+  return DAILY_IDS.filter((id) => saved.has(id) || fits[id]);
 }
 
 /** Names the day's other games ask a date or a number for, so that Line up's facts leave them out. */
 export function askedNames(data: GameData, day: number, archive: boolean): string[] {
-  const byKey = candidatesByKey(data), known = new Map(releasePool(data).map((item) => [item.key, item.name]));
-  const { name, places } = dayDeal(data, day);
-  const models = [...(name ? [name.key] : []), ...places, ...loadPairs(data, day, archive).pairs.map((pair) => pair.right)];
+  const view = dataForDay(data, day), byKey = candidatesByKey(view), known = new Map(releasePool(view).map((item) => [item.key, item.name]));
+  const { name, place } = dealFor(data, day);
+  const models = [...(name ? [name] : []), ...place, ...loadPairs(data, day, archive).pairs.map((pair) => pair.right)];
   return [...models.map((key) => byKey.get(key)?.family), ...loadMonth(data, day, archive).keys.map((key) => known.get(key))].filter((item) => item !== undefined);
 }
 
 /** What the endless line may deal: it prints dates, so it leaves out every release today's dailies ask about, Line up's own cards included. */
 export function endlessReleases(data: GameData, day: number, archive: boolean): Release[] {
-  const pool = releasePool(data), cards = new Set(loadLineup(data, day, archive).keys);
+  const pool = releasePool(dataForDay(data, day)), cards = new Set(loadLineup(data, day, archive).keys);
   return withoutNames(pool, [...askedNames(data, day, archive), ...pool.filter((item) => cards.has(item.key)).map((item) => item.name)]);
 }
 
 export type DayStatuses = Record<DailyId, DailyStatus>;
 export function readStatuses(data: GameData, day: number, archive: boolean): DayStatuses {
-  const byKey = candidatesByKey(data);
+  const view = dataForDay(data, day), byKey = candidatesByKey(view);
   const mystery = nameAnswer(data, day, archive);
-  const span = chartSpan(data.points);
+  const span = chartSpan(view.points);
   const marks = mystery ? loadGuesses(data, day, archive).map((key) => guessMark(byKey.get(key)!, mystery, span)) : [];
   return {
     pairs: pairsStatus(loadPairs(data, day, archive)),

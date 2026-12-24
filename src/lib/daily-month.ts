@@ -195,8 +195,12 @@ export function monthTargets(pool: Release[], day: number, avoid: Iterable<strin
 
 /* What the reveal teaches ------------------------------------------------- */
 const ago = (months: number): string => (months === 1 ? 'a month' : `${months} months`);
-/** The lab's releases either side of this one, and what else arrived the same month. */
-export function monthContext(pool: Release[], target: Release): { before: string | null; after: string | null; same: Release[]; named: Release[] } {
+/**
+ * The lab's releases either side of this one, and what else arrived the same month. `quiet` holds keys
+ * another of today's games still asks to date, which are never named.
+ */
+export function monthContext(releases: Release[], target: Release, quiet: ReadonlySet<string> = new Set()): { before: string | null; after: string | null; same: Release[]; named: Release[] } {
+  const pool = releases.filter((item) => !quiet.has(item.key));
   const lab = pool.filter((item) => item.lab === target.lab && item.key !== target.key);
   const previous = lab.filter((item) => item.date < target.date).at(-1);
   const next = lab.find((item) => item.date > target.date);
