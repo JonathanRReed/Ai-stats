@@ -69,10 +69,12 @@
 .bud-plate { grid-area: plate; position: relative; height: 4rem; margin-top: var(--space-3); perspective: 700px; }
 .bud-plate > span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: var(--space-2); border-radius: var(--radius-md); backface-visibility: hidden; transition: transform 320ms var(--play-ease-out); }
 .bud-plate-back { border: 1px solid var(--signal); background: repeating-linear-gradient(45deg, var(--signal-soft) 0 6px, transparent 6px 12px); color: var(--signal-text); font-family: var(--font-mono); font-size: 1.75rem; font-weight: 600; }
+/* Hidden as well as turned away: WebKit draws the far side of a flat plate, and a blank block covered the question mark. */
+.bud-plate > .bud-plate-front { visibility: hidden; transition: transform 320ms var(--play-ease-out), visibility 0s linear 160ms; }
 .bud-plate-front { transform: rotateX(-180deg); background: var(--ink-0); color: var(--surface-0); font-size: var(--text-sm); }
 .bud-plate-front b { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 2.25rem; font-weight: 600; letter-spacing: -0.04em; }
 .bud-card.is-turned .bud-plate-back { transform: rotateX(180deg); }
-.bud-card.is-turned .bud-plate-front { transform: none; }
+.bud-card.is-turned .bud-plate > .bud-plate-front { visibility: visible; transform: none; transition-delay: 0s; }
 .bud-card.is-turned.is-pass .bud-plate-front { background: var(--surface-3); color: var(--ink-0); }
 .bud-card.is-turned.is-bust .bud-plate-front { background: var(--bad); color: #fff; }
 /* The breath before it turns. */
