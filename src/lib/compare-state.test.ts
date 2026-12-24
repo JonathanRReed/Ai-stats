@@ -9,7 +9,7 @@ const catalog=[
 test('safe state round-trips selections, controls and missing shared identities',()=>{
   const parsed=state.parseCompareState?.(new URLSearchParams('chart=benchmark&m=a-high&m=missing&metric=epoch_gpqa&condition=%7B%22Shots%22%3A%220%22%7D&scale=log&labels=1&frontier=0&reason=high'),catalog,['b']);
   expect(parsed).toMatchObject({chart:'benchmark',modelIds:['a-high'],missingModelIds:['missing'],
-    metricId:'epoch_gpqa',conditionKey:'[["Shots","0"]]',scale:'log',labels:true,frontier:false,reasoningEfforts:['high']});
+    metricId:'epoch_gpqa',conditionKey:'[["Shots","0"]]',scale:'log',labels:true,frontier:false});
   expect(state.parseCompareState?.(state.serializeCompareState?.(parsed),catalog,['b'])).toEqual(parsed);
 });
 test('fresh comparisons show labels by default and an explicit off value survives share URLs',()=>{
@@ -48,7 +48,7 @@ test('all supported selection URL forms stay explicit instead of switching to su
 test('invalid URL controls are bounded and default safely',()=>{
   const parsed=state.parseCompareState?.(new URLSearchParams('chart=script&scale=bad&metric=javascript:bad&reason=nope'),catalog,['b']);
   expect(parsed).toMatchObject({chart:'cost-intelligence',scale:'linear',modelIds:['b'],
-    metricId:'aa_intelligence_index',reasoningEfforts:[]});
+    metricId:'aa_intelligence_index'});
 });
 test('an explicitly empty selection survives URL serialization and back navigation',()=>{
   const parsed=state.parseCompareState?.(new URLSearchParams('m='),catalog,['b']);
@@ -109,10 +109,11 @@ test('family pagination keeps every member of a group together at the page bound
  expect(page.groups.at(-1)?.map(row=>row.source+':'+row.family)).toEqual(['aa:Opus','aa:Opus','aa:Opus']);
 });
 
-test('minimal reasoning filters and shared URLs retain the effort label',()=>{
- const rows=[...catalog,{id:'minimal',name:'Gemini 3.5 Flash (Minimal)',family:'Gemini 3.5 Flash',reasoning:'minimal',current:true}];
- const parsed=state.parseCompareState(new URLSearchParams('m=minimal&reason=minimal'),rows);
- expect(parsed).toMatchObject({modelIds:['minimal'],reasoningEfforts:['minimal']});
+test('an older link that names levels keeps only the records at those levels, and a new address says it the new way',()=>{
+ const rows=[...catalog,{id:'minimal',name:'Gemini 3.5 Flash (Minimal)',family:'Gemini 3.5 Flash',reasoning:'minimal',current:true}].map(row=>({...row,source:'aa'}));
+ const parsed=state.parseCompareState(new URLSearchParams('m=minimal&m=a-high&m=b&reason=minimal&reason=unknown'),rows);
+ expect(parsed.modelIds).toEqual(['minimal','b']);
+ expect(state.serializeCompareState(parsed).has('reason')).toBe(false);
  expect(state.parseCompareState(state.serializeCompareState(parsed),rows)).toEqual(parsed);
 });
 

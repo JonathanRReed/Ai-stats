@@ -3,10 +3,12 @@ import CompareExplorer from './CompareExplorer';
 import {fetchNewCompareRelease,releaseDrawings,shouldApplyRelease,shownSources,takesOver,type NextRelease,type ReleaseCandidate} from '../../lib/compare-release-client';
 import type {CompareReleaseManifest} from '../../lib/compare-release';
 import {usePageData} from '../../lib/use-page-data';
+import type {MeasureLevels} from '../../lib/level-view';
 import type {ComparePickerPreview} from './ModelSelector';
 /** `still`: the drawing with Max on that a visitor sees until the explorer runs. It never hydrates. */
-export default function CompareLive({initial,picker,catalogUrl,taskSourcesUrl,still}:{initial:CompareReleaseManifest;picker:ComparePickerPreview;catalogUrl:string;taskSourcesUrl?:string;still?:boolean}){
- const {data:catalog,failed,retry}=usePageData<Pick<CompareReleaseManifest,'delivery'|'benchmarks'>>(catalogUrl);
+export default function CompareLive({initial,picker,catalogUrl,taskSourcesUrl,levelsUrl,levels,still}:{initial:CompareReleaseManifest;picker:ComparePickerPreview;catalogUrl:string;taskSourcesUrl?:string;
+ /** The numbers behind any choice of levels but the page's own two, and the menu's rows for the chart it opens on. */levelsUrl?:string;levels?:MeasureLevels;still?:boolean}){
+ const {data:catalog,failed,retry}=usePageData<Pick<CompareReleaseManifest,'delivery'|'benchmarks'>&{levels:MeasureLevels}>(catalogUrl);
  const [active,setActive]=useState<ReleaseCandidate>({revision:initial.datasetRevision,manifest:initial});
  const [refreshing,setRefreshing]=useState(false);
  const manualRefresh=useRef(false);
@@ -60,7 +62,8 @@ export default function CompareLive({initial,picker,catalogUrl,taskSourcesUrl,st
  const isBuild=manifest===initial,data=isBuild&&catalog?catalog:manifest;
  return <div key={revision} hidden={waiting}><CompareExplorer models={manifest.models} delivery={data.delivery}
  benchmarks={data.benchmarks} defaultModelIds={manifest.defaultModelIds} onDrawn={waiting?onDrawn:undefined}
- pickerPreview={isBuild&&!catalog?picker:undefined} catalogError={isBuild&&failed} onRetryCatalog={retry} taskSourcesUrl={taskSourcesUrl} still={still}/></div>;
+ pickerPreview={isBuild&&!catalog?picker:undefined} catalogError={isBuild&&failed} onRetryCatalog={retry} taskSourcesUrl={taskSourcesUrl}
+ levelsUrl={levelsUrl} levels={catalog?.levels??levels} levelsCounted={isBuild} still={still}/></div>;
  })}
  </div>;
 }

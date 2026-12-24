@@ -97,7 +97,6 @@ function compareOpening(manifest:CompareReleaseManifest,opening:CompareDelivery,
   browseCount:browse.length,
   browseOrder:ranking.keys?.filter(key=>shownFamilies.has(key))??null,
   browseBasis:ranking.basis,
-  hasUnlabelled:searchable.some(model=>model.source==='aa'&&(model.reasoning??'unknown')==='unknown'),
   unverifiedMembership:models.some(model=>model.source==='aa'&&model.current===null),
  };
  const initial={
@@ -116,16 +115,19 @@ function compareOpening(manifest:CompareReleaseManifest,opening:CompareDelivery,
 }
 
 export const getComparePageData=memoizeBuildRead(async()=>{
- const [manifest,tasks,{maxModelIds,maxModels}]=await Promise.all([getCompareReleaseManifest(),getTaskSources(),getCompareDelivery()]);
+ const [manifest,tasks,{maxModelIds,maxModels,levelPool,levels}]=await Promise.all([getCompareReleaseManifest(),getTaskSources(),getCompareDelivery()]);
  const {delivery,benchmarks}=manifest,models=expandCatalog(delivery.catalog);
  const {initial,picker}=compareOpening(manifest,leaveOutMax(delivery),models);
  // The same view with Max reasoning on, for the drawing a visitor who keeps it on sees first.
  const withMax=compareOpening({...manifest,defaultModelIds:maxModelIds,models:maxModels},delivery,models);
- const catalogAsset=pageDataAsset('compare',{delivery,benchmarks});
+ const catalogAsset=pageDataAsset('compare',{delivery,benchmarks,levels});
  // Per task by source opens on the same models as Cost per task, by the names the reviewed list gives them.
  const byId=new Map(models.map(model=>[model.id,model]));
  const leading=new Set([...delivery.suggestedModelIds?.['task-cost']??[],...delivery.leadingModelIds?.['task-cost']??[]].map(id=>byId.get(id)?.family));
  const providers=new Map(models.filter(model=>model.source==='aa').map(model=>[model.family,model.provider??null]));
  const taskData:TaskData={sources:tasks.sources,entries:tasks.entries.map(entry=>({...entry,provider:providers.get(entry.name)??null,lead:leading.has(entry.name)}))};
- return {initial,picker,withMax,catalogAsset,taskAsset:pageDataAsset('task-sources',taskData)};
+ return {initial,picker,withMax,catalogAsset,
+  // The numbers any other choice of levels is worked out from, and the menu's rows for the chart the page opens on.
+  levelAsset:pageDataAsset('levels',levelPool),levels:{'task-cost':levels['task-cost']??[]},
+  taskAsset:pageDataAsset('task-sources',taskData)};
 });

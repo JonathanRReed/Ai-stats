@@ -1,8 +1,9 @@
 import {epochScoreKey} from './compare-series';
 import {benchmarkHigherIsBetter,type EpochObservation} from './epoch-observations';
 import {SOURCE_RECORD_TYPES} from './model-identity';
-import {benchmarkConditionKey,hiddenMaxRuns,mostCoveredBenchmarkCondition,rankedBenchmarkModels} from './benchmark-suggestions';
+import {benchmarkConditionKey,hiddenRuns,mostCoveredBenchmarkCondition,rankedBenchmarkModels} from './benchmark-suggestions';
 import {AA_ADDITIONAL_METRICS} from './aa-metrics';
+import {LEVEL_ROWS,levelRow,NONE_OFF,type LevelsOff} from './levels';
 export const AA_METRIC_LABELS:Record<string,string> = {
  aa_intelligence_index:'Intelligence Index',aa_coding_index:'Coding Index',aa_agentic_index:'Agentic Index',aa_math_index:'Math Index',
  mmlu_pro:'MMLU-Pro',gpqa:'GPQA Diamond',hle:"Humanity's Last Exam",livecodebench:'LiveCodeBench',scicode:'SciCode',math_500:'MATH-500',aime:'AIME',
@@ -12,10 +13,9 @@ export const COMPARE_CHARTS = ['cost-intelligence','speed-intelligence','price',
 export type CompareChart = typeof COMPARE_CHARTS[number];
 export type CompareCatalogEntry = {id:string; name?:string; slug?:string; source?:string; sourceModelId?:string; family?:string; reasoning?:string; current?:boolean|null};
 export type CompareState = {
-  chart:CompareChart; modelIds:string[]; missingModelIds:string[]; reasoningEfforts:string[];
+  chart:CompareChart; modelIds:string[]; missingModelIds:string[];
   metricId:string; scoreMetricKey:string|null; conditionKey:string|null; scale:'linear'|'log'; labels:boolean; frontier:boolean; includeHistory:boolean;
 };
-const REASONING = new Set(['none','low','medium','high','xhigh','minimal','max','persistent','unknown']);
 const MAX_SELECTION = 100;
 const unique = (values:string[]) => [...new Set(values)].slice(0,MAX_SELECTION);
 export function hasExplicitCompareSelection(params:URLSearchParams):boolean{
@@ -80,11 +80,13 @@ export function parseCompareState(params:URLSearchParams,catalog:CompareCatalogE
     }
     if(matches.length===1)recovered.push(matches[0].id);else stillMissing.push(id);
   }
+  // Explore's older links could name the levels to keep of the records they list. The page reads the same words into its Levels menu.
+  const kept=new Set(params.getAll('reason').filter(value=>(LEVEL_ROWS as readonly string[]).includes(value)));
+  const stays=(id:string)=>{const model=kept.size?catalog.find(row=>row.id===id):undefined;return model?.source!=='aa'||kept.has(levelRow(model.reasoning));};
   const normalizedChart=COMPARE_CHARTS.includes(chart as CompareChart)?chart as CompareChart:'cost-intelligence';
   return {
     chart:normalizedChart,
-    modelIds:unique([...(unresolvedSource?[]:selected.filter(id=>ids.has(id)&&!stillMissing.includes(id))),...recovered]), missingModelIds:unique([...stillMissing,...(unresolvedSource?selected:selected.filter(id=>!ids.has(id)))]),
-    reasoningEfforts:unique(params.getAll('reason').filter(value=>REASONING.has(value))).sort(),
+    modelIds:unique([...(unresolvedSource?[]:selected.filter(id=>ids.has(id)&&!stillMissing.includes(id))),...recovered]).filter(stays), missingModelIds:unique([...stillMissing,...(unresolvedSource?selected:selected.filter(id=>!ids.has(id)))]),
     metricId,scoreMetricKey:scoreMetric(params.get('score_metric')),conditionKey:condition(params.get('condition')),
     scale:params.has('scale')?(params.get('scale')==='log'?'log':'linear'):(LOG_DEFAULT_CHARTS.has(normalizedChart)?'log':'linear'),labels:params.has('labels')?params.get('labels')==='1':true,
     frontier:params.get('frontier')!=='0',includeHistory:params.get('history')==='1',
@@ -103,7 +105,6 @@ export function serializeCompareState(state:CompareState):URLSearchParams {
   params.set('labels',state.labels?'1':'0');
   if(!state.frontier) params.set('frontier','0');
   if(state.includeHistory) params.set('history','1');
-  for(const reason of state.reasoningEfforts) params.append('reason',reason);
   return params;
 }
 export function selectFamily(selected:string[],catalog:CompareCatalogEntry[],family:string,checked:boolean,includeHistory=false):string[] {
@@ -143,7 +144,7 @@ export function selectBenchmarkModels(catalog:CompareCatalogEntry[],observations
 }
 
 /** A deliberate benchmark change starts with one explicit version/metric cohort. Saved links are left untouched. */
-export function benchmarkStartingSelection(catalog:CompareCatalogEntry[],observations:EpochObservation[],requestedMetric?:string|null,withMax=true){
+export function benchmarkStartingSelection(catalog:CompareCatalogEntry[],observations:EpochObservation[],requestedMetric?:string|null,off:LevelsOff=NONE_OFF){
  const scored=observations.filter(row=>typeof row.value==='number'&&Number.isFinite(row.value));
  const groups=[...new Set(scored.map(epochScoreKey))].sort((a,b)=>{
   const va=JSON.parse(a)[2]??'',vb=JSON.parse(b)[2]??'';
@@ -154,6 +155,6 @@ export function benchmarkStartingSelection(catalog:CompareCatalogEntry[],observa
  const conditionKey=mostCoveredBenchmarkCondition(catalog,scoreRows);
  const matching=conditionKey===null?[]:scoreRows.filter(row=>benchmarkConditionKey(row)===conditionKey);
  const higherIsBetter=benchmarkHigherIsBetter(matching[0]);
- const hidden=withMax?null:hiddenMaxRuns(catalog,matching);
- return {modelIds:rankedBenchmarkModels(hidden?.size?catalog.filter(model=>!hidden.has(model.id)):catalog,matching,8,higherIsBetter),scoreMetricKey,conditionKey};
+ const hidden=hiddenRuns(catalog,matching,off);
+ return {modelIds:rankedBenchmarkModels(hidden.size?catalog.filter(model=>!hidden.has(model.id)):catalog,matching,8,higherIsBetter),scoreMetricKey,conditionKey};
 }

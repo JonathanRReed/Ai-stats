@@ -18,7 +18,6 @@ export type ComparePickerPreview = {
   browseCount: number;
   browseOrder: readonly string[] | null;
   browseBasis: string;
-  hasUnlabelled: boolean;
   unverifiedMembership: boolean;
 };
 
@@ -27,7 +26,7 @@ type Props = {
   models: ExplorerModel[];
   /** Index, cost and time per task, and speed by record id, for current Artificial Analysis records. */
   measures?: ReadonlyMap<string, ModelMeasures>;
-  /** Max records this view leaves out: they neither speak for a family nor come along when it is added. */
+  /** Records whose levels are off: they neither speak for a family nor come along when it is added. */
   leftOut?: ReadonlySet<string>;
   selected: string[];
   suggestedIds: string[];
@@ -35,8 +34,6 @@ type Props = {
   chart: string;
   metricId: string;
   onHistory: (value: boolean) => void;
-  reasoningEfforts: string[];
-  onReasoning: (value: string) => void;
   onToggle: (id: string) => void;
   onToggleFamily: (ids: string[], checked: boolean) => void;
   onReset: () => void;
@@ -66,7 +63,6 @@ const numbers = (measure: ModelMeasures | undefined, timed: boolean) => <>
   <span>{timed ? shown(measure?.seconds, value => taskTime(value)!) : shown(measure?.cost, formatUsd)}</span>
   <span>{shown(measure?.speed, value => formatChartNumber(Math.round(value)))}</span>
 </>;
-const reasoningLevels = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'persistent', 'unknown'];
 
 function ModelSelector({
   preview,
@@ -79,8 +75,6 @@ function ModelSelector({
   chart,
   metricId,
   onHistory,
-  reasoningEfforts,
-  onReasoning,
   onToggle,
   onToggleFamily,
   onReset,
@@ -140,8 +134,6 @@ function ModelSelector({
   const { page: currentPage, pageCount: matchedPages, items: shownMatches } = compareFamilyPage(matches, page, COMPARE_FAMILY_PAGE_SIZE);
   const browseCount = preview?.browseCount ?? more.length;
   const pageCount = preview ? Math.max(1, Math.ceil(browseCount / COMPARE_FAMILY_PAGE_SIZE)) : matchedPages;
-  const hasUnlabelled = preview?.hasUnlabelled ?? searchable.some(model => model.source === 'aa' && (model.reasoning ?? 'unknown') === 'unknown');
-  const hasAa = searchable.some(model => model.source === 'aa');
 
   useEffect(() => {
     setPage(0);
@@ -152,6 +144,8 @@ function ModelSelector({
   const groupRow = (group: CompareFamily) => {
     const addingCount = group.records.filter(model => !selectedSet.has(model.id) && !leftOut?.has(model.id)).length;
     const selectionState = familySelectionState(group, leftOut);
+    // With all of its levels off there is nothing to add.
+    const allOff = !addingCount && selectionState === false;
     const wouldExceedLimit = selectionState !== true && selected.length + addingCount > 100;
     const mark = providerIcon(group.provider, group.family);
     // A family is shown by its strongest record, with what that record costs and how fast it runs.
@@ -168,7 +162,7 @@ function ModelSelector({
           role="checkbox"
           aria-checked={selectionState}
           className="family-row"
-          disabled={selectionState !== true && wouldExceedLimit}
+          disabled={allOff || (selectionState !== true && wouldExceedLimit)}
           title={wouldExceedLimit ? 'This family would exceed the 100-record selection limit' : `${group.provider} · ${EXPLORER_SOURCE_LABELS[group.source]}`}
           data-selected={group.selectedIds.length > 0}
           onClick={() => onToggleFamily(group.records.map(model => model.id), selectionState !== true)}
@@ -182,7 +176,7 @@ function ModelSelector({
             ? <img className={`family-mark${mark.mono ? ' is-mono' : ''}`} src={mark.src} alt="" width="14" height="14" loading="lazy" decoding="async" />
             : <span className="family-mark" aria-hidden="true" />}
           <strong>{group.family}</strong>
-          {best ? numbers(best, timed) : <small>{group.source === 'aa' ? group.provider : EXPLORER_SOURCE_LABELS[group.source]}</small>}
+          {best ? numbers(best, timed) : allOff ? <small>Levels off</small> : <small>{group.source === 'aa' ? group.provider : EXPLORER_SOURCE_LABELS[group.source]}</small>}
         </button>
         {group.records.length > 1
           ? <details className="family-variants">
@@ -232,26 +226,8 @@ function ModelSelector({
           />
         </label>
         <details className="family-filter-options">
-          <summary>Filters{includeHistory || allCatalog || reasoningEfforts.length ? ' · on' : ''}</summary>
+          <summary>Filters{includeHistory || allCatalog ? ' · on' : ''}</summary>
           <div>
-            {hasAa
-              ? <fieldset className="reasoning-filters">
-                <legend>Reasoning levels</legend>
-                <button type="button" aria-pressed={!reasoningEfforts.length} onClick={() => onReasoning('all')}>All</button>
-                {reasoningLevels
-                  .filter(level => level !== 'unknown' || hasUnlabelled)
-                  .map(level => (
-                    <button
-                      type="button"
-                      key={level}
-                      aria-pressed={reasoningEfforts.includes(level)}
-                      onClick={() => onReasoning(level)}
-                    >
-                      {level === 'unknown' ? 'Unlabelled' : reasoningLabel(level)}
-                    </button>
-                  ))}
-              </fieldset>
-              : null}
             <label className="family-search-label" htmlFor={`${resultsId}-sort`}>
               Browse order
               <select

@@ -23,9 +23,10 @@ export const EXPLORE_FORWARD = `try{${READ}if(${CARRIES_A_VIEW}){document.docume
 /**
  * Pre-paint snippet for /explore. The server draws the default view, and the explorer applies a
  * link's own view once the catalog arrives, so the chart area is held until then rather than
- * showing one chart and swapping it, and comes back on its own if that never happens. Max reasoning
- * needs no hold: the page has a drawing with it (max-reasoning.css).
+ * showing one chart and swapping it, and comes back on its own if that never happens. Reasoning levels
+ * need no hold: the page has a drawing with Max, and any other choice keeps its own chart back (levels.css).
+ * That choice does take the height every view fits in, since its chart arrives after the page.
  * `data-shared-view` stays, and gives the chart area a height that every view fits in, so the
  * swap moves nothing below it (compare-explorer.css).
  */
-export const EXPLORE_HOLD = `try{${READ}if(${CARRIES_A_VIEW}){var d=document.documentElement;d.dataset.sharedView=d.dataset.viewPending="1";setTimeout(function(){delete d.dataset.viewPending},8000)}}catch{}`;
+export const EXPLORE_HOLD = `try{${READ}var d=document.documentElement;if(d.dataset.off)d.dataset.sharedView="1";if(${CARRIES_A_VIEW}){d.dataset.sharedView=d.dataset.viewPending="1";setTimeout(function(){delete d.dataset.viewPending},8000)}}catch{}`;

@@ -51,7 +51,7 @@
 @media(hover:hover){.levels-empty button:hover{text-decoration:underline;text-underline-offset:3px}}
 /* The one row of a list with nothing to show. */
 [data-pick]>[data-none]{grid-column:1/-1}
-[data-pick] [data-none] [data-why]{font-size:var(--text-sm);color:var(--ink-1)}
+[data-pick] [data-none] [data-why]{font-size:var(--text-sm)!important;color:var(--ink-1)!important}
 .levels-empty button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 @media(max-width:760px),(pointer:coarse){.levels-empty button{min-height:44px}}
 /* A list that waits for its script, which runs before the next paint, is never seen at the wrong levels. */
@@ -70,3 +70,14 @@ html:not([data-off]) .bl-table .at-levels,html[data-off] .bl-table tr[data-drawn
 .bl-table tr[data-late]>.bl-who::after{top:0}
 @media(min-width:861px){.bl-table tr[data-late]>.bl-who::after{left:var(--space-2);top:calc(50% - .7em)}}
 @keyframes level-wait{from{opacity:0}}
+
+/* The charts. The panel hangs from the button on its own side, and a phone gives the pair a row of its own. */
+.chart-controls>.level-tools{gap:0}
+.compare-explorer .levels-panel>button{border-radius:0;border-width:1px 0 0}
+@media(max-width:900px){.chart-controls>.level-tools .levels-panel{left:8px;right:auto;width:min(300px,calc(100vw - 32px))}}
+@media(max-width:760px){.chart-controls>.level-tools{margin-left:-8px}.compare-page .chart-controls>.level-tools .max-toggle{margin-left:0}}
+/* A chart holds the default and Max on. For any other choice it is out of sight until it is drawn, with what it counts. */
+:is(html[data-off]:not([data-chart-live]) .chart-hold,.chart-hold[data-wait]){position:relative;visibility:hidden}
+:is(html[data-off]:not([data-chart-live]),:root:has(.chart-hold:is([data-wait],[data-lost]))) :is(.chart-notes,.source-strip,.desktop-family-rail,.explorer-data,.overview-exact-data){visibility:hidden}
+:is(html[data-off]:not([data-chart-live]) .chart-hold,.chart-hold[data-wait])::after{content:"Loading the chart for your levels";visibility:visible;position:absolute;left:0;top:1rem;white-space:nowrap;font:400 var(--text-sm)/1.4 var(--font-sans);color:var(--ink-1);animation:level-wait 1ms .6s both}
+.plot-empty-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}

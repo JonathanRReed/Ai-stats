@@ -1,11 +1,31 @@
-import { useLayoutEffect, useSyncExternalStore } from 'react';
-import { maxMixed, maxShown, onMaxChange } from './max-reasoning-setting';
+import { useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { TOP_LEVELS, type LevelCount, type LevelRow, type LevelsOff } from './levels';
+import { DEFAULT_KEY, levelsKey, maxShown, onMaxChange } from './max-reasoning-setting';
 
 const subscribe = (run: () => void) => onMaxChange(run);
-/** False in the server's HTML and while it hydrates, then the visitor's choice. */
-export const useMaxShown = (): boolean => useSyncExternalStore(subscribe, maxShown, () => false);
-/** True when only one of Max and Persistent is on. */
-export const useMaxMixed = (): boolean => useSyncExternalStore(subscribe, maxMixed, () => false);
+/** The default in the server's HTML and while it hydrates, then the visitor's choice. */
+export function useLevelsOff(): LevelsOff {
+  const key = useSyncExternalStore(subscribe, () => levelsKey(), () => DEFAULT_KEY);
+  return useMemo(() => new Set(key.split(' ').filter(Boolean) as LevelRow[]), [key]);
+}
+/** Whether "Max reasoning" is on, off or half on, for the top levels this page has a row for. MAX_BOOT says the same. */
+export function maxState(off: LevelsOff, rows: readonly Pick<LevelCount, 'row'>[] = []): boolean | 'mixed' {
+  const here = rows.map(({ row }) => row).filter((row) => TOP_LEVELS.has(row)), tops = here.length ? here : [...TOP_LEVELS] as LevelRow[];
+  const gone = tops.filter((row) => off.has(row)).length;
+  return gone ? gone < tops.length ? 'mixed' : false : true;
+}
+/** How long a chart waits for its file before it says so. The file is still used if it comes later. */
+const LATE_MS = 12_000;
+export function useLate(waiting: boolean, attempt: unknown = 0): boolean {
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    setLate(false);
+    if (!waiting) return;
+    const timer = window.setTimeout(() => setLate(true), LATE_MS);
+    return () => window.clearTimeout(timer);
+  }, [waiting, attempt]);
+  return late && waiting;
+}
 
 /**
  * The page holds two drawings of a chart: this one, which hydrates, and a still one with Max on (.max-still), which
@@ -22,7 +42,8 @@ export function useTakeOver(maxOn: boolean, ready = true): void {
     if (maxOn) {
       const menus = live.querySelectorAll('details');
       still.querySelectorAll('details').forEach((menu, index) => { if (menu.open && menus[index]) menus[index].open = true; });
-      if (document.activeElement?.matches('.max-still .max-toggle')) live.querySelector<HTMLElement>('.max-toggle')?.focus({ preventScroll: true });
+      const controls = (drawing: Element) => [...drawing.querySelectorAll<HTMLElement>('.level-tools :is(button,summary,input)')];
+      controls(live)[controls(still).indexOf(document.activeElement as HTMLElement)]?.focus({ preventScroll: true });
     }
     still.remove();
   }, [maxOn, ready]);

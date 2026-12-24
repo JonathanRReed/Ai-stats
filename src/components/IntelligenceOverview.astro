@@ -4,6 +4,7 @@ import { getDashboardPageData } from "../lib/page-data-server";
 import OverviewExplorer from "./compare/OverviewExplorer";
 import LatestModelsStrip from "./LatestModelsStrip.astro";
 import RecentModelReleases from "./RecentModelReleases.astro";
+import { LEVELS_DRAWN } from "../lib/max-reasoning-setting";
 import "../styles/max-reasoning.css";
 
 interface Props {
@@ -21,6 +22,7 @@ const {overviewInitial,overviewAsset,catalog}=await getDashboardPageData();
     <OverviewExplorer client:load initial={overviewInitial} catalogUrl={overviewAsset.url} timeReadAt={catalog.aaPagesReadAt} />
     <div class="max-still"><OverviewExplorer still initial={overviewInitial} catalogUrl={overviewAsset.url} timeReadAt={catalog.aaPagesReadAt} /></div>
   </div>
+  <script is:inline set:html={LEVELS_DRAWN} />
   <RecentModelReleases models={models} />
   <LatestModelsStrip models={leaders} modelsWithMax={leadersWithMax} />
 </section>

@@ -6,7 +6,8 @@ import {compareIndexVersions} from './index-version';
 import {leadingLines} from './leading-lines';
 import {modelsFrom} from './compare-same-models';
 import {recordedSeconds} from './compare-task-time';
-import {catalogLevel,hiddenMax} from './max-reasoning';
+import {DEFAULT_OFF,levelCounts,type LevelsOff} from './levels';
+import {catalogLevel,levelsHidden} from './max-reasoning';
 
 export const OVERVIEW_METRICS = ['task-cost', 'task-time', 'cost-intelligence'] as const;
 export type OverviewMetric = typeof OVERVIEW_METRICS[number];
@@ -77,11 +78,11 @@ export function overviewSuggestions(models:ExplorerModel[],metric:OverviewMetric
   return [...new Set([...automaticFrontier(rows,measure).modelIds,...leadingLines(rows,measure)])];
 }
 
-/** The Max records this chart leaves out until "Max reasoning" is on. */
-export function overviewHiddenMax(models:ExplorerModel[],metric:OverviewMetric,cohort:string):Set<ExplorerModel>{
- const hiddenBy=(by:OverviewMetric)=>hiddenMax(models,catalogLevel(model=>model.indexVersion===cohort&&measured(by)(model)));
+/** The records this chart leaves out at these levels. */
+export function overviewHidden(models:ExplorerModel[],metric:OverviewMetric,cohort:string,off:LevelsOff=DEFAULT_OFF):Set<ExplorerModel>{
+ const hiddenBy=(by:OverviewMetric)=>levelsHidden(models,catalogLevel(()=>true),model=>model.indexVersion===cohort&&measured(by)(model),off);
  const from=openedBy(cohortOf(models,cohort,''),metric),hidden=hiddenBy(from);
- // The models this chart opens on decide first, so a Max level they keep is not taken away here.
+ // The models this chart opens on decide first, so a level they keep is not taken away here.
  if(from!==metric)for(const model of hiddenBy(metric))if(!measured(from)(model))hidden.add(model);
  return hidden;
 }
@@ -89,19 +90,23 @@ export function overviewHiddenMax(models:ExplorerModel[],metric:OverviewMetric,c
 export const overviewSelection=(models:ExplorerModel[],metric:OverviewMetric,cohort:string,provider=''):string[]=>
  expandSelectionToFamilies(models,overviewSuggestions(models,metric,cohort,provider));
 
+/** The Levels menu's rows for one chart: how many current records it can draw at each level. */
+export const overviewLevels=(models:readonly ExplorerModel[],metric:OverviewMetric,cohort:string)=>
+ levelCounts(models.filter(model=>model.source==='aa'&&model.current===true&&model.indexVersion===cohort&&measured(metric)(model)).map(model=>model.reasoning));
+
 /** Whether one index version has anything to show against this measure. */
 export const overviewHas=(models:ExplorerModel[],metric:OverviewMetric,cohort:string)=>cohort!==UNKNOWN_VERSION&&buildOverviewSeries(models,metric,cohort).points.length>0;
 export function buildOverviewInitial(models:ExplorerModel[],metric=defaultOverviewMetric(models)){
  const cohorts=overviewCohorts(models);
  const cohort=cohorts[0]??UNKNOWN_VERSION;
- const hidden=overviewHiddenMax(models,metric,cohort);
+ const hidden=overviewHidden(models,metric,cohort);
  const select=(rows:ExplorerModel[])=>cohort===UNKNOWN_VERSION?[]:overviewSelection(rows,metric,cohort);
  const selectedIds=select(models.filter(model=>!hidden.has(model))),selectedWithMax=select(models);
  const selected=new Set([...selectedIds,...selectedWithMax]);
  const cohortModels=models.filter(model=>model.source==='aa'&&model.current===true&&
   (cohort===UNKNOWN_VERSION?!isKnownVersion(model.indexVersion):model.indexVersion===cohort));
  return {
-  models:models.filter(model=>selected.has(model.id)),metric,cohorts,selectedIds,selectedWithMax,
+  models:models.filter(model=>selected.has(model.id)),metric,cohorts,selectedIds,selectedWithMax,levels:overviewLevels(models,metric,cohort),
   providers:[...new Set(cohortModels.map(model=>model.provider??'Unknown provider'))].sort((a,b)=>a.localeCompare(b)),
   withMeasure:cohortModels.filter(model=>metric==='task-cost'?typeof model.aaTaskCost==='number'&&model.aaTaskCost>0:typeof model.priceBlended==='number').length,
   cohortSize:cohortModels.length,

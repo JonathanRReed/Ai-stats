@@ -45,9 +45,9 @@ describe('one level stands for a model, and a tied score goes to the cheaper one
     const series = buildCompareSeries({ models, observations: [] }, { ...parseCompareState(new URLSearchParams(), models, ids, 'task-cost'), modelIds: ids });
     const chart = renderToStaticMarkup(createElement(ComparisonChart, { series, labels: true, endpointLane: true, activeId: null, onPreview: none, onPin: none, svgRef: { current: null } }));
     const beside = chart.slice(chart.indexOf('plot-lane plot-lane-part')).split('class="family-key"');
-    const list = renderToStaticMarkup(createElement(ModelSelector, { models, selected: ids, suggestedIds: ids, includeHistory: false, chart: 'task-cost', metricId: '', presets: [], query: '', reasoningEfforts: [],
+    const list = renderToStaticMarkup(createElement(ModelSelector, { models, selected: ids, suggestedIds: ids, includeHistory: false, chart: 'task-cost', metricId: '', presets: [], query: '',
       measures: new Map(models.map((record) => [record.id, { intelligence: record.intelligence!, cost: record.aaTaskCost!, speed: 50 }])),
-      onHistory: none, onReasoning: none, onToggle: none, onToggleFamily: none, onReset: none, onSuggested: none, onPreset: none, onQuery: none }));
+      onHistory: none, onToggle: none, onToggleFamily: none, onReset: none, onSuggested: none, onPreset: none, onQuery: none }));
     expect(beside).toHaveLength(2);
     for (const text of [...beside, list.slice(list.indexOf('class="family-row"'), list.indexOf('</button>', list.indexOf('class="family-row"')))]) {
       expect(text).toContain('8.71');

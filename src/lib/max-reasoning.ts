@@ -43,6 +43,14 @@ export function withLevels<T>(rows: readonly T[], read: (row: T) => LeveledResul
   return rows.filter((row) => !levelOut(tags.get(row)!, list));
 }
 
+/** The rows a chart leaves out at these levels. With only Max and Persistent off they are the ones `hiddenMax` names. */
+export function levelsHidden<T>(rows: readonly T[], read: (row: T) => LeveledResult, measured: (row: T) => boolean, off: LevelsOff): Set<T> {
+  const list = [...off];
+  if (!list.length) return new Set();
+  const tags = levelTags(rows, (row) => { const result = read(row); return measured(row) || !TOP_LEVELS.has(result?.level ?? '') ? result : null; }, measured);
+  return new Set(rows.filter((row) => levelOut(tags.get(row)!, list)));
+}
+
 type CatalogRecord = Pick<ExplorerModel, 'source' | 'provider' | 'family' | 'current' | 'reasoning' | 'indexVersion'>;
 /** Reads Artificial Analysis records. A retired record, or one scored on another index version, never stands in. */
 export const catalogLevel = <T extends CatalogRecord>(measured: (model: T) => boolean) => (model: T): LeveledResult =>

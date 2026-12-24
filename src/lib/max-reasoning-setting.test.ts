@@ -132,3 +132,29 @@ test('Home draws its chart both ways, and each button keeps its name and says wh
   const read = (html: string) => [html.match(/aria-pressed="(\w+)"[^>]*><span class="max-toggle-label">Max reasoning<small>Benchmaxxed<\/small><\/span>/)?.[1], html.match(/Exact data, (?:<!-- -->)?(\d+)/)?.[1]];
   expect([read(draw(false)), read(draw(true))]).toEqual([['false', '1'], ['true', '2']]);
 });
+
+test('an old Explore link that names the levels that stay opens on those alone', () => {
+  const page = boot('?chart=task-cost&reason=high&reason=low', { max: '1' });
+  expect([page.shown(), page.saved()]).toEqual([[undefined, 'none minimal medium xhigh unknown'], ['1', undefined]]);
+  expect(boot('?reason=max').shown()).toEqual(['1', 'none minimal low medium high xhigh persistent unknown']);
+  // A press moves it to the new words, and a level this site does not know turns nothing off.
+  page.tick('low');
+  expect(page.address()).toBe('?chart=task-cost&max=0&off=none+minimal+low+medium+xhigh+unknown');
+  expect(boot('?reason=nope', { max: '1' }).shown()).toEqual(['1', undefined]);
+});
+test('a page turns a level on for a selection that holds it, and saves nothing', async () => {
+  const { showLevels, levelsKey, writeLevels, keepMax, onLevelPress, onMaxChange } = await import('./max-reasoning-setting');
+  const dataset: { max?: string; off?: string } = { off: 'none low' }, target = new EventTarget(), before = { window: globalThis.window, document: globalThis.document, location: globalThis.location };
+  Object.assign(globalThis, { window: target, document: { documentElement: { dataset } }, location: { search: '' } });
+  try {
+    let changes = 0, presses = 0;
+    onMaxChange(() => { changes += 1; }); onLevelPress(() => { presses += 1; });
+    showLevels(['low']);
+    expect([dataset, levelsKey(), changes, presses]).toEqual([{ off: 'none' }, 'none max persistent', 1, 0]);
+    showLevels(['persistent']);
+    expect([dataset, levelsKey()]).toEqual([{ max: '1', off: 'none max' }, 'none max']);
+    expect(String(writeLevels(new URLSearchParams('m=a&reason=high')))).toBe('m=a&max=1&off=none+max');
+    expect(String(keepMax(new URLSearchParams('m=a'), new URLSearchParams('reason=high')))).toBe('m=a&max=1&off=none+max');
+    expect(String(keepMax(new URLSearchParams('m=a'), new URLSearchParams()))).toBe('m=a');
+  } finally { Object.assign(globalThis, before); }
+});

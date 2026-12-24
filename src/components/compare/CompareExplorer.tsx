@@ -10,13 +10,16 @@ import {currentConditionKey,epochConditionKey,type EpochObservation} from '../..
 import {formatChartNumber} from '../../lib/compare-geometry';
 import {seriesCsv,downloadText,downloadChartPng,downloadChartSvg,copyChartSvg,chartOnlyUrl,chartExportCaption} from '../../lib/compare-export';
 import {availableCompareCharts,availableAaMetrics,selectAaBenchmarkModels,buildComparePresets,canonicalChartMenu,COMPARE_VIEW_LABELS} from '../../lib/compare-presets';
-import {catalogMeasures,compactCatalog,expandCatalog,createMeasurementLoader,hiddenMaxIds,leaveOutMax,type CompareDelivery} from '../../lib/compare-delivery';
+import {catalogMeasures,compactCatalog,expandCatalog,createMeasurementLoader,hiddenMaxIds,type CompareDelivery} from '../../lib/compare-delivery';
 import {TASK_TIME,TASK_TIME_DETAIL,TASK_TIME_METHOD,TASK_TIME_METHOD_URL,recordedSeconds,withTaskTime} from '../../lib/compare-task-time';
 import {choosesByCost,droppedNote,lineOutside,modelsFrom,openingModels} from '../../lib/compare-same-models';
 import {displayName} from '../../lib/model-name-parts';
-import {hiddenMaxRuns} from '../../lib/benchmark-suggestions';
-import {keepMax,maxShown,setMaxShown} from '../../lib/max-reasoning-setting';
-import {useMaxShown,useTakeOver} from '../../lib/use-max-reasoning';
+import {hiddenRuns,recordRow,runLevels} from '../../lib/benchmark-suggestions';
+import {DEFAULT_OFF,levelRow,NONE_OFF,TOP_LEVELS,type LevelsOff} from '../../lib/levels';
+import {levelsOf,levelView,readLevelPool,type LevelPool,type LevelView,type MeasureLevels} from '../../lib/level-view';
+import {isOwnChoice,keepMax,levelsOff,onLevelPress,showLevels,writeLevels} from '../../lib/max-reasoning-setting';
+import {maxState,useLate,useLevelsOff,useTakeOver} from '../../lib/use-max-reasoning';
+import {usePageData} from '../../lib/use-page-data';
 import {compareFamilyKey,toggleCompareFamilySelection,type FamilyBrowseSort} from '../../lib/compare-families';
 import {browseRankingFor} from '../../lib/compare-browse-rank';
 import {frontierReferenceDisplayCount,shouldShowFrontierReference} from '../../lib/compare-frontier-reference';
@@ -29,7 +32,9 @@ import type {PlotZoom} from '../../lib/compare-geometry';
 import type {CompareCustomAxis} from '../../lib/compare-series';
 import {benchmarkPath} from '../../lib/site-routes';
 import {useFamilyLink} from '../../lib/use-family-link';
+import LevelsMenu from '../LevelsMenu';
 import MaxReasoningButton from '../MaxReasoningButton';
+import LevelsNotice from './LevelsNotice';
 import ChartLayers,{type ScoreFileState} from './ChartLayers';
 import CompareTable from './CompareTable';
 import PinnedPair from './PinnedPair';
@@ -41,36 +46,61 @@ import ObservationDetails from './ObservationDetails';
 const TaskSources=lazy(()=>import('./TaskSources'));
 export type ExplorerBenchmark={slug:string;name:string;experimental?:boolean};
 type Props={models:ExplorerModel[];benchmarks:ExplorerBenchmark[];defaultModelIds:string[];delivery?:CompareDelivery;pickerPreview?:ComparePickerPreview;catalogError?:boolean;onRetryCatalog?:()=>void;taskSourcesUrl?:string;still?:boolean;
+  /** The file for any choice of levels but the page's own two, the menu's rows, and whether their numbers belong to this release. */
+  levelsUrl?:string;levels?:MeasureLevels;levelsCounted?:boolean;
   /** Set while this explorer waits out of sight: called once it has drawn the visitor's view, so it can take the place of the one shown. */
   onDrawn?:()=>void};
 const COPIED_NOTICE='Comparison link copied.';
 const EMPTY_OBSERVATIONS:EpochObservation[]=[];
 const EMPTY_SUGGESTED_IDS:string[]=[];
-export default function CompareExplorer({models:initialModels,benchmarks,defaultModelIds,delivery:release,pickerPreview,catalogError=false,onRetryCatalog,taskSourcesUrl,still=false,onDrawn}:Props){
+export default function CompareExplorer({models:initialModels,benchmarks,defaultModelIds,delivery:release,pickerPreview,catalogError=false,onRetryCatalog,taskSourcesUrl,levelsUrl,levels,levelsCounted=true,still=false,onDrawn}:Props){
   const catalogReady=!pickerPreview;
   const fullDelivery=useMemo(()=>release&&withTaskTime(release),[release]);
-  // The catalog and its measurements stay as they are; the button only changes what each view opens on.
-  const maxOn=useMaxShown()||still;
-  const delivery=useMemo(()=>fullDelivery&&!maxOn?leaveOutMax(fullDelivery):fullDelivery,[fullDelivery,maxOn]);
   const models=useMemo(()=>fullDelivery?expandCatalog(fullDelivery.catalog):initialModels,[fullDelivery,initialModels]);
   const modelById=useMemo(()=>new Map(models.map(model=>[model.id,model])),[models]);
   const [loaded,setLoaded]=useState(()=>new Map(initialModels.map(model=>[model.id,model])));
   const loader=useMemo(()=>catalogReady&&fullDelivery?createMeasurementLoader(fullDelivery.revision,models,fetch,fullDelivery.assetBase):null,[catalogReady,fullDelivery,models]);
   const [failedMeasurementIds,setFailedMeasurementIds]=useState<string[]>([]);
-  const charts=useMemo(()=>canonicalChartMenu([...(delivery?.charts.map(chart=>chart.id)??[...availableCompareCharts(models).map(chart=>chart.id),...(models.some(model=>recordedSeconds(model.aaTaskSeconds)!==null)?[TASK_TIME]:[])]),...(taskSourcesUrl?['task-sources']:[])]),[delivery,models,taskSourcesUrl]);
+  const charts=useMemo(()=>canonicalChartMenu([...(fullDelivery?.charts.map(chart=>chart.id)??[...availableCompareCharts(models).map(chart=>chart.id),...(models.some(model=>recordedSeconds(model.aaTaskSeconds)!==null)?[TASK_TIME]:[])]),...(taskSourcesUrl?['task-sources']:[])]),[fullDelivery,models,taskSourcesUrl]);
   const taskCsv=useRef<(()=>string)|null>(null);
+  const defaultChart=charts.some(chart=>chart.id==='task-cost')?'task-cost':'cost-intelligence';
+  // Keep server render and hydration byte-for-byte aligned; saved URL state is
+  // applied by the mount effect below after React hydrates this default tree.
+  const [state,setState]=useState(()=>parseCompareState(new URLSearchParams(),models,defaultModelIds,defaultChart));
+  const epochSlug=state.chart==='benchmark'&&state.metricId.startsWith('epoch_')?state.metricId.slice(6):null;
+  // The catalog and its measurements stay as they are; the levels only change what each view opens on.
+  const chosenOff=useLevelsOff(),off=still?NONE_OFF:chosenOff,ownChoice=isOwnChoice(off);
+  const [menuOpened,setMenuOpened]=useState(false);
+  const needNumbers=menuOpened||ownChoice;
+  const levelFile=usePageData<LevelPool>(levelsUrl,needNumbers&&levelsCounted);
+  const fromFile=useMemo(()=>levelsCounted&&fullDelivery&&catalogReady?readLevelPool(levelFile.data,models,fullDelivery.revision):null,[levelsCounted,levelFile.data,models,fullDelivery,catalogReady]);
+  // A release published after this page was built has no such file, so its numbers come with its measurements.
+  const [fromRelease,setFromRelease]=useState<ExplorerModel[]|null>(null),[releaseFailed,setReleaseFailed]=useState(false),[levelAttempt,setLevelAttempt]=useState(0);
+  const askRelease=needNumbers&&Boolean(loader)&&!fromFile&&(!levelsCounted||!levelsUrl||levelFile.data!==null);
+  useEffect(()=>{
+    if(!askRelease||!loader)return;
+    let cancelled=false;setReleaseFailed(false);
+    loader.load(models.filter(model=>model.source==='aa').map(model=>model.id)).then(records=>{if(!cancelled)setFromRelease(records);},()=>{if(!cancelled)setReleaseFailed(true);});
+    return()=>{cancelled=true;};
+  },[askRelease,loader,models,levelAttempt]);
+  const levelRecords=fromFile??fromRelease;
+  const ownView=useMemo(()=>ownChoice&&levelRecords?levelView(fullDelivery,off,levelRecords):null,[ownChoice,fullDelivery,off,levelRecords]);
+  const maxOn=maxState(off)!==false,pageView=useMemo(()=>levelView(fullDelivery,maxOn?NONE_OFF:DEFAULT_OFF)!,[fullDelivery,maxOn]);
+  // A benchmark's runs, and token prices, need none of those numbers.
+  const levelsReady=!ownChoice||ownView!==null||(catalogReady&&(epochSlug!==null||state.chart==='price'||state.chart==='task-sources'));
+  // Until the numbers for a new choice are here, everything below keeps to the last one, out of sight.
+  const appliedRef=useRef<{off:LevelsOff;view:LevelView}>({off:DEFAULT_OFF,view:pageView});
+  const applied=useMemo(()=>levelsReady?{off,view:ownChoice?ownView??appliedRef.current.view:pageView}:appliedRef.current,[levelsReady,off,ownChoice,ownView,pageView]);
+  appliedRef.current=applied;
+  const delivery=applied.view.delivery;
   const presets=useMemo(()=>delivery?.presets??buildComparePresets(models),[delivery,models]);
   const [presetDescription,setPresetDescription]=useState('');
   // What "Clear selection" removed, so one press puts it back.
   const [cleared,setCleared]=useState<{modelIds:string[];missingModelIds:string[]}|null>(null);
-  const defaultChart=charts.some(chart=>chart.id==='task-cost')?'task-cost':'cost-intelligence';
   // Scatter views open on the Pareto line and the leading model lines, each with its reasoning levels.
   const chosenFor=(chart:CompareChart)=>modelsFrom(chart,choosesByCost(delivery));
-  const suggestedFor=(chart:CompareChart)=>openingModels(chart,fullDelivery,models,maxOn);
+  const suggestedFor=(chart:CompareChart)=>openingModels(chart,applied.view,models);
   const defaultIdsFor=(chart:CompareChart,metric:string,history:boolean)=>chart==='benchmark'?delivery?.aaBenchmarkSelections?.[metric]?.[history?'historical':'current']??defaultModelIds:suggestedFor(chart)??defaultModelIds;
-  // Keep server render and hydration byte-for-byte aligned; saved URL state is
-  // applied by the mount effect below after React hydrates this default tree.
-  const [state,setState]=useState(()=>parseCompareState(new URLSearchParams(),models,defaultModelIds,defaultChart));
   const pendingBenchmarkChoice=useRef<string|null>(null);
   const aaMetrics=useMemo(()=>delivery?.aaBenchmarkSelections?Object.entries(delivery.aaBenchmarkSelections).filter(([,groups])=>(state.includeHistory?groups.historical:groups.current).length).map(([key])=>[key,AA_METRIC_LABELS[key]] as [string,string]):delivery?.aaMetrics??availableAaMetrics(models,state.includeHistory),[delivery,models,state.includeHistory]);
   const [benchmarkCache,setBenchmarkCache]=useState<Record<string,EpochObservation[]>>({});
@@ -97,14 +127,13 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   const customSelection=useRef(false);
   useEffect(()=>{if(!catalogReady)return;const read=()=>{pendingBenchmarkChoice.current=null;setPresetDescription('');const params=new URLSearchParams(window.location.search),auto=usesSuggestedCompareSelection(params);if(params.get('auto')==='1'){params.delete('m');params.delete('models');}const defaults=auto?defaultIdsFor((params.get('chart') as CompareChart|null)??defaultChart,params.get('metric')??'aa_intelligence_index',params.get('history')==='1'):defaultModelIds;customSelection.current=hasExplicitCompareSelection(new URLSearchParams(window.location.search))&&!auto;if(auto&&params.get('chart')==='benchmark'&&params.get('metric')?.startsWith('epoch_'))pendingBenchmarkChoice.current=params.get('metric')!.slice(6);setState(parseCompareState(params,models,defaults,defaultChart));
       const viewOptions=parseViewOptions(params);optionsRef.current=viewOptions;setOptions(viewOptions);embedRef.current=params.get('embed')==='1';setEmbed(embedRef.current);setZoom(null);setSolo(null);setCompareId(null);setArmed(false);setPlaying(false);};
-    read();setViewRead(true);window.addEventListener('popstate',read);return()=>window.removeEventListener('popstate',read);},[catalogReady,models,defaultModelIds,defaultChart,maxOn]);
+    read();setViewRead(true);window.addEventListener('popstate',read);return()=>window.removeEventListener('popstate',read);},[catalogReady,models,defaultModelIds,defaultChart,applied]);
   const [viewRead,setViewRead]=useState(false);
-  const epochSlug=state.chart==='benchmark'&&state.metricId.startsWith('epoch_')?state.metricId.slice(6):null;
   const observations=epochSlug?readBenchmarkCache(benchmarkCache,epochSlug)??EMPTY_OBSERVATIONS:EMPTY_OBSERVATIONS;
   useEffect(()=>{
     setLoadFailed(false);
     if(!epochSlug){setLoadState('');return;}
-    const selectPending=(verified:typeof observations)=>{if(pendingBenchmarkChoice.current===epochSlug){pendingBenchmarkChoice.current=null;customSelection.current=false;setState(previous=>{if(previous.metricId!=='epoch_'+epochSlug)return previous;const saved=previous.conditionKey&&currentConditionKey(previous.conditionKey,verified[0]?.sourceKey);const next={...previous,...benchmarkStartingSelection(models,verified.filter(row=>!saved||epochConditionKey(row.conditions, row.sourceKey)===saved),previous.scoreMetricKey,maxShown()),missingModelIds:[]};const url=new URL(window.location.href);url.search=keepMax(comparisonParams(next,true)).toString();window.history.replaceState(null,'',url);return next;});}};
+    const selectPending=(verified:typeof observations)=>{if(pendingBenchmarkChoice.current===epochSlug){pendingBenchmarkChoice.current=null;customSelection.current=false;setState(previous=>{if(previous.metricId!=='epoch_'+epochSlug)return previous;const saved=previous.conditionKey&&currentConditionKey(previous.conditionKey,verified[0]?.sourceKey);const next={...previous,...benchmarkStartingSelection(models,verified.filter(row=>!saved||epochConditionKey(row.conditions, row.sourceKey)===saved),previous.scoreMetricKey,levelsOff()),missingModelIds:[]};const url=new URL(window.location.href);url.search=keepMax(comparisonParams(next,true)).toString();window.history.replaceState(null,'',url);return next;});}};
     const cached=readBenchmarkCache(benchmarkCache,epochSlug);
     if(cached){setLoadState('');selectPending(cached);return;}
     if(!benchmarks.some(benchmark=>benchmark.slug===epochSlug)){setLoadState('Unknown benchmark in this link.');return;}
@@ -116,15 +145,18 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
         selectPending(verified);})
       .catch(error=>{if(error.name!=='AbortError'){setLoadFailed(true);setLoadState('Benchmark data could not load. The other views still work.');}});
     return()=>controller.abort();
-  },[epochSlug,benchmarkCache,benchmarks,retryAttempt,delivery?.benchmarkBase,maxOn]);
+  },[epochSlug,benchmarkCache,benchmarks,retryAttempt,delivery?.benchmarkBase,applied]);
   useEffect(()=>{if(filtersOpen&&!dialog.current?.open)dialog.current?.showModal();
     if(filtersOpen)dialog.current?.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
     if(!filtersOpen&&dialog.current?.open){dialog.current.close();filterButton.current?.focus();}},[filtersOpen]);
   const scatterView=SCATTER_CHARTS.includes(state.chart);
-  // The Max records this view leaves out. A benchmark's runs carry their levels in their names, so those are read here.
-  const maxRecords=useMemo(()=>epochSlug?hiddenMaxRuns(models,observations.filter(row=>(!state.scoreMetricKey||epochScoreKey(row)===state.scoreMetricKey)&&(!state.conditionKey||epochConditionKey(row.conditions,row.sourceKey)===state.conditionKey))):
-    new Set([chosenFor(state.chart),state.chart==='benchmark'?state.metricId:state.chart].flatMap(measure=>[...hiddenMaxIds(fullDelivery,measure)])),[epochSlug,models,observations,state.scoreMetricKey,state.conditionKey,fullDelivery,state.chart,state.metricId]);
-  const leftOut=maxOn?undefined:maxRecords;
+  // The records whose levels are off. A benchmark's runs carry their levels in their names, so those are read here.
+  const viewRows=useMemo(()=>observations.filter(row=>(!state.scoreMetricKey||epochScoreKey(row)===state.scoreMetricKey)&&(!state.conditionKey||epochConditionKey(row.conditions,row.sourceKey)===state.conditionKey)),[observations,state.scoreMetricKey,state.conditionKey]);
+  const measure=state.chart==='benchmark'?state.metricId:state.chart;
+  const hiddenIn=(at:{off:LevelsOff;view:LevelView})=>epochSlug?hiddenRuns(models,viewRows,at.off):new Set([chosenFor(state.chart),measure].flatMap(name=>[...at.view.hidden(name)]));
+  const leftOut=useMemo(()=>hiddenIn(applied),[epochSlug,models,viewRows,applied,state.chart,measure]);
+  // Each menu row, with how many records of this view are at that level.
+  const levelRows=useMemo(()=>epochSlug?runLevels(models,viewRows):levelRecords?levelsOf(levelRecords,measure):(levels?.[measure]??[]).map(row=>levelsCounted?row:{...row,count:null}),[epochSlug,models,viewRows,levelRecords,measure,levels,levelsCounted]);
   const byTaskSource=state.chart==='task-sources'&&Boolean(taskSourcesUrl);
   const ownLine=scatterView?delivery?.suggestedModelIds?.[state.chart]??EMPTY_SUGGESTED_IDS:EMPTY_SUGGESTED_IDS;
   const frontierReferenceIds=useMemo(()=>customSelection.current?ownLine:lineOutside(ownLine,state.modelIds),[ownLine,state.modelIds]);
@@ -135,14 +167,17 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   const frontierUnresolvedIds=useMemo(()=>frontierReferenceIds.filter(id=>!selectedIdSet.has(id)&&!loaded.has(id)&&modelById.get(id)?.detailAvailable),[frontierReferenceIds,selectedIdSet,loaded,modelById]);
   // The timeline replays every current AA record, so it needs measurements beyond the selection.
   const timelineRequested=scatterView&&options.asOf!==null;
-  const timelinePoolIds=useMemo(()=>timelineRequested?models.filter(model=>model.source==='aa'&&model.current===true&&model.detailAvailable!==false&&!leftOut?.has(model.id)).map(model=>model.id):EMPTY_SUGGESTED_IDS,[models,timelineRequested,leftOut]);
+  const timelinePoolIds=useMemo(()=>timelineRequested?models.filter(model=>model.source==='aa'&&model.current===true&&model.detailAvailable!==false&&!leftOut.has(model.id)).map(model=>model.id):EMPTY_SUGGESTED_IDS,[models,timelineRequested,leftOut]);
   const timelineUnresolvedIds=useMemo(()=>timelinePoolIds.filter(id=>!loaded.has(id)),[timelinePoolIds,loaded]);
   const pendingIds=useMemo(()=>[...new Set([...unresolvedIds,...frontierUnresolvedIds,...timelineUnresolvedIds])].filter(id=>!failedIdSet.has(id)),[unresolvedIds,frontierUnresolvedIds,timelineUnresolvedIds,failedIdSet]);
   const failedSelectedIds=useMemo(()=>unresolvedIds.filter(id=>failedIdSet.has(id)),[unresolvedIds,failedIdSet]);
   const pendingKey=useMemo(()=>pendingIds.slice().sort().join('\n'),[pendingIds]);
   // The page holds the chart area for a link with its own view until that view and its numbers are in,
   // so a loading line never sits above the chart and then leaves.
-  const viewDrawn=viewRead&&!pendingIds.length&&loadState!=='Loading benchmark observations…';
+  const waitsForLevels=!levelsReady,failedLevels=waitsForLevels&&(catalogError||levelFile.failed||releaseFailed);
+  const late=useLate(waitsForLevels&&!failedLevels,levelAttempt),lostLevels=failedLevels||late;
+  const retryLevels=()=>{if(catalogError){onRetryCatalog?.();return;}setLevelAttempt(attempt=>attempt+1);setReleaseFailed(false);if(!levelFile.data)levelFile.retry();};
+  const viewDrawn=viewRead&&(levelsReady||lostLevels)&&!pendingIds.length&&loadState!=='Loading benchmark observations…';
   useEffect(()=>{if(viewDrawn)onDrawn?.();},[viewDrawn,onDrawn]);
   useEffect(()=>{if(onDrawn||(!viewDrawn&&!catalogError))return;
     // Settle the new view's styles while its transitions are still off, so nothing fades from the default view.
@@ -229,7 +264,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   },[playing]);
   const suggestedIdsForChart=delivery?.suggestedModelIds?.[state.chart]??EMPTY_SUGGESTED_IDS;
   const frontierDisplayCount=frontierReferenceDisplayCount({scatterView,customSelection:customSelection.current,suggestedIds:suggestedIdsForChart,frontierReferenceIds});
-  const referenceFrontier=useMemo(()=>!timelineOn&&shouldShowFrontierReference(state.frontier,frontierReferenceIds)?buildCompareSeries({models:measuredModels,observations},{...state,modelIds:frontierReferenceIds,reasoningEfforts:[],frontier:true},seriesOptions):null,[measuredModels,observations,state,frontierReferenceIds,timelineOn,seriesOptions]);
+  const referenceFrontier=useMemo(()=>!timelineOn&&shouldShowFrontierReference(state.frontier,frontierReferenceIds)?buildCompareSeries({models:measuredModels,observations},{...state,modelIds:frontierReferenceIds,frontier:true},seriesOptions):null,[measuredModels,observations,state,frontierReferenceIds,timelineOn,seriesOptions]);
   const displayedScale=series.scale;
   // One de-duplicated, named list of what Log cannot draw: selected records first, then
   // reference-frontier records that are not already part of the selection.
@@ -249,10 +284,10 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   const scoreMetrics=useMemo(()=>[...new Set(observations.map(epochScoreKey))].sort(),[observations]);
   const scoreOptions=scoreMetricOptions(scoreMetrics,state.scoreMetricKey);
   const unverifiedMembership=useMemo(()=>pickerPreview?.unverifiedMembership??visibleModels.some(model=>model.source==='aa'&&model.current===null),[pickerPreview?.unverifiedMembership,visibleModels]);
+  const rowOf=(id:string)=>{const model=modelById.get(id);return !model?null:model.source==='aa'?levelRow(model.reasoning):recordRow(model);};
   const linkParams=(next:CompareState,automatic:boolean)=>{const params=writeViewOptions(keepMax(comparisonParams(next,automatic)),optionsRef.current);
-    // A selection of the visitor's own names what it holds, so a copied address opens the same way.
-    const holdsMax=!automatic&&next.modelIds.some(id=>maxRecords.has(id));
-    if(holdsMax||params.has('max'))params.set('max',(automatic?maxShown():holdsMax)?'1':'0');
+    // A selection of the visitor's own names the levels it shows, so a copied address opens the same way.
+    if(params.has('max')||params.has('off')||(!automatic&&next.modelIds.some(id=>TOP_LEVELS.has(rowOf(id)??''))))writeLevels(params);
     if(embedRef.current)params.set('embed','1');return params;};
   const updateOptions=(patch:Partial<CompareViewOptions>)=>{
     const next={...optionsRef.current,...patch};
@@ -268,28 +303,44 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
     // A budget is a number in the horizontal axis's unit. A different view means a different unit, so it cannot carry over.
     if(patch.chart&&patch.chart!==state.chart&&optionsRef.current.budget!==null){const cleared={...optionsRef.current,budget:null};optionsRef.current=cleared;setOptions(cleared);}if(Object.hasOwn(patch,'modelIds'))customSelection.current=!automatic;if(['modelIds','metricId','scoreMetricKey','conditionKey','chart','includeHistory'].some(key=>Object.hasOwn(patch,key)))pendingBenchmarkChoice.current=null;setPresetDescription('');const next={...state,...patch,...(patch.chart&&patch.chart!==state.chart&&['price','benchmark'].includes(patch.chart)&&patch.scale===undefined?{scale:'linear' as const}:{})};setState(next);setPinned(null);setHovered(null);
     const keepAutomatic=automatic||(!Object.hasOwn(patch,'modelIds')&&!customSelection.current);const url=new URL(window.location.href);url.search=linkParams(next,keepAutomatic).toString();window.history.pushState(null,'',url);setZoom(null);setCompareId(null);setArmed(false);if(Object.hasOwn(patch,'chart')||Object.hasOwn(patch,'modelIds'))setSolo(null);};
-  // The visitor's own selection shows Max when it holds a Max record; every other view follows the setting.
+  // A press on a level edits the visitor's own selection: its records at that level go, or the models in it bring theirs.
   const ownSelection=customSelection.current&&!timelineOn;
-  const maxSiblings=useMemo(()=>{if(!ownSelection)return [];
-    const families=new Set(state.modelIds.map(id=>modelById.get(id)).filter(model=>model!==undefined).map(compareFamilyKey));
-    return models.filter(model=>maxRecords.has(model.id)&&!selectedIdSet.has(model.id)&&(state.includeHistory||model.current!==false)&&families.has(compareFamilyKey(model))).map(model=>model.id);
-  },[ownSelection,state.modelIds,state.includeHistory,modelById,models,maxRecords,selectedIdSet]);
-  const maxPressed=ownSelection?state.modelIds.some(id=>maxRecords.has(id)):maxOn;
-  // Nothing to add or take away: a benchmark that ran no lower level, or a selection of models without a Max record.
-  const maxIdle=ownSelection?!maxPressed&&!maxSiblings.length:!maxRecords.size&&!(epochSlug&&!observations.length);
-  // Before the catalog the page's own drawing has no Max, whatever the visitor keeps, so the button never says it has.
-  const maxReads=maxPressed&&(catalogReady||still);
-  const toggleMax=()=>{setMaxShown(!maxReads,ownSelection);
-    if(ownSelection)update({modelIds:maxPressed?state.modelIds.filter(id=>!maxRecords.has(id)):[...state.modelIds,...maxSiblings].slice(0,100)});};
+  const pressed=useRef<ReadonlySet<string>|null>(null),taken=useRef(new Set<string>());
+  useEffect(()=>onLevelPress(()=>{if(customSelection.current)pressed.current??=actionsRef.current.leftOut;}),[]);
+  useEffect(()=>{
+    if(!levelsReady||(epochSlug&&!observations.length))return;
+    const was=pressed.current;pressed.current=null;
+    if(!ownSelection)return;
+    if(!was){
+      // A link or a tick in the Models list can hold a record whose level is off. That level comes on, for this page alone.
+      const rows=new Set(state.modelIds.filter(id=>leftOut.has(id)).flatMap(id=>rowOf(id)??[]));
+      if(!rows.size)return;
+      showLevels(rows);
+      const url=new URL(window.location.href);
+      if(url.searchParams.has('max')){writeLevels(url.searchParams);window.history.replaceState(window.history.state,'',url);}
+      return;
+    }
+    const families=new Set(state.modelIds.flatMap(id=>modelById.get(id)??[]).map(compareFamilyKey));
+    const gone=state.modelIds.filter(id=>leftOut.has(id)),back=models.filter(model=>!leftOut.has(model.id)&&!selectedIdSet.has(model.id)&&
+      (taken.current.has(model.id)||(was.has(model.id)&&(state.includeHistory||model.current!==false)&&families.has(compareFamilyKey(model))))).map(model=>model.id);
+    for(const id of gone)taken.current.add(id);for(const id of back)taken.current.delete(id);
+    if(gone.length||back.length)update({modelIds:[...state.modelIds.filter(id=>!leftOut.has(id)),...back].slice(0,100)});
+  },[applied,leftOut,levelsReady,ownSelection,state.modelIds]);
+  // Nothing for the button to do: a benchmark that ran no Max, or a view where it stands for nothing lower.
+  const maxPressed=still||(catalogReady?maxState(off,levelRows):false);
+  const maxRecords=useMemo(()=>epochSlug?hiddenRuns(models,viewRows):new Set([chosenFor(state.chart),measure].flatMap(name=>[...hiddenMaxIds(fullDelivery,name)])),[epochSlug,models,viewRows,fullDelivery,state.chart,measure]);
+  const maxIdle=!maxRecords.size&&!(epochSlug&&!observations.length);
   const toggle=(id:string)=>update({modelIds:state.modelIds.includes(id)?state.modelIds.filter(value=>value!==id):[...state.modelIds,id].slice(0,100)});
   const chooseSuggested=(chart:CompareChart)=>{
-    const ids=chart==='benchmark'?(epochSlug?benchmarkStartingSelection(models,observations,state.scoreMetricKey,maxOn).modelIds:
+    const ids=chart==='benchmark'?(epochSlug?benchmarkStartingSelection(models,observations,state.scoreMetricKey,applied.off).modelIds:
       delivery?.aaBenchmarkSelections?.[state.metricId]?.[state.includeHistory?'historical':'current']??selectAaBenchmarkModels(measuredModels,state.metricId,8,state.includeHistory)):
       suggestedFor(chart);
     if(ids){update({chart,modelIds:ids,missingModelIds:[]},true);setPresetDescription(chosenFor(chart)!==chart?'Automatic selection: the same models as Cost per task. Free models are left out.':SCATTER_CHARTS.includes(chart)?'Automatic selection: the models on the Pareto line and the strongest current models. Free models are left out.':'Automatic selection. Free models are left out.');}
   };
   const changeChart=(chart:CompareChart)=>{if(!catalogReady)return;if(customSelection.current){update({chart});return;}if(chart==='benchmark'){const metric='aa_intelligence_index';const ids=delivery?.aaBenchmarkSelections?.[metric]?.[state.includeHistory?'historical':'current']??selectAaBenchmarkModels(measuredModels,metric,8,state.includeHistory);update({chart,metricId:metric,modelIds:ids,missingModelIds:[]},true);return;}if(delivery?.suggestedModelIds?.[chart])chooseSuggested(chart);else update({chart});};
   // Phones swap the tab row for a menu; arrows and a sideways swipe on the heading move one view at a time.
+  // The levels left nothing, as opposed to a selection the visitor cleared.
+  const noneLeft=!displayed.points.length&&!pendingIds.length&&leftOut.size>0&&!state.modelIds.length&&(!ownSelection||taken.current.size>0);
   const pickerTitle=useId();
   const swipe=useRef<{x:number;y:number}|null>(null);
   const stepChart=(direction:number)=>{const next=charts[charts.findIndex(chart=>chart.id===state.chart)+direction];if(next)changeChart(next.id);};
@@ -320,31 +371,27 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   const onSelectorSuggested=useCallback(()=>{actionsRef.current.chooseSuggested(actionsRef.current.state.chart);},[]);
   const onSelectorPreset=useCallback((preset:typeof presets[number])=>{
     const {update:u,setPresetDescription:spd}=actionsRef.current;
-    u({modelIds:preset.modelIds,missingModelIds:[],chart:preset.chart,metricId:preset.metricId,includeHistory:false,reasoningEfforts:[],conditionKey:null,scoreMetricKey:null});spd(preset.description);
+    u({modelIds:preset.modelIds,missingModelIds:[],chart:preset.chart,metricId:preset.metricId,includeHistory:false,conditionKey:null,scoreMetricKey:null});spd(preset.description);
   },[]);
   const onSelectorToggleFamily=useCallback((ids:string[],checked:boolean)=>{
     const {update:u,state:s,leftOut:left}=actionsRef.current;
-    u({modelIds:toggleCompareFamilySelection(s.modelIds,checked&&left?ids.filter(id=>!left.has(id)):ids,checked)});
+    u({modelIds:toggleCompareFamilySelection(s.modelIds,checked?ids.filter(id=>!left.has(id)):ids,checked)});
   },[]);
   const onSelectorToggle=useCallback((id:string)=>actionsRef.current.toggle(id),[]);
-  const onSelectorReasoning=useCallback((value:string)=>{
-    const {update:u,state:s}=actionsRef.current;
-    u({reasoningEfforts:value==='all'?[]:s.reasoningEfforts.includes(value)?s.reasoningEfforts.filter(reason=>reason!==value):[...s.reasoningEfforts,value]});
-  },[]);
-  const suggestedSelection=useMemo(()=>suggestedFor(state.chart)??EMPTY_SUGGESTED_IDS,[delivery,models,state.chart]);
+  const suggestedSelection=useMemo(()=>suggestedFor(state.chart)??EMPTY_SUGGESTED_IDS,[applied,models,state.chart]);
   const listMeasures=useMemo(()=>catalogMeasures(delivery?.catalog??compactCatalog(initialModels),delivery?.taskTime?.seconds),[delivery,initialModels]);
   const selectorProps=useMemo(()=>({preview:pickerPreview,measures:listMeasures,leftOut,models:visibleModels,selected:state.modelIds,suggestedIds:suggestedSelection,
     browseOrder:browseRanking.keys,browseBasis:browseRanking.basis,browseSort,onBrowseSort:setBrowseSort,includeHistory:state.includeHistory,chart:state.chart,metricId:state.metricId,
-    onHistory:onSelectorHistory,reasoningEfforts:state.reasoningEfforts,query:familyQuery,onQuery:setFamilyQuery,
+    onHistory:onSelectorHistory,query:familyQuery,onQuery:setFamilyQuery,
     presets,onReset:onSelectorReset,onUndoClear:cleared?onSelectorUndoClear:undefined,onSuggested:onSelectorSuggested,selectionNotice:presetDescription,
-    onPreset:onSelectorPreset,onToggleFamily:onSelectorToggleFamily,onToggle:onSelectorToggle,onReasoning:onSelectorReasoning}),[
+    onPreset:onSelectorPreset,onToggleFamily:onSelectorToggleFamily,onToggle:onSelectorToggle}),[
     pickerPreview,listMeasures,leftOut,visibleModels,state.modelIds,suggestedSelection,state.chart,browseRanking.keys,browseRanking.basis,browseSort,state.includeHistory,state.metricId,
-    onSelectorHistory,state.reasoningEfforts,familyQuery,presets,onSelectorReset,cleared,onSelectorUndoClear,onSelectorSuggested,presetDescription,
-    onSelectorPreset,onSelectorToggleFamily,onSelectorToggle,onSelectorReasoning]);
-  const chooseMeasured=()=>update(benchmarkStartingSelection(visibleModels,observations.filter(row=>!state.conditionKey||epochConditionKey(row.conditions, row.sourceKey)===state.conditionKey),state.scoreMetricKey,maxOn),true);
-  const chooseBenchmark=(metricId:string)=>{const slug=metricId.startsWith('epoch_')?metricId.slice(6):null;const rows=slug?readBenchmarkCache(benchmarkCache,slug):null;if(!slug){update({metricId,conditionKey:null,scoreMetricKey:null,modelIds:delivery?.aaBenchmarkSelections?.[metricId]?.[state.includeHistory?'historical':'current']??selectAaBenchmarkModels(measuredModels,metricId,8,state.includeHistory),missingModelIds:[]},true);return;}update({metricId,conditionKey:null,scoreMetricKey:null,...(rows?{...benchmarkStartingSelection(models,rows,null,maxOn),missingModelIds:[]}: {})},true);pendingBenchmarkChoice.current=rows?null:slug;};
+    onSelectorHistory,familyQuery,presets,onSelectorReset,cleared,onSelectorUndoClear,onSelectorSuggested,presetDescription,
+    onSelectorPreset,onSelectorToggleFamily,onSelectorToggle]);
+  const chooseMeasured=()=>update(benchmarkStartingSelection(visibleModels,observations.filter(row=>!state.conditionKey||epochConditionKey(row.conditions, row.sourceKey)===state.conditionKey),state.scoreMetricKey,applied.off),true);
+  const chooseBenchmark=(metricId:string)=>{const slug=metricId.startsWith('epoch_')?metricId.slice(6):null;const rows=slug?readBenchmarkCache(benchmarkCache,slug):null;if(!slug){update({metricId,conditionKey:null,scoreMetricKey:null,modelIds:delivery?.aaBenchmarkSelections?.[metricId]?.[state.includeHistory?'historical':'current']??selectAaBenchmarkModels(measuredModels,metricId,8,state.includeHistory),missingModelIds:[]},true);return;}update({metricId,conditionKey:null,scoreMetricKey:null,...(rows?{...benchmarkStartingSelection(models,rows,null,applied.off),missingModelIds:[]}: {})},true);pendingBenchmarkChoice.current=rows?null:slug;};
   // A shared link names the choice, so it opens on this chart whatever the other person last picked.
-  const sharedParams=()=>{const params=writeViewOptions(comparisonParams(state,!customSelection.current),optionsRef.current);params.set('max',maxPressed?'1':'0');return params;};
+  const sharedParams=()=>{const params=writeViewOptions(comparisonParams(state,!customSelection.current),optionsRef.current);return writeLevels(params);};
   const share=async()=>{try{const url=new URL(window.location.href);url.search=sharedParams().toString();
     await navigator.clipboard.writeText(url.href);setNotice(COPIED_NOTICE);setLinkCopied(true);window.clearTimeout(copiedTimer.current);
     copiedTimer.current=window.setTimeout(()=>{setLinkCopied(false);setNotice(current=>current===COPIED_NOTICE?'':current);},2000);}catch{setNotice('Copy the address bar to share this comparison.');}};
@@ -478,9 +525,9 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
           {!epochSlug&&!aaMetrics.some(([key])=>key===state.metricId)?<option value="">Choose a benchmark</option>:null}<optgroup label="Artificial Analysis">{aaMetrics.map(([key,label])=><option key={key} value={key}>{label}</option>)}</optgroup>
           <optgroup label="Benchmark publishers">{benchmarks.filter(benchmark=>!benchmark.experimental).map(benchmark=><option key={benchmark.slug} value={'epoch_'+benchmark.slug}>{benchmark.name}</option>)}</optgroup>
           {benchmarks.some(benchmark=>benchmark.experimental)?<optgroup label="Experimental">{benchmarks.filter(benchmark=>benchmark.experimental).map(benchmark=><option key={benchmark.slug} value={'epoch_'+benchmark.slug}>{benchmark.name}</option>)}</optgroup>:null}</select></label>:null}
-        {epochSlug&&scoreOptions.visible?<label htmlFor="score-metric-selector">Score metric<select id="score-metric-selector" value={state.scoreMetricKey??''} onChange={event=>update(event.target.value?{...changeScoreMetric(event.target.value),...benchmarkStartingSelection(models,observations,event.target.value,maxOn)}:changeScoreMetric(''),true)}>
+        {epochSlug&&scoreOptions.visible?<label htmlFor="score-metric-selector">Score metric<select id="score-metric-selector" value={state.scoreMetricKey??''} onChange={event=>update(event.target.value?{...changeScoreMetric(event.target.value),...benchmarkStartingSelection(models,observations,event.target.value,applied.off)}:changeScoreMetric(''),true)}>
           <option value="">Choose a score metric</option>{scoreOptions.missing?<option value={state.scoreMetricKey!}>Unavailable saved metric</option>:null}{scoreMetrics.map(key=><option key={key} value={key}>{JSON.parse(key).join(' · ')}</option>)}</select></label>:null}
-        {epochSlug&&(conditions.some(key=>key!=='[]')||(state.conditionKey&&!conditions.includes(state.conditionKey)))?<label htmlFor="condition-selector">Conditions<select id="condition-selector" value={state.conditionKey??''} onChange={event=>{const conditionKey=event.target.value||null;const automatic=!customSelection.current;update({...(automatic?benchmarkStartingSelection(models,observations.filter(row=>!conditionKey||epochConditionKey(row.conditions, row.sourceKey)===conditionKey),state.scoreMetricKey,maxOn):{}),conditionKey},automatic);}}>
+        {epochSlug&&(conditions.some(key=>key!=='[]')||(state.conditionKey&&!conditions.includes(state.conditionKey)))?<label htmlFor="condition-selector">Conditions<select id="condition-selector" value={state.conditionKey??''} onChange={event=>{const conditionKey=event.target.value||null;const automatic=!customSelection.current;update({...(automatic?benchmarkStartingSelection(models,observations.filter(row=>!conditionKey||epochConditionKey(row.conditions, row.sourceKey)===conditionKey),state.scoreMetricKey,applied.off):{}),conditionKey},automatic);}}>
           <option value="">All recorded runs</option>{state.conditionKey&&!conditions.includes(state.conditionKey)?<option value={state.conditionKey}>Unavailable saved conditions</option>:null}{conditions.map(key=><option value={key} key={key}>{key==='unknown'?'Not recorded':key==='[]'?'None recorded':JSON.parse(key).map(([name,value]:[string,unknown])=>name+': '+value).join(' · ')}</option>)}</select></label>:null}
         <div className="scale-buttons view-switch" role="group" aria-label="Show as">
           <button type="button" aria-pressed={view==='chart'} onClick={()=>updateOptions({view:'chart'})}>{series.kind==='scatter'?'Scatter':'Bars'}</button>
@@ -489,7 +536,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
           <button type="button" aria-pressed={view==='table'} onClick={()=>updateOptions({view:'table'})}>Table</button></div>
         <div className="scale-buttons" role="group" aria-label="Horizontal axis scale"><button type="button" aria-pressed={displayedScale==='linear'} onClick={()=>update({scale:'linear'})}>Linear</button>
           <button type="button" aria-pressed={displayedScale==='log'} onClick={()=>update({scale:'log'})}>Log</button></div>
-        {state.chart==='price'?null:<MaxReasoningButton pressed={maxReads} disabled={catalogReady&&maxIdle} onPress={toggleMax}/>}
+        {state.chart==='price'?null:<div className="level-tools"><MaxReasoningButton pressed={maxPressed} disabled={catalogReady&&maxIdle} newEntry={ownSelection}/>{levelRows.length>1?<LevelsMenu rows={levelRows} onOpen={()=>setMenuOpened(true)}/>:null}</div>}
       </div>
       {view==='chart'?<ChartLayers options={options} onOptions={patch=>{if(catalogReady||!patch.asOf)updateOptions(patch);}} scatter={series.kind==='scatter'} costAxis={costAxis} canCostWorkload={state.chart==='cost-intelligence'}
         frontier={state.frontier} labels={state.labels} onFrontier={()=>update({frontier:!state.frontier})} onLabels={()=>update({labels:!state.labels})}
@@ -517,10 +564,11 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
       {referenceFrontier?.points.length&&!series.points.length?<p className="explorer-warning">No selected records have measurements for this view. The current Pareto line is shown for reference.</p>:null}
       {frontierCoverage?.truncated?<p className="explorer-warning">Current Pareto line reference is limited to {frontierDisplayCount} of {frontierCoverage.total} compatible records by the 100-record selection limit.</p>:null}
       {epochSlug&&!series.points.length&&observations.length?<button className="choose-measured" type="button" onClick={chooseMeasured}>Select measured models</button>:null}
-      {view==='table'?<CompareTable series={series} points={displayed.points} referenceIds={displayed.referenceIds} activeId={active?.id??null} onPin={setPinned}/>:
+      <div className="chart-hold" data-wait={waitsForLevels&&!lostLevels||undefined} data-lost={lostLevels||undefined}>{lostLevels||noneLeft?<LevelsNotice off={off} onRetry={lostLevels?retryLevels:undefined}/>:
+      view==='table'?<CompareTable series={series} points={displayed.points} referenceIds={displayed.referenceIds} activeId={active?.id??null} onPin={setPinned}/>:
       view==='range'?<RangeBars series={series} scale={displayedScale} activeId={active?.id??null} onPreview={setHovered} onPin={pin} svgRef={svg} onShowLinear={onChartShowLinear}/>:
       <ComparisonChart series={view==='bars'?barsSeries:series} referenceFrontier={view==='chart'?referenceFrontier??undefined:undefined} scale={displayedScale} labels={state.labels} endpointLane activeId={active?.id??null} linkedFamily={linkedFamily} onPreview={setHovered}
-        onPin={pin} svgRef={svg} onShowLinear={onChartShowLinear} overlays={chartOverlays}/>}
+        onPin={pin} svgRef={svg} onShowLinear={onChartShowLinear} overlays={chartOverlays}/>}</div>
       {pairFirst&&pairSecond?<PinnedPair series={series} first={pairFirst} second={pairSecond} onClose={()=>setCompareId(null)} onSwap={()=>{setPinned(compareId);setCompareId(pinned);}}/>:
       <div ref={detailsRef} className="observation-dock"><ObservationDetails series={series} point={pinned?active:null} pinned={Boolean(pinned)} onPin={()=>setPinned(pinned?null:active?.id??null)} onClose={()=>{setPinned(null);setHovered(null);setArmed(false);}}
         beatenBy={beatenBy} onInspect={id=>setPinned(id)} onCompare={view==='chart'&&series.kind==='scatter'?()=>setArmed(!armed):undefined} comparing={armed}/></div>}

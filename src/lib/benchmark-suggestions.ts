@@ -1,5 +1,6 @@
 import {epochConditionKey,type EpochObservation} from './epoch-observations';
-import {hiddenMax,runLevel} from './max-reasoning';
+import {DEFAULT_OFF,type LevelRow,levelCounts,type LevelCount,levelRow,type LevelsOff} from './levels';
+import {levelsHidden,runLevel} from './max-reasoning';
 
 type CatalogRecord = {
   id: string;
@@ -43,12 +44,22 @@ export function rankedBenchmarkModels(
     .map(({model}) => model.id);
 }
 
-/** The Max runs of one benchmark that stay off its chart until "Max reasoning" is on, by catalog id. */
-export function hiddenMaxRuns(catalog: (CatalogRecord & {name?: string; reasoning?: string})[], observations: RankedObservation[]): Set<string> {
+type LeveledRecord = CatalogRecord & {name?: string; reasoning?: string};
+/** The level of an Epoch or publisher record, as its name states it. */
+export const recordRow = (model: LeveledRecord): LevelRow => levelRow(runLevel({name: model.name ?? '', reasoning: model.reasoning}).level);
+const measuredIn = (observations: RankedObservation[]) => {
   const measured = new Set(observations.filter(row => typeof row.value === 'number' && Number.isFinite(row.value)).map(sourceIdentity));
-  const hidden = hiddenMax(catalog, model => measured.has(`${model.source}:${model.sourceModelId}`) ? runLevel({name: model.name ?? '', reasoning: model.reasoning}) : null);
+  return (model: LeveledRecord) => measured.has(`${model.source}:${model.sourceModelId}`);
+};
+/** The runs of one benchmark that stay off its chart at these levels, by catalog id. */
+export function hiddenRuns(catalog: LeveledRecord[], observations: RankedObservation[], off: LevelsOff = DEFAULT_OFF): Set<string> {
+  const measured = measuredIn(observations);
+  const hidden = levelsHidden(catalog, model => measured(model) ? runLevel({name: model.name ?? '', reasoning: model.reasoning}) : null, () => true, off);
   return new Set([...hidden].map(model => model.id));
 }
+/** The menu's rows for one benchmark: how many of its current records are at each level. */
+export const runLevels = (catalog: LeveledRecord[], observations: RankedObservation[]): LevelCount[] =>
+  levelCounts(catalog.filter(model => model.current !== false).filter(measuredIn(observations)).map(model => runLevel({name: model.name ?? '', reasoning: model.reasoning}).level));
 
 export function benchmarkConditionKey(row: Pick<EpochObservation, 'conditions' | 'sourceKey'>): string {
   return epochConditionKey(row.conditions, row.sourceKey);
