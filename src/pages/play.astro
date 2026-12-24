@@ -7,7 +7,8 @@ import { getModelPageRecords } from "../lib/model-pages-data";
 import { SITE_ORIGIN } from "../lib/model-pages";
 import type { DealsFile } from "../lib/daily-deals";
 import { daysToHold, pickDays } from "../lib/daily-deals-writer";
-import { savedGames } from "../lib/daily-deals";
+import { nameDays as namedOn, savedGames } from "../lib/daily-deals";
+import { DOT_CHECKS } from "../lib/daily-dots";
 import { loadGameData } from "../lib/daily-game-source";
 import { GAME_EPOCH, MAX_GUESSES, PLACE_FALLOFF, placementScore, utcDayIndex } from "../lib/daily-game";
 import savedDeals from "../data/daily-deals.json";
@@ -32,7 +33,7 @@ const dailies = availableDailies(data), offers = (id: DailyId) => dailies.includ
 /** Guess the month stays for as long as a day in the archive holds it. */
 const archivedMonth = savedGames(data).has("month");
 const slots = Object.fromEntries(dailies.map((id) => [id, DAILY_SLOT[id]]));
-const thirds = SET_THIRD.filter(offers);
+const thirds = SET_THIRD.filter(offers), nameDays = namedOn(data);
 const description = "Three quick puzzles a day on real AI model data: call higher or lower, build a timeline, and one that changes daily.";
 const dataDate = data.dataDate
   ? new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(data.dataDate + "T00:00:00Z"))
@@ -46,7 +47,7 @@ const dataDate = data.dataDate
   <Header currentPage="play" />
   {/* Before first paint: the day's third game, which game the link names (or was played last today), whether this browser
       has played before, and whether that game is under way. play.css lays the page out from these, so nothing swaps in later. */}
-  <script is:inline define:vars={{ epoch: GAME_EPOCH, slots, thirds, instead: INSTEAD }}>
+  <script is:inline define:vars={{ epoch: GAME_EPOCH, slots, thirds, nameDays, instead: INSTEAD }}>
     (() => {
       const root = document.documentElement, P = "aistats-play:v1:";
       const today = Math.floor((Date.now() - Date.parse(epoch + "T00:00:00Z")) / 864e5);
@@ -54,8 +55,11 @@ const dataDate = data.dataDate
       try { if (!h && Number(localStorage.getItem(P + "mode-day") ?? NaN) === today) h = localStorage.getItem(P + "mode") || ""; } catch { /* storage blocked */ }
       // A friend's link carries more after the game's name. The page checks it; here only its game and day set the layout.
       const [named, sent] = h.split("-"), day = sent && named !== "endless" ? Number(sent) : today;
-      const id = Object.hasOwn(slots, named) ? named : instead[named] ?? named;
-      if (thirds.length) root.dataset.playThird = thirds[day % thirds.length];
+      // A day holds Six names, six dots or the Name the dot it was saved with.
+      const absent = nameDays.includes(day) || !thirds.includes("dots") ? "dots" : "name", turns = thirds.filter((g) => g !== absent);
+      const id = Object.hasOwn(slots, named) && named !== absent ? named : instead[named] ?? named;
+      root.dataset.playAbsent = absent;
+      if (turns.length) root.dataset.playThird = turns[day % turns.length];
       const mode = id !== "pairs" && Object.hasOwn(slots, id) ? id : id === "higher" || id === "endless" ? "endless" : "";
       if (mode) root.dataset.playHash = mode;
       try {
@@ -63,7 +67,7 @@ const dataDate = data.dataDate
         const slot = slots[mode];
         const saved = day !== today && localStorage.getItem(P + "archive:" + slot + ":" + day) || localStorage.getItem(P + slot + ":" + day);
         const play = slot && JSON.parse(saved || "null");
-        if (play && (play.hands ? play.at || play.hands[0].moves.length : (play.picks || play).length)) root.dataset.playStarted = "";
+        if (play && (play.placed ? play.placed.some(Boolean) : play.hands ? play.at || play.hands[0].moves.length : (play.picks || play).length)) root.dataset.playStarted = "";
       } catch { /* storage blocked or unreadable: the page lays out as for a new player */ }
     })();
   </script>
@@ -84,7 +88,8 @@ const dataDate = data.dataDate
         <li><strong>Today's three.</strong> Higher or lower, Line up, and a third game that changes every day. The rest stay open if you want more. New puzzles arrive at 00:00 UTC, and finishing any one of them grows your streak. A day's puzzles never change once the day starts, even if one of their numbers is corrected later.</li>
         <li><strong>Freezes.</strong> Every 7th day of a streak earns one, and you can hold 2. If you miss a day, a freeze covers it for you.</li>
         <li><strong>Higher or lower.</strong> Call ten hidden values. Everyone gets the same pairs, and they get closer as you go.</li>
-        <li><strong>Name the dot.</strong> Find the model behind the copper dot in {MAX_GUESSES} guesses. Hot, warm, cool and cold say how near each guess sits on the chart.</li>
+        {offers("dots") ? <li><strong>Six names, six dots.</strong> Put each name on its dot, then check. A check says how many are right and never which, and you have {DOT_CHECKS}. The dots sit closer together toward the weekend.</li> : null}
+        {offers("name") ? <li><strong>Name the dot.</strong> {offers("dots") ? "Still there on the days that had it. " : ""}Find the model behind the copper dot in {MAX_GUESSES} guesses. Hot, warm, cool and cold say how near each guess sits on the chart.</li> : null}
         {offers("place") ? <li><strong>Place the release.</strong> Pick where five releases landed on the Index. A release scores 1,000 within one point, then 1,000 × e<sup>−(miss − 1) ÷ {PLACE_FALLOFF}</sup>, so 3 points off is {placementScore(3)} and 10 off is {placementScore(10)}.</li> : null}
         {archivedMonth ? <li><strong>Guess the month.</strong> Still there on past days that had it. Date five releases, spread from the oldest to the newest. A guess scores 1,000 within a month, then 1,000 × e<sup>−(months off − 1) ÷ {MONTH_FALLOFF}</sup>, so 3 months off is {monthScore(3)} and a year off is {monthScore(12)}.</li> : null}
         {offers("lineup") ? <li><strong>Line up.</strong> Put eight releases in date order, one at a time. The endless line runs until your third miss. On it, two releases from the same month, or {TIE_DAYS} days or fewer apart, are right either way round.</li> : null}

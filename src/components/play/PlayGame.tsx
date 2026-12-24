@@ -8,6 +8,7 @@ import { streakLine, type SetStreak } from '../../lib/daily-streak';
 import { parseBest } from '../../lib/higher-lower';
 import BudgetGame, { BudgetFrame } from './BudgetGame';
 import DailyPairsGame from './DailyPairsGame';
+import DotsGame, { DotsFrame } from './DotsGame';
 import GuessGame, { GuessFrame } from './GuessGame';
 import HigherLowerGame from './HigherLowerGame';
 import { LineupFrame } from './LineupBoard';
@@ -182,7 +183,8 @@ export default function PlayGame({ data, url }: Props) {
     {/* Until the browser knows the day, the HTML holds a blank frame for every other game too. The
         pre-paint script's data-play-hash says which one shows, so a link opens in its final shape. */}
     {today === null ? <>
-      <div className="play-panel" data-frame="name"><div className="play-anchor"><GuessFrame data={data} /></div></div>
+      {dailies.includes('dots') ? <div className="play-panel" data-frame="dots"><div className="play-anchor"><DotsFrame data={data} /></div></div> : null}
+      {dailies.includes('name') ? <div className="play-panel" data-frame="name"><div className="play-anchor"><GuessFrame data={data} /></div></div> : null}
       {dailies.includes('place') ? <div className="play-panel" data-frame="place"><div className="play-anchor">
         <PlaceRound {...INERT} data={data} target={null} hinted={false} onHint={nothing} title={`Release 1 of ${PLACE_ROUNDS}`}
           progress={{ marks: Array.from({ length: PLACE_ROUNDS }, () => null), current: 0 }} />
@@ -192,6 +194,7 @@ export default function PlayGame({ data, url }: Props) {
       <div className="play-panel" data-frame="endless"><HigherLowerGame data={data} url={url} active={false} frame /></div>
       <div className="play-frames-end" hidden />
     </> : null}
+    {daily('dots') ? <div className="play-panel" hidden={mode !== 'dots'}><DotsGame key={day} data={dayData} day={day!} archive={archive} url={url} active={mode === 'dots'} next={nextAfter('dots')} end={end} /></div> : null}
     {daily('name') ? <div className="play-panel" hidden={mode !== 'name'}><GuessGame key={day} data={dayData} day={day!} archive={archive} url={url} next={nextAfter('name')} end={end} /></div> : null}
     {daily('place') ? <div className="play-panel" hidden={mode !== 'place'}><PlaceGame key={day} data={dayData} day={day!} archive={archive} url={url} next={nextAfter('place')} end={end} /></div> : null}
     {daily('month') ? <div className="play-panel" hidden={mode !== 'month'}><MonthGame key={day} data={dayData} day={day!} archive={archive} url={url} next={nextAfter('month')} end={end} /></div> : null}

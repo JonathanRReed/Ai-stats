@@ -16,14 +16,15 @@
  * the games label as current. A day with no saved deal is dealt by the rules below from today's data.
  */
 import { budgetDeck, dailyHands, type BudgetCard, type BudgetHand } from './budget-game';
-import { dailyPick, dayDate, placeablePool, type GameAxis, type GameCandidate, type GameData, type GamePoint } from './daily-game';
+import { dailyDots } from './daily-dots';
+import { dailyPick, dayDate, placeablePool, utcDayIndex, type GameAxis, type GameCandidate, type GameData, type GamePoint } from './daily-game';
 import { lineupDeal, withoutNames } from './daily-lineup';
 import { monthContext, packReleases, unpackReleases, type Release } from './daily-month';
 import { dailyPairs, easiestFirst, placeTargets, type Pair } from './daily-set';
 import { factRival } from './play-facts';
 
-/** One day of every daily. Models and releases are named by key; a budget hand carries its own cards. `month` is only on days saved before Line up took its place. */
-export type DayDeal = { pairs: Pair[]; name: string | null; place: string[]; month?: string[]; lineup: string[]; budget: BudgetHand[] };
+/** One day of every daily. Models and releases are named by key; a budget hand carries its own cards. `name` and `month` are only on days saved before Six names, six dots and Line up took their places, and such a day has no `dots`. */
+export type DayDeal = { pairs: Pair[]; dots?: string[]; name?: string; place: string[]; month?: string[]; lineup: string[]; budget: BudgetHand[] };
 
 /* What the games read ------------------------------------------------------- */
 /** Every model a stored game might name, including any that has slipped out of the pool since. */
@@ -45,14 +46,17 @@ export function releasePool(data: GameData): Release[] {
 function dealByRule(data: GameData, day: number): DayDeal {
   const kept = data.dealt ?? {}, byKey = candidatesByKey(data), pool = releasePool(data);
   const models = (keys: string[]) => keys.flatMap((key) => byKey.get(key) ?? []);
-  const name = kept.name ?? dailyPick(data.candidates, day, 'guess')?.key ?? null;
-  const place = kept.place ?? easiestFirst(placeTargets(placePool(data), day, name ? [name] : []), data.candidates).map((item) => item.key);
-  // The pairs show values, so they are dealt around both answers.
-  const answers = [...(name ? [name] : []), ...place];
+  // A day saved with Name the dot keeps it. It is dealt again only from a pool too thin for six dots.
+  const dots = kept.dots ?? (kept.name ? [] : dailyDots(data.candidates, day).map((item) => item.key));
+  const name = kept.name ?? (dots.length ? undefined : dailyPick(data.candidates, day, 'guess')?.key);
+  const hidden = name ? [name] : dots;
+  const place = kept.place ?? easiestFirst(placeTargets(placePool(data), day, hidden), data.candidates).map((item) => item.key);
+  // The pairs show values, so they are dealt around every answer.
+  const answers = [...hidden, ...place];
   const pairs = kept.pairs ?? dailyPairs(data.candidates, day, answers);
 
   // Another daily prints these dates outright, so they are not asked again.
-  const shown = models(answers).map((item) => item.family);
+  const shown = models([...(name ? [name] : []), ...place]).map((item) => item.family);
   const { month } = kept;
   // Line up prints dates too. A day that still holds Guess the month names what came out around each answer, which would date a card just as well.
   const dates = month ? pool.filter((item) => month.includes(item.key)) : [];
@@ -64,10 +68,10 @@ function dealByRule(data: GameData, day: number): DayDeal {
     // Cards show an Index and then a cost, so the other answers and the pairs' own records stay out.
     const asked = models(pairs.flatMap((pair) => [pair.left, pair.right])).map((model) => model.pointId);
     // The fact under each reveal in those games can print one more record's cost.
-    const rivals = models([...answers, ...pairs.map((pair) => pair.right)]).flatMap((model) => factRival(data, model)?.id ?? []);
+    const rivals = models([...answers, ...pairs.map((pair) => pair.right)]).flatMap((model) => factRival({ ...data, dealt: { dots } }, model)?.id ?? []);
     budget = dailyHands(budgetDeck(data), day, answers, [...asked, ...rivals]);
   }
-  return { pairs, name, place, ...(month ? { month } : {}), lineup, budget };
+  return { pairs, ...(dots.length ? { dots } : {}), ...(name ? { name } : {}), place, ...(month ? { month } : {}), lineup, budget };
 }
 
 const dealCache = new WeakMap<GameData, Map<number, DayDeal>>();
@@ -105,6 +109,8 @@ export type SavedDay = {
   pool: number;
   /** question, left model, right model */
   pairs?: Array<['index' | 'cost', number, number]>;
+  /** The models behind dots 1 to 6. */
+  dots?: number[];
   name?: number;
   place?: number[];
   month?: number[];
@@ -152,13 +158,14 @@ export function openDay(file: DealsFile, day: number): OpenedDay | null {
   const pool = file.pools[saved.pool], models = fromRuns(pool.models).map((row, index) => readModel(file, row, pool.speeds[index]));
   const modelKey = (row: number) => readModel(file, row, null).key;
   const release = (row: number): Release => unpackReleases(`${file.releases[row]}||||`)[0];
-  const { pairs, name, place, month, lineup, budget } = saved;
+  const { pairs, dots, name, place, month, lineup, budget } = saved;
   return {
     axis: pool.axis, indexVersion: pool.index, points: fromRuns(pool.records).map((row) => readRecord(file, row).point),
     candidates: models.slice(0, pool.top), reserve: models.slice(pool.top),
     releases: [...new Set([...(month ?? []), ...(lineup ?? [])])].map(release),
     deal: {
       ...(pairs ? { pairs: pairs.map(([question, left, right]) => ({ question, left: modelKey(left), right: modelKey(right) })) } : {}),
+      ...(dots ? { dots: dots.map(modelKey) } : {}),
       ...(name === undefined ? {} : { name: modelKey(name) }),
       ...(place ? { place: place.map(modelKey) } : {}),
       ...(month ? { month: month.map((row) => release(row).key) } : {}),
@@ -176,6 +183,10 @@ const savedDeals = (data: GameData): DealsFile | null => {
 };
 /** The games at least one saved day on this page holds. */
 export const savedGames = (data: GameData): Set<string> => new Set(Object.values(savedDeals(data)?.days ?? {}).flatMap(Object.keys));
+
+/** The days on this page that were saved with Name the dot. Every other day holds Six names, six dots. */
+export const nameDays = (data: GameData): number[] =>
+  Object.entries(savedDeals(data)?.days ?? {}).flatMap(([date, day]) => (day.name !== undefined && !day.dots ? [utcDayIndex(new Date(date))] : []));
 
 const views = new WeakMap<GameData, Map<number, GameData>>();
 const madeFrom = new WeakMap<GameData, { data: GameData; day: number }>();

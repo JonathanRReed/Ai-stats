@@ -15,7 +15,7 @@ const data={axis:'task-cost' as const,indexVersion:'5',dataDate:null,points:real
  placeable:realCandidates.filter(item=>item.release).map(item=>item.key),releases:LINEUP_RELEASES};
 const TODAY=60,DAY=TODAY+3,DATE=dayDate(DAY),starts=Date.parse(`${DATE}T00:00:00Z`),HOUR=3_600_000;
 /** The correction: the model the saved day asks about costs ten times what was recorded. */
-const wrong=dealFor(data,DAY).name!;
+const wrong=dealFor(data,DAY).dots![0];
 const fixed={...data,candidates:data.candidates.map(item=>item.key===wrong?{...item,cost:item.cost*10}:item),points:data.points.map(item=>item.id===data.candidates.find(model=>model.key===wrong)!.pointId?{...item,x:item.x*10}:item)};
 
 let directory='',deals='',log='';

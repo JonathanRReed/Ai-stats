@@ -3,6 +3,7 @@
  * the one share text for the day. Pure and seeded, like the rest of the game rules.
  */
 import { blockRow, dailyPick, hashString, placementError, placementScore, PLACE_MAX, puzzleNumber, scoreMark, scoreTier, type BlockMark } from './daily-game';
+import { checkMark, dotsOver, dotsSolved, DOT_CHECKS, DOT_COUNT, rightIn, type DotsPlay } from './daily-dots';
 import { LINEUP_CARDS } from './daily-lineup';
 import { MONTH_ROUNDS } from './daily-month';
 import { gapBand, lowestHash, pickRight, questionFor, type Answer, type PairModel, type Question } from './higher-lower';
@@ -44,7 +45,7 @@ export function easiestFirst<T extends { key: string; provider: string; release:
 
 /**
  * Today's releases, first to last. The first is the same one the single-shot version picked, so a
- * pick made before this mode had five rounds still counts. `avoid` holds the Name the dot answer.
+ * pick made before this mode had five rounds still counts. `avoid` holds the answers of the game about the dots.
  */
 export function placeTargets<T extends { key: string }>(pool: T[], day: number, avoid: Iterable<string> = []): T[] {
   if (!pool.length || !Number.isInteger(day) || day < 0) return [];
@@ -55,6 +56,12 @@ export function placeTargets<T extends { key: string }>(pool: T[], day: number, 
   for (const key of extraPlacements([...byKey.keys()].sort(), day)) {
     if (chosen.length >= PLACE_ROUNDS) break;
     if (!skip.has(key) && !chosen.some((item) => item.key === key)) chosen.push(byKey.get(key)!);
+  }
+  // Six answers to avoid can use up the day's spare, so the rest of the pool fills in.
+  while (chosen.length < PLACE_ROUNDS) {
+    const open = pool.filter((item) => !skip.has(item.key) && !chosen.includes(item));
+    if (!open.length) break;
+    chosen.push(lowestHash(open, `place5:${day}`));
   }
   return chosen;
 }
@@ -141,11 +148,11 @@ export const totalScore = (scores: number[]): number => scores.reduce((sum, scor
 export const formatScore = (score: number): string => score.toLocaleString('en-US');
 
 /** Every daily there has been. A game that is no longer dealt stays here, so its saved days still open and still count for a streak. */
-export type DailyId = 'pairs' | 'lineup' | 'name' | 'place' | 'budget' | 'month';
-export const DAILY_IDS: DailyId[] = ['pairs', 'lineup', 'name', 'place', 'budget', 'month'];
-/** The two games every set opens with, and the ones that take turns to be the third. */
+export type DailyId = 'pairs' | 'lineup' | 'dots' | 'name' | 'place' | 'budget' | 'month';
+export const DAILY_IDS: DailyId[] = ['pairs', 'lineup', 'dots', 'name', 'place', 'budget', 'month'];
+/** The two games every set opens with, and the ones that take turns to be the third. A day holds Six names, six dots or the Name the dot it replaced, never both. */
 export const SET_FIRST: DailyId[] = ['pairs', 'lineup'];
-export const SET_THIRD: DailyId[] = ['name', 'place', 'budget'];
+export const SET_THIRD: DailyId[] = ['dots', 'name', 'place', 'budget'];
 
 /**
  * A day's games: the three that make its set, and the others it can still be played with. Those are
@@ -157,13 +164,13 @@ export function dayGames(day: number, offered: DailyId[]): DayGames {
   const set = [...SET_FIRST, third].filter((id) => offered.includes(id));
   return { set, more: offered.filter((id) => !set.includes(id)) };
 }
-/** Where a link to a game the day does not hold leads. Line up asks what Guess the month asked. */
-export const INSTEAD: Partial<Record<DailyId, DailyId>> = { month: 'lineup' };
+/** Where a link to a game the day does not hold leads: to the one that took its place, or the one that had it before. */
+export const INSTEAD: Partial<Record<DailyId, DailyId>> = { month: 'lineup', name: 'dots', dots: 'name' };
 export const DAILY_NAMES: Record<DailyId, string> = {
-  pairs: 'Higher or lower', name: 'Name the dot', place: 'Place the release', month: 'Guess the month', lineup: 'Line up', budget: 'Under budget',
+  pairs: 'Higher or lower', dots: 'Six names, six dots', name: 'Name the dot', place: 'Place the release', month: 'Guess the month', lineup: 'Line up', budget: 'Under budget',
 };
 /** Where each game keeps a day in this browser. */
-export const DAILY_SLOT: Record<DailyId, string> = { pairs: 'pairs', name: 'guess', place: 'place5', month: 'month', lineup: 'lineup', budget: 'budget' };
+export const DAILY_SLOT: Record<DailyId, string> = { pairs: 'pairs', dots: 'dots', name: 'guess', place: 'place5', month: 'month', lineup: 'lineup', budget: 'budget' };
 
 export type DailyStatus = {
   state: 'new' | 'playing' | 'done';
@@ -172,6 +179,8 @@ export type DailyStatus = {
   /** One square per step; steps not taken yet are null. */
   marks: Array<BlockMark | null>;
   hints: number;
+  /** Said after the score when it is shared. */
+  note?: string;
 };
 
 const padded = (marks: BlockMark[], length: number): Array<BlockMark | null> => Array.from({ length }, (_, index) => marks[index] ?? null);
@@ -187,6 +196,17 @@ export function nameStatus(marks: BlockMark[], tries: number, hints = 0): DailyS
   const hit = marks.includes('hit');
   const state = !marks.length ? 'new' : hit || marks.length >= tries ? 'done' : 'playing';
   return { state, score: state === 'done' ? `${hit ? marks.length : 'X'}/${tries}` : state === 'playing' ? `${marks.length} of ${tries}` : '', marks: padded(marks, tries), hints };
+}
+
+/** One square per check. The score is how many names were right on the last one. */
+export function dotsStatus(play: DotsPlay | null): DailyStatus {
+  const keys = play?.keys ?? [], checks = play?.checks ?? [], over = play !== null && dotsOver(play);
+  const right = checks.map((names) => rightIn(keys, names));
+  return {
+    state: !checks.length ? 'new' : over ? 'done' : 'playing', score: over ? `${right.at(-1)}/${keys.length}` : checks.length ? `${checks.length} of ${DOT_CHECKS}` : '',
+    marks: padded(right.map((count, index) => checkMark(count, DOT_COUNT, index === 0)), DOT_CHECKS), hints: 0,
+    ...(over && dotsSolved(play) ? { note: `in ${checks.length} ${checks.length === 1 ? 'check' : 'checks'}` } : {}),
+  };
 }
 
 export function placeStatus(play: PlacePlay | null): DailyStatus {
@@ -217,7 +237,7 @@ export function lineupStatus(play: LineupPlay | null): DailyStatus {
 }
 
 const shareRow = (status: DailyStatus): string => blockRow(status.marks.filter((mark): mark is BlockMark => mark !== null));
-const shareScore = (id: DailyId, status: DailyStatus): string => (id === 'place' || id === 'month' ? `${status.score}/${formatScore(PLACE_MAX * status.marks.length)}` : status.score);
+const shareScore = (id: DailyId, status: DailyStatus): string => (id === 'place' || id === 'month' ? `${status.score}/${formatScore(PLACE_MAX * status.marks.length)}` : status.note ? `${status.score} ${status.note}` : status.score);
 const hints = (count: number) => (count ? ` (${count} ${count === 1 ? 'hint' : 'hints'})` : '');
 
 /** One game's share text: its score and squares, never an answer. */

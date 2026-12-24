@@ -1,12 +1,13 @@
 /** What each daily of one day holds in this browser, and the set streak. The rules live in src/lib. */
 import { budgetDeck, budgetStatus, isBudgetPlay, MIN_DECK, type BudgetPlay } from '../../lib/budget-game';
 import { candidatesByKey, dataForDay, dealFor, releasePool, savedGames } from '../../lib/daily-deals';
+import { DOT_COUNT, dotsOver, isDotsPlay, newDots, type DotsPlay } from '../../lib/daily-dots';
 import { chartSpan, guessMark, MAX_GUESSES, parseStats, type GameCandidate, type GameData } from '../../lib/daily-game';
 import { LINEUP_CARDS, withoutNames } from '../../lib/daily-lineup';
 import { dealTag, readFriendHash, type FriendPicks } from '../../lib/friend-picks';
 import type { Release } from '../../lib/daily-month';
 import {
-  archiveDays, DAILY_IDS, dayGames, fromSingleShot, INSTEAD, isLineupPlay, isMonthPlay, isPairsPlay, isPlacePlay, lineupStatus, monthStatus, nameStatus, pairsStatus, placeStatus,
+  archiveDays, DAILY_IDS, dayGames, dotsStatus, fromSingleShot, INSTEAD, isLineupPlay, isMonthPlay, isPairsPlay, isPlacePlay, lineupStatus, monthStatus, nameStatus, pairsStatus, placeStatus,
   type DailyId, type DailyStatus, type DayGames, type LineupPlay, type MonthPlay, type PairsPlay, type PlacePlay,
 } from '../../lib/daily-set';
 import { parseStreak, recordDay, seedStreak, settleStreak, type SetStreak } from '../../lib/daily-streak';
@@ -40,6 +41,12 @@ export function nameAnswer(data: GameData, day: number, archive: boolean): GameC
 export function loadGuesses(data: GameData, day: number, archive: boolean): string[] {
   const byKey = candidatesByKey(dataForDay(data, day));
   return parseJson(readDay('guess', day, archive), [], isKeyList).filter((key) => byKey.has(key)).slice(0, MAX_GUESSES);
+}
+
+export function loadDots(data: GameData, day: number, archive: boolean): DotsPlay {
+  const byKey = candidatesByKey(dataForDay(data, day));
+  const stored = parseJson<DotsPlay | null>(readDay('dots', day, archive), null, isDotsPlay);
+  return stored && (dotsOver(stored) || stored.keys.every((key) => byKey.has(key))) ? stored : newDots(dealFor(data, day).dots ?? []);
 }
 
 export function loadPairs(data: GameData, day: number, archive: boolean): PairsPlay {
@@ -93,20 +100,22 @@ export function openFriendLink(data: GameData, hash: string, today: number): Fri
     : { game, day, friend: null, notice: 'You played different cards that day, so there’s nothing to compare.' };
 }
 
-/** The dailies on offer that a saved day holds or today's data can fill, in order. Guess the month is no longer one of them. */
+/** Every daily this page has a day for, in order. Guess the month is no longer offered, and Name the dot only while a saved day holds it. */
 export function availableDailies(data: GameData): DailyId[] {
   const saved = savedGames(data);
-  const fits: Record<DailyId, boolean> = { pairs: true, name: true, place: data.placeable.length > 0, lineup: releasePool(data).length > LINEUP_CARDS, budget: budgetDeck(data).length >= MIN_DECK, month: false };
+  const dots = data.candidates.length >= DOT_COUNT * 3;
+  const fits: Record<DailyId, boolean> = { pairs: true, dots, name: !dots, place: data.placeable.length > 0, lineup: releasePool(data).length > LINEUP_CARDS, budget: budgetDeck(data).length >= MIN_DECK, month: false };
   return DAILY_IDS.filter((id) => id !== 'month' && (saved.has(id) || fits[id]));
 }
 
 /**
- * The games of one day. A past day that was saved with Guess the month keeps it. Today shows it only
+ * The games of one day: Six names, six dots or the Name the dot it was saved with, never both. A past day that was saved with Guess the month keeps it. Today shows it only
  * to a player who had already begun it when it left the set, so nobody's half-played game is taken away.
  */
 export function gamesOn(data: GameData, day: number, archive: boolean): DayGames {
-  const month = dealFor(data, day).month !== undefined && (archive || loadMonth(data, day, false).scores.length > 0);
-  return dayGames(day, [...availableDailies(data), ...(month ? ['month' as const] : [])]);
+  const deal = dealFor(data, day), month = deal.month !== undefined && (archive || loadMonth(data, day, false).scores.length > 0);
+  const offered = availableDailies(data).filter((id) => (id !== 'dots' || deal.dots) && (id !== 'name' || deal.name));
+  return dayGames(day, [...offered, ...(month ? ['month' as const] : [])]);
 }
 /** The game a link or a saved choice opens on a day: the one it names, the one that took its place, or the first of the set. */
 export function gameOn({ set, more }: DayGames, wanted: DailyId): DailyId {
@@ -117,8 +126,8 @@ export function gameOn({ set, more }: DayGames, wanted: DailyId): DailyId {
 /** Names the day's other games ask a date or a number for, so that Line up's facts leave them out. */
 export function askedNames(data: GameData, day: number, archive: boolean): string[] {
   const view = dataForDay(data, day), byKey = candidatesByKey(view), known = new Map(releasePool(view).map((item) => [item.key, item.name]));
-  const { name, place } = dealFor(data, day);
-  const models = [...(name ? [name] : []), ...place, ...loadPairs(data, day, archive).pairs.map((pair) => pair.right)];
+  const { dots = [], name, place } = dealFor(data, day);
+  const models = [...dots, ...(name ? [name] : []), ...place, ...loadPairs(data, day, archive).pairs.map((pair) => pair.right)];
   return [...models.map((key) => byKey.get(key)?.family), ...loadMonth(data, day, archive).keys.map((key) => known.get(key))].filter((item) => item !== undefined);
 }
 
@@ -136,6 +145,7 @@ export function readStatuses(data: GameData, day: number, archive: boolean): Day
   const marks = mystery ? loadGuesses(data, day, archive).map((key) => guessMark(byKey.get(key)!, mystery, span)) : [];
   return {
     pairs: pairsStatus(loadPairs(data, day, archive)),
+    dots: dotsStatus(loadDots(data, day, archive)),
     name: nameStatus(marks, MAX_GUESSES, Math.max(0, (Number(readDay('hints:guess', day, archive) ?? 0) || 0) - (readDay('hintfree:guess', day, archive) === '1' ? 1 : 0))),
     place: placeStatus(loadPlace(data, day, archive)),
     month: monthStatus(loadMonth(data, day, archive)),
@@ -153,7 +163,7 @@ function finishedDays(): number[] {
   try {
     for (let index = 0; index < window.localStorage.length; index++) {
       const key = window.localStorage.key(index);
-      const match = key?.startsWith(STORE_PREFIX) ? /^(guess|place|place5|pairs|month|lineup|budget):(\d+)$/.exec(key.slice(STORE_PREFIX.length)) : null;
+      const match = key?.startsWith(STORE_PREFIX) ? /^(guess|dots|place|place5|pairs|month|lineup|budget):(\d+)$/.exec(key.slice(STORE_PREFIX.length)) : null;
       if (!match) continue;
       const [, game, number] = match;
       const raw = readStore(`${game}:${number}`);
@@ -165,6 +175,7 @@ function finishedDays(): number[] {
       } else {
         const status = game === 'pairs' ? pairsStatus(parseJson<PairsPlay | null>(raw, null, isPairsPlay))
           : game === 'budget' ? budgetStatus(parseJson<BudgetPlay | null>(raw, null, isBudgetPlay))
+          : game === 'dots' ? dotsStatus(parseJson<DotsPlay | null>(raw, null, isDotsPlay))
           : game === 'month' ? monthStatus(parseJson<MonthPlay | null>(raw, null, isMonthPlay))
           : game === 'lineup' ? lineupStatus(parseJson<LineupPlay | null>(raw, null, isLineupPlay))
           : placeStatus(parseJson<PlacePlay | null>(raw, null, isPlacePlay));

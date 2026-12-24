@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { dayDate, formatCountdown, MAX_GUESSES, msUntilNextUtcDay, puzzleNumber } from '../../lib/daily-game';
 import { LINEUP_CARDS } from '../../lib/daily-lineup';
+import { DOT_CHECKS } from '../../lib/daily-dots';
 import { HAND_COUNT } from '../../lib/budget-game';
 import { archiveDays, DAILY_NAMES, PAIR_COUNT, PLACE_ROUNDS, SET_THIRD, type DailyId, type DailyStatus, type DayGames } from '../../lib/daily-set';
 import { daysToFreeze, FREEZE_MAX, type SetStreak } from '../../lib/daily-streak';
@@ -14,6 +15,7 @@ export type Mode = DailyId | 'endless';
 /** Before a game of the set is started: how long it is. */
 const LENGTH: Record<Exclude<DailyId, 'month'>, { text: string; steps: number }> = {
   pairs: { text: `${PAIR_COUNT} pairs`, steps: PAIR_COUNT },
+  dots: { text: `${DOT_CHECKS} checks`, steps: DOT_CHECKS },
   name: { text: `${MAX_GUESSES} guesses`, steps: MAX_GUESSES },
   place: { text: `${PLACE_ROUNDS} releases`, steps: PLACE_ROUNDS },
   lineup: { text: `${LINEUP_CARDS} cards`, steps: LINEUP_CARDS },
@@ -80,7 +82,7 @@ export default function TodaySet({ games, mode, onMode, today, day, onDay, statu
   const tab = (id: DailyId, inSet: boolean) => {
     const status = statuses[id], state = status?.state ?? 'new';
     // A finished game that never hit gets no tick.
-    const lost = id === 'name' && state === 'done' && !status!.marks.includes('hit');
+    const lost = (id === 'name' || id === 'dots') && state === 'done' && !status!.marks.some((mark) => mark === 'hit' || mark === 'bull');
     const length = inSet && id !== 'month' ? LENGTH[id] : null;
     return <button key={id} type="button" data-game={id} aria-pressed={mode === id} onClick={() => onMode(id)}
       className={`is-${state}${lost ? ' is-lost' : ''}${today === null && SET_THIRD.includes(id) ? ' is-turn' : ''}`}>
