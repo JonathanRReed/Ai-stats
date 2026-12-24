@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { buildModelRows, groupByLab, indexCeiling, packValues, unpackValues } from './model-list';
+import { packValues, unpackValues } from './model-columns';
+import { buildModelRows, groupByLab, indexCeiling } from './model-list';
 import { DEFAULT_STATE, passes, pressColumn, readState, writeState } from './model-list-state';
 import { taskTime, taskTokens, tokenPrice } from './task-format';
 

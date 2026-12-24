@@ -12,19 +12,6 @@ export type ModelRow = {
   /** Another level of the same model scores higher, or as high for less, so this row is not the one to show for it. */
   otherLevel: boolean;
 };
-/** Sortable columns, in table order. The browser reads a row's values from one attribute in this order. */
-export const MODEL_COLUMNS = [
-  { key: 'index', label: 'Index', missing: 'no Index', best: 'desc' },
-  { key: 'cost', label: 'Cost per task', missing: 'no cost per task', best: 'asc' },
-  { key: 'seconds', label: 'Time per task', missing: 'no time per task', best: 'asc' },
-  { key: 'input', label: 'Input', missing: 'no input price', best: 'asc' },
-  { key: 'output', label: 'Output', missing: 'no output price', best: 'asc' },
-  { key: 'speed', label: 'Speed', missing: 'no speed', best: 'desc' },
-  { key: 'released', label: 'Released', missing: 'no release date', best: 'desc' },
-] as const;
-export type ModelColumn = (typeof MODEL_COLUMNS)[number]['key'];
-export type Direction = 'asc' | 'desc';
-
 type Metric = { key: string; value: number | null };
 type SourceRecord = {
   id: string; path: string; name: string; provider: string;
@@ -86,14 +73,6 @@ export function groupByLab(rows: ModelRow[]): ModelGroup[] {
   })).sort((a, b) => (b.rows[0].index ?? -1) - (a.rows[0].index ?? -1)
     || b.rows.length - a.rows.length || a.provider.localeCompare(b.provider));
 }
-
-/** The values of one row as an attribute: "65,11.56,1566,4,20,128,20261221", with nothing where nothing was measured. */
-export const packValues = (row: ModelRow): string =>
-  MODEL_COLUMNS.map(({ key }) => key === 'released' ? (row.released ?? '').replaceAll('-', '') : row[key] === null ? '' : String(Number(row[key].toPrecision(6)))).join(',');
-export const unpackValues = (packed: string): Record<ModelColumn, number | null> => {
-  const parts = packed.split(',');
-  return Object.fromEntries(MODEL_COLUMNS.map(({ key }, index) => [key, parts[index] ? Number(parts[index]) : null])) as Record<ModelColumn, number | null>;
-};
 
 /** The top of the Index scale every row is drawn on: the next ten above the best score. */
 export const indexCeiling = (rows: { index: number | null }[]): number =>

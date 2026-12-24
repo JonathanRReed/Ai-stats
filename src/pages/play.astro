@@ -44,6 +44,8 @@ const dataDate = data.dataDate
   title="AI model games: higher or lower and daily puzzles | AI Stats"
   description={description}
   dateModified={data.dataDate ?? undefined}>
+  {/* Hold first paint until the game is in too. Without this the page before it gives way to a header over an empty screen. */}
+  {data.candidates.length ? <link slot="head" rel="expect" blocking="render" href="#play-end" /> : null}
   <Header currentPage="play" />
   {/* Before first paint: the day's third game, which game the link names (or was played last today), whether this browser
       has played before, and whether that game is under way. play.css lays the page out from these, so nothing swaps in later. */}
@@ -73,7 +75,7 @@ const dataDate = data.dataDate
   </script>
   <main id="main-content" class="eco-container page-main play-page">
     {data.candidates.length ? (
-      <PlayGame client:load data={data} url={url} />
+      <><PlayGame client:load data={data} url={url} /><span id="play-end" hidden></span></>
     ) : (
       <>
         <header class="page-head"><h1>Play the model chart</h1></header>

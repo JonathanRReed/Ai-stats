@@ -4,8 +4,8 @@
  */
 import { bindSearchField } from '../../lib/search-field';
 import { providerIdFromHash } from '../../lib/model-directory-search';
-import { closestFamilies } from '../../lib/model-search-families';
-import { MODEL_COLUMNS, unpackValues, type ModelColumn } from '../../lib/model-list';
+import { closestFamilies } from '../../lib/closest-families';
+import { MODEL_COLUMNS, unpackValues, type ModelColumn } from '../../lib/model-columns';
 import { DEFAULT_STATE, firstDirection, passes, pressColumn, readState, writeState, type ModelListState } from '../../lib/model-list-state';
 import { sortByMeasure } from './model-table-sort';
 
