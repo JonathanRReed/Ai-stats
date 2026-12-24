@@ -10,7 +10,7 @@ test('overview chart renders family endpoint labels without requiring an active 
     { id:'b', name:'Model Beta', family:'Beta', provider:'Lab B', source:'aa' as const, sourceModelId:'b', current:true, intelligence:80, aaTaskCost:3, priceBlended:4, indexVersion:'4.3', performancePrompt:'long' },
   ];
   const html = renderToStaticMarkup(createElement(OverviewExplorer, {
-    initial:buildOverviewInitial(models,'task-cost',['a','b']),
+    initial:{...buildOverviewInitial(models,'task-cost'),selectedIds:['a','b']},
     catalogUrl:'/test.json',
   }));
   expect(html).toContain('aria-label="Alpha endpoint" role="button" tabindex="0"');

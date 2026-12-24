@@ -17,7 +17,7 @@ const candidates=models.map(model=>({id:model.id,name:model.name,family:identiti
  current:model.current_source_member??null,score:model.aa_intelligence_index}));
 const releases=recentModelReleases(candidates.filter(model=>!hidden.has(model.id))),withMax=recentModelReleases(candidates);
 /** The order is by date, so only a model whose best level is Max needs a second version. */
-const versions=releases.flatMap((model,index)=>withMax[index]?.id===model.id?[{model,shown:undefined}]:[{model,shown:'without-max'},...(withMax[index]?[{model:withMax[index],shown:'with-max'}]:[])]);
+const versions:{model:typeof releases[number];shown?:string}[]=releases.flatMap((model,index)=>withMax[index]?.id===model.id?[{model}]:[{model,shown:'without-max'},...(withMax[index]?[{model:withMax[index],shown:'with-max'}]:[])]);
 const dateFormat=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
 /** The level the score was measured at, when the record names one. */
 const level=(id:string)=>{const reasoning=identities.get(id)?.reasoning;return !reasoning||reasoning==='unknown'?null:reasoningLabel(reasoning);};

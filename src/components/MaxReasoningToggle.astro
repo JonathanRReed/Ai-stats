@@ -11,4 +11,5 @@ import "../styles/max-reasoning.css";
   buttons.forEach((button) => button.addEventListener("click", () => setMaxShown(!maxShown())));
   onMaxChange(show);
   show();
+  buttons.forEach((button) => { button.dataset.live = ""; });
 </script>

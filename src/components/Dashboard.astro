@@ -50,7 +50,7 @@ const benchmarkSnapshotModelsWithMax = selectBenchmarkSnapshotModels(currentMeas
 const hiddenTaskModels = hiddenMax(currentMeasuredModels, recordLevel(() => true));
 const workbenchModels = currentMeasuredModels.map((model) => ({
   id: model.id,
-  ...(hiddenTaskModels.has(model) ? { hiddenMax: true } : {}),
+  ...(hiddenTaskModels.has(model) ? { hiddenMax: true as const } : {}),
   label: displayName(model.name ?? model.id),
   provider: model.company_name ?? model.creator_name ?? "Unknown provider",
   inputPrice: model.price_1m_input_tokens,

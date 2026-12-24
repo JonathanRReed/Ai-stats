@@ -8,7 +8,7 @@ const PARAM = 'max';
 const CHANGED = 'ai-stats:max-reasoning';
 
 /** Runs inline in <head>. `data-max-pending` holds a chart the server drew without Max until the page has redrawn it. */
-export const MAX_BOOT = `(function(){var v=new URLSearchParams(location.search).get("${PARAM}"),d=document.documentElement;if(v!=="0"&&v!=="1")try{v=localStorage.getItem("${KEY}")}catch(e){}if(v==="1"){d.dataset.max=d.dataset.maxPending="1";setTimeout(function(){delete d.dataset.maxPending},8000)}})()`;
+export const MAX_BOOT = `(function(){var v=new URLSearchParams(location.search).get("${PARAM}"),d=document.documentElement;if(v!=="0"&&v!=="1")try{v=localStorage.getItem("${KEY}")}catch(e){}if(v==="1"){d.dataset.max=d.dataset.maxPending="1";setTimeout(function(){delete d.dataset.maxPending},15000)}})()`;
 
 export const maxShown = (): boolean => document.documentElement.dataset.max === '1';
 /** The chart now shows what the setting asks for. */

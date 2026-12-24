@@ -28,4 +28,4 @@ export const EXPLORE_FORWARD = `try{${READ}if(${CARRIES_A_VIEW}){document.docume
  * `data-shared-view` stays, and gives the chart area a height that every view fits in, so the
  * swap moves nothing below it (compare-explorer.css).
  */
-export const EXPLORE_HOLD = `try{${READ}var d=document.documentElement;if(${CARRIES_A_VIEW}||d.dataset.max){d.dataset.sharedView=d.dataset.viewPending="1";setTimeout(function(){delete d.dataset.viewPending},8000)}}catch{}`;
+export const EXPLORE_HOLD = `try{${READ}var d=document.documentElement;if(${CARRIES_A_VIEW}||d.dataset.max){d.dataset.sharedView=d.dataset.viewPending="1";setTimeout(function(){delete d.dataset.viewPending},15000)}}catch{}`;
