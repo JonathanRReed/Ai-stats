@@ -7,13 +7,6 @@ type Fetch = (url: string, init: RequestInit) => Promise<Response>;
 type Limits = { limitMs?: number; fetchImpl?: Fetch };
 const tooLate = () => new DOMException('No answer in time', 'TimeoutError');
 
-/** `work`, or a TimeoutError once the limit has passed. For what cannot be given up or watched, such as a script. */
-export function withinLimit<T>(work: Promise<T>, limitMs = QUIET_LIMIT_MS): Promise<T> {
-  let timer: ReturnType<typeof setTimeout>;
-  const late = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(tooLate()), limitMs); });
-  return Promise.race([work, late]).finally(() => clearTimeout(timer));
-}
-
 /** `fetch` that gives up when nothing arrives for `limitMs`, headers or body. Leaving (`signal`) rejects as an AbortError, silence as a TimeoutError. */
 export async function quietFetch(url: string, signal?: AbortSignal, { limitMs = QUIET_LIMIT_MS, fetchImpl = (address, init) => fetch(address, init) }: Limits = {}): Promise<Response> {
   const request = new AbortController();

@@ -29,7 +29,8 @@ import type {PlotZoom} from '../../lib/compare-geometry';
 import type {CompareCustomAxis} from '../../lib/compare-series';
 import {benchmarkPath} from '../../lib/site-routes';
 import {useFamilyLink} from '../../lib/use-family-link';
-import {fetchPageJson,withinLimit} from '../../lib/page-fetch';
+import {loadOrReload} from '../../lib/lost-files';
+import {fetchPageJson} from '../../lib/page-fetch';
 import MaxReasoningButton from '../MaxReasoningButton';
 import ChartLayers,{type ScoreFileState} from './ChartLayers';
 import CompareTable from './CompareTable';
@@ -42,7 +43,7 @@ import ObservationDetails from './ObservationDetails';
 export const ViewMissing=()=><div className="explorer-workspace task-workspace"><div className="chart-panel task-loading">
   <p className="explorer-warning" role="status">This view could not load. The other views still work. <button type="button" onClick={()=>window.location.reload()}>Reload the page</button></p></div></div>;
 // Its own rows and its own code, both fetched when its tab is first opened. Left uncaught, a failure here would take the whole explorer off the page.
-const TaskSources=lazy(()=>withinLimit(import('./TaskSources')).catch(()=>({default:ViewMissing as unknown as typeof import('./TaskSources').default})));
+const TaskSources=lazy(()=>loadOrReload('task-sources',()=>import('./TaskSources'),()=>new URLSearchParams(location.search).get('chart')==='task-sources').catch(()=>({default:ViewMissing as unknown as typeof import('./TaskSources').default})));
 export type ExplorerBenchmark={slug:string;name:string;experimental?:boolean};
 type Props={models:ExplorerModel[];benchmarks:ExplorerBenchmark[];defaultModelIds:string[];delivery?:CompareDelivery;pickerPreview?:ComparePickerPreview;catalogError?:boolean;onRetryCatalog?:()=>void;taskSourcesUrl?:string;still?:boolean;
   /** Set while this explorer waits out of sight: called once it has drawn the visitor's view, so it can take the place of the one shown. */
