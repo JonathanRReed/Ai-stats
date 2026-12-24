@@ -8,7 +8,7 @@ import { AA_PAGES_ENABLED } from '../../scripts/aa-pages.mjs';
 
 export type AaPageRecord = {
   id: string; name: string;
-  /** Averages over the tasks of the Intelligence Index, at this model's reasoning level. */
+  /** AA's weighted averages per Intelligence Index task. Its seconds are output tokens divided by output speed, not a clocked run. */
   secondsPerTask: number | null; inputTokensPerTask: number | null; outputTokensPerTask: number | null; reasoningTokensPerTask: number | null;
 };
 export type AaPagesSnapshot = { fetchedAt: string; sourceUrls: string[]; records: AaPageRecord[] };
