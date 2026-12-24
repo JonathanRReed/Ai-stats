@@ -36,14 +36,14 @@ const dataDate = data.dataDate
       const root = document.documentElement, P = "aistats-play:v1:";
       let h = location.hash.slice(1);
       try { h = h || localStorage.getItem(P + "mode") || ""; } catch { /* storage blocked */ }
-      const mode = h === "name" || h === "place" || h === "month" ? h : h === "higher" || h.startsWith("endless") ? "endless" : "";
+      const mode = h === "name" || h === "place" || h === "month" || h === "budget" ? h : h === "higher" || h.startsWith("endless") ? "endless" : "";
       if (mode) root.dataset.playHash = mode;
       try {
         if (Object.keys(localStorage).some((k) => k.startsWith(P) && !k.endsWith(":mode"))) root.dataset.playSaved = "";
-        const slot = { name: "guess", place: "place5", month: "month" }[mode];
+        const slot = { name: "guess", place: "place5", month: "month", budget: "budget" }[mode];
         const day = Math.floor((Date.now() - Date.parse(epoch + "T00:00:00Z")) / 864e5);
         const play = slot && JSON.parse(localStorage.getItem(P + slot + ":" + day) || "null");
-        if (play && (play.picks || play).length) root.dataset.playStarted = "";
+        if (play && (play.hands ? play.at || play.hands[0].moves.length : (play.picks || play).length)) root.dataset.playStarted = "";
       } catch { /* storage blocked or unreadable: the page lays out as for a new player */ }
     })();
   </script>

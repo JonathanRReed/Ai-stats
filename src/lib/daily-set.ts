@@ -129,9 +129,13 @@ export function isMonthPlay(value: unknown): value is MonthPlay {
 export const totalScore = (scores: number[]): number => scores.reduce((sum, score) => sum + score, 0);
 export const formatScore = (score: number): string => score.toLocaleString('en-US');
 
-export type DailyId = 'pairs' | 'name' | 'place' | 'month';
-export const DAILY_IDS: DailyId[] = ['pairs', 'name', 'place', 'month'];
-export const DAILY_NAMES: Record<DailyId, string> = { pairs: 'Higher or lower', name: 'Name the dot', place: 'Place the release', month: 'Guess the month' };
+export type DailyId = 'pairs' | 'name' | 'place' | 'month' | 'budget';
+export const DAILY_IDS: DailyId[] = ['pairs', 'name', 'place', 'month', 'budget'];
+export const DAILY_NAMES: Record<DailyId, string> = {
+  pairs: 'Higher or lower', name: 'Name the dot', place: 'Place the release', month: 'Guess the month', budget: 'Under budget',
+};
+/** What fits a tab on a phone, seven to a row. */
+export const DAILY_SHORT: Record<DailyId, string> = { pairs: 'Hi-lo', name: 'Dot', place: 'Place', month: 'Month', budget: 'Budget' };
 
 export type DailyStatus = {
   state: 'new' | 'playing' | 'done';

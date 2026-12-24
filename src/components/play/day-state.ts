@@ -1,4 +1,5 @@
 /** What each daily of one day holds in this browser, and the set streak. The rules live in src/lib. */
+import { budgetDeck, budgetStatus, dailyHands, isBudgetPlay, MIN_DECK, type BudgetPlay } from '../../lib/budget-game';
 import { chartSpan, dailyPick, guessMark, MAX_GUESSES, parseStats, type GameCandidate, type GameData } from '../../lib/daily-game';
 import { monthTargets, unpackReleases, type Release } from '../../lib/daily-month';
 import {
@@ -73,6 +74,26 @@ export function loadMonth(data: GameData, day: number, archive: boolean): MonthP
   return { keys: monthTargets(releasePool(data), day, shown).map((item) => item.key), picks: [], scores: [] };
 }
 
+const budgetCache = new WeakMap<GameData, Map<number, BudgetPlay>>();
+/** The three hands as first dealt, or a fresh deal. A stored hand carries its own cards, so it never needs today's data. */
+export function loadBudget(data: GameData, day: number, archive: boolean): BudgetPlay {
+  const stored = parseJson<BudgetPlay | null>(readDay('budget', day, archive), null, isBudgetPlay);
+  if (stored) return stored;
+  const dealt = budgetCache.get(data) ?? new Map<number, BudgetPlay>();
+  budgetCache.set(data, dealt);
+  let play = dealt.get(day);
+  if (!play) {
+    // Cards show an Index and then a cost, so the other dailies' answers and the pairs' own records stay out.
+    const { name, places } = dayDeal(data, day);
+    const answers = [...(name ? [name.key] : []), ...places];
+    const byKey = candidatesByKey(data);
+    const asked = dailyPairs(data.candidates, day, answers).flatMap((pair) => [pair.left, pair.right]).flatMap((key) => byKey.get(key)?.pointId ?? []);
+    dealt.set(day, play = { hands: dailyHands(budgetDeck(data), day, answers, asked), at: 0 });
+  }
+  return play;
+}
+export const budgetAvailable = (data: GameData): boolean => budgetDeck(data).length >= MIN_DECK;
+
 export type DayStatuses = Record<DailyId, DailyStatus>;
 export function readStatuses(data: GameData, day: number, archive: boolean): DayStatuses {
   const byKey = candidatesByKey(data);
@@ -84,6 +105,7 @@ export function readStatuses(data: GameData, day: number, archive: boolean): Day
     name: nameStatus(marks, MAX_GUESSES, Math.max(0, (Number(readDay('hints:guess', day, archive) ?? 0) || 0) - (readDay('hintfree:guess', day, archive) === '1' ? 1 : 0))),
     place: placeStatus(loadPlace(data, day, archive)),
     month: monthStatus(loadMonth(data, day, archive)),
+    budget: budgetStatus(loadBudget(data, day, archive)),
   };
 }
 
@@ -96,7 +118,7 @@ function finishedDays(): number[] {
   try {
     for (let index = 0; index < window.localStorage.length; index++) {
       const key = window.localStorage.key(index);
-      const match = key?.startsWith(STORE_PREFIX) ? /^(guess|place|place5|pairs|month):(\d+)$/.exec(key.slice(STORE_PREFIX.length)) : null;
+      const match = key?.startsWith(STORE_PREFIX) ? /^(guess|place|place5|pairs|month|budget):(\d+)$/.exec(key.slice(STORE_PREFIX.length)) : null;
       if (!match) continue;
       const [, game, number] = match;
       const raw = readStore(`${game}:${number}`);
@@ -107,6 +129,7 @@ function finishedDays(): number[] {
         if (guesses.length >= MAX_GUESSES || guesses.includes(readStore(`answer:guess:${day}`) ?? '')) days.push(day);
       } else {
         const status = game === 'pairs' ? pairsStatus(parseJson<PairsPlay | null>(raw, null, isPairsPlay))
+          : game === 'budget' ? budgetStatus(parseJson<BudgetPlay | null>(raw, null, isBudgetPlay))
           : game === 'month' ? monthStatus(parseJson<MonthPlay | null>(raw, null, isMonthPlay))
           : placeStatus(parseJson<PlacePlay | null>(raw, null, isPlacePlay));
         if (status.state === 'done') days.push(day);

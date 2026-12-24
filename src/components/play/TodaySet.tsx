@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { dayDate, formatCountdown, MAX_GUESSES, msUntilNextUtcDay, puzzleNumber } from '../../lib/daily-game';
 import { MONTH_ROUNDS } from '../../lib/daily-month';
-import { archiveDays, DAILY_IDS, DAILY_NAMES, PAIR_COUNT, PLACE_ROUNDS, type DailyId, type DailyStatus } from '../../lib/daily-set';
+import { HAND_COUNT } from '../../lib/budget-game';
+import { archiveDays, DAILY_IDS, DAILY_NAMES, DAILY_SHORT, PAIR_COUNT, PLACE_ROUNDS, type DailyId, type DailyStatus } from '../../lib/daily-set';
 import { daysToFreeze, FREEZE_MAX, type SetStreak } from '../../lib/daily-streak';
 import Blocks from './Blocks';
 import { CopyResult } from './ResultActions';
@@ -16,6 +17,7 @@ const LENGTH: Record<DailyId, { text: string; steps: number }> = {
   name: { text: `${MAX_GUESSES} guesses`, steps: MAX_GUESSES },
   place: { text: `${PLACE_ROUNDS} releases`, steps: PLACE_ROUNDS },
   month: { text: `${MONTH_ROUNDS} dates`, steps: MONTH_ROUNDS },
+  budget: { text: `${HAND_COUNT} hands`, steps: HAND_COUNT },
 };
 
 function Countdown() {

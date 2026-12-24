@@ -5,7 +5,7 @@
   /* The reveal: matches REVEAL_MS in use-play.ts. */
   --play-reveal-ms: 400ms;
   /* One accent per daily, then the streak and the freeze. */
-  --play-game-pairs: #7aa7f0; --play-game-name: #b79bdf; --play-game-place: #e08fbd; --play-game-month: #b9c86b;
+  --play-game-pairs: #7aa7f0; --play-game-name: #b79bdf; --play-game-place: #e08fbd; --play-game-month: #b9c86b; --play-game-budget: #5ec4c9;
   --play-streak: #f0a05a; --play-freeze: #8fd0f0;
   /* The lab hues of compare-explorer.css, so a lab keeps its colour here. */
   --compare-family-0: #8ccab8; --compare-family-1: #e39775; --compare-family-2: #82aee0; --compare-family-3: #b79bdf; --compare-family-4: #dfbf73;
@@ -13,7 +13,7 @@
   display: grid; gap: var(--space-4); align-content: start;
 }
 :root[data-theme="light"] .play-page, html.light .play-page {
-  --play-game-pairs: #2d5aa8; --play-game-name: #6b46a8; --play-game-place: #99406f; --play-game-month: #56661f;
+  --play-game-pairs: #2d5aa8; --play-game-name: #6b46a8; --play-game-place: #99406f; --play-game-month: #56661f; --play-game-budget: #12686d;
   --play-streak: #94480c; --play-freeze: #1b6488;
   --compare-family-0: #2d7159; --compare-family-1: #a25032; --compare-family-2: #3e6598; --compare-family-3: #7653a7; --compare-family-4: #7d5e17;
   --compare-family-5: #246a7b; --compare-family-6: #9b466f; --compare-family-7: #59662a; --compare-family-8: #4e5b61;
@@ -35,13 +35,13 @@ html[data-play-saved] .play-root:not([data-loaded]) :is(.play-streak p, .play-mo
    last) stands in the first paint. The frames leave the page the moment the real game is dealt. */
 .play-panel[data-frame]:not([data-frame="pairs"]) { display: none; }
 html[data-play-hash="name"] .play-panel[data-frame="name"], html[data-play-hash="place"] .play-panel[data-frame="place"],
-html[data-play-hash="month"] .play-panel[data-frame="month"], html[data-play-hash="endless"] .play-panel[data-frame="endless"] { display: block; }
+html[data-play-hash="month"] .play-panel[data-frame="month"], html[data-play-hash="budget"] .play-panel[data-frame="budget"], html[data-play-hash="endless"] .play-panel[data-frame="endless"] { display: block; }
 html[data-play-hash="name"] .play-root:has(> [data-frame="name"]) > [data-frame="pairs"], html[data-play-hash="place"] .play-root:has(> [data-frame="place"]) > [data-frame="pairs"],
-html[data-play-hash="month"] .play-root:has(> [data-frame="month"]) > [data-frame="pairs"], html[data-play-hash="endless"] .play-root:has(> [data-frame="endless"]) > [data-frame="pairs"] { display: none; }
+html[data-play-hash="month"] .play-root:has(> [data-frame="month"]) > [data-frame="pairs"], html[data-play-hash="budget"] .play-root:has(> [data-frame="budget"]) > [data-frame="pairs"], html[data-play-hash="endless"] .play-root:has(> [data-frame="endless"]) > [data-frame="pairs"] { display: none; }
 /* The browser paints while the HTML is still arriving. Until the last frame is in, show nothing rather than the first daily. */
 html[data-play-hash] .play-root:not([data-ready]):not(:has(> .play-frames-end)) { visibility: hidden; }
 /* A game already under way today: its place is held, empty, until the browser has read it. */
-html[data-play-started] .play-panel[data-frame]:not([data-frame="pairs"]) :is(.play-side, .play-month-main) { visibility: hidden; }
+html[data-play-started] .play-panel[data-frame]:not([data-frame="pairs"]) :is(.play-side, .play-month-main, .bud) { visibility: hidden; }
 
 /* Today set --------------------------------------------------------------- */
 /* One joined unit: where today stands, then a cell per game. The squares in each cell are the share row. */
@@ -84,7 +84,7 @@ html[data-play-started] .play-panel[data-frame]:not([data-frame="pairs"]) :is(.p
 /* The server HTML marks the first daily as chosen; before the island runs, the chosen look moves to the tab the link names. */
 html[data-play-hash] .play-root:not([data-ready]) .play-modes button[aria-pressed="true"] { z-index: auto; background: transparent; border-color: var(--line-0); color: var(--ink-1); box-shadow: inset 0 3px 0 var(--game); }
 html[data-play-hash="name"] .play-root:not([data-ready]) .play-modes button[data-game="name"], html[data-play-hash="place"] .play-root:not([data-ready]) .play-modes button[data-game="place"],
-html[data-play-hash="month"] .play-root:not([data-ready]) .play-modes button[data-game="month"], html[data-play-hash="endless"] .play-root:not([data-ready]) .play-modes button.is-endless {
+html[data-play-hash="month"] .play-root:not([data-ready]) .play-modes button[data-game="month"], html[data-play-hash="budget"] .play-root:not([data-ready]) .play-modes button[data-game="budget"], html[data-play-hash="endless"] .play-root:not([data-ready]) .play-modes button.is-endless {
   z-index: 1; background: var(--surface-2); border-color: var(--ink-2); color: var(--ink-0); box-shadow: inset 0 3px 0 var(--game, transparent), inset 0 -2px 0 var(--ink-0);
 }
 /* Endless belongs to no day, so it stands apart from the set. */
@@ -551,6 +551,7 @@ html[data-play-hash="month"] .play-root:not([data-ready]) .play-modes button[dat
 [data-game="name"] { --game: var(--play-game-name); }
 [data-game="place"] { --game: var(--play-game-place); }
 [data-game="month"] { --game: var(--play-game-month); }
+[data-game="budget"] { --game: var(--play-game-budget); }
 /* A daily's accent: a bar on its tab, the same bar by its end screen's title, a square on the way to it. */
 .play-modes button[data-game] { box-shadow: inset 0 3px 0 var(--game); }
 .play-modes button[data-game][aria-pressed="true"] { box-shadow: inset 0 3px 0 var(--game), inset 0 -2px 0 var(--ink-0); }
