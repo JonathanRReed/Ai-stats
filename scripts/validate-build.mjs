@@ -72,7 +72,7 @@ export async function validateDataFiles(directory, leastBytes = LEAST_BYTES, lea
 }
 
 /** The most kB a first visit may load, by kind of page: the heaviest on 2026-12-24 plus about 5%. Over it, a pull request fails and a build of main warns (weightStops). */
-const MOST_KB = { 'index.html': 335, 'explore.html': 455, 'play.html': 295, 'market.html': 168, 'models/': 160, 'benchmarks/': 176, 'labs/': 143, 'compare/': 123, '*': 160 };
+const MOST_KB = { 'index.html': 353, 'explore.html': 466, 'play.html': 297, 'market.html': 167, 'models/': 159, 'benchmarks/': 191, 'labs/': 142, 'compare/': 123, '*': 161 };
 
 if (import.meta.main) {
   console.log('Validated data files:', await validateDataFiles('dist'));
