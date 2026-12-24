@@ -135,12 +135,14 @@ export type RouteSummaryRow = {
   cheapest_route?: PricedRoute | null; own_route?: PricedRoute | null; fetched_at?: string | null;
 };
 
-/** The lab's price, the cheapest single route's price, and the share saved: below zero when the route asks more. */
+/** The lab's price on OpenRouter, the cheapest single route's price, and the share saved: below zero when the route asks more. */
 export type PricePair = {lab: number; cheapest: number; gap: number};
 
 export type RoutePriceRow = {
   openRouterId: string; name: string; family: string;
   input: PricePair; output: PricePair;
+  /** What the model's own page gives as its price, which can differ from what the lab asks on OpenRouter that day. */
+  list: {input: number | null; output: number | null; seenAt: string | null};
   /** Share saved on three input tokens for each output token; the sort key. Zero when nobody undercuts the lab. */
   saving: number;
   /** Who runs the cheapest route, and the precision it states. */
@@ -159,21 +161,22 @@ const openRouterDisplayName = (name: string | null | undefined, id: string): str
 };
 
 /** One row per OpenRouter model that its own lab sells there, against the cheapest single route. */
-export function buildRoutePrices(catalog: OpenRouterCatalogRow[], summaries: RouteSummaryRow[], records: Pick<MarketRecord, 'path' | 'catalog'>[]): RoutePriceResult {
+export function buildRoutePrices(catalog: OpenRouterCatalogRow[], summaries: RouteSummaryRow[], records: (Pick<MarketRecord, 'path' | 'catalog'> & Partial<Pick<ModelPageRecord, 'pricing' | 'lastSeen'>>)[]): RoutePriceResult {
   const byId = new Map(catalog.map((row) => [row.openrouter_id, row]));
-  const pages = new Map<string, string>();
-  for (const record of records) if (record.catalog.openRouterId) pages.set(record.catalog.openRouterId, record.path);
+  const pages = new Map(records.flatMap((record) => record.catalog.openRouterId ? [[record.catalog.openRouterId, record] as const] : []));
   const rows = summaries.flatMap((summary): RoutePriceRow[] => {
     const {own_route: own, cheapest_route: cheapest} = summary, listing = byId.get(summary.openrouter_id);
     if (!own || !cheapest || !listing) return [];
-    const name = openRouterDisplayName(listing.name, summary.openrouter_id);
+    const name = openRouterDisplayName(listing.name, summary.openrouter_id), page = pages.get(summary.openrouter_id);
+    const listed = (key: string) => metricValue(page?.pricing ?? [], key) || null;
     return [{
       openRouterId: summary.openrouter_id, name, family: modelDisplayFacets(name).family,
       input: pricePair(own.input, cheapest.input), output: pricePair(own.output, cheapest.output),
+      list: {input: listed('price_1m_input_tokens'), output: listed('price_1m_output_tokens'), seenAt: page?.lastSeen ?? null},
       saving: 1 - blendedPrice(cheapest) / blendedPrice(own),
       provider: cheapest.provider, quantization: cheapest.quantization,
       providerCount: summary.provider_count ?? null, routeFetchedAt: summary.fetched_at ?? null,
-      path: pages.get(summary.openrouter_id) ?? null,
+      path: page?.path ?? null,
       openRouterUrl: `https://openrouter.ai/${summary.openrouter_id}`,
     }];
   });

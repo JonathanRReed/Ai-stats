@@ -11,7 +11,7 @@ import ModelLabel from "../components/models/ModelLabel.astro";
 import { bestSettings, type MarketPoint } from "../lib/market-chart";
 import { modelNameParts, modelTitle, shortModelName } from "../lib/model-name-parts";
 import RouteDumbbells from "../components/market/RouteDumbbells.astro";
-import { gapText } from "../components/market/route-gap";
+import { gapText, otherListPrice } from "../components/market/route-gap";
 import { tokenPrice } from "../lib/task-format";
 import { ANSWER_WAIT_LABEL, ANSWER_WAIT_NOTE } from "../lib/compare-measures";
 import { countModels } from "../lib/lab-models";
@@ -47,6 +47,9 @@ const usagePoints: MarketPoint[] = usageScore.points.map((point) => ({
 
 const routeFetchDate = newest(routes.rows.map((row) => row.routeFetchedAt));
 const discounted = routes.rows.filter((row) => row.saving > 0);
+/** Each row with the list price where it reads differently. */
+const routeRows = routes.rows.map((row) => ({ ...row, listInput: otherListPrice(row.list.input, row.input.lab), listOutput: otherListPrice(row.list.output, row.output.lab) }));
+const otherList = routeRows.filter((row) => row.listInput || row.listOutput);
 
 const standing = bestSettings(latency.points);
 const latencyPoints: MarketPoint[] = latency.points.map((point) => ({
@@ -65,7 +68,7 @@ const jumps = [
 const title = "OpenRouter usage, route prices and latency | AI Stats";
 const described = [
   latency.points.length ? `Wait for the answer against output speed for ${countModels(latency.points)} AI models, from Artificial Analysis.` : "",
-  routes.rows.length ? `Lab price against the cheapest OpenRouter route for ${routes.rows.length} models.` : "",
+  routes.rows.length ? `Labs' prices on OpenRouter against the cheapest route for ${routes.rows.length} models.` : "",
   usageScore.points.length ? `OpenRouter usage against the AA Intelligence Index for ${usageScore.points.length} models.` : "",
 ].filter(Boolean);
 const description = described.length
@@ -78,8 +81,8 @@ const jsonLd = JSON.stringify({
   "@graph": pageJsonLd({ url: pageUrl, name: "Market signals", datasets: [
     { id: "usage", name: "OpenRouter usage against AA Intelligence Index", description: "Models with both an OpenRouter daily usage total and an AA Intelligence Index, joined only through a reviewed list of names.",
       isBasedOn: ["https://openrouter.ai/rankings", "https://artificialanalysis.ai/"], dateModified: isoDay(usageScore.window?.asOf), variables: ["OpenRouter tokens", "AA Intelligence Index"] },
-    { id: "routes", name: "Lab price against cheapest OpenRouter route", description: "What a model costs per 1M tokens from the lab that made it and on the cheapest OpenRouter route for the same model.",
-      isBasedOn: ["https://openrouter.ai/"], dateModified: isoDay(routeFetchDate), variables: ["Lab input price", "Cheapest route input price", "Lab output price", "Cheapest route output price"] },
+    { id: "routes", name: "Lab price on OpenRouter against the cheapest route", description: "What a model costs per 1M tokens on OpenRouter, from the lab that made it and on the cheapest route.",
+      isBasedOn: ["https://openrouter.ai/"], dateModified: isoDay(routeFetchDate), variables: ["Lab input price on OpenRouter", "Cheapest route input price", "Lab output price on OpenRouter", "Cheapest route output price"] },
     { id: "latency", name: "Time to first answer token against output speed", description: "Artificial Analysis measurements of time to first answer token, reasoning included, and output speed.",
       isBasedOn: ["https://artificialanalysis.ai/"], dateModified: isoDay(latencyObserved), variables: ["Time to first answer token", "Output speed"], license: ARTIFICIAL_ANALYSIS_DATA_TERMS },
   ] }, SITE_ORIGIN, AUTHOR_REF),
@@ -153,7 +156,7 @@ const jsonLd = JSON.stringify({
     {routes.rows.length ? (
       <section class="market-section" id="routes" aria-labelledby="routes-heading">
         <header class="market-section-head">
-          <h2 id="routes-heading">Lab price and cheapest route</h2>
+          <h2 id="routes-heading">Lab price on OpenRouter and cheapest route</h2>
           <p>{discounted.length} of {routes.rows.length} models cost less from someone other than their lab, biggest saving first</p>
         </header>
         {discounted.length ? <RouteDumbbells rows={discounted.slice(0, 12)} /> : null}
@@ -163,15 +166,16 @@ const jsonLd = JSON.stringify({
         <details class="market-table">
           <summary>Exact data ({routes.rows.length} models)</summary>
           <div class="market-table-scroll" tabindex="0" role="region" aria-label="Route price data"><table class="dt">
-            <thead><tr><th scope="col">Model</th><th scope="col">Cheapest from</th><th scope="col" class="n">Lab input</th><th scope="col" class="n">Cheapest input</th><th scope="col" class="n">Input</th><th scope="col" class="n">Lab output</th><th scope="col" class="n">Cheapest output</th><th scope="col" class="n">Output</th><th scope="col" class="n">Sellers</th></tr></thead>
-            <tbody>{routes.rows.map((row) => <tr>
+            <thead><tr><th scope="col">Model</th><th scope="col">Cheapest from</th><th scope="col" class="n">Lab input on OpenRouter</th><th scope="col" class="n">Cheapest input</th><th scope="col" class="n">Input</th><th scope="col" class="n">Lab output on OpenRouter</th><th scope="col" class="n">Cheapest output</th><th scope="col" class="n">Output</th><th scope="col" class="n">Sellers</th></tr></thead>
+            <tbody>{routeRows.map((row) => <tr>
               <th scope="row">{row.path ? <a href={row.path}>{shortModelName(row.name)}</a> : <a href={row.openRouterUrl} rel="noopener noreferrer">{row.name}</a>}<small>{row.openRouterId}</small></th>
               <td>{row.provider}{row.quantization ? <small>{row.quantization}</small> : null}</td>
-              <td class="n">{tokenPrice(row.input.lab)}</td><td class="n">{tokenPrice(row.input.cheapest)}</td><td class="n">{gapText(row.input.gap)}</td>
-              <td class="n">{tokenPrice(row.output.lab)}</td><td class="n">{tokenPrice(row.output.cheapest)}</td><td class="n">{gapText(row.output.gap)}</td>
+              <td class="n">{tokenPrice(row.input.lab)}{row.listInput ? <small>list {row.listInput}</small> : null}</td><td class="n">{tokenPrice(row.input.cheapest)}</td><td class="n">{gapText(row.input.gap)}</td>
+              <td class="n">{tokenPrice(row.output.lab)}{row.listOutput ? <small>list {row.listOutput}</small> : null}</td><td class="n">{tokenPrice(row.output.cheapest)}</td><td class="n">{gapText(row.output.gap)}</td>
               <td class="n">{row.providerCount}</td>
             </tr>)}</tbody>
           </table></div>
+          {otherList.length ? <p class="market-table-note">List prices from <a href="https://artificialanalysis.ai/" rel="noopener noreferrer">Artificial Analysis</a>, {formatDate(newest(otherList.map((row) => row.list.seenAt)))}.</p> : null}
           {routes.withoutLabRoute ? <p class="market-table-note">{routes.withoutLabRoute} more of the most-used models have no price from their own lab on OpenRouter.</p> : null}
         </details>
       </section>

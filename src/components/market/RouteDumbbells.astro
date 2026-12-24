@@ -22,7 +22,7 @@ const panels = [
 
 <figure class="route-chart compare-explorer">
   <div class="route-legend">
-    <span><i class="route-ring"></i>Lab's own price</span>
+    <span><i class="route-ring"></i>Lab's price on OpenRouter</span>
     <span><i class="route-dot"></i>Cheapest route</span>
     <span>US dollars per 1M tokens, log scale</span>
   </div>
@@ -48,7 +48,7 @@ const panels = [
           const cheapest = panel.axis?.position(pair.cheapest) ?? null;
           const low = lab !== null && cheapest !== null ? Math.min(lab, cheapest) : null;
           const high = lab !== null && cheapest !== null ? Math.max(lab, cheapest) : null;
-          const label = `${panel.title}: lab ${tokenPrice(pair.lab)}, cheapest route ${tokenPrice(pair.cheapest)}, ${gapText(pair.gap)}`;
+          const label = `${panel.title}: lab on OpenRouter ${tokenPrice(pair.lab)}, cheapest route ${tokenPrice(pair.cheapest)}, ${gapText(pair.gap)}`;
           return (
             <div class="route-track" aria-label={label} role="img" style={`--route-color:${familyColor(row.family)}`}>
               {panel.axis?.ticks.map((item) => <span class="route-gridline" style={`left:${item.position.toFixed(2)}%`}></span>)}

@@ -23,7 +23,7 @@
 .market-table-scroll { overflow: auto; max-height: 36rem; scrollbar-width: thin; scrollbar-color: var(--line-1) transparent; --dt-top: 0; }
 .market-table-scroll:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .market-table .dt a { color: var(--ink-0); }
-.market-table tbody th small { display: block; font-family: var(--font-mono); font-size: var(--text-xs); color: var(--ink-2); overflow-wrap: anywhere; }
+.market-table tbody :is(th, .n) small { display: block; font-family: var(--font-mono); font-size: var(--text-xs); color: var(--ink-2); overflow-wrap: anywhere; }
 .market-table code { font-family: var(--font-mono); font-size: var(--text-xs); overflow-wrap: anywhere; }
 .market-lab { white-space: nowrap; }
 .market-lab .lab-key { margin-right: var(--space-2); }
