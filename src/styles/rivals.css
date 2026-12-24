@@ -120,3 +120,5 @@
   .rv-table .rv-base select { width: 100%; min-height: 44px; margin: 0 0 4px; }
   .rv-table .rv-base .rv-cell:not([data-k="index"]) .rv-d { display: none; }
 }
+/* The narrowest phones: the price column kept its desktop width and pushed the page wider than the screen. */
+@media (max-width: 379.98px) { .rv-table .rv-cell[data-k="price"] .rv-v { width: auto; letter-spacing: -0.07em; } }
