@@ -180,7 +180,7 @@ export function logAxis(values: (number | null)[]): {min: number; max: number; p
 
 export type LatencySpeedPoint = {
   id: string; name: string; provider: string; path: string; family: string; reasoning: string;
-  ttft: number; speed: number; observedAt: string | null; sourceUrl: string; note: string;
+  ttft: number; speed: number; index: number | null; observedAt: string | null; sourceUrl: string; note: string;
 };
 
 export type LatencySpeedResult = {points: LatencySpeedPoint[]; missing: number; notes: string[]};
@@ -194,7 +194,7 @@ export function buildLatencySpeed(records: MarketRecord[]): LatencySpeedResult {
     if (ttft === null || speed === null || ttft <= 0 || speed <= 0) { missing++; continue; }
     const facets = modelDisplayFacets(record.name);
     points.push({id: record.id, name: record.name, provider: record.provider, path: record.path, family: facets.family, reasoning: facets.reasoning,
-      ttft, speed, observedAt: record.lastSeen, sourceUrl: aaSourceUrl(record), note: record.aaEvidenceNote});
+      ttft, speed, index: metricValue(record.indexes, 'aa_intelligence_index'), observedAt: record.lastSeen, sourceUrl: aaSourceUrl(record), note: record.aaEvidenceNote});
   }
   points.sort((a, b) => a.ttft - b.ttft || b.speed - a.speed || a.name.localeCompare(b.name));
   return {points, missing, notes: [...new Set(points.map((point) => point.note))]};
