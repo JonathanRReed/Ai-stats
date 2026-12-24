@@ -212,9 +212,9 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
     document.addEventListener('keydown',onKey);document.addEventListener('pointerdown',onPress);
     return()=>{document.removeEventListener('keydown',onKey);document.removeEventListener('pointerdown',onPress);};
   },[]);
-  // On a phone the record opens below the fold, so bring it into view when a point is pinned.
+  // The record opens below the fold on a small screen, so bring it into view when a point is pinned. A phone has the numbers under the plot already.
   useEffect(()=>{
-    if(!pinned||window.innerWidth>900)return;
+    if(!pinned||window.innerWidth>900||detailsRef.current?.parentElement?.querySelector<HTMLElement>('.point-dock')?.offsetParent)return;
     detailsRef.current?.scrollIntoView({block:'nearest',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
   },[pinned,compareId]);
   useEffect(()=>{

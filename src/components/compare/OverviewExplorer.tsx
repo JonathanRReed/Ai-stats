@@ -134,7 +134,7 @@ export default function OverviewExplorer({initial,catalogUrl,still=false,timeRea
     {dropped?<ul className="chart-notes" aria-live="polite"><li>{dropped.text}</li></ul>:null}
     <div className="overview-chart-wrap" onKeyDown={event=>{if(event.key==='Escape'){setPinned(null);setActiveId(null);}}}>
       <ComparisonChart series={visibleSeries} referenceFrontier={reference} labels={showLabels} endpointLane compact activeId={active?.id??null} linkedFamily={linkedFamily} onPreview={setActiveId}
-        onPin={handlePin} svgRef={svg} onShowLinear={handleShowLinear}/>
+        onPin={handlePin} pinned={pinned!==null} svgRef={svg} onShowLinear={handleShowLinear}/>
       {pinned?<ObservationDetails series={series} point={active} pinned={Boolean(pinned)} onPin={()=>setPinned(pinned?null:active?.id??null)} onClose={()=>{setPinned(null);setActiveId(null);}}/>:null}
     </div>
     <div className="overview-footer">

@@ -77,3 +77,19 @@ test('unresolved native identity stays unresolved after sharing',async()=>{
  const state=parseCompareState(new URLSearchParams('source=huggingface&record=lab/a'),rows);
  expect(parseCompareState(serializeCompareState(state),rows).modelIds).toEqual([]);
 });
+test('a phone reads the tapped point under the plot, where nothing on the chart is covered',async()=>{
+ const models=['high','low'].map((reasoning,index)=>({id:'m-'+reasoning,name:`Model (${reasoning})`,family:'Model',provider:'Lab',reasoning,source:'aa' as const,sourceModelId:'m-'+reasoning,current:true,intelligence:50-index*10,aaTaskCost:2-index,indexVersion:'4.3'}));
+ const series=buildCompareSeries({models,observations:[]},parseCompareState(new URLSearchParams('chart=task-cost&m=m-high&m=m-low'),models));
+ const draw=(pinned:boolean)=>renderToStaticMarkup(createElement(ComparisonChart,{series,labels:false,activeId:'m-high',pinned,onPreview:()=>{},onPin:()=>{},svgRef:{current:null}}));
+ // Pointed at: the card beside the point, as before.
+ expect(draw(false)).not.toContain('point-dock');expect(draw(false)).not.toContain('data-docked');
+ // Tapped: both levels, a way to the full record and a way out, after the plot and before the names.
+ const html=draw(true),dock=html.slice(html.indexOf('class="point-dock"'),html.indexOf('class="family-key"'));
+ expect(html.indexOf('class="point-dock"')).toBeGreaterThan(html.indexOf('class="plot-canvas'));
+ for(const text of ['High','Low','50','40','>Details<','aria-label="Close"'])expect(dock).toContain(text);
+ // The card gives way to it on a phone only, and the dock shows nowhere else.
+ expect(html).toContain('data-docked');
+ const css=await Bun.file(new URL('../styles/compare-explorer.css',import.meta.url)).text(),phone=css.indexOf('@container chart (max-width:599.98px)');
+ expect(css.indexOf('.point-dock{display:none}')).toBeLessThan(phone);
+ expect(css.indexOf('.point-reading[data-docked]{display:none}')).toBeGreaterThan(phone);expect(css.indexOf('.point-dock{display:block')).toBeGreaterThan(phone);
+});
