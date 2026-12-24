@@ -85,12 +85,14 @@ test('unrecorded levels never share a group', () => {
  expect(levelRows([rec('A','L','unknown',10)],[rec('B','M','unknown',12)]).map(group=>group.rows.length)).toEqual([1,1]);
 });
 
-test('levels that share the top Index are shown at the lower one, even when its cost is missing', () => {
+test('of two levels that share the top Index, the one with a recorded cost is shown', () => {
  const max=rec('Astra','LabA','max',61,{aaTaskCost:null}),persistent=rec('Astra','LabA','persistent',61,{aaTaskCost:30});
  const [family,...rest]=buildH2HFamilies([persistent,max]);
  expect(rest).toEqual([]);
  expect(family.records).toEqual([max,persistent]);
- expect(strongestRecord([persistent,max])?.id).toBe(max.id);
+ expect(strongestRecord([persistent,max])?.id).toBe(persistent.id);
+ const unpriced=rec('Astra','LabA','persistent',61,{aaTaskCost:null});
+ expect(strongestRecord([unpriced,max])?.id).toBe(max.id);
 });
 
 test('strongest record is the highest Index, ties going to the lower task cost', () => {

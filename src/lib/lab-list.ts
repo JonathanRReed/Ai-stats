@@ -1,6 +1,7 @@
 /** What a lab's row says at a glance: its best model, where its scores and costs sit, and how often it ships. Pure. */
 import { modelNameParts, type ModelNameParts } from './model-name-parts';
 import { groupReleases, type LabModel, type LabPage } from './lab-pages';
+import { orderLevels } from './standing-level';
 
 export type LabRow = {
   best: LabModel | null; parts: ModelNameParts | null;
@@ -15,10 +16,11 @@ export type LabRow = {
 const positive = (value: number | null): value is number => value !== null && value > 0;
 const ascending = (values: number[]) => [...new Set(values)].sort((a, b) => a - b);
 
-/** Highest Index, then the newer model, then the cheaper one. */
+/** Highest Index, then the newer model, then the cheaper one. Each model is judged by the level that stands for it. */
 export function bestModel(models: LabModel[]): LabModel | null {
-  const indexed = models.filter((model) => model.index !== null);
-  return indexed.sort((a, b) => b.index! - a.index! || (b.releaseDate ?? '').localeCompare(a.releaseDate ?? '')
+  const indexed = orderLevels(models.filter((model) => model.index !== null), (model) => model.family, (model) => ({ score: model.index, cost: model.taskCost, level: model.reasoning }));
+  const seen = new Set<string>();
+  return indexed.filter((model) => !seen.has(model.family) && seen.add(model.family)).sort((a, b) => b.index! - a.index! || (b.releaseDate ?? '').localeCompare(a.releaseDate ?? '')
     || (positive(a.taskCost) ? a.taskCost : Infinity) - (positive(b.taskCost) ? b.taskCost : Infinity) || 0)[0] ?? null;
 }
 

@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { catalogIndex } from './model-catalog';
 import { closestFamilies, groupFamilies } from './model-search-families';
 
 const page = (n: string, i: number | null, p = 'Anthropic · Artificial Analysis') => ({ n, p, i, u: `/models/${n}` });
@@ -17,9 +18,16 @@ test('one family per model, best variant first, without the note every record ca
   expect(family.variants.map((v) => v.tag)).toEqual(['Max', 'Extra high', 'Low']);
   expect(family.best).toBe(59);
 });
-test('two levels with the same Index open at the lower one', () => {
-  const [family] = groupFamilies([page('GPT-6.3 Astra (Persistent)', 61), page('GPT-6.3 Astra (Max)', 61), page('GPT-6.3 Astra (Low)', 39)]).pages;
-  expect(family.variants.map((v) => v.tag)).toEqual(['Max', 'Persistent', 'Low']);
+test('two levels with the same Index keep the order of the search file, which puts the cheaper one first', () => {
+  const level = (id: string, tag: string, intelligence: number, aaTaskCost: number) => ({ id, name: `GPT-6.3 Astra (${tag})`, family: 'GPT-6.3 Astra', provider: 'OpenAI', source: 'aa' as const, sourceModelId: id, current: true, reasoning: tag.toLowerCase(), intelligence, aaTaskCost });
+  const opened = (dear: string, cheap: string) => {
+    const records = [level('low', 'Low', 39, 1), level('dear', dear, 61, 30.53), level('cheap', cheap, 61, 8.71)];
+    const file = catalogIndex(records, records.map(({ id, name }) => ({ id, name, provider: 'OpenAI', path: `/models/${id}`, indexes: [] })));
+    expect(Object.keys(file[0])).toEqual(['n', 'p', 'u', 'i', 's', 'id']);
+    return groupFamilies(file).pages[0].variants.map((v) => v.tag);
+  };
+  expect(opened('Persistent', 'Max')).toEqual(['Max', 'Persistent', 'Low']);
+  expect(opened('Max', 'Persistent')).toEqual(['Persistent', 'Max', 'Low']);
 });
 test('missing scores fall back to reasoning effort', () => {
   const [family] = groupFamilies([page('Model (Low)', null), page('Model (High)', null), page('Model (Non-reasoning)', null)]).pages;

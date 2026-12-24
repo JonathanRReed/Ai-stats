@@ -1,5 +1,7 @@
 /** The rows behind every model table: Models, a lab's page and the order both sort by. Pure, so the browser shares it. */
+import { modelDisplayFacets } from './model-name';
 import { modelNameParts, modelTitle, type ModelNameParts } from './model-name-parts';
+import { orderLevels } from './standing-level';
 
 export type ModelRow = {
   id: string; path: string; name: string; parts: ModelNameParts; provider: string;
@@ -38,7 +40,7 @@ const day = (value: string | null | undefined): string | null =>
   typeof value === 'string' && Number.isFinite(Date.parse(value)) ? value.slice(0, 10) : null;
 
 export function buildModelRows(records: SourceRecord[], extras: ReadonlyMap<string, ModelExtras>): ModelRow[] {
-  const rows = records.map((record): ModelRow => ({
+  const listed = records.map((record): ModelRow => ({
     id: record.id, path: record.path, name: record.name, provider: record.provider,
     parts: modelNameParts(record.name),
     index: metric(record.indexes, 'aa_intelligence_index'),
@@ -50,16 +52,17 @@ export function buildModelRows(records: SourceRecord[], extras: ReadonlyMap<stri
     released: day(extras.get(record.id)?.releaseDate),
     otherLevel: false,
   })).sort(byIndex);
+  const modelOf = (row: ModelRow) => `${row.provider}\n${modelTitle(row.parts)}`;
+  const rows = orderLevels(listed, modelOf, (row) => ({ score: row.index, cost: row.cost, level: modelDisplayFacets(row.name).reasoning }));
   const seen = new Set<string>();
   for (const row of rows) {
-    const model = `${row.provider}\n${modelTitle(row.parts)}`;
-    row.otherLevel = seen.has(model);
-    seen.add(model);
+    row.otherLevel = seen.has(modelOf(row));
+    seen.add(modelOf(row));
   }
   return rows;
 }
 
-/** Highest Index, then the newest, then the cheapest, then the most effort: the order a list opens in. */
+/** Highest Index, then the newest, then the cheapest, then the most effort: the order a list opens in. It never picks a model's level. */
 export function byIndex(a: ModelRow, b: ModelRow): number {
   return (b.index ?? -1) - (a.index ?? -1)
     || (b.released ?? '').localeCompare(a.released ?? '')

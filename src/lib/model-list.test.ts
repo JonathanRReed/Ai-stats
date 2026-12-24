@@ -18,6 +18,21 @@ test('rows open best first and only the best level stands for its model', () => 
   expect(rows.filter((row) => row.otherLevel).map((row) => row.id)).toEqual(['low']);
 });
 
+test('of two tied levels the cheaper one stands for the model, even when the other is newer', () => {
+  const tied = buildModelRows([record('dear', 'Astra (Persistent)', 'Lab A', 61), record('other', 'Neon', 'Lab A', 61), record('cheap', 'Astra (Max)', 'Lab A', 61), record('low', 'Astra (Low)', 'Lab A', 39)], new Map([
+    ['dear', { taskCost: 30.53, releaseDate: '2026-12-20' }], ['other', { taskCost: 5, releaseDate: '2026-12-10' }], ['cheap', { taskCost: 8.71, releaseDate: '2026-12-01' }], ['low', { taskCost: 1, releaseDate: '2026-12-01' }],
+  ]));
+  // Astra keeps the first and third places it held by date. Only its own two levels change places.
+  expect(tied.map(({ id, otherLevel }) => [id, otherLevel])).toEqual([['cheap', false], ['other', false], ['dear', true], ['low', true]]);
+});
+
+test('with no recorded cost the lower of two tied levels stands for the model', () => {
+  for (const names of [['Astra (Persistent)', 'Astra (Max)'], ['Astra (Max)', 'Astra (Persistent)']]) {
+    const tied = buildModelRows(names.map((name) => record(name, name, 'Lab A', 61)), new Map());
+    expect(tied.map(({ name, otherLevel }) => [name, otherLevel])).toEqual([['Astra (Max)', false], ['Astra (Persistent)', true]]);
+  }
+});
+
 test('a cost recorded as zero is missing, not free', () => {
   expect(rows.find((row) => row.id === 'free')!.cost).toBeNull();
 });

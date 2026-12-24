@@ -186,14 +186,10 @@ export const levelLabel=(level:string|undefined)=>{
  return level.charAt(0).toUpperCase()+level.slice(1);
 };
 
-/** The family's highest-Index record. A tie goes to the cheaper one when every tied record has a cost, and to the lower effort when one doesn't. */
+/** The family's highest-Index record. A tie is settled by `standsFirst`, as on every other page. */
 export function strongestRecord(records:readonly ExplorerModel[]):ExplorerModel|null{
- const scored=records.filter(record=>finite(record.intelligence));
- if(!scored.length)return null;
- const top=Math.max(...scored.map(record=>record.intelligence!)),tied=scored.filter(record=>record.intelligence===top);
- const costs=tied.every(record=>finite(record.aaTaskCost)&&record.aaTaskCost>0);
- const read=(record:ExplorerModel)=>({score:top,cost:costs?record.aaTaskCost:null,level:record.reasoning});
- return tied.sort((x,y)=>standsFirst(read(x),read(y))||x.id.localeCompare(y.id))[0];
+ const level=(record:ExplorerModel)=>({score:record.intelligence,cost:record.aaTaskCost,level:record.reasoning});
+ return records.filter(record=>finite(record.intelligence)).sort((x,y)=>standsFirst(level(x),level(y))||x.id.localeCompare(y.id))[0]??null;
 }
 
 export type H2HAxis='task-cost'|'blended-price';
