@@ -107,7 +107,7 @@ const primaryBenchmark = (
       {reasoningHighlights.map(benchmark => (
         <article>
           <h2>{benchmark.name}</h2>
-          <p>{benchmark.description} {benchmark.runCount} reported runs. {benchmark.ambiguousModelCount > 0 && `${benchmark.ambiguousModelCount} variants require a run selection.`}</p>
+          <p>{benchmark.description} {benchmark.runCount} reported runs. {benchmark.passedOver > 0 && `Not listed: ${benchmark.passedOver} recent ${benchmark.passedOver === 1 ? 'model' : 'models'} with more than one result.`}</p>
           {benchmark.rows.length ? (
             <ol>
               {benchmark.rows.map(row => (

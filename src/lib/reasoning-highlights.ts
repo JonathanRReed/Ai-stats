@@ -19,21 +19,23 @@ export function buildReasoningHighlights(runs: EpochBenchmarkRun[], models: Epoc
       group.push(run);
       grouped.set(run.model_version, group);
     }
-    const ambiguousModelCount = [...grouped.values()].filter(group => group.length > 1).length;
-    const rows = [...grouped.entries()].flatMap(([version, group]) => {
-      if (group.length !== 1) return [];
+    const newest = [...grouped.entries()].map(([version, group]) => {
       const run = group[0];
       const model = byVersion.get(version);
-      const unit = run.score_unit === 'fraction' || run.score_unit === 'percent' ? 'percent' : 'native';
-      return [{
-        version, name: model?.display_name || model?.model_name || version,
+      const unit: 'percent' | 'native' = run.score_unit === 'fraction' || run.score_unit === 'percent' ? 'percent' : 'native';
+      return {
+        results: group.length, version, name: model?.display_name || model?.model_name || version,
         score: run.score! * (run.score_unit === 'fraction' ? 100 : 1),
         unit, metric: run.score_metric ?? 'Source score', runId: run.id,
         conditions: run.conditions ?? null, evaluationDate: run.evaluation_date ?? null,
         releaseDate: model?.release_date ?? run.release_date ?? null,
-      }];
-    }).sort((a, b) => (Date.parse(b.releaseDate ?? '') || 0) - (Date.parse(a.releaseDate ?? '') || 0) || a.version.localeCompare(b.version)).slice(0, 3);
-    return { ...benchmark, runCount: measured.length, ambiguousModelCount, rows };
+      };
+    }).sort((a, b) => (Date.parse(b.releaseDate ?? '') || 0) - (Date.parse(a.releaseDate ?? '') || 0) || a.version.localeCompare(b.version));
+    // A model with several results has no single score to show here, so it is passed over. That is said when it hid one.
+    const rows = newest.filter(model => model.results === 1).slice(0, 3);
+    const last = rows.length < 3 ? newest.length : newest.indexOf(rows[2]);
+    const passedOver = newest.slice(0, last).filter(model => model.results > 1).length;
+    return { ...benchmark, runCount: measured.length, passedOver, rows };
   });
 }
 
