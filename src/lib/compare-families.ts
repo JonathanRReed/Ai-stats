@@ -1,4 +1,5 @@
 import type {ExplorerModel} from './compare-series';
+import {SCATTER_CHARTS} from './compare-series';
 
 export type CompareFamily={
  key:string;source:ExplorerModel['source'];provider:string;family:string;records:ExplorerModel[];
@@ -12,7 +13,7 @@ export function compareCatalogScope(models:ExplorerModel[],chart:string,metricId
  const matches=(model:ExplorerModel)=>{
   if(chart==='benchmark')return metricId.startsWith('epoch_')?['epoch','publisher'].includes(model.source):model.source==='aa';
   if(chart==='price')return ['aa','openrouter','litellm'].includes(model.source)&&Boolean(model.hasTokenPrices||[model.priceInput,model.priceOutput].some(value=>typeof value==='number'&&Number.isFinite(value)&&value>=0));
-  if(['cost-intelligence','speed-intelligence','task-cost','total-cost'].includes(chart))return model.source==='aa';
+  if((SCATTER_CHARTS as readonly string[]).includes(chart))return model.source==='aa';
   return true;
  };
  const scoped=models.filter(matches),ids=new Set(scoped.map(model=>model.id));

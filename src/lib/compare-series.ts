@@ -1,9 +1,12 @@
-import type {CompareState} from './compare-state';
+import type {CompareChart,CompareState} from './compare-state';
+import {recordedSeconds,TASK_TIME_LABEL} from './compare-task-time';
 import {AA_ADDITIONAL_METRICS,isAaAdditionalMetric} from './aa-metrics';
 import {benchmarkHigherIsBetter,epochConditionKey,type EpochObservation} from './epoch-observations';
 import {formatChartNumber} from './compare-geometry';
 import {displayName} from './model-name-parts';
 
+/** The charts that set a measure against the Intelligence Index. */
+export const SCATTER_CHARTS:readonly CompareChart[]=['task-cost','task-time','cost-intelligence','speed-intelligence','total-cost'];
 export type ExplorerModel = {
   id:string; name:string; slug?:string; family:string; provider?:string; reasoning?:string;
   source:'aa'|'epoch'|'openrouter'|'huggingface'|'litellm'|'catalog'|'publisher'; sourceModelId:string; current:boolean|null;
@@ -175,8 +178,8 @@ export const workloadMonthlyCost=(model:Pick<ExplorerModel,'priceInput'|'priceOu
   nonnegative(model.priceInput)&&nonnegative(model.priceOutput)?(model.priceInput*workload.inputTokensPerDay+model.priceOutput*workload.outputTokensPerDay)/1e6*30:null;
 export function buildCompareSeries(evidence:ExplorerEvidence,state:CompareState,options:CompareSeriesOptions={}):CompareSeries {
   const workload=state.chart==='cost-intelligence'&&options.workload?options.workload:null;
-  const customY=['cost-intelligence','speed-intelligence','task-cost','total-cost'].includes(state.chart)&&options.customY?options.customY:null;
-  const result:CompareSeries={available:true,unavailableReason:null,kind:['cost-intelligence','speed-intelligence','task-cost','total-cost'].includes(state.chart)?'scatter':'bars',
+  const customY=SCATTER_CHARTS.includes(state.chart)&&options.customY?options.customY:null;
+  const result:CompareSeries={available:true,unavailableReason:null,kind:SCATTER_CHARTS.includes(state.chart)?'scatter':'bars',
     points:[],excluded:[],xLabel:'Model',yLabel:'Value',scale:state.scale,scaleNotice:null,omittedFromLog:[],mixedConditions:false,
     frontierGroups:{},higherXIsBetter:state.chart==='speed-intelligence'};
   // This view has rows of its own (task-view.ts) and draws none of these records.
@@ -237,7 +240,7 @@ export function buildCompareSeries(evidence:ExplorerEvidence,state:CompareState,
       result.excluded.push({modelId:model.id,reason:'No matching benchmark observation'});
     }
   } else {
-    result.xLabel=workload?'USD / month for your workload':state.chart==='cost-intelligence'?'USD / 1M tokens (3:1 input/output)':state.chart==='speed-intelligence'?'Output tokens / second':state.chart==='task-cost'?'USD / AA Index task':state.chart==='total-cost'?'USD / complete AA evaluation':'Model';
+    result.xLabel=workload?'USD / month for your workload':state.chart==='cost-intelligence'?'USD / 1M tokens (3:1 input/output)':state.chart==='speed-intelligence'?'Output tokens / second':state.chart==='task-cost'?'USD / AA Index task':state.chart==='task-time'?TASK_TIME_LABEL:state.chart==='total-cost'?'USD / complete AA evaluation':'Model';
     result.yLabel=result.kind==='scatter'?customY?.label??'AA Intelligence Index':state.chart==='price'?'USD / 1M tokens':'AA benchmark value';
     const additional=state.chart==='benchmark'&&isAaAdditionalMetric(state.metricId)?AA_ADDITIONAL_METRICS[state.metricId]:null;
     if(additional)result.yLabel=additional.unit==='fraction'?'Score (%)':'Index points';
@@ -259,10 +262,10 @@ export function buildCompareSeries(evidence:ExplorerEvidence,state:CompareState,
         }
         else result.excluded.push({modelId:model.id,reason:'Missing benchmark measurement'});
       }else{
-        const x=workload?workloadMonthlyCost(model,workload):state.chart==='cost-intelligence'?model.priceBlended:state.chart==='task-cost'?model.aaTaskCost:state.chart==='total-cost'?model.aaEvaluationCost:model.outputSpeed;
+        const x=workload?workloadMonthlyCost(model,workload):state.chart==='cost-intelligence'?model.priceBlended:state.chart==='task-cost'?model.aaTaskCost:state.chart==='task-time'?recordedSeconds(model.aaTaskSeconds):state.chart==='total-cost'?model.aaEvaluationCost:model.outputSpeed;
         const y=customY?customY.values[model.id]:model.intelligence;
         if(nonnegative(x)&&finite(y))add(model,x,y,'model',customY?customY.unit:'AA Index points',receiptFor(model),model.id,cohort);
-        else result.excluded.push({modelId:model.id,reason:customY&&nonnegative(x)?'No value on your axis for this record':workload?'Missing input or output token price':state.chart==='cost-intelligence'?'Missing price or intelligence':state.chart==='task-cost'||state.chart==='total-cost'?'Missing evaluation cost or intelligence':'Missing speed or intelligence'});
+        else result.excluded.push({modelId:model.id,reason:customY&&nonnegative(x)?'No value on your axis for this record':workload?'Missing input or output token price':state.chart==='cost-intelligence'?'Missing price or intelligence':state.chart==='task-cost'||state.chart==='total-cost'?'Missing evaluation cost or intelligence':state.chart==='task-time'?'Missing time or intelligence':'Missing speed or intelligence'});
       }
     });
   }

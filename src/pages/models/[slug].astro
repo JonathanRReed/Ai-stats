@@ -43,6 +43,7 @@ import TaskTimeNote from "../../components/models/TaskTimeNote.astro";
 import { labFamilyColor } from "../../lib/family-color";
 import { displayLevel, levelName, modelNameParts, modelTitle } from "../../lib/model-name-parts";
 import { taskCost, taskTime, taskTokens } from "../../lib/task-format";
+import { TASK_TIME_METHOD } from "../../lib/compare-task-time";
 
 export const prerender = true;
 
@@ -189,7 +190,7 @@ const allReadouts: Readout[] = [
   { label: "Benchmarks", hint: best ? `Best rank: ${best.place} of ${best.of} on ${best.fullName ?? best.name}` : "Benchmarks with a result for this model", value: results.length ? String(results.length) : null, unit: firsts > 1 ? `#1 on ${firsts}` : best ? `best #${best.place} of ${best.of}` : "", href: "#benchmarks-heading" },
   { label: "AA Index", hint: "Artificial Analysis Intelligence Index, in points", value: pointsOrNull(metricValue(record.indexes, "aa_intelligence_index")), unit: place ? `#${place.place} of ${place.of}, all levels` : "" },
   { label: "Cost per AA task", hint: "Artificial Analysis's average cost across its Index tasks", value: taskCost(taskCostUsd), unit: "" },
-  { label: "Time per AA task", hint: "Output tokens divided by output speed, as Artificial Analysis works it out", value: taskTime(metricValue(record.speed, "aa_task_seconds")), unit: "" },
+  { label: "Time per AA task", hint: `Artificial Analysis works it out as ${TASK_TIME_METHOD}`, value: taskTime(metricValue(record.speed, "aa_task_seconds")), unit: "" },
   { label: "Input", hint: "US dollars per million input tokens", value: aaPrice("price_1m_input_tokens") === null ? null : money(aaPrice("price_1m_input_tokens")), unit: "/1M" },
   { label: "Output", hint: "US dollars per million output tokens", value: aaPrice("price_1m_output_tokens") === null ? null : money(aaPrice("price_1m_output_tokens")), unit: "/1M" },
   { label: "Speed", hint: "Output tokens per second, as Artificial Analysis reports it", value: pointsOrNull(metricValue(record.speed, "median_output_tokens_per_second")), unit: "tokens/s" },

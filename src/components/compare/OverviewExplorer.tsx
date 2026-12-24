@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { logOmissions, logOmissionHeading, type ExplorerModel } from '../../lib/compare-series';
-import { buildOverviewSeries, overviewHiddenMax, overviewSelection, overviewObservationDate, retainAvailableProvider, UNKNOWN_VERSION, type OverviewInitial, type OverviewMetric } from '../../lib/overview-series';
+import { buildOverviewSeries, overviewHas, overviewHiddenMax, overviewLine, overviewSelection, overviewObservationDate, retainAvailableProvider, UNKNOWN_VERSION, type OverviewInitial, type OverviewMetric } from '../../lib/overview-series';
 import ComparisonChart from './ComparisonChart';
 import ObservationDetails from './ObservationDetails';
 import {compareFamilyKey} from '../../lib/compare-families';
@@ -9,19 +9,22 @@ import {useMaxShown,useTakeOver} from '../../lib/use-max-reasoning';
 import MaxReasoningButton from '../MaxReasoningButton';
 import {usePageData} from '../../lib/use-page-data';
 import {useFamilyLink} from '../../lib/use-family-link';
+import {displayedComparisonPoints} from '../../lib/compare-displayed-points';
+import {droppedNote,lineOutside} from '../../lib/compare-same-models';
+import {TASK_TIME,TASK_TIME_DETAIL,TASK_TIME_METHOD,TASK_TIME_METHOD_URL,recordedSeconds} from '../../lib/compare-task-time';
 
 import '../../styles/compare-explorer.css';
 import {displayName} from '../../lib/model-name-parts';
 import '../../styles/overview-explorer.css';
 
 /** `still`: the drawing with Max on that a visitor sees until this chart runs. It never hydrates. */
-type Props = { initial: OverviewInitial; catalogUrl: string; still?: boolean };
+type Props = { initial: OverviewInitial; catalogUrl: string; still?: boolean; /** When Artificial Analysis' time per task was read. */timeReadAt?: string | null };
 const dateFormatter = new Intl.DateTimeFormat('en-US', {month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
 const dateLabel = (value: string | null) => value && Number.isFinite(Date.parse(value))
   ? dateFormatter.format(new Date(value))
   : 'Date unavailable';
 
-export default function OverviewExplorer({initial,catalogUrl,still=false}: Props) {
+export default function OverviewExplorer({initial,catalogUrl,still=false,timeReadAt=null}: Props) {
   const {data: remaining,failed,retry}=usePageData<Array<[number,ExplorerModel]>>(catalogUrl);
   const everyLevel=useMemo(()=>{
     if(!remaining?.length)return initial.models;
@@ -72,37 +75,47 @@ export default function OverviewExplorer({initial,catalogUrl,still=false}: Props
   const selectedSet=useMemo(()=>new Set(selectedIds),[selectedIds]);
   const plotRows=useMemo(()=>showAllMeasured?cohortRows.filter(model=>!provider||(model.provider??'Unknown provider')===provider):cohortRows.filter(model=>selectedSet.has(model.id)&&(!provider||(model.provider??'Unknown provider')===provider)),[showAllMeasured,cohortRows,provider,selectedSet]);
   const series = useMemo(() => buildOverviewSeries(plotRows,metric,cohort,scale), [plotRows,metric,cohort,scale]);
+  // The line of every measured model, when it runs through some that this chart does not open on.
+  const reference=useMemo(()=>{if(!showPareto||showAllMeasured)return undefined;
+    const line=new Set(lineOutside(overviewLine(models,metric,cohort,provider),suggestedIds));
+    return line.size?buildOverviewSeries(models.filter(model=>line.has(model.id)),metric,cohort,scale):undefined;},[showPareto,showAllMeasured,models,metric,cohort,provider,suggestedIds,scale]);
+  const displayed=useMemo(()=>displayedComparisonPoints(series,reference??null),[series,reference]);
+  const dropped=useMemo(()=>droppedNote(metric,plotRows),[metric,plotRows]);
   // The chart receives every measured record (it drops only nonplottable geometry itself), so an
   // all-zero Log view says "Nothing to plot on Log" instead of "no measurements selected".
   const frontierFiltered = useMemo(() => series.points.filter(point => !frontierOnly ||
-    Object.values(series.frontierGroups).some(ids => ids.includes(point.id))), [series,frontierOnly]);
+    Object.values((reference??series).frontierGroups).some(ids => ids.includes(point.id))), [series,reference,frontierOnly]);
   const visibleSeries = useMemo(() => {const ids=new Set(frontierFiltered.map(point=>point.id));
     return {...series,frontierGroups:showPareto?series.frontierGroups:{},points:frontierFiltered,omittedFromLog:series.omittedFromLog.filter(point=>ids.has(point.id))};}, [series,frontierFiltered,showPareto]);
   const omitted = useMemo(() => logOmissions(series.omittedFromLog, series.kind), [series]);
-  const pointById = useMemo(() => new Map(series.points.map(point => [point.id, point])), [series]);
+  const pointById = useMemo(() => new Map(displayed.points.map(point => [point.id, point])), [displayed]);
   const active = pointById.get(pinned ?? activeId ?? '') ?? null;
   const source=series.points[0]?.receipt;
   const linkedFamily=useFamilyLink(active?.family??null);
   const atSuggestion = !showAllMeasured && selectedIds.length===suggestedIds.length && suggestedIds.every(id=>selectedSet.has(id));
-  const costAvailable = useMemo(()=>remaining?cohort !== UNKNOWN_VERSION && buildOverviewSeries(models,'task-cost',cohort).points.length>0:initial.costAvailable,[remaining,cohort,models,initial.costAvailable]);
+  const costAvailable = useMemo(()=>remaining?overviewHas(models,'task-cost',cohort):initial.costAvailable,[remaining,cohort,models,initial.costAvailable]);
+  const timeAvailable = useMemo(()=>remaining?overviewHas(models,'task-time',cohort):initial.timeAvailable,[remaining,cohort,models,initial.timeAvailable]);
   const comparisonUrl = useCallback((id:string) => `/explore?${new URLSearchParams({chart:metric,m:id,metric:'aa_intelligence_index',scale:series.scale}).toString()}`,[metric,series.scale]);
   const handlePin = useCallback((id:string)=>setPinned(current=>current===id?null:id),[]);
   const handleShowLinear = useCallback(()=>setScale('linear'),[]);
-  const exactTableRows = useMemo(()=>series.points.map(point=><tr key={point.id} data-active={pinned===point.id}>
-    <th scope="row"><button type="button" onClick={()=>{setPinned(point.id);setActiveId(point.id);}}>{point.label}</button><a className="overview-compare-link" href={comparisonUrl(point.modelId)} rel="nofollow">Chart</a></th>
+  const exactTableRows = useMemo(()=>displayed.points.map(point=><tr key={point.id} data-active={pinned===point.id}>
+    <th scope="row"><button type="button" onClick={()=>{setPinned(point.id);setActiveId(point.id);}}>{point.label}</button>{displayed.referenceIds.has(point.id)?' (Pareto line only)':''}<a className="overview-compare-link" href={comparisonUrl(point.modelId)} rel="nofollow">Chart</a></th>
     <td>{modelById.get(point.modelId)?.provider??'Unknown provider'}</td><td>{point.receipt.indexVersion??'Unknown'}</td><td>{String(point.x)}</td><td>{String(point.y)}</td>
     <td>{dateLabel(point.receipt.observedAt)}</td><td>{point.receipt.sourceUrl?<a href={point.receipt.sourceUrl} target="_blank" rel="noreferrer">{point.receipt.source}</a>:point.receipt.source}</td>
-  </tr>),[series.points,pinned,comparisonUrl,modelById]);
+  </tr>),[displayed,pinned,comparisonUrl,modelById]);
   const excludedItems = useMemo(()=>series.excluded.map(item=><li key={item.modelId}>{displayName(modelById.get(item.modelId)?.name??item.modelId)}: {item.reason}</li>),[series.excluded,modelById]);
   const pickerItems = useMemo(()=>remaining?matchingRows.slice(0,40).map(model=><li key={model.id}><label><input type="checkbox" checked={selectedSet.has(model.id)} onChange={()=>{setChosenIds(selectedSet.has(model.id)?selectedIds.filter(id=>id!==model.id):[...selectedIds,model.id]);setShowAllMeasured(false);}}/>{displayName(model.name)} · {model.provider??'Unknown provider'}</label></li>):null,[remaining,matchingRows,selectedSet,selectedIds]);
 
+  const untimed=useMemo(()=>{if(metric!==TASK_TIME)return null;const scored=everyLevel.filter(model=>model.source==='aa'&&model.current===true&&model.indexVersion===cohort&&typeof model.intelligence==='number');
+    return {total:scored.length,models:scored.filter(model=>recordedSeconds(model.aaTaskSeconds)===null)};},[metric,everyLevel,cohort]);
   const chooseMetric=(next:OverviewMetric)=>{setMetric(next);setActiveId(null);setPinned(null);};
-  return <section className="overview-explorer compare-explorer" aria-label="AA Intelligence Index cost comparison">
+  return <section className="overview-explorer compare-explorer" aria-label="Models by AA Intelligence Index and what a task takes">
     <header className="overview-chart-heading">
-      <div className="chart-heading"><h2>Cost and Intelligence Index</h2></div>
+      <div className="chart-heading"><h2>{metric===TASK_TIME?'Time':'Cost'} and Intelligence Index</h2></div>
       <div className="chart-controls" aria-label="Overview chart controls">
         <fieldset className="overview-metric-switch scale-buttons" inert={!remaining}><legend>Horizontal axis</legend>
           <button type="button" aria-pressed={metric==='task-cost'} disabled={!costAvailable} onClick={()=>chooseMetric('task-cost')}>Cost per task</button>
+          <button type="button" aria-pressed={metric===TASK_TIME} disabled={!timeAvailable} onClick={()=>chooseMetric(TASK_TIME)}>Time per task</button>
           <button type="button" aria-pressed={metric==='cost-intelligence'} onClick={()=>chooseMetric('cost-intelligence')}>Token price</button>
         </fieldset>
         <div className="overview-scale scale-buttons" role="group" aria-label="Horizontal axis scale">
@@ -118,13 +131,14 @@ export default function OverviewExplorer({initial,catalogUrl,still=false}: Props
       <ul className="omitted-log-list" aria-label="Records not plotted on Log">{omitted.slice(0,12).map(item=><li key={item.id}>{item.label}: {item.valueLabel}</li>)}</ul>
       {omitted.length>12?<p>{omitted.length-12} more are listed in the exact chart data.</p>:null}
       <button type="button" className="scale-notice-action" onClick={()=>setScale('linear')}>Show all on Linear</button></div>:null}
+    {dropped?<ul className="chart-notes" aria-live="polite"><li>{dropped.text}</li></ul>:null}
     <div className="overview-chart-wrap" onKeyDown={event=>{if(event.key==='Escape'){setPinned(null);setActiveId(null);}}}>
-      <ComparisonChart series={visibleSeries} labels={showLabels} endpointLane compact activeId={active?.id??null} linkedFamily={linkedFamily} onPreview={setActiveId}
+      <ComparisonChart series={visibleSeries} referenceFrontier={reference} labels={showLabels} endpointLane compact activeId={active?.id??null} linkedFamily={linkedFamily} onPreview={setActiveId}
         onPin={handlePin} svgRef={svg} onShowLinear={handleShowLinear}/>
       {pinned?<ObservationDetails series={series} point={active} pinned={Boolean(pinned)} onPin={()=>setPinned(pinned?null:active?.id??null)} onClose={()=>{setPinned(null);setActiveId(null);}}/>:null}
     </div>
     <div className="overview-footer">
-      <p>Source: {source?.sourceUrl?<a href={source.sourceUrl} target="_blank" rel="noreferrer">{source.source}</a>:'Artificial Analysis'}{cohort===UNKNOWN_VERSION?'':` Intelligence Index ${cohort}`}, {dateLabel(remaining?overviewObservationDate(cohortRows,cohort):initial.observedAt)}</p>
+      <p>Source: {source?.sourceUrl?<a href={source.sourceUrl} target="_blank" rel="noreferrer">{source.source}</a>:'Artificial Analysis'}{cohort===UNKNOWN_VERSION?'':` Intelligence Index ${cohort}`}, {dateLabel(remaining?overviewObservationDate(cohortRows,cohort):initial.observedAt)}{metric===TASK_TIME?`. Time is ${TASK_TIME_METHOD}${timeReadAt?`, read ${dateLabel(timeReadAt)}`:''}`:''}</p>
       <a className="overview-open-compare" href={`/explore?${new URLSearchParams({chart:metric}).toString()}`} rel="nofollow">Open in Explore</a>
     </div>
     {failed?<p role="status">Model catalog could not load. <button type="button" onClick={retry}>Retry</button></p>:null}
@@ -149,7 +163,13 @@ export default function OverviewExplorer({initial,catalogUrl,still=false}: Props
     {metric==='task-cost'?<details className="overview-methodology"><summary>How AA task cost is measured</summary>
       <p>A weighted average across AA’s Intelligence Index tasks, including input, cache, reasoning and answer tokens. It is a benchmark measure, not a prediction of what a real prompt costs.</p>
     </details>:null}
-    <details className="overview-exact-data"><summary>Exact data, {series.points.length.toLocaleString('en-US')} records</summary>
+    {metric===TASK_TIME?<details className="overview-methodology"><summary>How AA time per task is measured</summary>
+      <p><a href={TASK_TIME_METHOD_URL} target="_blank" rel="noreferrer">Artificial Analysis</a> gives it as {TASK_TIME_METHOD}. {TASK_TIME_DETAIL}</p>
+    </details>:null}
+    {untimed?.models.length?<details className="overview-exact-data"><summary>No time for {untimed.models.length} of {untimed.total} current models</summary>
+      <ul>{untimed.models.map(model=><li key={model.id}>{displayName(model.name)}</li>)}</ul>
+    </details>:null}
+    <details className="overview-exact-data"><summary>Exact data, {displayed.points.length.toLocaleString('en-US')} records</summary>
       <div className="exact-table-scroll"><table><caption className="sr-only">{series.yLabel} against {series.xLabel}</caption>
         <thead><tr><th scope="col">Model record</th><th scope="col">Provider</th><th scope="col">Index version</th><th scope="col">{series.xLabel}</th><th scope="col">Intelligence Index</th><th scope="col">Observed</th><th scope="col">Source</th></tr></thead>
         <tbody>{exactTableRows}</tbody>

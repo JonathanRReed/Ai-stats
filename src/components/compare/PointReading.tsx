@@ -1,6 +1,6 @@
 import {formatDay as day} from '../../lib/format-utils';
 import type {CSSProperties} from 'react';
-import {axisValue,axisWords} from '../../lib/chart-axis';
+import {axisValue,axisWords} from '../../lib/compare-axis';
 import {formatChartNumber} from '../../lib/compare-geometry';
 import type {SeriesPoint} from '../../lib/compare-series';
 import {reasoningLabel} from '../../lib/compare-family-lines';
