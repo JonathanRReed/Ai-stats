@@ -314,7 +314,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
     const keepAutomatic=automatic||(!Object.hasOwn(patch,'modelIds')&&!customSelection.current);const url=new URL(window.location.href);url.search=linkParams(next,keepAutomatic).toString();window.history.pushState(null,'',url);setZoom(null);setCompareId(null);setArmed(false);if(Object.hasOwn(patch,'chart')||Object.hasOwn(patch,'modelIds'))setSolo(null);};
   // A press on a level edits the visitor's own selection: its records at that level go, or the models in it bring theirs.
   const ownSelection=customSelection.current&&!timelineOn;
-    useEffect(()=>onLevelPress(()=>{if(customSelection.current)pressed.current??=actionsRef.current.leftOut;}),[]);
+  useEffect(()=>onLevelPress(()=>{if(customSelection.current)pressed.current??=actionsRef.current.leftOut;}),[]);
   useEffect(()=>{
     if(!levelsReady||(epochSlug&&!observations.length))return;
     const was=pressed.current;pressed.current=null;
