@@ -120,7 +120,7 @@ const jsonLd = JSON.stringify({
         <details class="market-table" open={usageScore.points.length <= 25}>
           <summary>Exact data ({usageScore.points.length} models)</summary>
           <div class="market-table-scroll" tabindex="0" role="region" aria-label="Usage and score data"><table class="dt">
-            <thead><tr><th scope="col">Model</th><th scope="col">Lab</th><th scope="col">OpenRouter permaslug</th><th scope="col" class="n">Tokens</th><th scope="col" class="n">Days in the top 50</th><th scope="col" class="n">Best AA Index</th></tr></thead>
+            <thead><tr><th scope="col">Model</th><th scope="col" class="market-lab">Lab</th><th scope="col">OpenRouter permaslug</th><th scope="col" class="n">Tokens</th><th scope="col" class="n">Days in the top 50</th><th scope="col" class="n">Best AA Index</th></tr></thead>
             <tbody>{usageScore.points.map((point) => <tr>
               <th scope="row"><a href={point.path}>{point.name}</a></th><td class="market-lab"><LabKey provider={point.provider} />{point.provider}</td><td><code>{point.permaslug}</code></td>
               <td class="n">{point.tokens.toLocaleString("en-US")}</td><td class="n">{point.daysListed}</td><td class="n">{formatPoints(point.intelligenceIndex)}</td>
@@ -142,7 +142,7 @@ const jsonLd = JSON.stringify({
         <details class="market-table" data-latency>
           <summary>Exact data ({latency.points.length} of {latency.points.length + latency.missing} records have both)</summary>
           <div class="market-table-scroll" tabindex="0" role="region" aria-label="Latency and speed data"><table class="dt">
-            <thead><tr><th scope="col">Model</th><th scope="col">Lab</th><th scope="col" class="n" data-sort="wait">{ANSWER_WAIT_LABEL}</th><th scope="col" class="n" data-sort="speed">Tokens/s</th><th scope="col" class="n" data-sort="index">AA Index</th>{observedDays.size > 1 ? <th scope="col">Observed</th> : null}</tr></thead>
+            <thead><tr><th scope="col">Model</th><th scope="col" class="market-lab">Lab</th><th scope="col" class="n" data-sort="wait">{ANSWER_WAIT_LABEL}</th><th scope="col" class="n" data-sort="speed">Tokens/s</th><th scope="col" class="n" data-sort="index">AA Index</th>{observedDays.size > 1 ? <th scope="col">Observed</th> : null}</tr></thead>
             <tbody>{latency.points.map((point) => <tr data-v={`${point.answerSeconds},${point.speed},${point.index ?? ""}`}>
               <th scope="row"><a href={point.path}><ModelLabel parts={modelNameParts(point.name)} /></a></th><td class="market-lab"><LabKey provider={point.provider} />{point.provider}</td>
               <td class="n">{point.answerSeconds.toFixed(2)} s</td><td class="n">{formatPoints(point.speed)}</td><td class="n">{point.index === null ? null : formatPoints(point.index)}</td>{observedDays.size > 1 ? <td>{formatDate(point.observedAt)}</td> : null}
