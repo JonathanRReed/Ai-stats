@@ -4,10 +4,12 @@ import {supabase,getModels,getCompareCatalogSources,getCanonicalModels,getModelA
 import {getEpochEvidence} from './epoch-evidence';
 import {EXPLORER_SOURCE_LABELS} from './compare-series';
 import {buildExplorerCatalog} from './compare-catalog';
+import {attachAaPages,getAaPages} from './aa-pages';
 async function load(){
- const [aaModels,epoch,catalogs,canonical,aliases,sources,publishers]=await Promise.all([
-  getModels(true,true),getEpochEvidence(),getCompareCatalogSources(),getCanonicalModels(),getModelAliases(),getIntelligenceSources(),getPublisherEvidence()
+ const [aaRows,aaPages,epoch,catalogs,canonical,aliases,sources,publishers]=await Promise.all([
+  getModels(true,true),getAaPages(),getEpochEvidence(),getCompareCatalogSources(),getCanonicalModels(),getModelAliases(),getIntelligenceSources(),getPublisherEvidence()
  ]);
+ const aaModels=attachAaPages(aaRows,aaPages);
  const records=[...buildExplorerCatalog(aaModels,epoch.epochModels,catalogs,{models:canonical,aliases,sources}),...publishers.models];
  const benchmarks={...epoch,epochBenchmarks:[...epoch.epochBenchmarks,...publishers.benchmarks],epochRuns:[...epoch.epochRuns,...publishers.runs]};
  const currentAaModels=normalizeAaModelsForDisplay(aaModels.filter(model=>model.current_source_member!==false));
@@ -16,7 +18,7 @@ async function load(){
   ...catalogs.availability.filter(source=>!source.available).map(source=>EXPLORER_SOURCE_LABELS[source.sourceKey as keyof typeof EXPLORER_SOURCE_LABELS]),
   ...(supabase?[]:['Artificial Analysis','Database inventory']),...(epoch.fetchedAt?[]:['Epoch AI'])
  ];
- return {aaModels,currentAaModels,epoch,benchmarks,publishers,catalogs,canonical,aliases,sources,records,unavailableSources,bindings};
+ return {aaModels,currentAaModels,aaPagesReadAt:aaPages?.fetchedAt??null,epoch,benchmarks,publishers,catalogs,canonical,aliases,sources,records,unavailableSources,bindings};
 }
 let cached:ReturnType<typeof load>|undefined;
 /** One immutable source inventory per server/build process; no per-visitor upstream calls. */

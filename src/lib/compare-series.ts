@@ -7,7 +7,10 @@ export type ExplorerModel = {
   id:string; name:string; slug?:string; family:string; provider?:string; reasoning?:string;
   source:'aa'|'epoch'|'openrouter'|'huggingface'|'litellm'|'catalog'|'publisher'; sourceModelId:string; current:boolean|null;
   intelligence?:number|null; coding?:number|null; priceInput?:number|null; priceOutput?:number|null;
-  aaTaskCost?:number|null; aaEvaluationCost?:number|null; inputModalities?:string[]; outputModalities?:string[];
+  aaTaskCost?:number|null; aaEvaluationCost?:number|null;
+  /** Averages per Intelligence Index task, from Artificial Analysis' public pages. Tokens are output tokens, reasoning included. */
+  aaTaskSeconds?:number|null; aaTaskTokens?:number|null; contextWindow?:number|null;
+  inputModalities?:string[]; outputModalities?:string[];
   priceBlended?:number|null; outputSpeed?:number|null; latency?:number|null;
   indexVersion?:string|null; performancePrompt?:string|null; observedAt?:string|null; fetchedAt?:string|null; sourceUrl?:string|null;
   metrics?:Record<string,number|null>; hasTokenPrices?:boolean; detailAvailable?:boolean;

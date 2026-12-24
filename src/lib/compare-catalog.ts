@@ -26,6 +26,8 @@ export function buildExplorerCatalog(aaRows:unknown[],epochRows:unknown[],catalo
       source:'aa',sourceModelId:id,current:typeof row.current_source_member==='boolean'?row.current_source_member:null,
       intelligence:number(row.aa_intelligence_index),coding:number(row.aa_coding_index),
       aaTaskCost:number(record(record(metadata.index_cost).cost_per_task).total_cost),aaEvaluationCost:number(record(metadata.index_cost).total_cost),
+      ...(number(row.aa_task_seconds)===null?{}:{aaTaskSeconds:number(row.aa_task_seconds)}),...(number(row.aa_task_output_tokens)===null?{}:{aaTaskTokens:number(row.aa_task_output_tokens)}),
+      ...(number(row.context_window)===null?{}:{contextWindow:number(row.context_window)}),
       priceInput:number(row.price_1m_input_tokens),priceOutput:number(row.price_1m_output_tokens),
       priceBlended:number(row.price_1m_blended_3_to_1),outputSpeed:number(row.median_output_tokens_per_second),
       latency:number(row.median_time_to_first_answer_token),indexVersion:typeof version==='string'||typeof version==='number'?String(version):null,

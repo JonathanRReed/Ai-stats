@@ -124,6 +124,14 @@ export type AaModel = AaAdditionalMetrics & {
   median_time_to_first_answer_token: number | null;
   first_seen: string;
   last_seen: string;
+  // From Artificial Analysis' public pages, see aa-pages.ts
+  context_window?: number | null;
+  open_weights?: boolean | null;
+  parameters_billions?: number | null;
+  aa_task_seconds?: number | null;
+  aa_task_input_tokens?: number | null;
+  aa_task_output_tokens?: number | null;
+  aa_task_reasoning_tokens?: number | null;
   // Derived for UI
   company_name?: string | null;
   openrouter_id?: string | null;
