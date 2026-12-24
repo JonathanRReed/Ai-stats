@@ -36,7 +36,7 @@ test('a release without rank metadata shows Alphabetical, never a Recommended la
 test('controlled sort is shared: the same props render the same order in rail and dialog instances',()=>{
  const catalog=compactCatalog(rows),models=expandCatalog(catalog);
  const ranking=browseRankingFor({models,ranks:catalog.browseRanks,chart:'task-cost',metricId:'aa_intelligence_index'});
- const props={models,selected:[],suggestedIds:[],includeHistory:false,chart:'task-cost',metricId:'aa_intelligence_index',onHistory:()=>{},reasoningEfforts:[],onReasoning:()=>{},
+ const props={models,selected:[],suggestedIds:[],includeHistory:false,chart:'task-cost',metricId:'aa_intelligence_index',onHistory:()=>{},
   onToggle:()=>{},onToggleFamily:()=>{},onReset:()=>{},onSuggested:()=>{},presets:[],onPreset:()=>{},query:'',onQuery:()=>{},browseOrder:ranking.keys,browseBasis:ranking.basis,onBrowseSort:()=>{}};
  const rail=renderToStaticMarkup(createElement(ModelSelector,{...props,browseSort:'alpha'}));
  expect(listed(rail).slice(0,3)).toEqual(['A.X-K2','Agnes','Apertus']);

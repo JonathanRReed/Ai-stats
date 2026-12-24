@@ -61,7 +61,8 @@
 .overview-chart-heading>.chart-controls{display:contents}
 .overview-chart-heading>.chart-heading{grid-column:1/-1}
 .overview-chart-heading .toggle-check{justify-self:start;margin-left:-8px}
-.overview-chart-heading .max-toggle{justify-self:end;margin:0;padding-right:0}
+.overview-chart-heading .level-tools{grid-column:1/-1}
+.overview-chart-heading .level-tools .max-toggle{margin:0}
 .overview-chart-heading .overview-metric-switch{justify-self:start}
 .overview-chart-heading .overview-scale{justify-self:end}
 .overview-chart-heading h2{font-size:1rem}

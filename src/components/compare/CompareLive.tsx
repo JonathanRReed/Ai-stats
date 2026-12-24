@@ -3,10 +3,12 @@ import CompareExplorer from './CompareExplorer';
 import {DRAWING_LIMIT,fetchNewCompareRelease,onceDrawn,releaseDrawings,shouldApplyRelease,shownSources,type ReleaseCandidate,type ReleaseDrawing} from '../../lib/compare-release-client';
 import type {CompareReleaseManifest} from '../../lib/compare-release';
 import {usePageData} from '../../lib/use-page-data';
+import type {MeasureLevels} from '../../lib/level-view';
 import type {ComparePickerPreview} from './ModelSelector';
 /** `still`: the drawing with Max on that a visitor sees until the explorer runs. It never hydrates. */
-export default function CompareLive({initial,picker,catalogUrl,taskSourcesUrl,still}:{initial:CompareReleaseManifest;picker:ComparePickerPreview;catalogUrl:string;taskSourcesUrl?:string;still?:boolean}){
- const {data:catalog,failed:catalogFailed,retry}=usePageData<Pick<CompareReleaseManifest,'delivery'|'benchmarks'>>(catalogUrl);
+export default function CompareLive({initial,picker,catalogUrl,taskSourcesUrl,levelsUrl,levels,still}:{initial:CompareReleaseManifest;picker:ComparePickerPreview;catalogUrl:string;taskSourcesUrl?:string;
+ /** The numbers behind any choice of levels but the page's own two, and the menu's rows for the chart it opens on. */levelsUrl?:string;levels?:MeasureLevels;still?:boolean}){
+ const {data:catalog,failed:catalogFailed,retry}=usePageData<Pick<CompareReleaseManifest,'delivery'|'benchmarks'>&{levels:MeasureLevels}>(catalogUrl);
  const [active,setActive]=useState<ReleaseDrawing>({release:{revision:initial.datasetRevision,manifest:initial},asked:false,view:'',id:0});
  const [refreshing,setRefreshing]=useState(false);
  const manualRefresh=useRef(false);
@@ -63,8 +65,8 @@ export default function CompareLive({initial,picker,catalogUrl,taskSourcesUrl,st
  if(!next)return;
  // A benchmark view says it has drawn just before it starts to load its runs, so only the second word counts.
  if(!next.settled){setNext({...next,settled:true});return;}
- // The explorer offers a Retry button exactly when a view's numbers did not load.
- const failed=[...waitingBox.current?.querySelectorAll('.chart-panel>button')??[]].some(button=>button.textContent?.startsWith('Retry'));
+ // The explorer offers a Retry button exactly when a view's numbers did not load, and marks a chart whose levels did not.
+ const failed=[...waitingBox.current?.querySelectorAll('.chart-panel>button')??[]].some(button=>button.textContent?.startsWith('Retry'))||Boolean(waitingBox.current?.querySelector('.chart-hold[data-lost]'));
  const step=onceDrawn(next,{interacted:interacted.current,view:window.location.search,failed,choosing:Boolean(box.current?.querySelector('dialog[open]'))});
  if(step==='redraw')draw(next.release,next.asked);
  else if(step==='wait')window.setTimeout(()=>setNext(current=>current===next?{...next}:current),300);
@@ -85,7 +87,8 @@ export default function CompareLive({initial,picker,catalogUrl,taskSourcesUrl,st
  const isBuild=manifest===initial,data=isBuild&&catalog?catalog:manifest;
  return <div key={id} hidden={waiting} ref={waiting?waitingBox:undefined}><CompareExplorer models={manifest.models} delivery={data.delivery}
  benchmarks={data.benchmarks} defaultModelIds={manifest.defaultModelIds} onDrawn={waiting?onDrawn:undefined}
- pickerPreview={isBuild&&!catalog?picker:undefined} catalogError={isBuild&&catalogFailed} onRetryCatalog={retry} taskSourcesUrl={taskSourcesUrl} still={still}/></div>;
+ pickerPreview={isBuild&&!catalog?picker:undefined} catalogError={isBuild&&catalogFailed} onRetryCatalog={retry} taskSourcesUrl={taskSourcesUrl}
+ levelsUrl={levelsUrl} levels={catalog?.levels??levels} levelsCounted={isBuild} still={still}/></div>;
  })}
  </div>;
 }

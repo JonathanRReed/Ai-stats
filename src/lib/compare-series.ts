@@ -191,7 +191,6 @@ export function buildCompareSeries(evidence:ExplorerEvidence,state:CompareState,
     if(state.chart!=='price'&&model.source!==source&&!(source==='epoch'&&model.source==='publisher')){result.excluded.push({modelId:model.id,reason:source==='epoch'?'Choose a measured source record for this benchmark':'No AA measurements for this source record'});return false;}
     let reason:string|null=null;
     if(model.current===false&&!state.includeHistory)reason='Historical observation';
-    else if(model.source==='aa'&&state.reasoningEfforts.length&&!state.reasoningEfforts.includes(model.reasoning??'unknown'))reason='Reasoning filter';
     if(reason){result.excluded.push({modelId:model.id,reason});return false;}
     return true;
   });

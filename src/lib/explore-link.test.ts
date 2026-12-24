@@ -18,7 +18,7 @@ describe('old /compare explorer links', () => {
   test('every parameter the explorer writes is forwarded', () => {
     const state: CompareState = {
       ...parseCompareState(new URLSearchParams(), []),
-      modelIds: ['a'], missingModelIds: ['b'], reasoningEfforts: ['high'], scoreMetricKey: '["a","b"]',
+      modelIds: ['a'], missingModelIds: ['b'], scoreMetricKey: '["a","b"]',
       conditionKey: 'unknown', frontier: false, includeHistory: true,
     };
     const params = writeViewOptions(comparisonParams(state, true), {
@@ -42,8 +42,8 @@ describe('old /compare explorer links', () => {
 
   test('a link with its own view holds the chart area, and lets go if the view never arrives', () => {
     let drawn = false, late: string | undefined;
-    const hold = (search: string, max?: string) => {
-      const document = { documentElement: { dataset: { max } as { max?: string; viewPending?: string; viewLate?: string; sharedView?: string } } };
+    const hold = (search: string, max?: string, off?: string) => {
+      const document = { documentElement: { dataset: { max, off } as { max?: string; off?: string; viewPending?: string; viewLate?: string; sharedView?: string } } };
       let release = () => {}, wait = 0;
       new Function('location', 'document', 'setTimeout', EXPLORE_HOLD)({ search }, document, (run: () => void, after: number) => { release = run; wait = after; });
       const held = document.documentElement.dataset.viewPending === '1';
@@ -63,6 +63,8 @@ describe('old /compare explorer links', () => {
     expect(hold('?utm_source=x')).toEqual([false, 0, undefined, undefined]);
     // The page has a drawing with Max, so a visitor who keeps it on waits for nothing.
     expect(hold('', '1')).toEqual([false, 0, undefined, undefined]);
+    // Any other levels draw their chart after the page, so it gets the room every view fits in and nothing below moves.
+    expect(hold('', undefined, 'low')).toEqual([false, 0, undefined, '1']);
   });
 
   test('the old Matchups address redirects to Compare', () => {

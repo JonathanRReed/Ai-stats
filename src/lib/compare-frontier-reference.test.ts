@@ -34,7 +34,7 @@ test('manual Frontier control hides the current-frontier reference while preserv
  expect(shouldShowFrontierReference(false,['a','b','c'])).toBe(false);
  expect(shouldShowFrontierReference(true,['a','b','c'])).toBe(true);
  const reference=shouldShowFrontierReference(state.frontier,['a','b','c'])
-  ?buildCompareSeries({models,observations:[]},{...state,modelIds:['a','b','c'],reasoningEfforts:[],frontier:true})
+  ?buildCompareSeries({models,observations:[]},{...state,modelIds:['a','b','c'],frontier:true})
   :null;
  const html=renderToStaticMarkup(createElement(ComparisonChart,{series:selected,referenceFrontier:reference??undefined,labels:true,activeId:null,onPreview:()=>{},onPin:()=>{},svgRef:{current:null}}));
  expect(selected.points.map(point=>point.modelId).sort()).toEqual(selectedIds);

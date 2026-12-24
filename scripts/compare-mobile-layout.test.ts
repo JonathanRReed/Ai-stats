@@ -14,7 +14,9 @@ test('mobile explorer uses a native modal filter drawer and returns focus',()=>{
   expect(selector).toContain('role="checkbox"');
   expect(selector).toContain('Search models');
   expect(selector).toContain('family-pagination');
-  expect(selector).toContain('Reasoning levels');
+  // The levels have one place, the menu beside the chart.
+  expect(selector).not.toContain('Reasoning levels');
+  expect(readFileSync('src/components/LevelsMenu.tsx','utf8')).toContain('aria-label="Reasoning levels"');
   expect(component).toContain('className="desktop-family-rail"');
   expect(component).toContain('aria-labelledby={pickerTitle}');
   expect(css).toContain('@media (max-width: 900px)');

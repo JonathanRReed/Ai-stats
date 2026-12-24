@@ -242,7 +242,7 @@ export const benchmarkScore=(record:ExplorerModel,{key,scale}:FamilyBenchmark):n
 
 /** The /explore link with every record of both families selected. */
 export function compareHrefFor(ids:readonly string[],chart:CompareChart='task-cost'):string{
- const params=serializeCompareState({chart,modelIds:[...ids],missingModelIds:[],reasoningEfforts:[],metricId:'aa_intelligence_index',
+ const params=serializeCompareState({chart,modelIds:[...ids],missingModelIds:[],metricId:'aa_intelligence_index',
   scoreMetricKey:null,conditionKey:null,scale:'log',labels:true,frontier:true,includeHistory:false});
  return `/explore?${params.toString()}`;
 }

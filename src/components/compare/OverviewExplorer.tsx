@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { logOmissions, logOmissionHeading, type ExplorerModel } from '../../lib/compare-series';
-import { buildOverviewSeries, overviewHas, overviewHiddenMax, overviewLine, overviewSelection, overviewObservationDate, retainAvailableProvider, UNKNOWN_VERSION, type OverviewInitial, type OverviewMetric } from '../../lib/overview-series';
+import { buildOverviewSeries, overviewHas, overviewHidden, overviewLevels, overviewLine, overviewSelection, overviewObservationDate, retainAvailableProvider, UNKNOWN_VERSION, type OverviewInitial, type OverviewMetric } from '../../lib/overview-series';
 import ComparisonChart from './ComparisonChart';
 import ObservationDetails from './ObservationDetails';
 import {compareFamilyKey} from '../../lib/compare-families';
-import {setMaxShown} from '../../lib/max-reasoning-setting';
-import {useMaxShown,useTakeOver} from '../../lib/use-max-reasoning';
+import {NONE_OFF} from '../../lib/levels';
+import {isOwnChoice,onLevelPress} from '../../lib/max-reasoning-setting';
+import {maxState,useLate,useLevelsOff,useTakeOver} from '../../lib/use-max-reasoning';
+import LevelsMenu from '../LevelsMenu';
 import MaxReasoningButton from '../MaxReasoningButton';
+import LevelsNotice from './LevelsNotice';
 import {usePageData} from '../../lib/use-page-data';
 import {useFamilyLink} from '../../lib/use-family-link';
 import {displayedComparisonPoints} from '../../lib/compare-displayed-points';
@@ -52,23 +55,32 @@ export default function OverviewExplorer({initial,catalogUrl,still=false,timeRea
   const [activeId, setActiveId] = useState<string|null>(null);
   const [pinned, setPinned] = useState<string|null>(null);
   const svg = useRef<SVGSVGElement>(null);
-  const maxOn=useMaxShown()||still;
-  useTakeOver(maxOn);
-  const hiddenMax=useMemo(()=>overviewHiddenMax(everyLevel,metric,cohort),[everyLevel,metric,cohort]);
-  const models=useMemo(()=>maxOn?everyLevel:everyLevel.filter(model=>!hiddenMax.has(model)),[maxOn,everyLevel,hiddenMax]);
+  const chosenOff=useLevelsOff(),off=still?NONE_OFF:chosenOff;
+  const maxOn=maxState(off)!==false;
+  // The page holds the models for the default and for Max on. Any other choice waits for the rest of the catalog.
+  const waiting=isOwnChoice(off)&&!remaining,late=useLate(waiting&&!failed),lost=waiting&&(failed||late);
+  useTakeOver(maxOn,!waiting||lost);
+  const hidden=useMemo(()=>overviewHidden(everyLevel,metric,cohort,off),[everyLevel,metric,cohort,off]);
+  const models=useMemo(()=>hidden.size?everyLevel.filter(model=>!hidden.has(model)):everyLevel,[everyLevel,hidden]);
   const modelById=useMemo(()=>new Map(models.map(model=>[model.id,model])),[models]);
   const suggestedIds=useMemo(()=>remaining?overviewSelection(models,metric,cohort,provider):maxOn?initial.selectedWithMax:initial.selectedIds,[remaining,models,metric,cohort,provider,maxOn,initial]);
   const selectedIds=chosenIds??suggestedIds;
-  const toggleMax=()=>{
-    // A model already on the chart brings its Max level along.
-    if(!maxOn&&chosenIds){const shown=new Set(chosenIds.flatMap(id=>modelById.get(id)??[]).map(compareFamilyKey));
-      setChosenIds([...new Set([...chosenIds,...[...hiddenMax].filter(model=>shown.has(compareFamilyKey(model))).map(model=>model.id)])]);}
-    setMaxShown(!maxOn);
-  };
+  // A model the visitor put on the chart brings the levels along that a press turns on.
+  const held=useRef({hidden,chosenIds});held.current={hidden,chosenIds};
+  const before=useRef<Set<ExplorerModel>|null>(null);
+  useEffect(()=>onLevelPress(()=>{if(held.current.chosenIds)before.current??=held.current.hidden;}),[]);
+  useEffect(()=>{
+    const was=before.current;before.current=null;
+    if(!was||!chosenIds)return;
+    const own=new Set(chosenIds),shown=new Set(everyLevel.filter(model=>own.has(model.id)).map(compareFamilyKey));
+    const back=[...was].filter(model=>!hidden.has(model)&&!own.has(model.id)&&shown.has(compareFamilyKey(model)));
+    if(back.length)setChosenIds([...chosenIds,...back.map(model=>model.id)]);
+  },[hidden]);
 
-  const cohortRows = useMemo(() => models.filter(model => model.source === 'aa' && model.current === true &&
-    (cohort === UNKNOWN_VERSION ? !model.indexVersion || !/^\d+(?:\.\d+)*$/.test(model.indexVersion) : model.indexVersion === cohort)), [models,cohort]);
-  const providers = useMemo(() => remaining?[...new Set(cohortRows.map(model => model.provider ?? 'Unknown provider'))].sort((a,b)=>a.localeCompare(b)):initial.providers, [cohortRows,remaining,initial.providers]);
+  const everyRow = useMemo(() => everyLevel.filter(model => model.source === 'aa' && model.current === true &&
+    (cohort === UNKNOWN_VERSION ? !model.indexVersion || !/^\d+(?:\.\d+)*$/.test(model.indexVersion) : model.indexVersion === cohort)), [everyLevel,cohort]);
+  const cohortRows = useMemo(() => everyRow.filter(model => !hidden.has(model)), [everyRow,hidden]);
+  const providers = useMemo(() => remaining?[...new Set(everyRow.map(model => model.provider ?? 'Unknown provider'))].sort((a,b)=>a.localeCompare(b)):initial.providers, [everyRow,remaining,initial.providers]);
   useEffect(() => { const next=retainAvailableProvider(provider,providers);if(next!==provider)setProvider(next); }, [provider,providers]);
   const matchingRows = useMemo(() => cohortRows.filter(model => (!provider || (model.provider ?? 'Unknown provider') === provider) &&
     (!search || (model.name+' '+model.family+' '+model.provider+' '+model.sourceModelId).toLowerCase().includes(search.toLowerCase().trim()))), [cohortRows,provider,search]);
@@ -93,8 +105,8 @@ export default function OverviewExplorer({initial,catalogUrl,still=false,timeRea
   const source=series.points[0]?.receipt;
   const linkedFamily=useFamilyLink(active?.family??null);
   const atSuggestion = !showAllMeasured && selectedIds.length===suggestedIds.length && suggestedIds.every(id=>selectedSet.has(id));
-  const costAvailable = useMemo(()=>remaining?overviewHas(models,'task-cost',cohort):initial.costAvailable,[remaining,cohort,models,initial.costAvailable]);
-  const timeAvailable = useMemo(()=>remaining?overviewHas(models,'task-time',cohort):initial.timeAvailable,[remaining,cohort,models,initial.timeAvailable]);
+  const costAvailable = useMemo(()=>remaining?overviewHas(everyLevel,'task-cost',cohort):initial.costAvailable,[remaining,cohort,everyLevel,initial.costAvailable]);
+  const timeAvailable = useMemo(()=>remaining?overviewHas(everyLevel,'task-time',cohort):initial.timeAvailable,[remaining,cohort,everyLevel,initial.timeAvailable]);
   const comparisonUrl = useCallback((id:string) => `/explore?${new URLSearchParams({chart:metric,m:id,metric:'aa_intelligence_index',scale:series.scale}).toString()}`,[metric,series.scale]);
   const dismiss = useCallback(()=>{setPinned(null);setActiveId(null);},[]);
   const handlePin = useCallback((id:string)=>setPinned(current=>current===id?null:id),[]);
@@ -109,6 +121,9 @@ export default function OverviewExplorer({initial,catalogUrl,still=false,timeRea
 
   const untimed=useMemo(()=>{if(metric!==TASK_TIME)return null;const scored=everyLevel.filter(model=>model.source==='aa'&&model.current===true&&model.indexVersion===cohort&&typeof model.intelligence==='number');
     return {total:scored.length,models:scored.filter(model=>recordedSeconds(model.aaTaskSeconds)===null)};},[metric,everyLevel,cohort]);
+  const levels=useMemo(()=>remaining?overviewLevels(everyLevel,metric,cohort):initial.levels,[remaining,everyLevel,metric,cohort,initial.levels]);
+  // The levels left nothing, as opposed to the lab, the measure or the visitor's own picks.
+  const noneLeft=!displayed.points.length&&[...hidden].some(model=>(!provider||(model.provider??'Unknown provider')===provider)&&(!chosenIds||showAllMeasured||chosenIds.includes(model.id)));
   const chooseMetric=(next:OverviewMetric)=>{setMetric(next);setActiveId(null);setPinned(null);};
   return <section className="overview-explorer compare-explorer" aria-label="Models by AA Intelligence Index and what a task takes">
     <header className="overview-chart-heading">
@@ -125,7 +140,7 @@ export default function OverviewExplorer({initial,catalogUrl,still=false,timeRea
         </div>
         <button type="button" className="toggle-check pareto-toggle" aria-pressed={showPareto} onClick={()=>setShowPareto(!showPareto)}>Pareto line</button>
         <button type="button" className="toggle-check labels-toggle" aria-pressed={showLabels} onClick={()=>setShowLabels(!showLabels)}>Labels</button>
-        <MaxReasoningButton pressed={maxOn} onPress={toggleMax}/>
+        <div className="level-tools"><MaxReasoningButton pressed={maxState(off,levels)}/>{levels.length>1?<LevelsMenu rows={levels}/>:null}</div>
       </div>
     </header>
     {omitted.length?<div className="explorer-warning" role="status"><p>{logOmissionHeading(omitted,series.xLabel)}:</p>
@@ -133,16 +148,16 @@ export default function OverviewExplorer({initial,catalogUrl,still=false,timeRea
       {omitted.length>12?<p>{omitted.length-12} more are listed in the exact chart data.</p>:null}
       <button type="button" className="scale-notice-action" onClick={()=>setScale('linear')}>Show all on Linear</button></div>:null}
     {dropped?<ul className="chart-notes" aria-live="polite"><li>{dropped.text}</li></ul>:null}
-    <div className="overview-chart-wrap" onKeyDown={event=>{if(event.key==='Escape'){setPinned(null);setActiveId(null);}}}>
-      <ComparisonChart series={visibleSeries} referenceFrontier={reference} labels={showLabels} endpointLane compact activeId={active?.id??null} linkedFamily={linkedFamily} onPreview={setActiveId}
-        onPin={handlePin} onDismiss={dismiss} pinned={pinned!==null} svgRef={svg} onShowLinear={handleShowLinear}/>
+    <div className="overview-chart-wrap chart-hold" data-wait={waiting&&!lost||undefined} data-lost={lost||undefined} onKeyDown={event=>{if(event.key==='Escape'){setPinned(null);setActiveId(null);}}}>
+      {lost||noneLeft?<LevelsNotice off={off} onRetry={lost?retry:undefined}/>:<ComparisonChart series={visibleSeries} referenceFrontier={reference} labels={showLabels} endpointLane compact activeId={active?.id??null} linkedFamily={linkedFamily} onPreview={setActiveId}
+        onPin={handlePin} onDismiss={dismiss} pinned={pinned!==null} svgRef={svg} onShowLinear={handleShowLinear}/>}
       {pinned?<ObservationDetails series={series} point={active} pinned={Boolean(pinned)} onPin={()=>setPinned(pinned?null:active?.id??null)} onClose={()=>{setPinned(null);setActiveId(null);}}/>:null}
     </div>
     <div className="overview-footer">
       <p>Source: {source?.sourceUrl?<a href={source.sourceUrl} target="_blank" rel="noreferrer">{source.source}</a>:'Artificial Analysis'}{cohort===UNKNOWN_VERSION?'':` Intelligence Index ${cohort}`}, {dateLabel(remaining?overviewObservationDate(cohortRows,cohort):initial.observedAt)}{metric===TASK_TIME?`. Time is ${TASK_TIME_METHOD}${timeReadAt?`, read ${dateLabel(timeReadAt)}`:''}`:''}</p>
       <a className="overview-open-compare" href={`/explore?${new URLSearchParams({chart:metric}).toString()}`} rel="nofollow">Open in Explore</a>
     </div>
-    {failed?<p role="status">Model catalog could not load. <button type="button" onClick={retry}>Retry</button></p>:null}
+    {failed&&!lost?<p role="status">Model catalog could not load. <button type="button" onClick={retry}>Retry</button></p>:null}
     <details className="overview-model-picker"><summary>Choose models</summary>
       <div className="overview-chart-controls" aria-label="Overview chart filters">
         <label>AA Index version<select value={cohort} inert={!remaining} onChange={event=>{setCohort(event.target.value);setActiveId(null);setPinned(null);}}>

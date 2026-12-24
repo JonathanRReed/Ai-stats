@@ -1,4 +1,5 @@
-import {hiddenMaxIds,leaveOutMax,type CompareDelivery} from './compare-delivery';
+import type {CompareDelivery} from './compare-delivery';
+import type {LevelView} from './level-view';
 import {expandSelectionToFamilies} from './compare-family-lines';
 import type {CompareChart} from './compare-state';
 import {recordedSeconds} from './compare-task-time';
@@ -23,11 +24,11 @@ export const modelsFrom=(chart:CompareChart,hasTaskCost:boolean):CompareChart=>h
 /** Whether a release gives the cost chart models to open on. */
 export const choosesByCost=(delivery:CompareDelivery|undefined)=>Boolean(delivery?.suggestedModelIds?.['task-cost']?.length);
 /** What a chart opens on: the Pareto line and the leading models, each with its reasoning levels. */
-export function openingModels(chart:CompareChart,release:CompareDelivery|undefined,models:readonly ExplorerModel[],maxOn:boolean):string[]|undefined{
- const delivery=release&&!maxOn?leaveOutMax(release):release,from=modelsFrom(chart,choosesByCost(delivery)),ids=delivery?.suggestedModelIds?.[from];
+export function openingModels(chart:CompareChart,{delivery,hidden}:LevelView,models:readonly ExplorerModel[]):string[]|undefined{
+ const from=modelsFrom(chart,choosesByCost(delivery)),ids=delivery?.suggestedModelIds?.[from];
  if(!ids||!SCATTER_CHARTS.includes(chart))return ids;
- const left=maxOn?null:hiddenMaxIds(release,from);
- return expandSelectionToFamilies(left?.size?models.filter(model=>!left.has(model.id)):models,[...ids,...delivery?.leadingModelIds?.[from]??[]]);
+ const left=hidden(from);
+ return expandSelectionToFamilies(left.size?models.filter(model=>!left.has(model.id)):models,[...ids,...delivery?.leadingModelIds?.[from]??[]]);
 }
 /** The chart's own Pareto line when some of it is outside the suggested models, and nothing when none is. */
 export const lineOutside=(line:string[],suggested:readonly string[]):string[]=>{

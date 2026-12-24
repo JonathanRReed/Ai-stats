@@ -1,6 +1,6 @@
 ---
 import { EXPLORE_HOLD } from "../lib/explore-link";
-import { MAX_BOOT } from "../lib/max-reasoning-setting";
+import { LEVELS_DRAWN, MAX_BOOT } from "../lib/max-reasoning-setting";
 import CohortNotice from "../components/CohortNotice.astro";
 import Layout from "../components/Layout.astro";
 import Header from "../components/Header.astro";
@@ -13,7 +13,7 @@ import "../styles/compare-explorer.css";
 import "../styles/max-reasoning.css";
 
 export const prerender = true;
-const {initial:manifest,picker,withMax,catalogAsset,taskAsset}=await getComparePageData();
+const {initial:manifest,picker,withMax,catalogAsset,taskAsset,levelAsset,levels}=await getComparePageData();
 const unavailableSources=manifest.sources.filter(source=>!source.available).map(source=>source.sourceKey);
 const dateModified=manifest.generatedAt;
 ---
@@ -29,9 +29,10 @@ const dateModified=manifest.generatedAt;
     {unavailableSources.length?<p role="status">Partial catalog. Could not load: {unavailableSources.join(', ')}.</p>:null}
     <div class="compare-cohort-notice"><CohortNotice /></div>
     <div class="max-pair">
-      <CompareLive client:load initial={manifest} picker={picker} catalogUrl={catalogAsset.url} taskSourcesUrl={taskAsset.url} />
-      <div class="max-still"><CompareLive still initial={withMax.initial} picker={withMax.picker} catalogUrl={catalogAsset.url} taskSourcesUrl={taskAsset.url} /></div>
+      <CompareLive client:load initial={manifest} picker={picker} catalogUrl={catalogAsset.url} taskSourcesUrl={taskAsset.url} levelsUrl={levelAsset.url} levels={levels} />
+      <div class="max-still"><CompareLive still initial={withMax.initial} picker={withMax.picker} catalogUrl={catalogAsset.url} taskSourcesUrl={taskAsset.url} levels={levels} /></div>
     </div>
+    <script is:inline set:html={LEVELS_DRAWN} />
     <noscript><p class="compare-noscript">This is the default selection. Filters need JavaScript.</p></noscript>
   </main>
   <Footer />

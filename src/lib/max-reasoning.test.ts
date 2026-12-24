@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { benchmarkLead } from './benchmark-leaders';
 import { boardAtLevels } from './benchmark-level-leads';
-import { hiddenMaxRuns } from './benchmark-suggestions';
+import { hiddenRuns } from './benchmark-suggestions';
 import type { LeaderRow } from './benchmark-pages';
 import { catalogLevel, hiddenMax, namedLevel, recordLevel, runLevel, runResult, withoutMax } from './max-reasoning';
 import { DEFAULT_OFF } from './levels';
@@ -61,7 +61,7 @@ describe('benchmark runs without Max', () => {
     const run = (id: string, name: string, reasoning = 'unknown') => ({ id: `publisher:${id}`, source: 'publisher', sourceModelId: id, name, reasoning, current: true });
     const catalog = [run('a-max', 'A · max', 'max'), run('a-high', 'A · high', 'high'), run('b-max', 'B · max', 'max'), run('b-high', 'B · high', 'high')];
     const scores = (...ids: string[]) => ids.map((modelVersion) => ({ modelVersion, sourceKey: 'livebench', value: 1 }));
-    expect([...hiddenMaxRuns(catalog, scores('a-max', 'a-high', 'b-max'))]).toEqual(['publisher:a-max']);
+    expect([...hiddenRuns(catalog, scores('a-max', 'a-high', 'b-max'))]).toEqual(['publisher:a-max']);
   });
   it('names the next leader, and the same one when nothing lower was run', () => {
     const board = (...rows: [string, number][]) => ({ leaderboard: rows.map(([modelName, value]) => ({ modelName, value, lab: 'Lab', unit: 'points', conditions: null, releaseDate: null }) as unknown as LeaderRow) });
