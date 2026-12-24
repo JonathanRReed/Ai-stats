@@ -7,6 +7,7 @@ import { parseBest } from '../../lib/higher-lower';
 import DailyPairsGame from './DailyPairsGame';
 import GuessGame, { GuessFrame } from './GuessGame';
 import HigherLowerGame from './HigherLowerGame';
+import LineupGame from './LineupGame';
 import MonthGame from './MonthGame';
 import MonthRound from './MonthRound';
 import PlaceGame from './PlaceGame';
@@ -22,11 +23,11 @@ type Props = { data: GameData; url: string };
 
 /** Stored as `mode`. "higher" is what the endless game was called when it was the only Higher or lower. */
 const modeFrom = (value: string | null): Mode | null =>
-  value === 'higher' || value === 'endless' || value?.startsWith('endless-') ? 'endless' : value === 'name' || value === 'place' || value === 'month' || value === 'pairs' ? value : null;
+  value === 'higher' || value === 'endless' || value?.startsWith('endless-') ? 'endless' : value === 'name' || value === 'place' || value === 'month' || value === 'lineup' || value === 'pairs' ? value : null;
 /** What a round in a blank frame can be asked to do: nothing. */
 const nothing = () => {};
 const INERT = { locked: null, fresh: false, takeFocus: false, onLock: nothing, onward: { label: '', go: nothing } };
-const HASH: Record<Mode, string> = { pairs: '', name: '#name', place: '#place', month: '#month', endless: '#endless' };
+const HASH: Record<Mode, string> = { pairs: '', name: '#name', place: '#place', month: '#month', lineup: '#lineup', endless: '#endless' };
 
 /** The /play island. Everything random or dated renders only after mount, so server HTML never disagrees with the client. */
 export default function PlayGame({ data, url }: Props) {
@@ -44,13 +45,13 @@ export default function PlayGame({ data, url }: Props) {
   const [endlessBest, setEndlessBest] = useState(0);
   const placeAvailable = data.placeable.length > 0;
   const monthAvailable = releasePool(data).length >= MONTH_ROUNDS;
-  const open: Record<Mode, boolean> = { pairs: true, name: true, place: placeAvailable, month: monthAvailable, endless: true };
+  const open: Record<Mode, boolean> = { pairs: true, name: true, place: placeAvailable, month: monthAvailable, lineup: monthAvailable, endless: true };
   const modes: Mode[] = [...DAILY_IDS, 'endless' as const].filter((id) => open[id]);
   const day = past ?? today;
   const archive = past !== null;
 
   const show = useCallback((next: Mode) => {
-    const usable = (next === 'place' && !placeAvailable) || (next === 'month' && !monthAvailable) ? 'pairs' : next;
+    const usable = (next === 'place' && !placeAvailable) || ((next === 'month' || next === 'lineup') && !monthAvailable) ? 'pairs' : next;
     setMode(usable);
     setOpened((current) => (current.includes(usable) ? current : [...current, usable]));
   }, [placeAvailable, monthAvailable]);
@@ -145,6 +146,7 @@ export default function PlayGame({ data, url }: Props) {
     {daily('name') ? <div className="play-panel" hidden={mode !== 'name'}><GuessGame key={day} data={data} day={day!} archive={archive} url={url} next={nextAfter('name')} end={end} /></div> : null}
     {daily('place') ? <div className="play-panel" hidden={mode !== 'place'}><PlaceGame key={day} data={data} day={day!} archive={archive} url={url} next={nextAfter('place')} end={end} /></div> : null}
     {daily('month') ? <div className="play-panel" hidden={mode !== 'month'}><MonthGame key={day} data={data} day={day!} archive={archive} url={url} next={nextAfter('month')} end={end} /></div> : null}
+    {daily('lineup') ? <div className="play-panel" hidden={mode !== 'lineup'}><LineupGame key={day} data={data} day={day!} archive={archive} url={url} active={mode === 'lineup'} next={nextAfter('lineup')} end={end} /></div> : null}
     {opened.includes('endless') ? <div className="play-panel" hidden={mode !== 'endless'}><HigherLowerGame data={data} url={url} active={mode === 'endless'} /></div> : null}
   </div>;
 }

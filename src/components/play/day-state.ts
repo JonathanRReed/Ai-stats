@@ -1,9 +1,10 @@
 /** What each daily of one day holds in this browser, and the set streak. The rules live in src/lib. */
 import { chartSpan, dailyPick, guessMark, MAX_GUESSES, parseStats, type GameCandidate, type GameData } from '../../lib/daily-game';
+import { lineupDeal } from '../../lib/daily-lineup';
 import { monthTargets, unpackReleases, type Release } from '../../lib/daily-month';
 import {
-  dailyPairs, easiestFirst, fromSingleShot, isMonthPlay, isPairsPlay, isPlacePlay, monthStatus, nameStatus, pairsStatus, placeStatus, placeTargets,
-  type DailyId, type DailyStatus, type MonthPlay, type PairsPlay, type PlacePlay,
+  dailyPairs, easiestFirst, fromSingleShot, isLineupPlay, isMonthPlay, isPairsPlay, isPlacePlay, lineupStatus, monthStatus, nameStatus, pairsStatus, placeStatus, placeTargets,
+  type DailyId, type DailyStatus, type LineupPlay, type MonthPlay, type PairsPlay, type PlacePlay,
 } from '../../lib/daily-set';
 import { parseStreak, recordDay, seedStreak, settleStreak, type SetStreak } from '../../lib/daily-streak';
 import { parseJson, readDay, readStore, STORE_PREFIX, writeStore } from './play-utils';
@@ -73,6 +74,18 @@ export function loadMonth(data: GameData, day: number, archive: boolean): MonthP
   return { keys: monthTargets(releasePool(data), day, shown).map((item) => item.key), picks: [], scores: [] };
 }
 
+export function loadLineup(data: GameData, day: number, archive: boolean): LineupPlay {
+  const pool = releasePool(data);
+  const known = new Map(pool.map((item) => [item.key, item]));
+  const stored = parseJson<LineupPlay | null>(readDay('lineup', day, archive), null, isLineupPlay);
+  if (stored && (stored.marks.length >= stored.keys.length - 1 || stored.keys.every((key) => known.has(key)))) return stored;
+  // This game prints dates, so it leaves out every release another daily asks about.
+  const { name, places } = dayDeal(data, day);
+  const byKey = candidatesByKey(data);
+  const asked = [name?.family, ...places.map((key) => byKey.get(key)?.family), ...loadMonth(data, day, archive).keys.map((key) => known.get(key)?.name)];
+  return { keys: lineupDeal(pool, day, asked.filter((item) => item !== undefined)).map((item) => item.key), picks: [], marks: [] };
+}
+
 export type DayStatuses = Record<DailyId, DailyStatus>;
 export function readStatuses(data: GameData, day: number, archive: boolean): DayStatuses {
   const byKey = candidatesByKey(data);
@@ -84,6 +97,7 @@ export function readStatuses(data: GameData, day: number, archive: boolean): Day
     name: nameStatus(marks, MAX_GUESSES, Math.max(0, (Number(readDay('hints:guess', day, archive) ?? 0) || 0) - (readDay('hintfree:guess', day, archive) === '1' ? 1 : 0))),
     place: placeStatus(loadPlace(data, day, archive)),
     month: monthStatus(loadMonth(data, day, archive)),
+    lineup: lineupStatus(loadLineup(data, day, archive)),
   };
 }
 
@@ -96,7 +110,7 @@ function finishedDays(): number[] {
   try {
     for (let index = 0; index < window.localStorage.length; index++) {
       const key = window.localStorage.key(index);
-      const match = key?.startsWith(STORE_PREFIX) ? /^(guess|place|place5|pairs|month):(\d+)$/.exec(key.slice(STORE_PREFIX.length)) : null;
+      const match = key?.startsWith(STORE_PREFIX) ? /^(guess|place|place5|pairs|month|lineup):(\d+)$/.exec(key.slice(STORE_PREFIX.length)) : null;
       if (!match) continue;
       const [, game, number] = match;
       const raw = readStore(`${game}:${number}`);
@@ -108,6 +122,7 @@ function finishedDays(): number[] {
       } else {
         const status = game === 'pairs' ? pairsStatus(parseJson<PairsPlay | null>(raw, null, isPairsPlay))
           : game === 'month' ? monthStatus(parseJson<MonthPlay | null>(raw, null, isMonthPlay))
+          : game === 'lineup' ? lineupStatus(parseJson<LineupPlay | null>(raw, null, isLineupPlay))
           : placeStatus(parseJson<PlacePlay | null>(raw, null, isPlacePlay));
         if (status.state === 'done') days.push(day);
       }
