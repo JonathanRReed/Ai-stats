@@ -454,7 +454,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
       {loadState?<p className="explorer-warning" role="status">{loadState}</p>:null}
       {epochSlug&&scoreOptions.missing&&observations.length?<p className="explorer-warning">The saved score metric is no longer available. Choose a recorded score metric above.</p>:null}
       {loadFailed?<button type="button" onClick={()=>setRetryAttempt(value=>value+1)}>Retry benchmark</button>:null}
-      {unverifiedMembership?<p className="explorer-warning">AA membership could not be verified. Records labelled Membership unverified may be retired.</p>:null}
+      {unverifiedMembership?<p className="explorer-warning">AA membership could not be verified. Records labeled Membership unverified may be retired.</p>:null}
       {logNotice?<div className="explorer-warning" role="status">
         {logNotice.selected.length?<p>{logOmissionHeading(logNotice.selected,logNotice.axis,'selected')}:</p>:null}
         {logNotice.selected.length?<ul className="omitted-log-list" aria-label="Selected records not plotted on Log">{logNotice.selected.map(item=><li key={item.id}>{item.label}: {item.valueLabel}</li>)}</ul>:null}
