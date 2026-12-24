@@ -82,11 +82,12 @@ export default function OpenRouterUsage({packed,models:initialModels,names={},hi
  const inspectorParts=active?.available?rankedParts:keys.map(key=>({key,tokens:null,value:null}));
  // Days are equal columns of the plot box (openrouter-usage.css), placed in percentages so the drawing holds at any width.
  const columns=Math.max(1,series.days.length),column=(index:number)=>pct(index/columns);
- const filtered=matches.slice(0,30),full=selected.length>=USAGE_PLOTTED;
+ const filtered=matches.slice(0,30),atLimit=selected.length>=USAGE_PLOTTED,full=atLimit&&picked!==null;
  const moverList=(title:string,moves:typeof movers.rising)=>moves.length?<div><h3>{title}</h3><ul>{moves.map(move=><li key={move.key}>
-  <i aria-hidden="true" style={selected.includes(move.key)?{background:color(move.key)}:undefined}/>{modelName(move.key)}<b>{points(move.pp,move.atLeast)}</b></li>)}</ul></div>:null;
+  <i aria-hidden="true" data-plotted={selected.includes(move.key)||undefined} style={selected.includes(move.key)?{background:color(move.key)}:undefined}/>{modelName(move.key)}<b>{points(move.pp,move.atLeast)}</b></li>)}</ul></div>:null;
  const inspect=(index:number)=>{setActiveDate(series.days[index].date);dayRefs.current[index]?.focus();};
- const toggle=(key:string)=>setPicked(selected.includes(key)?selected.filter(value=>value!==key):full?selected:[...selected,key]);
+ /** Before anything is picked, a new model takes the place of the least used one. After that, a full chart waits for a removal. */
+ const toggle=(key:string)=>setPicked(selected.includes(key)?selected.filter(value=>value!==key):full?selected:[...(atLimit?selected.slice(0,-1):selected),key]);
  return <section className="usage-module" aria-labelledby="usage-title">
   <header className="usage-heading"><div><h2 id="usage-title">OpenRouter usage</h2></div>
    <div className="usage-controls">
@@ -146,7 +147,7 @@ export default function OpenRouterUsage({packed,models:initialModels,names={},hi
   </div>
   {summary.daysWithData>0&&summary.outsideShare!==null?<section className="usage-ranked" aria-labelledby="usage-ranked-title">
    <h3 id="usage-ranked-title" className="sr-only">Share by model</h3>
-   {full&&picked?<p role="status">Eight models plotted. Remove one to plot another.</p>:null}
+   {full?<p role="status">Eight models plotted. Remove one to plot another.</p>:null}
    <div className="usage-ranked-scroll" role="region" aria-label="Share by model" tabIndex={0}><table>
     <thead><tr><th scope="col">Model</th><th scope="col">Trend</th><th scope="col">{monthDay(summary.lastDataDay!)}</th><th scope="col">Average when ranked</th><th scope="col">Since {monthDay(summary.firstDataDay!)}</th></tr></thead>
     <tbody>{(allRows?summary.rows:summary.rows.slice(0,USAGE_PLOTTED+2)).map(row=>{const change=row.changePp??row.changeAtLeastPp,plotted=selected.includes(row.key);return <tr key={row.key}>
@@ -155,7 +156,7 @@ export default function OpenRouterUsage({packed,models:initialModels,names={},hi
      <td title={`Ranked ${row.daysRanked} of ${summary.daysWithData} days`}><Trend daily={row.daily}/></td><td>{row.lastShare===null?'Not ranked':percent(row.lastShare)}</td><td>{percent(row.averageShare)}</td><td>{change===null?'–':points(change,row.changePp===null)}</td></tr>;})}</tbody>
    </table></div>
    {summary.rows.length>USAGE_PLOTTED+2?<button type="button" className="usage-ranked-more" aria-expanded={allRows} onClick={()=>setAllRows(!allRows)}>{allRows?'Show fewer':`Show all ${summary.rows.length}`}</button>:null}
-   <p>A day outside the top 50 is unknown, not zero. Providers count tokens differently. <a href="/about#usage-share">How share is measured</a>.</p>
+   <p>A model's share is unknown on days outside the top 50. Providers count tokens differently. <a href="/about#usage-share">How share is measured</a>.</p>
   </section>:null}
   <details className="usage-data"><summary>Exact daily data</summary><div className="usage-table-scroll"><table>
    <caption>Unrounded token totals. Missing days are gaps.</caption><thead><tr><th scope="col">Date (UTC)</th>{keys.map(key=><th key={key} scope="col">{isRest(key)?restLabel(key):names[key]?<>{names[key].name}<small>{key}</small></>:key}</th>)}<th scope="col">All traffic</th></tr></thead>

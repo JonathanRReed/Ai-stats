@@ -89,6 +89,7 @@ export type ChangeNames = {
   model: (key: string) => {name: string; lab: string | null} | null;
   source: (key: string) => string;
 };
+/** Names and settings as recorded. The page and the feed each put them into words. */
 type Subject = {name: string; lab: string | null; detail: string | null};
 export type ResultRow = Subject & {score: string; rank: number; of: number};
 export type RevisionRow = Subject & {before: string; after: string; change: string};
@@ -98,8 +99,7 @@ export type RevisionChange = BenchmarkChange & {rows: RevisionRow[]};
 
 const subject = (row: {model: string; detail: string | null}, names: ChangeNames): Subject => {
   const known = names.model(row.model);
-  return {name: displayName(known?.name ?? row.model.replace(/_unknown$/, '').replaceAll('_', ' ')), lab: known?.lab ?? null,
-    detail: row.detail && displayLevel(row.detail)};
+  return {name: known?.name ?? row.model.replace(/_unknown$/, '').replaceAll('_', ' '), lab: known?.lab ?? null, detail: row.detail};
 };
 const scoreUnit = (unit: string | null) => (unit === 'fraction' || unit === 'percent' || unit === 'points' ? unit : 'native');
 export function scoreText(score: number, unit: string | null): string {
@@ -180,7 +180,7 @@ export const changeCounts = (changes: Changes): Record<ChangeKind, number | null
 
 const xml = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 const listed = (texts: string[], limit = 20) => texts.slice(0, limit).join('; ') + (texts.length > limit ? `; and ${texts.length - limit} more.` : '.');
-const label = (row: Subject) => row.detail ? `${row.name} (${row.detail})` : row.name;
+const label = (row: Subject) => displayName(row.name) + (row.detail ? ` (${displayLevel(row.detail)})` : '');
 
 type FeedEntry = {id: string; date: string; timestamp: string; title: string; path: string | null; summary: string};
 function feedEntries(group: ChangeDay): FeedEntry[] {
@@ -202,7 +202,7 @@ function feedEntries(group: ChangeDay): FeedEntry[] {
 export function atomFeed(days: ChangeDay[], options: {origin: string; pagePath: string; feedPath: string; updated: string; limit?: number}): string {
   const host = new URL(options.origin).host;
   const absolute = (path: string) => new URL(path, options.origin).href;
-  const body = days.flatMap(feedEntries).slice(0, options.limit ?? 100).map((item) => [
+  const body = days.flatMap(feedEntries).slice(0, options.limit ?? 200).map((item) => [
     '  <entry>',
     `    <id>tag:${host},${item.date.slice(0, 4)}:changes/${xml(encodeURIComponent(item.id))}</id>`,
     `    <title>${xml(item.title)}</title>`,

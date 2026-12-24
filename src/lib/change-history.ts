@@ -35,6 +35,13 @@ export function lastOfEachDay(versions: HistoryVersion[]): HistoryVersion[] {
   return [...days].sort(([a], [b]) => a.localeCompare(b)).map(([, version]) => version);
 }
 
+/** The file names each source once, above its entries. */
+function withoutSource<T extends {source: string}>(item: T): Omit<T, 'source'> {
+  const entry: Partial<T> = {...item};
+  delete entry.source;
+  return entry as Omit<T, 'source'>;
+}
+
 /** Depends only on the versions passed in, so building twice from the same history gives the same file. */
 export function buildChangeHistory(histories: HistoryVersion[][]): ChangeHistory {
   const kept = histories.map(lastOfEachDay).filter((versions) => versions.length > 0);
@@ -45,8 +52,8 @@ export function buildChangeHistory(histories: HistoryVersion[][]): ChangeHistory
     const diff = diffHistory(versions);
     return {
       source: versions[0].source, firstFetchedAt: versions[0].fetchedAt, lastFetchedAt: versions.at(-1)!.fetchedAt,
-      revisions: diff.revisions.filter((item) => item.afterFetchedAt >= since).map(({source: _source, ...item}) => item),
-      newResults: diff.firstRecorded.filter((item) => item.fetchedAt >= since).map(({source: _source, ...item}) => item),
+      revisions: diff.revisions.filter((item) => item.afterFetchedAt >= since).map(withoutSource),
+      newResults: diff.firstRecorded.filter((item) => item.fetchedAt >= since).map(withoutSource),
     };
   }).sort((a, b) => a.source.localeCompare(b.source))};
 }

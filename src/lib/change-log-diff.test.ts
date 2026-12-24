@@ -16,14 +16,12 @@ test("a changed score is reported with both values and both retrieval dates", ()
     model: "Model A", before: 0.5, after: 0.55, beforeFetchedAt: "2026-10-01T00:00:00Z", afterFetchedAt: "2026-10-02T00:00:00Z",
   })]);
   expect(diff.firstRecorded).toEqual([]);
-  expect(diff.baseline).toBe("2026-10-01T00:00:00Z");
 });
 
 test("the baseline version reports nothing as new", () => {
   const diff = diffHistory([version("2026-10-01T00:00:00Z", [run("Model A", 0.5)])]);
   expect(diff.revisions).toEqual([]);
   expect(diff.firstRecorded).toEqual([]);
-  expect(diff.versions).toBe(1);
 });
 
 test("new results are grouped per benchmark and never re-reported after a gap", () => {
@@ -34,9 +32,9 @@ test("new results are grouped per benchmark and never re-reported after a gap", 
     version("2026-10-03T00:00:00Z", [run("Model A", 0.5)]),
     version("2026-10-04T00:00:00Z", [run("Model A", 0.5), run("Model B", 0.3)]),
   ]);
-  expect(diff.firstRecorded.map((group) => [group.benchmarkSlug, group.count, group.models, group.fetchedAt, group.previousFetchedAt])).toEqual([
-    ["gpqa_diamond", 2, ["Model B", "Model C"], "2026-10-02T00:00:00Z", "2026-10-01T00:00:00Z"],
-    ["hle", 1, ["Model B"], "2026-10-02T00:00:00Z", "2026-10-01T00:00:00Z"],
+  expect(diff.firstRecorded.map((group) => [group.benchmarkSlug, group.newBenchmark, group.results.map((row) => row.model), group.fetchedAt])).toEqual([
+    ["gpqa_diamond", false, ["Model B", "Model C"], "2026-10-02T00:00:00Z"],
+    ["hle", true, ["Model B"], "2026-10-02T00:00:00Z"],
   ]);
 });
 
@@ -45,7 +43,7 @@ test("a field the export starts carrying later does not make old results new", (
     version("2026-10-01T00:00:00Z", [run("Model A", 0.5, { unit: null, conditions: null })]),
     version("2026-10-02T00:00:00Z", [run("Model A", 0.5, { unit: "fraction", conditions: { shots: "5" } }), run("Model A", 0.4, { benchmarkSlug: "hle", benchmarkName: "HLE" })]),
   ]);
-  expect(diff.firstRecorded.map((group) => [group.benchmarkSlug, group.count])).toEqual([["hle", 1]]);
+  expect(diff.firstRecorded.map((group) => [group.benchmarkSlug, group.results.length])).toEqual([["hle", 1]]);
 });
 
 test("a re-keyed row with the same measurement identity is not new", () => {
@@ -83,9 +81,7 @@ test("copies with the same retrieval time are one retrieval, and order follows r
     version("2026-10-01T00:00:00Z", [run("Model A", 0.5)]),
     version("not a date", [run("Model A", 0.9)]),
   ]);
-  expect(diff.versions).toBe(2);
-  expect(diff.refreshes.map((item) => item.fetchedAt)).toEqual(["2026-10-01T00:00:00Z", "2026-10-02T00:00:00Z"]);
-  expect(diff.revisions[0]).toMatchObject({ before: 0.5, after: 0.6 });
+  expect(diff.revisions).toMatchObject([{ before: 0.5, after: 0.6 }]);
 });
 
 test("score equality ignores only floating-point noise and condition key order", () => {
@@ -110,7 +106,35 @@ test("publisher systems sharing a model and setting both get revisions", () => {
   const diff = diffHistory([before, after]);
   expect(diff.firstRecorded).toEqual([]);
   expect(diff.revisions).toMatchObject([
-    { model: "Flash A", before: 1705, after: 1706, conditions: { reasoningEffort: "Max" } },
-    { model: "Flash B", before: 1632, after: 1633, conditions: { reasoningEffort: "Max" } },
+    { model: "Flash A", before: 1705, after: 1706, detail: "Max" },
+    { model: "Flash B", before: 1632, after: 1633, detail: "Max" },
   ]);
+});
+
+test("a new result carries its place among each model's best score on the same board", () => {
+  const diff = diffHistory([
+    version("2026-10-01T00:00:00Z", [run("A", 0.9), run("B", 0.7)]),
+    version("2026-10-02T00:00:00Z", [run("A", 0.9), run("A", 0.8, { conditions: { effort: "low" } }), run("B", 0.7), run("New", 0.7), run("Last", 0.1),
+      run("Other board", 0.99, { metric: "Cost" })]),
+  ]);
+  const rows = diff.firstRecorded[0].results;
+  // A's second, lower score takes no place of its own, and a tie shares the better place.
+  expect(rows.map((row) => [row.model, row.rank, row.of])).toEqual([["Other board", 1, 1], ["New", 2, 4], ["Last", 4, 4]]);
+});
+
+test("where a smaller score is better, the smallest ranks first", () => {
+  const low = { higherIsBetter: false };
+  const diff = diffHistory([
+    version("2026-10-01T00:00:00Z", [run("A", 5, low), run("B", 9, low)]),
+    version("2026-10-02T00:00:00Z", [run("A", 5, low), run("B", 9, low), run("New", 2, low)]),
+  ]);
+  expect(diff.firstRecorded[0].results).toMatchObject([{ model: "New", rank: 1, of: 3 }]);
+});
+
+test("a row without a score is not a result, so its first score still counts as new", () => {
+  const diff = diffHistory([
+    version("2026-10-01T00:00:00Z", [run("A", 0.5), run("Pending", null)]),
+    version("2026-10-02T00:00:00Z", [run("A", 0.5), run("Pending", 0.6), run("Still pending", null)]),
+  ]);
+  expect(diff.firstRecorded.flatMap((group) => group.results.map((row) => row.model))).toEqual(["Pending"]);
 });

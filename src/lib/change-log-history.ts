@@ -21,7 +21,7 @@ const EPOCH_SETUP = ['Agent', 'Harness', 'Scaffold', 'Reasoning effort', 'Reason
 /** What the row was run with, leaving out what its name already says. */
 const detail = (name: string, values: unknown[]): string | null => {
   const said = name.toLowerCase();
-  return [...new Set(values.map(text).filter((value): value is string => value !== null && !said.includes(value.toLowerCase())))].join(', ') || null;
+  return [...new Set(values.map(text).filter((value): value is string => value !== null && value.toLowerCase() !== 'default' && !said.includes(value.toLowerCase())))].join(', ') || null;
 };
 
 /** One Epoch snapshot file as dated runs. Returns null for a file that is not a snapshot. */

@@ -54,11 +54,6 @@ export type FirstRecorded = {
 export type HistoryDiff = {
   revisions: ScoreRevision[];
   firstRecorded: FirstRecorded[];
-  /** Every distinct retrieval in the window, including the baseline. */
-  refreshes: {source: string; fetchedAt: string}[];
-  /** The earliest version, used only as the comparison base. */
-  baseline: string | null;
-  versions: number;
 };
 
 const stable = (value: unknown): unknown => {
@@ -161,10 +156,5 @@ export function diffHistory(input: HistoryVersion[]): HistoryDiff {
     }
     previous = current;
   }
-  return {
-    revisions, firstRecorded,
-    refreshes: versions.map((version) => ({source: version.source, fetchedAt: version.fetchedAt})),
-    baseline: versions[0]?.fetchedAt ?? null,
-    versions: versions.length,
-  };
+  return {revisions, firstRecorded};
 }
