@@ -26,7 +26,8 @@ import { labFamilyColor } from "../../lib/family-color";
 import { labRow } from "../../lib/lab-list";
 import { groupLabModels } from "../../lib/lab-models";
 import { modelNameParts } from "../../lib/model-name-parts";
-import { indexCeiling, MODEL_COLUMNS, type ModelRow } from "../../lib/model-list";
+import { MODEL_COLUMNS } from "../../lib/model-columns";
+import { indexCeiling, type ModelRow } from "../../lib/model-list";
 import { getModelRows } from "../../lib/model-rows-data";
 import { taskCost } from "../../lib/task-format";
 
@@ -192,7 +193,7 @@ const monthDay = (date: string | null) => date ? formatIsoDay(date)?.replace(/, 
 
   <script>
     import { bindValueTable } from "../../components/labs/value-table";
-    import { MODEL_COLUMNS } from "../../lib/model-list";
+    import { MODEL_COLUMNS } from "../../lib/model-columns";
     const table = document.querySelector<HTMLTableElement>(".lab-models table");
     if (table) bindValueTable({ table, grouped: true, columns: MODEL_COLUMNS, rest: document.querySelector<HTMLLabelElement>(".lab-models .show-rest"), sortBox: document.querySelector<HTMLSelectElement>("#lab-models-sort") });
   </script>

@@ -43,9 +43,13 @@ async function load(){
  // Seed the page with the same family lines the explorer selects on load, so nothing reflows after hydration.
  const opening=[...without.suggestedModelIds['task-cost'],...without.leadingModelIds['task-cost']],hiddenOnOpening=new Set([...hidden.get('task-cost')!].map(model=>model.id));
  const defaultModelIds=opening.length?expandSelectionToFamilies(expandCatalog(catalog).filter(model=>!hiddenOnOpening.has(model.id)),opening):defaultExplorerSelection(records);
+ // What the same page opens on for a visitor who keeps Max reasoning on.
+ const openingWithMax=[...withMax.suggestedModelIds['task-cost'],...withMax.leadingModelIds['task-cost']];
+ const maxModelIds=openingWithMax.length?expandSelectionToFamilies(expandCatalog(catalog),openingWithMax):defaultModelIds;
  const chunks=new Map<string,typeof records>();
  for(const model of records){const bucket=measurementBucket(model.id);const rows=chunks.get(bucket)??[];rows.push(model);chunks.set(bucket,rows);}
  const delivery={automaticSelectionPolicy:AUTOMATIC_SELECTION_POLICY,frontierPolicy:'compatible-cohort-frontier.v1' as const,revision,catalog,presets:buildComparePresets(records),charts:availableCompareCharts(records),aaMetrics:availableAaMetrics(records),...withMax,withoutMax};
- return {data,delivery,defaultModelIds,initialModels:records.filter(model=>defaultModelIds.includes(model.id)),chunks};
+ return {data,delivery,defaultModelIds,initialModels:records.filter(model=>defaultModelIds.includes(model.id)),
+  maxModelIds,maxModels:records.filter(model=>maxModelIds.includes(model.id)),chunks};
 }
 export const getCompareDelivery=()=>cached??=load().catch(error=>{cached=undefined;throw error;});

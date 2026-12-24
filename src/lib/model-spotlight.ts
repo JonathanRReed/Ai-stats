@@ -1,4 +1,6 @@
 import type { AaModel } from "./supabase";
+import { modelDisplayFacets } from "./model-name";
+import { recordedTaskCost, standsFirst } from "./standing-level";
 
 const ESTABLISHED_PROVIDER_ALIASES = new Map<string, string>([
   ["openai", "openai"],
@@ -87,9 +89,11 @@ export const selectBenchmarkSnapshotModels = (
   limit = 6,
 ): AaModel[] => {
   const selectedProviders = new Set<string>();
+  const measured = models.filter((model) => isCurrentMeasuredModel(model) && hasRecordedMetric(model.aa_intelligence_index));
+  const family = (model: AaModel) => `${normalizeProvider(providerName(model))} ${modelDisplayFacets(model.name ?? "").family}`;
+  const standing = (model: AaModel) => ({ score: model.aa_intelligence_index, cost: recordedTaskCost(model), level: modelDisplayFacets(model.name ?? "").reasoning });
 
-  return models
-    .filter((model) => isCurrentMeasuredModel(model) && hasRecordedMetric(model.aa_intelligence_index))
+  return [...measured]
     .sort((a, b) => {
       const qualityDifference =
         Number(b.aa_intelligence_index ?? 0) -
@@ -117,5 +121,7 @@ export const selectBenchmarkSnapshotModels = (
       selectedProviders.add(key);
       return true;
     })
-    .slice(0, Math.max(0, limit));
+    .slice(0, Math.max(0, limit))
+    // The order above picks the model. The level shown for it is the one that stands for it everywhere else.
+    .map((model) => measured.filter((other) => family(other) === family(model)).sort((a, b) => standsFirst(standing(a), standing(b)) || a.id.localeCompare(b.id))[0]);
 };

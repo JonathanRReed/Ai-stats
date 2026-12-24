@@ -2,10 +2,13 @@
 import { modelDisplayFacets } from './compare-catalog';
 import { modelLine } from './family-color';
 import { modelNameParts } from './model-name-parts';
+import { standsFirst, type Level } from './standing-level';
 
 export type SiblingRecord = {
   slug: string; name: string; path: string; provider: string; current: boolean;
   index: number | null; releaseDate: string | null;
+  /** Cost of one Index task, which settles a tied Index. */
+  cost?: number | null;
 };
 export type SiblingLink = { name: string; path: string; previous: boolean };
 type Family = { name: string; lead: SiblingRecord; current: boolean; released: string; line: string; version: number[] };
@@ -20,7 +23,8 @@ const compareVersions = (a: number[], b: number[]): number => {
   return 0;
 };
 
-/** One entry per model. Its link opens the level with the best Index, or the most effort when none has one. */
+const levelOf = (record: SiblingRecord): Level => ({ score: record.index, cost: record.cost, level: modelDisplayFacets(record.name).reasoning });
+/** One entry per model. Its link opens the level that stands for it by Index, or the most effort when none has one. */
 function families(records: SiblingRecord[]): Map<string, Family> {
   const groups = new Map<string, SiblingRecord[]>();
   for (const record of records) {
@@ -28,7 +32,7 @@ function families(records: SiblingRecord[]): Map<string, Family> {
     groups.set(name, [...(groups.get(name) ?? []), record]);
   }
   return new Map([...groups].map(([name, levels]) => {
-    const [lead] = [...levels].sort((a, b) => Number(b.current) - Number(a.current) || (b.index ?? -1) - (a.index ?? -1)
+    const [lead] = [...levels].sort((a, b) => Number(b.current) - Number(a.current) || (a.index === null && b.index === null ? 0 : standsFirst(levelOf(a), levelOf(b)))
       || (modelNameParts(b.name).effortStep ?? -1) - (modelNameParts(a.name).effortStep ?? -1) || a.slug.localeCompare(b.slug));
     const bare = name.replace(SIZE, ' ');
     return [name, {

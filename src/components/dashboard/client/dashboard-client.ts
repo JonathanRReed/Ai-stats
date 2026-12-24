@@ -13,7 +13,7 @@ import {nextLeaderboardLimit,visibleLeaderboardRows} from "../../../lib/leaderbo
 import {resolveEpochLeaderboardRunNames} from "../../../lib/epoch-model-display-name";
 import {modelDisplayFacets,qualifierParts} from "../../../lib/model-name";
 import {rankModelFamilies} from "../../../lib/model-family-ranking";
-import {maxShown,onMaxChange,setMaxShown} from "../../../lib/max-reasoning-setting";
+import {maxShown,onMaxChange} from "../../../lib/max-reasoning-setting";
 import {setLeaderboardCompareAction,setLeaderboardFamilyControlsDisabled,setLeaderboardPanel} from "../../../lib/leaderboard-panels";
 import {leaderboardComparisonHref,leaderboardRunCatalogRecord} from "../../../lib/leaderboard-comparison";
 import {buildBenchmarkCohorts,benchmarkRecordHref,benchmarkRunSettings,leaderboardBarWidth} from '../../../lib/benchmark-leaderboard';
@@ -241,10 +241,12 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
     return publicCatalogLoadPromise;
   };
 
+  /** The panel in view. The opening metric has two until it is redrawn: one for each "Max reasoning" choice. */
+  const getActiveLeaderboardPanel = () =>
+    leaderboardPanels?.querySelector(`[data-metric]:not([hidden]):not(${maxShown() ? ".without-max" : ".with-max"})`) || null;
   const updateLeaderboardCompareLink = () => {
     if (!leaderboardCompareLink || !metricSelect) return;
-    const panel = Array.from(leaderboardPanels?.querySelectorAll("[data-metric]") || [])
-      .find((candidate) => candidate.dataset.metric === metricSelect.value);
+    const panel = getActiveLeaderboardPanel();
     setLeaderboardCompareAction(leaderboardCompareLink,panel?.dataset.compareHref||null);
   };
 
@@ -577,8 +579,10 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
     if (!leaderboardPanels) return;
     const filters = getLeaderboardFilters();
     AA_BENCHMARKS.forEach((config) => {
-      const panel = Array.from(leaderboardPanels.querySelectorAll('[data-metric]')).find((candidate) => candidate.dataset.metric === config.key);
+      const [panel, twin] = Array.from(leaderboardPanels.querySelectorAll('[data-metric]')).filter((candidate) => candidate.dataset.metric === config.key);
       if (!panel) return;
+      twin?.remove();
+      panel.classList.remove("without-max", "with-max");
       const groups = rankModelFamilies(models, config.key, {...filters});
       const allList = groups.map((group) => group.best);
       const list = visibleLeaderboardRows(allList, leaderboardVisibleCounts.get(config.key) ?? 5);
@@ -610,9 +614,6 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
     void panel.offsetWidth;
     panel.classList.add("leaderboard-revealed");
   };
-
-  const getActiveLeaderboardPanel = () =>
-    leaderboardPanels?.querySelector("[data-metric]:not([hidden])") || null;
 
   const renderLeaderboard = (models, epochBenchmarks, epochRuns) => {
     if (!metricSelect || !leaderboardPanels) return;
@@ -1064,22 +1065,13 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
     if (!await loadLeaderboard() || !isCurrentDashboard()) return;
     renderAaLeaderboardPanels(latestLeaderboardModels);
   };
-  // The server drew these rows without Max, so its button reads off until rows with Max are here.
-  const maxToggle = document.querySelector("#leaderboard [data-max-toggle]");
-  const showMaxState = (on) => { maxToggle?.setAttribute("aria-pressed", String(on)); if (maxToggle) maxToggle.dataset.live = ""; };
-  const followMax = async () => {
-    const drawn = maxToggle?.getAttribute("aria-pressed") === "true", on = maxShown();
-    if (maxToggle?.dataset.live === "") showMaxState(on);
-    await refreshFamilyFilters();
-    if (!isCurrentDashboard() || on !== maxShown()) return;
-    if (!latestLeaderboardModels.length) { showMaxState(drawn); return; }
-    leaderboardPanels?.setAttribute("data-max-drawn", "");
-    showMaxState(on);
+  // The page holds the opening rows both ways and <html data-max> picks one. Rows drawn here since are drawn again.
+  const followMax = () => {
+    if (!leaderboardPanels?.querySelector(":scope > .with-max")) return void refreshFamilyFilters();
+    updateLeaderboardCompareLink();
+    playBarFill(getActiveLeaderboardPanel());
   };
-  maxToggle?.addEventListener("click", () => setMaxShown(maxToggle.getAttribute("aria-pressed") !== "true"), lifecycle);
   onMaxChange(followMax, lifecycle.signal);
-  if (maxShown()) void followMax();
-  else showMaxState(false);
   familySearchInput?.addEventListener("input", refreshFamilyFilters, lifecycle);
   familyModeSelect?.addEventListener("change", refreshFamilyFilters, lifecycle);
   reasoningFilters.forEach((input) => input.addEventListener("change", refreshFamilyFilters, lifecycle));

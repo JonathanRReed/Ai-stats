@@ -12,6 +12,7 @@ import type {ExplorerModel} from './compare-series';
 import {AA_METRIC_LABELS,serializeCompareState,type CompareChart} from './compare-state';
 import {AA_ADDITIONAL_METRICS,isAaAdditionalMetric} from './aa-metrics';
 import {slugify} from './model-pages';
+import {standsFirst} from './standing-level';
 import {familySlug,matchupPath} from './site-routes';
 
 export type H2HFamily={
@@ -185,13 +186,10 @@ export const levelLabel=(level:string|undefined)=>{
  return level.charAt(0).toUpperCase()+level.slice(1);
 };
 
-/** The family's highest-Index record (ties: lower effort, then lower cost per task, then id). */
+/** The family's highest-Index record. A tie is settled by `standsFirst`, as on every other page. */
 export function strongestRecord(records:readonly ExplorerModel[]):ExplorerModel|null{
- const scored=records.filter(record=>finite(record.intelligence));
- if(!scored.length)return null;
- return [...scored].sort((x,y)=>y.intelligence!-x.intelligence!||
-  reasoningRank(x.reasoning)-reasoningRank(y.reasoning)||
-  (finite(x.aaTaskCost)?x.aaTaskCost:Infinity)-(finite(y.aaTaskCost)?y.aaTaskCost:Infinity)||x.id.localeCompare(y.id))[0];
+ const level=(record:ExplorerModel)=>({score:record.intelligence,cost:record.aaTaskCost,level:record.reasoning});
+ return records.filter(record=>finite(record.intelligence)).sort((x,y)=>standsFirst(level(x),level(y))||x.id.localeCompare(y.id))[0]??null;
 }
 
 export type H2HAxis='task-cost'|'blended-price';

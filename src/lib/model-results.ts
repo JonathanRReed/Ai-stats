@@ -9,11 +9,13 @@ import { benchmarkCategory, type BenchmarkCategory } from './benchmark-category'
 import type { BenchmarkCohort, BenchmarkPage, LeaderRow } from './benchmark-pages';
 import type { VerifiedBindings } from './catalog-bindings';
 import { modelDisplayFacets } from './compare-catalog';
+import type { ExplorerModel } from './compare-series';
 import { buildRunColumns, runDate } from './benchmark-run-columns';
 import { formatUsd, reportedCost } from './measure-format';
 import { modelNameParts, modelTitle, statedLevel, type ModelNameParts } from './model-name-parts';
 import type { PublisherSnapshot } from './publisher-evidence';
 import { RUN_IDENTITIES } from './run-identities';
+import { standsFirst } from './standing-level';
 import { TASK_IDENTITIES, type TaskIdentity } from './task-identities';
 import { IDENTITY_FIELD, publisherIdentity, splitAaName, type TaskSourceKey } from './task-sources';
 
@@ -21,6 +23,10 @@ type Metric = { key: string; label: string; value: number | null };
 export type ResultRecord = { id: string; slug: string; name: string; path: string; provider: string; indexes: Metric[]; benchmarks: Metric[] };
 
 const indexOf = (record: ResultRecord) => record.indexes.find(({ key }) => key === 'aa_intelligence_index')?.value ?? -1;
+
+/** What one Index task cost at each level, for the levels with a recorded cost. */
+export const indexTaskCosts = (records: readonly ExplorerModel[]): Map<string, number> =>
+  new Map(records.flatMap((model) => model.source === 'aa' && model.aaTaskCost ? [[model.id, model.aaTaskCost] as const] : []));
 
 export type NamedRuns = { sourceKey: string; records: Pick<PublisherSnapshot['records'][number], 'systemId' | 'modelId' | 'label' | 'conditions'>[] };
 const EPOCH_LEVEL = /_(none|minimal|low|medium|high|xhigh|max|unknown)$/;
@@ -36,10 +42,11 @@ export const nameOf = ({ modelId, conditions }: NamedRuns['records'][number]): s
   return modelId.toLowerCase().endsWith(end) ? modelId.slice(0, -end.length) : modelId;
 };
 
-/** The name a run is recorded under to its model page, for the names with a reviewed match. A level with no page of its own goes to the model's best one. */
+/** The name a run is recorded under to its model page, for the names with a reviewed match. A level with no page of its own goes to the one that stands for the model; `indexCosts` settles a tied Index. */
 export function reviewedRunPaths(
   records: ResultRecord[], sources: NamedRuns[], bindings: VerifiedBindings,
   identities: TaskIdentity[] = TASK_IDENTITIES, runIdentities: typeof RUN_IDENTITIES = RUN_IDENTITIES,
+  indexCosts: ReadonlyMap<string, number> = new Map(),
 ): Map<string, string> {
   const paths = new Map<string, string>();
   const keys = new Set(sources.map(({ sourceKey }) => sourceKey));
@@ -51,6 +58,7 @@ export function reviewedRunPaths(
     const { name } = splitAaName(record.name);
     byName.set(name, [...(byName.get(name) ?? []), record]);
   }
+  const levelOf = (record: ResultRecord) => ({ score: indexOf(record), cost: indexCosts.get(record.id), level: modelDisplayFacets(record.name).reasoning });
   for (const { sourceKey, records: rows } of sources) {
     const field = IDENTITY_FIELD[sourceKey as TaskSourceKey];
     const perTask = field && field !== 'aa';
@@ -62,7 +70,7 @@ export function reviewedRunPaths(
       if (!levels || paths.has(row.systemId)) continue;
       const effort = statedLevel(row.conditions)?.effort ?? null;
       const own = levels.find((record) => modelNameParts(record.name).effort === effort);
-      paths.set(row.systemId, (own ?? levels.reduce((best, record) => indexOf(record) > indexOf(best) ? record : best)).path);
+      paths.set(row.systemId, (own ?? levels.reduce((best, record) => indexOf(record) >= 0 && standsFirst(levelOf(record), levelOf(best)) < 0 ? record : best)).path);
     }
   }
   return paths;

@@ -1,5 +1,6 @@
 import { withoutMax } from './max-reasoning';
 import { modelDisplayFacets } from './model-name';
+import { recordedTaskCost, standsFirst } from './standing-level';
 
 export type RankableModel = {
   id: string;
@@ -9,6 +10,7 @@ export type RankableModel = {
   source?: string;
   current_source_member?: boolean | null;
   reasoning?: string | null;
+  source_metadata?: unknown;
 };
 
 export type RankedModelFamily<T extends RankableModel> = {
@@ -60,11 +62,12 @@ export function rankModelFamilies<T extends RankableModel>(
     }
     group.variants.push(row.model);
   });
+  const tied = (model: T) => ({ score: null, cost: recordedTaskCost(model), level: modelDisplayFacets(model.name ?? '').reasoning });
   const ordered = [...groups.values()].map((group) => {
     group.variants.sort((a, b) => {
       const av = score(a, metric)!;
       const bv = score(b, metric)!;
-      return compare(av, bv) || String(a.name ?? a.id).localeCompare(String(b.name ?? b.id));
+      return compare(av, bv) || standsFirst(tied(a), tied(b)) || String(a.name ?? a.id).localeCompare(String(b.name ?? b.id));
     });
     group.best = group.variants[0];
     return group;

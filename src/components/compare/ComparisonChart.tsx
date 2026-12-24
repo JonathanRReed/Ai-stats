@@ -4,7 +4,7 @@ import {plotGeometry,formatChartNumber,type PlotZoom} from '../../lib/compare-ge
 import {axisTick,axisValue,axisWords,fittingTicks,tickTier} from '../../lib/chart-axis';
 import {paretoLine} from '../../lib/pareto-line';
 import {nearestMark} from '../../lib/nearest-mark';
-import {byEffort,chartFamilyKey,pointAfterKey} from '../../lib/point-keys';
+import {byEffort,chartFamilyKey,pointAfterKey,standingFirst} from '../../lib/point-keys';
 import {reasoningLabel} from '../../lib/compare-family-lines';
 import {levelStep} from '../../lib/model-name';
 import {compatibleVariantLines,plottableSeriesPoints,EXPLORER_SOURCE_LABELS,type CompareSeries,type SeriesPoint} from '../../lib/compare-series';
@@ -126,7 +126,7 @@ function ComparisonChart({series,referenceFrontier,scale,labels,endpointLane=fal
       .sort(byEffort)
       .map(point=>byId.get(point.id)).filter((point):point is NonNullable<typeof point>=>Boolean(point))).filter(points=>points.length>1&&(!frontierFocus||frontierFamilies.has(familyKey(points[0]))));
 
-    const endpointCandidates=inspectablePoints.filter(point=>!frontierFocus||frontierFamilies.has(familyKey(point))).map(point=>({id:point.id,group:familyKey(point),label:laneName(point),cx:point.cx,cy:point.cy}));
+    const endpointCandidates=inspectablePoints.filter(point=>!frontierFocus||frontierFamilies.has(familyKey(point))).sort(standingFirst).map(point=>({id:point.id,group:familyKey(point),label:laneName(point),cx:point.cx,cy:point.cy}));
     const endpointGroups=new Set(endpointCandidates.map(point=>point.group)).size;
     const laneCapacity=(width:number)=>Math.floor((frameHeight(width,compact)-PLOT_TOP-PLOT_BOTTOM-LANE_TOP-LANE_BOTTOM)/LANE_GAP)+1;
     const laneWidths=laneAllowed&&endpointCandidates.length?widthRuns(LANE_MIN_WIDTH,1400,width=>Math.min(endpointGroups,laneCapacity(width))):[];

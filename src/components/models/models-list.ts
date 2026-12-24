@@ -4,8 +4,8 @@
  */
 import { bindSearchField } from '../../lib/search-field';
 import { providerIdFromHash } from '../../lib/model-directory-search';
-import { closestFamilies } from '../../lib/model-search-families';
-import { MODEL_COLUMNS, unpackValues, type ModelColumn } from '../../lib/model-list';
+import { closestFamilies } from '../../lib/closest-families';
+import { MODEL_COLUMNS, unpackValues, type ModelColumn } from '../../lib/model-columns';
 import { DEFAULT_STATE, firstDirection, passes, pressColumn, readState, writeState, type ModelListState } from '../../lib/model-list-state';
 import { sortByMeasure } from './model-table-sort';
 
@@ -94,9 +94,10 @@ if (root && input && status) {
   const showLabs = () => {
     const shown: { lab: Lab; first: Row }[] = [];
     for (const lab of labs) {
-      lab.rows = order(lab.rows);
-      lab.body.append(...lab.rows.map((row) => row.tr));
-      const found = lab.rows.filter((row) => { const hit = matches(row); row.tr.hidden = !hit; return hit; });
+      // Always from the order the page opened in, so a tie never keeps the order of the last sort.
+      const rows = order(lab.rows);
+      lab.body.append(...rows.map((row) => row.tr));
+      const found = rows.filter((row) => { const hit = matches(row); row.tr.hidden = !hit; return hit; });
       lab.box.hidden = !found.length;
       lab.box.querySelector('[data-count]')!.textContent = found.length === lab.rows.length ? String(found.length) : `${found.length} of ${lab.rows.length}`;
       if (!found.length) continue;

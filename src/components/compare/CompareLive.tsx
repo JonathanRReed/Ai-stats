@@ -1,16 +1,18 @@
 import {useEffect,useRef,useState} from 'react';
 import CompareExplorer from './CompareExplorer';
-import {fetchNewCompareRelease,shouldApplyRelease,shownSources,type ReleaseCandidate} from '../../lib/compare-release-client';
+import {fetchNewCompareRelease,releaseDrawings,shouldApplyRelease,shownSources,takesOver,type NextRelease,type ReleaseCandidate} from '../../lib/compare-release-client';
 import type {CompareReleaseManifest} from '../../lib/compare-release';
 import {usePageData} from '../../lib/use-page-data';
 import type {ComparePickerPreview} from './ModelSelector';
-export default function CompareLive({initial,picker,catalogUrl,taskSourcesUrl}:{initial:CompareReleaseManifest;picker:ComparePickerPreview;catalogUrl:string;taskSourcesUrl?:string}){
+/** `still`: the drawing with Max on that a visitor sees until the explorer runs. It never hydrates. */
+export default function CompareLive({initial,picker,catalogUrl,taskSourcesUrl,still}:{initial:CompareReleaseManifest;picker:ComparePickerPreview;catalogUrl:string;taskSourcesUrl?:string;still?:boolean}){
  const {data:catalog,failed,retry}=usePageData<Pick<CompareReleaseManifest,'delivery'|'benchmarks'>>(catalogUrl);
  const [active,setActive]=useState<ReleaseCandidate>({revision:initial.datasetRevision,manifest:initial});
  const [refreshing,setRefreshing]=useState(false);
  const manualRefresh=useRef(false);
  const requestVersion=useRef(0),mounted=useRef(true);
  const [pending,setPending]=useState<ReleaseCandidate|null>(null);
+ const [next,setNext]=useState<NextRelease|null>(null);
  const interacted=useRef(false),currentDataset=useRef(initial.datasetRevision),currentGenerated=useRef(initial.generatedAt),currentSources=useRef(shownSources(initial));
  useEffect(()=>{
  mounted.current=true;
@@ -22,7 +24,7 @@ export default function CompareLive({initial,picker,catalogUrl,taskSourcesUrl}:{
  const candidate=await fetchNewCompareRelease(currentDataset.current,fetch,controller.signal,false,currentGenerated.current,currentSources.current);
  if(cancelled||version!==requestVersion.current)return;
  if(candidate){
- if(shouldApplyRelease(firstCheck,interacted.current)){currentDataset.current=candidate.manifest.datasetRevision;currentGenerated.current=candidate.manifest.generatedAt;currentSources.current=shownSources(candidate.manifest);setActive(candidate);setPending(null);}
+ if(shouldApplyRelease(firstCheck,interacted.current))setNext({release:candidate,asked:false});
  else setPending(candidate);
  }else setPending(null);
  }catch{ /* Keep the dated static or previously validated data. */ }
@@ -40,17 +42,25 @@ export default function CompareLive({initial,picker,catalogUrl,taskSourcesUrl}:{
  try{
  const candidate=await fetchNewCompareRelease(currentDataset.current,fetch,undefined,true,currentGenerated.current,currentSources.current);
  if(!mounted.current||version!==requestVersion.current)return;
- if(candidate){currentDataset.current=candidate.manifest.datasetRevision;currentGenerated.current=candidate.manifest.generatedAt;currentSources.current=shownSources(candidate.manifest);setActive(candidate);}
- setPending(null);
+ if(candidate)setNext({release:candidate,asked:true});else setPending(null);
  }catch{ /* Leave the current comparison intact and allow another explicit retry. */ }
  finally{manualRefresh.current=false;if(mounted.current)setRefreshing(false);}
  };
- const isBuild=active.manifest===initial;
- const data=isBuild&&catalog?catalog:active.manifest;
+ const onDrawn=()=>{
+ if(!next)return;
+ const {release}=next;setNext(null);
+ if(!takesOver(next,interacted.current)){setPending(release);return;}
+ currentDataset.current=release.manifest.datasetRevision;currentGenerated.current=release.manifest.generatedAt;currentSources.current=shownSources(release.manifest);
+ setActive(release);setPending(null);
+ };
+ const busy=refreshing||Boolean(next?.asked);
  return <div onPointerDownCapture={()=>{interacted.current=true;}} onKeyDownCapture={()=>{interacted.current=true;}}>
- {pending?<div className="release-refresh" role="status"><button type="button" disabled={refreshing} onClick={()=>void refresh()}>{refreshing?'Refreshing…':'Refresh data'}</button></div>:null}
- <CompareExplorer key={active.revision} models={active.manifest.models} delivery={data.delivery}
- benchmarks={data.benchmarks} defaultModelIds={active.manifest.defaultModelIds}
- pickerPreview={isBuild&&!catalog?picker:undefined} catalogError={isBuild&&failed} onRetryCatalog={retry} taskSourcesUrl={taskSourcesUrl}/>
+ {pending?<div className="release-refresh" role="status"><button type="button" disabled={busy} onClick={()=>void refresh()}>{busy?'Refreshing…':'Refresh data'}</button></div>:null}
+ {releaseDrawings(active,next).map(({release:{revision,manifest},waiting})=>{
+ const isBuild=manifest===initial,data=isBuild&&catalog?catalog:manifest;
+ return <div key={revision} hidden={waiting}><CompareExplorer models={manifest.models} delivery={data.delivery}
+ benchmarks={data.benchmarks} defaultModelIds={manifest.defaultModelIds} onDrawn={waiting?onDrawn:undefined}
+ pickerPreview={isBuild&&!catalog?picker:undefined} catalogError={isBuild&&failed} onRetryCatalog={retry} taskSourcesUrl={taskSourcesUrl} still={still}/></div>;
+ })}
  </div>;
 }
