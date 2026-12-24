@@ -30,7 +30,7 @@ const alone = position.dominators.total === 0;
       </div>
       <ul class="position-legend" aria-label="Chart key">
         {position.familyCount > 1 ? <li><svg width="22" height="10" aria-hidden="true"><line x1="1" x2="21" y1="5" y2="5" stroke={color} stroke-width="2"></line></svg>{position.family}, {position.familyCount} levels</li> : null}
-        <li><svg width="22" height="10" aria-hidden="true"><line class="frontier-key" x1="1" x2="21" y1="5" y2="5"></line></svg>Best score at each cost</li>
+        <li><svg width="22" height="10" aria-hidden="true"><line class="frontier-key" x1="1" x2="21" y1="5" y2="5"></line></svg>Pareto line: no other model scores as high for less</li>
         <li><svg width="22" height="10" aria-hidden="true"><circle class="position-dot" cx="11" cy="5" r="3"></circle></svg>{others} other current models</li>
       </ul>
       <figcaption>
