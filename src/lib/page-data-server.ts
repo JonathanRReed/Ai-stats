@@ -1,5 +1,6 @@
 import {createHash} from 'node:crypto';
 import {buildExplorerCatalog,modelDisplayFacets} from './compare-catalog';
+import {getCompareDelivery} from './compare-delivery-server';
 import {getCompareReleaseManifest} from './compare-release-server';
 import {assertInitialEpochLeaderboardBudget,buildInitialEpochLeaderboardData} from './epoch-leaderboard-initial';
 import {buildEpochLeaderboardSource} from './epoch-leaderboard-server';
@@ -14,7 +15,8 @@ import {enrichModelsWithPublicCatalogData,getPublicCatalogModels} from './supaba
 import {memoizeBuildRead} from './build-read';
 import {recordedTaskCost} from './standing-level';
 import {AA_LEADERBOARD_CONFIGS} from './dashboard-leaderboard';
-import {expandCatalog,leaveOutMax,pickCatalogRows} from './compare-delivery';
+import {expandCatalog,leaveOutMax,pickCatalogRows,type CompareDelivery} from './compare-delivery';
+import type {CompareReleaseManifest} from './compare-release';
 import {parseCompareState} from './compare-state';
 import {getTaskSources} from './task-sources-data';
 import type {TaskData} from './task-view';
@@ -75,11 +77,9 @@ export const getUsagePageData=memoizeBuildRead(async()=>{
  };
 });
 
-export const getComparePageData=memoizeBuildRead(async()=>{
- const [manifest,tasks]=await Promise.all([getCompareReleaseManifest(),getTaskSources()]);
- const {delivery,benchmarks}=manifest,opening=leaveOutMax(delivery);
- const {catalog}=delivery;
- const models=expandCatalog(catalog);
+/** What Explore's HTML needs to draw one opening view: `opening` holds the selections, `manifest` the models it starts on. */
+function compareOpening(manifest:CompareReleaseManifest,opening:CompareDelivery,models:ReturnType<typeof expandCatalog>){
+ const {delivery}=manifest,{catalog}=delivery;
  const defaultChart=delivery.charts.some(chart=>chart.id==='task-cost')?'task-cost':'cost-intelligence';
  const state=parseCompareState(new URLSearchParams(),models,manifest.defaultModelIds,defaultChart);
  const selected=new Set(state.modelIds);
@@ -111,11 +111,20 @@ export const getComparePageData=memoizeBuildRead(async()=>{
    catalog:pickCatalogRows(catalog,id=>selected.has(id)||shownModels.has(id)),
   },
  };
+ return {initial,picker};
+}
+
+export const getComparePageData=memoizeBuildRead(async()=>{
+ const [manifest,tasks,{maxModelIds,maxModels}]=await Promise.all([getCompareReleaseManifest(),getTaskSources(),getCompareDelivery()]);
+ const {delivery,benchmarks}=manifest,models=expandCatalog(delivery.catalog);
+ const {initial,picker}=compareOpening(manifest,leaveOutMax(delivery),models);
+ // The same view with Max reasoning on, for the drawing a visitor who keeps it on sees first.
+ const withMax=compareOpening({...manifest,defaultModelIds:maxModelIds,models:maxModels},delivery,models);
  const catalogAsset=pageDataAsset('compare',{delivery,benchmarks});
  // Per task by source opens on the same models as Cost per task, by the names the reviewed list gives them.
  const byId=new Map(models.map(model=>[model.id,model]));
  const leading=new Set([...delivery.suggestedModelIds?.['task-cost']??[],...delivery.leadingModelIds?.['task-cost']??[]].map(id=>byId.get(id)?.family));
  const providers=new Map(models.filter(model=>model.source==='aa').map(model=>[model.family,model.provider??null]));
  const taskData:TaskData={sources:tasks.sources,entries:tasks.entries.map(entry=>({...entry,provider:providers.get(entry.name)??null,lead:leading.has(entry.name)}))};
- return {initial,picker,catalogAsset,taskAsset:pageDataAsset('task-sources',taskData)};
+ return {initial,picker,withMax,catalogAsset,taskAsset:pageDataAsset('task-sources',taskData)};
 });

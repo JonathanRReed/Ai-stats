@@ -16,7 +16,7 @@ test('mobile explorer uses a native modal filter drawer and returns focus',()=>{
   expect(selector).toContain('family-pagination');
   expect(selector).toContain('Reasoning levels');
   expect(component).toContain('className="desktop-family-rail"');
-  expect(component).toContain('aria-labelledby="model-picker-title"');
+  expect(component).toContain('aria-labelledby={pickerTitle}');
   expect(css).toContain('@media (max-width: 900px)');
   expect(css).toContain('.explorer-workspace{grid-template-columns: 1fr}');
   expect(css).toContain('.add-models-button');

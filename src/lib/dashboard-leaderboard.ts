@@ -39,6 +39,8 @@ export type DashboardLeaderboard = {
   topByBenchmark: Record<string, LeaderboardRow[]>;
   topBenchmarkTotals: Record<string, number>;
   modelFamiliesByBenchmark: Record<string, RankedModelFamily<AaModel>[]>;
+  /** The AA panel the page opens on, ranked with Max reasoning. Null when the page opens on another source. */
+  defaultWithMax: {list:LeaderboardRow[];total:number;families:RankedModelFamily<AaModel>[]}|null;
   /** Each Epoch cohort key mapped to its benchmark's `epoch_<slug>` attribution key. */
   cohortAttributionKeys: Record<string, string>;
 };
@@ -104,8 +106,11 @@ export function buildDashboardLeaderboard(
   );
   const defaultBenchmarkKey = availableBenchmarkConfigs.some(({key}) => key === "aa_intelligence_index")
     ? "aa_intelligence_index" : availableBenchmarkConfigs[0]?.key ?? "";
+  const withMax = benchmarkConfigs.some(({key,source}) => key === defaultBenchmarkKey && source === "aa")
+    ? rankModelFamilies(currentMeasuredModels, defaultBenchmarkKey, {withMax:true}) : null;
+  const defaultWithMax = withMax && {list:withMax.slice(0,5).map((family) => family.best),total:withMax.length,families:withMax};
 
-  return {availableBenchmarkConfigs,defaultBenchmarkKey,topByBenchmark,topBenchmarkTotals,modelFamiliesByBenchmark,cohortAttributionKeys};
+  return {availableBenchmarkConfigs,defaultBenchmarkKey,topByBenchmark,topBenchmarkTotals,modelFamiliesByBenchmark,defaultWithMax,cohortAttributionKeys};
 }
 
 export const formatEpochLeaderboardScore = (score: number, unit: string | undefined) => {
