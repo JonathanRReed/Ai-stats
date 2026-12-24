@@ -25,7 +25,7 @@ test("families use one best measured variant per exact source/provider/family be
 
 test("level and family search filters run before family ranking", () => {
   const rows = [row("Opus (Low)", 70, { reasoning: "low" }), row("Opus (High)", 90, { reasoning: "high" }), row("Sonnet (High)", 95, { reasoning: "high" })];
-  const filtered = rankModelFamilies(rows, "aa_intelligence_index", { query: "opu", levels: { max: false, off: new Set(["high"]) } });
+  const filtered = rankModelFamilies(rows, "aa_intelligence_index", { query: "opu", off: new Set(["high", "max", "persistent"]) });
   expect(filtered).toHaveLength(1);
   expect(filtered[0].best.id).toBe("Opus (Low)");
 });

@@ -1,10 +1,14 @@
 ---
 /**
  * Best recorded run per model and level as a horizontal bar list on the benchmark's own scale.
+ * It opens on the default reasoning levels; the other runs wait in a <template> for the Levels menu (benchmark-level-leads.ts).
  * A whisker spans the interval a run records (95% CI, or ± one standard error or deviation); rows without one say so in text.
  */
 import BenchmarkBarRow from "./BenchmarkBarRow.astro";
 import { formatTick, type BenchmarkCohort } from "../../lib/benchmark-pages";
+import { boardTags } from "../../lib/benchmark-level-leads";
+import { DEFAULT_OFF, levelOut } from "../../lib/levels";
+import "../../styles/levels.css";
 import { runInterval, splitConditions, spreadSummary } from "../../lib/benchmark-run-columns";
 
 interface Props {
@@ -25,12 +29,16 @@ const mixedSpread = (spread?.kinds.length ?? 0) > 1;
 // A zero label only helps when the scale crosses zero and the label clears the end labels.
 const zeroAt = min < 0 && max > 0 ? (-min / (max - min)) * 100 : null;
 const zeroLabel = zeroAt !== null && zeroAt > 8 && zeroAt < 92 ? zeroAt : null;
-const head = cohort.leaderboard.slice(0, visible);
-const rest = cohort.leaderboard.slice(visible);
+const tags = boardTags(cohort.leaderboard), off = [...DEFAULT_OFF];
+const rows = cohort.leaderboard.map((row, place) => ({ row, place, tag: tags.get(row)! }));
+const shown = rows.filter(({ tag }) => !levelOut(tag, off)), out = rows.filter(({ tag }) => levelOut(tag, off));
+const props = ({ row, place, tag }: typeof rows[number], rank: number) => ({ row, place, tag, rank, unit, min, max, conditions: own(row), anySpread, mixedSpread, rating });
+const head = shown.slice(0, visible), rest = shown.slice(visible);
 ---
 
-<div class="bench-bars-frame">
-  {rest.length > 0 && (
+<div class="bench-bars-frame" data-visible={visible}>
+  <template>{out.map((item) => <BenchmarkBarRow {...props(item, 0)} />)}</template>
+  {rows.length > visible && (
     <div class="data-find bench-filter">
       <input type="search" aria-label="Filter ranked models" placeholder="Filter by model or lab" autocomplete="off" />
       <span role="status"></span>
@@ -42,16 +50,15 @@ const rest = cohort.leaderboard.slice(visible);
     <span></span>
   </div>
   <ol class="bench-bars">
-    {head.map((row, index) => <BenchmarkBarRow row={row} rank={index + 1} unit={unit} min={min} max={max} conditions={own(row)} anySpread={anySpread} mixedSpread={mixedSpread} rating={rating} />)}
+    {head.map((item, index) => <BenchmarkBarRow {...props(item, index + 1)} />)}
   </ol>
-  {rest.length ? (
-    <details class="bench-bars-more">
-      <summary>Show the other {rest.length}</summary>
-      <ol class="bench-bars" start={visible + 1}>
-        {rest.map((row, index) => <BenchmarkBarRow row={row} rank={visible + index + 1} unit={unit} min={min} max={max} conditions={own(row)} anySpread={anySpread} mixedSpread={mixedSpread} rating={rating} />)}
-      </ol>
-    </details>
-  ) : null}
+  <p class="levels-empty" role="status" hidden>No run is left at these levels. <button type="button" data-levels-default>Back to default</button></p>
+  <details class="bench-bars-more" hidden={!rest.length}>
+    <summary>Show the other {rest.length}</summary>
+    <ol class="bench-bars" start={visible + 1}>
+      {rest.map((item, index) => <BenchmarkBarRow {...props(item, visible + index + 1)} />)}
+    </ol>
+  </details>
 </div>
 <script>
   for (const frame of document.querySelectorAll(".bench-bars-frame")) {
@@ -59,9 +66,10 @@ const rest = cohort.leaderboard.slice(visible);
     const more = frame.querySelector<HTMLDetailsElement>(".bench-bars-more");
     const count = frame.querySelector(".bench-filter span");
     if (!input || !more || !count) continue;
-    const rows = Array.from(frame.querySelectorAll<HTMLElement>(".bench-bar-row"), row => ({
+    const read = () => Array.from(frame.querySelectorAll<HTMLElement>(".bench-bar-row"), row => ({
       row, name: row.querySelector(".bench-bar-name")!.textContent.toLowerCase(),
     }));
+    let rows = read();
     let expanded = more.open;
     const apply = () => {
       const terms = input.value.toLowerCase().split(/\s+/).filter(Boolean);
@@ -76,6 +84,8 @@ const rest = cohort.leaderboard.slice(visible);
       count.textContent = !terms.length ? "" : shown ? `${shown} of ${rows.length}` : "No matches";
     };
     input.addEventListener("input", apply);
+    // The Levels menu puts other runs in the list.
+    frame.addEventListener("levels-drawn", () => { rows = read(); apply(); });
     if (input.value) apply();
   }
 </script>

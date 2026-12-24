@@ -5,18 +5,15 @@ html:not([data-max]) .with-max,html[data-max] .without-max{display:none!importan
 .max-still,html[data-max]:not([data-chart-live]) .max-pair>astro-island{display:none}
 html[data-max]:not([data-chart-live]) .max-still{display:block;min-width:0}
 
-.toggle-check.max-toggle{display:inline-flex;align-items:center;gap:8px;min-height:34px;padding:0 8px;border:1px solid transparent;border-radius:var(--radius-md);background:none;color:var(--ink-1);font-size:13px;white-space:nowrap;cursor:pointer}
+.toggle-check.max-toggle{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 8px;border:1px solid transparent;border-radius:var(--radius-md);background:none;color:var(--ink-1);font-size:13px;white-space:nowrap;cursor:pointer}
 @media(hover:hover){.toggle-check.max-toggle:hover{background:var(--surface-2)}}
 .toggle-check.max-toggle:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
 .toggle-check.max-toggle[aria-pressed="true"]{color:var(--ink-0)}
 .toggle-check.max-toggle:disabled{opacity:.5;cursor:default}
-.max-toggle-label{display:grid;text-align:left}
-.max-toggle-label>span{grid-area:1/1;transition:opacity var(--dur-fast) var(--ease-standard)}
-.max-toggle-label>:last-child{opacity:0}
-.max-toggle[aria-pressed="true"]>.max-toggle-label>:first-child{opacity:0}
-.max-toggle[aria-pressed="true"]>.max-toggle-label>:last-child{opacity:1}
-.max-toggle:not([data-live],[data-max-toggle])::before,.max-toggle:not([data-live],[data-max-toggle]) .max-toggle-label>span{transition:none}
-@media(prefers-reduced-motion:reduce){.max-toggle-label>span{transition:none}}
+/* The nickname hangs under the name, so the name and its box stay level with the switches beside them. */
+.max-toggle-label{position:relative;line-height:16px;text-align:left}
+.max-toggle-label>small{position:absolute;left:0;top:15px;font-size:11px;line-height:12px;color:var(--ink-2)}
+.max-toggle:not([data-live],[data-max-toggle])::before{transition:none}
 @media(max-width:760px),(pointer:coarse){.toggle-check.max-toggle{min-height:44px}}
 /* On its own row, the box lines up with the row below it. */
 @media(max-width:760px){.compare-page .chart-controls .max-toggle{margin-left:-8px}}

@@ -7,15 +7,22 @@ import { buildExplorerCatalog } from "../lib/compare-catalog";
 import { reasoningLabel } from "../lib/compare-family-lines";
 import { axisValue } from "../lib/chart-axis";
 import { displayName } from "../lib/model-name-parts";
+import { levelList, levelPicks } from "../lib/levels";
+import { levelTags, recordLevel } from "../lib/max-reasoning";
+import { LEVELS_DRAWN } from "../lib/max-reasoning-setting";
+import { snapshotLab, snapshotOrder } from "../lib/model-spotlight";
+import { getDashboardPageData } from "../lib/page-data-server";
 import LabKey from "./LabKey.astro";
+import "../styles/levels.css";
 
-type Props = {
-  models: AaModel[];
-  /** The same list with Max reasoning on. */
-  modelsWithMax: AaModel[];
-};
+// IntelligenceOverview still passes `models` and `modelsWithMax`, from before the strip read its own rows. Unused.
 
-const { models, modelsWithMax } = Astro.props;
+const { currentMeasuredModels } = await getDashboardPageData();
+const LIMIT = 6, ordered = snapshotOrder(currentMeasuredModels);
+const tags = levelTags(currentMeasuredModels, recordLevel((model) => model.aa_intelligence_index !== null));
+const tag = (model: AaModel) => tags.get(model) ?? "";
+/** The strip as it opens, and the rows that any other choice of levels can need. */
+const models = levelList(ordered, tag, snapshotLab, LIMIT), spare = levelPicks(ordered, tag, snapshotLab, LIMIT);
 const latestObserved = models
   .map((model) => new Date(model.last_seen ?? ""))
   .filter((date) => !Number.isNaN(date.getTime()))
@@ -31,9 +38,9 @@ const formatTrackedDate = (value: string | null | undefined): string => {
     timeZone: "UTC",
   }).format(date);
 };
-const identities = new Map(buildExplorerCatalog([...new Set([...models, ...modelsWithMax])], []).map((model) => [model.id, model]));
+const identities = new Map(buildExplorerCatalog(currentMeasuredModels, []).map((model) => [model.id, model]));
 const number = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
-const read = (list: AaModel[]) => list.map((model) => {
+const read = (model: AaModel) => {
   const record = identities.get(model.id), reasoning = record?.reasoning;
   return {
     id: model.id,
@@ -47,16 +54,13 @@ const read = (list: AaModel[]) => list.map((model) => {
     price: number(model.price_1m_blended_3_to_1) ? formatPrice(model.price_1m_blended_3_to_1, 2) : null,
     speed: number(model.median_output_tokens_per_second) ? formatTPS(model.median_output_tokens_per_second) : null,
   };
-});
-const rows = read(models);
-const same = models.length === modelsWithMax.length && models.every((model, index) => model.id === modelsWithMax[index].id);
-const bodies = same ? [{ rows, shown: undefined }] : [{ rows, shown: "without-max" }, { rows: read(modelsWithMax), shown: "with-max" }];
+};
 ---
 
 <section class="latest-models" aria-labelledby="leading-models-heading">
   <h2 id="leading-models-heading">Leading model of each lab</h2>
   {
-    rows.length ? (
+    models.length ? (
       <>
       <table>
         <thead>
@@ -68,9 +72,11 @@ const bodies = same ? [{ rows, shown: undefined }] : [{ rows, shown: "without-ma
             <th scope="col">Tokens/s</th>
           </tr>
         </thead>
-        {bodies.map(({ rows, shown }) => <tbody class={shown}>
-        {rows.map((row) => (
-          <tr data-family={row.family}>
+        {(() => {
+          const line = (model: AaModel) => {
+            const row = read(model);
+            return (
+          <tr data-family={row.family} data-l={tag(model)} data-of={snapshotLab(model)}>
             <th scope="row">
               <a href={row.href} rel="nofollow" title={displayName(row.name)}><LabKey provider={row.provider} family={row.family} />{row.family}</a>
               {row.level ? <span>{row.level}</span> : null}
@@ -81,9 +87,12 @@ const bodies = same ? [{ rows, shown: undefined }] : [{ rows, shown: "without-ma
             <td class="latest-model-price">{row.price ?? <span class="is-missing" title="Not measured">–</span>}</td>
             <td>{row.speed ?? <span class="is-missing" title="Not measured">–</span>}</td>
           </tr>
-        ))}
-        </tbody>)}
+            );
+          };
+          return <tbody data-pick={LIMIT}><template>{spare.map(line)}<tr data-none><td colspan="5"><span class="levels-empty"><span data-why></span><button type="button" data-levels-default>Back to default</button></span></td></tr></template>{models.map(line)}</tbody>;
+        })()}
       </table>
+      <script is:inline set:html={LEVELS_DRAWN} />
       <p class="latest-models-source">
         Source: <a href="https://artificialanalysis.ai/" target="_blank" rel="noreferrer">Artificial Analysis</a>{latestObserved ? <>, <time datetime={latestObserved.toISOString()}>{formatTrackedDate(latestObserved.toISOString())}</time></> : null}. {[...new Set(models.map((model) => aaEvidenceNote(model.source_metadata)))].join(" ")}
       </p>
@@ -126,5 +135,13 @@ const bodies = same ? [{ rows, shown: undefined }] : [{ rows, shown: "without-ma
 .latest-models thead th:nth-child(3){width:4.4rem}
 .latest-models thead th:nth-child(5){width:4.2rem}
 .latest-models tbody th>span{margin-left:.35rem}
+}
+/* Too narrow for a long name and its level on one line: the level goes under the name. */
+@media(max-width:380px){
+.latest-models tbody th:first-child{padding-block:5px;white-space:normal;line-height:1.3}
+.latest-models tbody a{display:block;padding-left:14px;font-size:13px;text-indent:-14px}
+.latest-models tbody th>span:not(.latest-model-lab){display:block;margin-left:14px}
+.latest-models thead th:nth-child(2){width:2.2rem}
+.latest-models thead th:is(:nth-child(3),:nth-child(5)){width:3.8rem}
 }
 </style>

@@ -5,9 +5,9 @@
  */
 import { compareFamilyKey } from './compare-families';
 import type { ExplorerModel } from './compare-series';
-import { levelRow, nothingOn, TOP_LEVELS, type LevelChoice } from './levels';
+import { levelOut, levelRow, TOP_LEVELS, type LevelsOff } from './levels';
 import { modelDisplayFacets } from './model-name';
-import { isNoise, modelNameParts, modelTitle } from './model-name-parts';
+import { isNoise, modelNameParts, modelTitle, runNameParts, type ModelNameParts } from './model-name-parts';
 
 const LOWER = new Set(['minimal', 'low', 'medium', 'high', 'xhigh']);
 /** One result: the model it belongs to and its level. Null when it has no number here, so it can stand in for nothing. */
@@ -22,13 +22,25 @@ export function withoutMax<T>(rows: readonly T[], read: (row: T) => LeveledResul
   const hidden = hiddenMax(rows, read);
   return rows.filter((row) => !hidden.has(row));
 }
-/** The rows a visitor's levels leave. Max goes by the rule above, any other level goes whenever it is off. */
-export function withLevels<T>(rows: readonly T[], read: (row: T) => LeveledResult, choice: LevelChoice): T[] {
-  if (nothingOn(choice)) return [];
-  return (choice.max ? [...rows] : withoutMax(rows, read)).filter((row) => {
-    const result = read(row);
-    return !result || !choice.off.has(levelRow(result.level));
-  });
+/** Each row's tag for `levelOut`. A row that `measured` refuses can be hidden but never stands in for another. */
+export function levelTags<T>(rows: readonly T[], read: (row: T) => LeveledResult, measured: (row: T) => boolean = () => true): Map<T, string> {
+  const lower = new Set<string>(), top = new Set<string>();
+  const results = rows.map((row) => [row, read(row)] as const);
+  for (const [row, result] of results) if (result && measured(row)) {
+    if (LOWER.has(result.level ?? '')) lower.add(result.model);
+    else if (TOP_LEVELS.has(result.level ?? '')) top.add(`${result.model} ${result.level}`);
+  }
+  return new Map(results.map(([row, result]) => {
+    if (!result) return [row, ''];
+    const level = levelRow(result.level);
+    if (!TOP_LEVELS.has(level)) return [row, level];
+    return [row, lower.has(result.model) ? `${level} s` : top.has(`${result.model} ${level === 'max' ? 'persistent' : 'max'}`) ? `${level} o` : level];
+  }));
+}
+/** The rows a visitor's levels leave. A row with no number here is left to its list. */
+export function withLevels<T>(rows: readonly T[], read: (row: T) => LeveledResult, off: LevelsOff): T[] {
+  const tags = levelTags(rows, read), list = [...off];
+  return rows.filter((row) => !levelOut(tags.get(row)!, list));
 }
 
 type CatalogRecord = Pick<ExplorerModel, 'source' | 'provider' | 'family' | 'current' | 'reasoning' | 'indexVersion'>;
@@ -38,14 +50,18 @@ export const catalogLevel = <T extends CatalogRecord>(measured: (model: T) => bo
 
 /** "GPT-5.6 Sol Max Effort", as LiveBench writes it. */
 const WORDED = /\s+(?:thinking\s+)?(minimal|low|medium|x-?high|high|max|persistent)\s+effort$/i;
+const partsLevel = ({ effort, effortStep }: ModelNameParts): string | null =>
+  !effort || isNoise(effort) ? null : effortStep === 0 ? 'none' : effort.toLowerCase().replace('extra high', 'xhigh');
 /** A benchmark run's model and level, read from the name it was recorded under. */
 export function namedLevel(name: string): NonNullable<LeveledResult> {
   const worded = name.match(WORDED);
   if (worded) return { model: name.slice(0, worded.index).trim().toLowerCase(), level: worded[1].toLowerCase().replace('-', '') };
   const parts = modelNameParts(name);
-  const level = parts.effort && !isNoise(parts.effort) ? parts.effort.toLowerCase().replace('extra high', 'xhigh') : null;
-  return { model: modelTitle(parts).toLowerCase(), level };
+  return { model: modelTitle(parts).toLowerCase(), level: partsLevel(parts) };
 }
+/** The same for a run with its settings: the level is the one `runNameParts` shows beside the name. */
+export const runResult = (run: Parameters<typeof runNameParts>[0]): NonNullable<LeveledResult> =>
+  WORDED.test(run.modelName) ? namedLevel(run.modelName) : { model: modelTitle(runNameParts(run)).toLowerCase(), level: partsLevel(runNameParts(run)) };
 
 /** Publishers write a run's level after its name: "Claude Opus 5.6 · max". */
 const TAIL = / · (?:extra |x-?)?(?:minimal|low|medium|high|max|persistent)$/i;

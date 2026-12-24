@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { benchmarkLead, formatGap, leadingLab, scoreField } from './benchmark-leaders';
+import { benchmarkLead, formatGap, leadingLab } from './benchmark-leaders';
+import { scoreStrip } from './benchmark-level-leads';
 import { buildCohorts, makeRun } from './benchmark-pages';
 
 type Entry = [name: string, value: number, release?: string];
@@ -46,8 +47,10 @@ test('labs are spelled one way and never guessed from an unknown name', () => {
   expect(leadingLab('antgroup', 'antgroup/finix')).toBe('antgroup');
 });
 
-test('the strip puts percent on 0 to 100 and other units on their own range', () => {
-  expect(scoreField(cohort([['A', 80], ['B', 20.2], ['C', 20.4]]))).toEqual({ ticks: 'M20 0v8M80 0v8', leader: 80 });
-  expect(scoreField(cohort([['A', 1500], ['B', 1000]], { unit: 'native' }))).toEqual({ ticks: 'M0 0v8M100 0v8', leader: 100 });
-  expect(scoreField(cohort([['A', 5]], { unit: 'native' }))).toBeNull();
+test('the strip puts percent on 0 to 100 and other units on the range that is shown', () => {
+  expect(scoreStrip(cohort([['A', 80], ['B', 20.2], ['C', 20.4]]))).toEqual({ low: 0, high: 100, view: '0 0 100 8', leader: 80, paths: [{ tag: 'unknown', out: false, d: 'M20 0v8M80 0v8' }] });
+  expect(scoreStrip(cohort([['A', 1500], ['B', 1000]], { unit: 'native' }))).toMatchObject({ view: '0 0 100 8', leader: 100 });
+  // Max is off at the start, so the best score shown stands at the right end.
+  expect(scoreStrip(cohort([['A (max)', 1500], ['A (high)', 1250], ['B', 1000]], { unit: 'native' }))).toMatchObject({ view: '0 0 50 8', leader: 100, paths: [{ tag: 'max s', out: true }, { tag: 'high', out: false }, { tag: 'unknown', out: false }] });
+  expect(scoreStrip(cohort([['A', 5]], { unit: 'native' }))).toBeNull();
 });

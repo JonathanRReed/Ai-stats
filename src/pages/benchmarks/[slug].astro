@@ -18,7 +18,12 @@ import {
   type BenchmarkPage,
 } from "../../lib/benchmark-pages";
 import { benchmarkLead, formatGap, formatResult } from "../../lib/benchmark-leaders";
-import { modelNameParts, modelTitle, runNameParts } from "../../lib/model-name-parts";
+import { modelNameParts, modelTitle } from "../../lib/model-name-parts";
+import { boardAtLevels, boardLevelCounts, boardsScript, boardTags, headScript, leadPacker, recordSets } from "../../lib/benchmark-level-leads";
+import { LEVELS_DRAWN, LEVEL_EVENTS, MAX_BOOT } from "../../lib/max-reasoning-setting";
+import { TOP_LEVELS } from "../../lib/levels";
+import LevelsMenu from "../../components/LevelsMenu.astro";
+import MaxReasoningToggle from "../../components/MaxReasoningToggle.astro";
 import LabKey from "../../components/LabKey.astro";
 import ModelLabel from "../../components/models/ModelLabel.astro";
 import { splitConditions, spreadSummary } from "../../lib/benchmark-run-columns";
@@ -57,8 +62,10 @@ const boardKey = (cohort: BenchmarkCohort) => {
   ].filter(Boolean).join(". ");
 };
 const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
-const lead = benchmarkLead(page.cohorts[0]);
-const leadParts = lead && runNameParts(lead.leader);
+const lead = page.cohorts[0] ? benchmarkLead(boardAtLevels(page.cohorts[0])) : null;
+/** One level, or none recorded, leaves nothing to choose. */
+const levels = boardLevelCounts(page.cohorts.flatMap((cohort) => cohort.leaderboard));
+const picks = levels.length > 1, packer = leadPacker(true), leadRows = packer.rows(page.cohorts[0]);
 const gap = lead && formatGap(lead);
 const cohortTitle = (cohort: BenchmarkCohort) =>
   [cohort.metric ?? "Metric not recorded", cohort.version ? (/^v?\d/i.test(cohort.version) ? `version ${cohort.version.replace(/^v/i, "")}` : cohort.version) : multi ? "version not recorded" : null].filter(Boolean).join(" · ");
@@ -67,6 +74,7 @@ const fetched = page.fetchedAt ? page.fetchedAt.slice(0, 10) : null;
 ---
 
 <Layout title={title} description={description} dateModified={fetched ?? undefined}>
+  {picks ? <script is:inline slot="head" set:html={MAX_BOOT} /> : null}
   <Fragment slot="head">
     <script type="application/ld+json" is:inline set:html={scriptSafeJson(jsonLd)} />
   </Fragment>
@@ -91,22 +99,24 @@ const fetched = page.fetchedAt ? page.fetchedAt.slice(0, 10) : null;
           </>
         )}
       </p>
-      <dl class="data-readouts bench-lead">
+      <dl class="data-readouts bench-lead" data-k={picks ? JSON.stringify(leadRows) : undefined} data-u={page.cohorts[0]?.unit}>
         {lead ? (
           <>
-            <div class="is-text"><dt>Leader</dt><dd><LabKey provider={lead.lab ?? lead.leader.lab} family={leadParts!.model} />{lead.leader.modelPath ? <a href={lead.leader.modelPath}><ModelLabel parts={leadParts!} /></a> : <ModelLabel parts={leadParts!} />}</dd></div>
-            <div><dt>Score</dt><dd>{formatResult(lead.leader.value, lead.leader.unit)}</dd></div>
-            {gap ? <div><dt>Gap to second</dt><dd>{gap} <span>{gap === "Tie" ? "with" : "over"} {modelTitle(modelNameParts(lead.second!.modelName))}</span></dd></div> : null}
+            <div class="is-text" data-leader><dt>Leader</dt><dd><LabKey provider={lead.lab ?? lead.leader.lab} family={lead.parts.model} />{lead.leader.modelPath ? <a href={lead.leader.modelPath}><ModelLabel parts={lead.parts} /></a> : <ModelLabel parts={lead.parts} />}</dd></div>
+            <div data-score><dt>Score</dt><dd>{formatResult(lead.leader.value, lead.leader.unit)}</dd></div>
+            <div data-gap hidden={!gap}><dt>Gap to second</dt><dd>{gap} <span>{gap ? `${gap === "Tie" ? "with" : "over"} ${modelTitle(modelNameParts(lead.second!.modelName))}` : ""}</span></dd></div>
           </>
         ) : null}
         <div><dt>Runs</dt><dd>{page.runCount.toLocaleString("en-US")} {page.modelCount === page.runCount ? null : <span>{plural(page.modelCount, "model")}</span>}</dd></div>
         {page.lastDate ? <div><dt>Newest</dt><dd>{formatIsoDay(page.lastDate)}</dd></div> : null}
         {page.lastRead ? <div><dt>Last read</dt><dd>{formatIsoDay(page.lastRead)} <span>later reads failed</span></dd></div> : null}
       </dl>
+      {picks ? <><script is:inline set:html={headScript(packer.names, LEVEL_EVENTS)} /><script is:inline set:html={LEVELS_DRAWN} /></> : null}
       {page.description ? <p class="data-summary">{page.description}</p> : null}
       <div class="data-actions">
         <a class="eco-btn eco-btn-primary" href={page.compareHref} rel="nofollow">Open in Explore</a>
         <a class="eco-btn eco-btn-secondary" href={attribution.sourceUrl} rel="noopener noreferrer">Open the source</a>
+        {picks ? <div class="level-tools">{levels.some(({ row }) => TOP_LEVELS.has(row)) ? <MaxReasoningToggle /> : null}<LevelsMenu rows={levels} /></div> : null}
       </div>
     </header>
 
@@ -118,9 +128,11 @@ const fetched = page.fetchedAt ? page.fetchedAt.slice(0, 10) : null;
       </nav>
     ) : null}
 
+    {picks ? <script is:inline set:html={boardsScript(LEVEL_EVENTS)} /> : null}
     {page.cohorts.map((cohort, index) => {
       const id = cohortId(index);
-      const steps = cohort.steps;
+      const steps = cohort.steps, tags = new Map([...boardTags(cohort.runs)].map(([run, tag]) => [run.id, picks ? tag : ""]));
+      const { records, any } = recordSets(steps.dated, tags, cohort.higherIsBetter);
       return (
         <section class="bench-cohort" id={id} aria-labelledby={`${id}-heading`}>
           {multi ? <h2 id={`${id}-heading`} class="bench-cohort-title">{cohortTitle(cohort)}</h2> : <h2 id={`${id}-heading`} class="sr-only">{page.name} results</h2>}
@@ -131,6 +143,7 @@ const fetched = page.fetchedAt ? page.fetchedAt.slice(0, 10) : null;
               {boardKey(cohort) ? <p>{boardKey(cohort)}</p> : null}
             </header>
             <BenchmarkBars cohort={cohort} />
+            {picks ? <script is:inline set:html={LEVELS_DRAWN} /> : null}
           </section>
 
           {steps.drawable ? (
@@ -139,18 +152,18 @@ const fetched = page.fetchedAt ? page.fetchedAt.slice(0, 10) : null;
               <Section id={`${id}-time`}>Best score over time</Section>
               {steps.undated ? <p>{plural(steps.undated, "run")} without a date left out</p> : null}
             </header>
-              <figure class="bench-figure compare-explorer">
-                <BestScoreChart cohort={cohort} width={960} height={340} class="bench-chart-wide" titleId={`${id}-time-t`} descId={`${id}-time-d`} />
-                <BestScoreChart cohort={cohort} width={360} height={260} class="bench-chart-narrow" titleId={`${id}-time-tn`} descId={`${id}-time-dn`} />
+              <figure class="bench-figure compare-explorer" data-higher={cohort.higherIsBetter ? "1" : "0"}>
+                <BestScoreChart cohort={cohort} width={960} height={340} class="bench-chart-wide" titleId={`${id}-time-t`} descId={`${id}-time-d`} tags={tags} records={records} />
+                <BestScoreChart cohort={cohort} width={360} height={260} class="bench-chart-narrow" titleId={`${id}-time-tn`} descId={`${id}-time-dn`} tags={tags} records={records} />
                 <figcaption>
                   <details class="bench-records">
-                    <summary>{plural(steps.records.length, "record-setting run")}, as a table</summary>
+                    <summary>{plural(records.length, "record-setting run")}, as a table</summary>
                     <div class="bench-table-wrap">
                       <table class="bench-table">
                         <thead><tr><th scope="col">Date</th><th scope="col">Model</th><th scope="col" class="num">Score</th></tr></thead>
                         <tbody>
-                          {[...steps.records].reverse().map((point) => (
-                            <tr><td class="bench-date">{formatIsoDay(point.date)}{point.basis === "release" ? null : <small> evaluated</small>}</td><th scope="row"><ModelLabel parts={modelNameParts(point.modelName)} /></th><td class="num">{formatResult(point.value, cohort.unit)}</td></tr>
+                          {[...any].reverse().map((point) => (
+                            <tr data-i={steps.dated.indexOf(point)} hidden={!records.includes(point)}><td class="bench-date">{formatIsoDay(point.date)}{point.basis === "release" ? null : <small> evaluated</small>}</td><th scope="row"><ModelLabel parts={modelNameParts(point.modelName)} /></th><td class="num">{formatResult(point.value, cohort.unit)}</td></tr>
                           ))}
                         </tbody>
                       </table>
@@ -158,6 +171,7 @@ const fetched = page.fetchedAt ? page.fetchedAt.slice(0, 10) : null;
                   </details>
                 </figcaption>
               </figure>
+              {picks ? <script is:inline set:html={LEVELS_DRAWN} /> : null}
           </section>
           ) : null}
 

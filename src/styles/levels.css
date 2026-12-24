@@ -10,9 +10,11 @@
 .levels-panel{position:absolute;right:0;top:calc(100% + 4px);z-index:20;box-sizing:border-box;width:264px;max-height:min(76vh,560px);overflow:auto;padding:4px;border:1px solid var(--line-1);border-radius:var(--radius-lg);background:var(--surface-2);color:var(--ink-0);font-size:13px;scrollbar-width:thin}
 .levels-panel>label{display:grid;grid-template-columns:15px minmax(0,1fr) 17px 3.5ch;align-items:center;gap:10px;min-height:34px;padding:0 10px;border-radius:var(--radius-md);cursor:pointer}
 .levels-panel>label>b{grid-column:4;font-family:var(--font-mono);font-size:12px;font-weight:400;font-variant-numeric:tabular-nums;text-align:right;color:var(--ink-2)}
+.levels-panel>label small{display:block;margin-bottom:3px;font-size:11px;line-height:12px;color:var(--ink-2)}
 .levels-panel svg{grid-column:3;overflow:visible;fill:var(--ink-1)}
 .levels-panel svg .level-rest{fill:var(--line-1)}
 .levels-panel input{appearance:none;box-sizing:border-box;width:15px;height:15px;margin:0;border:1px solid var(--ink-3);border-radius:3px;background:transparent center/11px 11px no-repeat;cursor:pointer}
+.levels-panel :is(input,button){scroll-margin-block:14px}
 .levels-panel input:checked{border-color:var(--signal);background-color:var(--signal);background-image:var(--tick)}
 .levels-panel input:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .levels-panel>label:not(:has(:checked)){color:var(--ink-2)}
@@ -24,19 +26,31 @@
 .levels-panel>button[aria-disabled="true"]{color:var(--ink-3);cursor:default}
 @media(max-width:760px),(pointer:coarse){.levels-menu>summary,.levels-panel>label,.levels-panel>button{min-height:44px}}
 
+/* Where the pair stands at the right, the label has room for its longest text, so a press moves neither control. */
+.levels-menu>summary{line-height:16px}
+@media(min-width:641px){:is(.leaderboard-head,.list-tools)>.level-tools .levels-menu>summary>span{min-width:84px;text-align:right}}
+.leaderboard-head:has(.level-tools){align-items:center}
+/* A long score, like 1,820.31, takes the width it needs. */
+#leaderboard .lbi .lbr{grid-template-columns:1.75rem minmax(0,1fr) minmax(3.5rem,auto)}
 /* Home's leaderboard. On a phone the pair takes the row under the heading. */
 @media(max-width:640px){
- .leaderboard-head:has(.level-tools){flex-wrap:wrap;gap:0 1rem}
+ .leaderboard-head:has(.level-tools){flex-wrap:wrap;gap:0 1rem;padding-bottom:6px}
  .leaderboard-head>.level-tools{order:3;flex:1 1 100%;margin-left:-8px}
- .leaderboard-head .levels-panel{left:8px;right:auto;width:min(300px,calc(100vw - 32px))}
+ .list-tools>.level-tools,.data-actions>.level-tools{flex:1 1 100%;justify-content:flex-start;margin-left:-8px}
+ :is(.leaderboard-head,.list-tools,.data-actions) .levels-panel{left:8px;right:auto;width:min(300px,calc(100vw - 32px))}
+ /* The facts above the switch keep their rows, so a press never moves the switch. */
+ .bench-lead[data-k]{display:grid;grid-template-columns:minmax(0,1fr) auto auto}
+ .bench-lead[data-k]>[data-leader]{grid-column:1/3}
+ .bench-lead[data-k]>[data-gap] dd span{display:block}
+ /* A long name takes a second line, so its level is never cut off. */
+ #leaderboard .lbm:has(.lab-key) .lbml>.lbn{white-space:normal;overflow:visible;line-height:1.3}
+ #leaderboard .lbn small{display:inline-block}
 }
-/* Rows drawn for other levels than the visitor's keep their place, unread, until the right ones are here. */
-.levels-wait{display:none}
-#leaderboard-panels[data-pending]{position:relative}
-#leaderboard-panels[data-pending]>[data-metric]{visibility:hidden}
-#leaderboard-panels[data-pending]>.levels-wait{position:absolute;display:block;top:0;left:0;margin:0;padding:.9rem 0;font-size:var(--text-sm);color:var(--ink-2)}
 .levels-empty{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem 1rem;margin:0;padding:1rem 0;font-size:var(--text-sm);color:var(--ink-1)}
 .levels-empty button{min-height:34px;padding:0;border:0;background:none;color:var(--signal-text);font-size:var(--text-sm);font-weight:500;cursor:pointer}
 @media(hover:hover){.levels-empty button:hover{text-decoration:underline;text-underline-offset:3px}}
 .levels-empty button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 @media(max-width:760px),(pointer:coarse){.levels-empty button{min-height:44px}}
+/* A list that waits for its script, which runs before the next paint, is never seen at the wrong levels. */
+html:is([data-max],[data-off]) :is([data-pick]:not([data-picked]),.bl-table tr[data-k]:not([data-drawn])>td:not(.bl-runs),.bench-lead[data-k]:not([data-drawn]),.bench-bars-frame[data-visible]:not([data-drawn]),.bench-figure[data-higher]:not([data-drawn])){visibility:hidden}
+.bl-field path.out,.bench-step-chart .out{display:none}

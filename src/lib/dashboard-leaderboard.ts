@@ -1,8 +1,10 @@
 import {buildBenchmarkCohorts,benchmarkRecordHref,benchmarkRunSettings} from './benchmark-leaderboard';
 import {resolveEpochLeaderboardRunNames} from './epoch-model-display-name';
-import {DEFAULT_LEVELS,levelCounts,levelRow,type LevelCount} from './levels';
+import {DEFAULT_OFF,levelCounts,levelPicks,type LevelCount,type LevelsOff} from './levels';
+import {levelTags,runResult,withLevels} from './max-reasoning';
 import {modelDisplayFacets} from './model-name';
 import {rankModelFamilies,type RankedModelFamily} from './model-family-ranking';
+import {levelIsNamed} from './model-name-parts';
 import type {AaModel,EpochBenchmark,EpochBenchmarkRun} from './supabase';
 
 /**
@@ -41,8 +43,8 @@ export type DashboardLeaderboard = {
   topByBenchmark: Record<string, LeaderboardRow[]>;
   topBenchmarkTotals: Record<string, number>;
   modelFamiliesByBenchmark: Record<string, RankedModelFamily<AaModel>[]>;
-  /** The AA panel the page opens on, ranked with Max reasoning. Null when the page opens on another source. */
-  defaultWithMax: {list:LeaderboardRow[];total:number;families:RankedModelFamily<AaModel>[]}|null;
+  /** The families of the AA panel the page opens on, with every level. Null when the page opens on another source. */
+  openingFamilies: RankedModelFamily<AaModel>[]|null;
   /** Each Epoch cohort key mapped to its benchmark's `epoch_<slug>` attribution key. */
   cohortAttributionKeys: Record<string, string>;
 };
@@ -65,11 +67,11 @@ export function buildDashboardLeaderboard(
   const topBenchmarkTotals: Record<string, number> = {};
   const cohortAttributionKeys: Record<string, string> = {};
 
-  // AA benchmarks - from the current measured cohort, as the page opens: without Max reasoning
+  // AA benchmarks - from the current measured cohort, with the levels the page opens on
   benchmarkConfigs
     .filter((c) => c.source === "aa")
     .forEach(({ key }) => {
-      const families = rankModelFamilies(currentMeasuredModels, key, {levels:DEFAULT_LEVELS});
+      const families = rankModelFamilies(currentMeasuredModels, key, {off:DEFAULT_OFF});
       const allList = families.map((family) => family.best);
       const list = allList.slice(0,5);
       modelFamiliesByBenchmark[key] = families;
@@ -97,8 +99,9 @@ export function buildDashboardLeaderboard(
           metric_key:cohort.metricKey,
           higher_is_better:cohort.higherIsBetter,
         }));
-      const runs = allRuns.slice(0,5);
-      topBenchmarkTotals[cohort.key] = allRuns.length;
+      const shown = epochRunsAtLevels(allRuns,DEFAULT_OFF);
+      const runs = shown.slice(0,5);
+      topBenchmarkTotals[cohort.key] = shown.length;
       topByBenchmark[cohort.key] = runs;
     });
   });
@@ -108,31 +111,44 @@ export function buildDashboardLeaderboard(
   );
   const defaultBenchmarkKey = availableBenchmarkConfigs.some(({key}) => key === "aa_intelligence_index")
     ? "aa_intelligence_index" : availableBenchmarkConfigs[0]?.key ?? "";
-  const withMax = benchmarkConfigs.some(({key,source}) => key === defaultBenchmarkKey && source === "aa")
+  const openingFamilies = benchmarkConfigs.some(({key,source}) => key === defaultBenchmarkKey && source === "aa")
     ? rankModelFamilies(currentMeasuredModels, defaultBenchmarkKey) : null;
-  const defaultWithMax = withMax && {list:withMax.slice(0,5).map((family) => family.best),total:withMax.length,families:withMax};
 
-  return {availableBenchmarkConfigs,defaultBenchmarkKey,topByBenchmark,topBenchmarkTotals,modelFamiliesByBenchmark,defaultWithMax,cohortAttributionKeys};
+  return {availableBenchmarkConfigs,defaultBenchmarkKey,topByBenchmark,topBenchmarkTotals,modelFamiliesByBenchmark,openingFamilies,cohortAttributionKeys};
 }
 
-type Families = {variants:Pick<AaModel,'name'>[]}[];
+/** Epoch and publisher runs with a visitor's levels, best first as they came. A run's level is the one shown beside its name. */
+export const epochRunsAtLevels = <T extends {name:string;conditions?:Record<string,unknown>|null}>(runs:readonly T[],off:LevelsOff):T[] =>
+  withLevels(runs,({name,conditions}) => runResult({modelName:name,conditions}),off);
+
+type Families = RankedModelFamily<AaModel>[];
 export const rowLevel = (model:Pick<AaModel,'name'>):string => modelDisplayFacets(model.name ?? '').reasoning;
 const levelsOf = (families:Families):string[] => families.flatMap(({variants}) => variants.map(rowLevel));
 
 /** The Levels menu: every level that any of the metrics has, with how many results the opening one has at it. */
-export function leaderboardLevels({modelFamiliesByBenchmark,defaultWithMax,defaultBenchmarkKey}:DashboardLeaderboard):LevelCount[] {
-  const opening = defaultWithMax?.families ?? modelFamiliesByBenchmark[defaultBenchmarkKey] ?? [];
+export function leaderboardLevels({modelFamiliesByBenchmark,openingFamilies,defaultBenchmarkKey}:DashboardLeaderboard):LevelCount[] {
+  const opening = openingFamilies ?? modelFamiliesByBenchmark[defaultBenchmarkKey] ?? [];
   const counts = new Map(levelCounts(levelsOf(opening)).map(({row,count}) => [row,count]));
   return levelCounts(levelsOf([...Object.values(modelFamiliesByBenchmark).flat(),...opening])).map((level) => ({...level,count:counts.get(level.row) ?? 0}));
 }
-/** How many models have each set of levels, so the page can count the ones left before any other data arrives. */
-export function levelSets(families:Families):[levels:string,models:number][] {
+
+export type LeveledRow = {model:AaModel;family:RankedModelFamily<AaModel>;tag:string};
+/**
+ * The opening panel for any choice of levels: every measured level best first, in the order `rankModelFamilies` gives,
+ * the few of them that can be in the top `limit`, and the tags each family has, to count the families left.
+ */
+export function leveledRows(families:Families,metric:string,limit:number):{ordered:LeveledRow[];picks:LeveledRow[];tagSets:[tags:string[],families:number][]} {
+  const score = (model:AaModel) => Number((model as unknown as Record<string,unknown>)[metric]);
+  const rows = families.flatMap((family) => family.variants.map((model,place) => ({model,family,place})));
+  const tags = levelTags(rows,({model,family}) => ({model:family.key,level:rowLevel(model)}));
+  const ordered = rows.map((row) => ({...row,tag:tags.get(row)!})).sort((a,b) => score(b.model) - score(a.model)
+    || a.family.family.localeCompare(b.family.family) || a.family.provider.localeCompare(b.family.provider) || a.family.source.localeCompare(b.family.source) || a.place - b.place);
   const sets = new Map<string,number>();
-  for (const {variants} of families) {
-    const key = [...new Set(variants.map((model) => levelRow(rowLevel(model))))].sort().join(' ');
+  for (const family of families) {
+    const key = JSON.stringify([...new Set(ordered.filter((row) => row.family === family).map(({tag}) => tag))].sort());
     sets.set(key,(sets.get(key) ?? 0) + 1);
   }
-  return [...sets];
+  return {ordered,picks:levelPicks(ordered,({tag}) => tag,({family}) => family.key,limit),tagSets:[...sets].map(([key,count]) => [JSON.parse(key),count])};
 }
 
 export const formatEpochLeaderboardScore = (score: number, unit: string | undefined) => {
@@ -141,4 +157,7 @@ export const formatEpochLeaderboardScore = (score: number, unit: string | undefi
   return score.toLocaleString('en-US', {maximumFractionDigits: 3});
 };
 export const epochRunHref = (model:LeaderboardRow,metric:string):string=>benchmarkRecordHref(model,model.metric_key??metric);
-export const epochRunSettings = benchmarkRunSettings;
+/** A run's settings, without the level when it already stands beside the name. */
+export const epochRunSettings = (row:{name:string;conditions?:Record<string,unknown>|null}):string =>
+  benchmarkRunSettings(levelIsNamed({modelName:row.name,conditions:row.conditions})
+    ? {conditions:Object.fromEntries(Object.entries(row.conditions ?? {}).filter(([key]) => !/^reasoning ?effort$/i.test(key)))} : row);

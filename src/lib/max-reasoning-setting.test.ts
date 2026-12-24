@@ -5,20 +5,21 @@ import OverviewExplorer from '../components/compare/OverviewExplorer';
 import { MAX_BOOT } from './max-reasoning-setting';
 import { buildOverviewInitial } from './overview-series';
 
-const ROWS = ['none', 'low', 'medium', 'high', 'xhigh', 'max', 'unknown'];
+const ROWS = ['none', 'low', 'medium', 'high', 'xhigh', 'max', 'persistent', 'unknown'];
+const TOP = ['max', 'persistent'];
 /** The page's two controls in plain HTML, run by MAX_BOOT. This page has no Minimal level. */
-const boot = (search: string, saved: { max?: string; off?: string } = {}) => {
+const boot = (search: string, saved: { max?: string; off?: string } = {}, rows = ROWS) => {
   const store = new Map(Object.entries({ 'ai-stats:max-reasoning': saved.max, 'ai-stats:levels-off': saved.off }).filter(([, value]) => value !== undefined) as [string, string][]);
   const dataset: { max?: string; off?: string } = {}, heard: Record<string, (event: unknown) => void> = {}, location = { search, href: `https://example.com/${search}` };
   let told = 0;
   const toggle = { pressed: '', setAttribute(_: string, value: string) { this.pressed = value; }, offsetParent: {} };
-  const boxes = ROWS.map((value) => ({ value, checked: value !== 'max', closest: () => menu })), label = { textContent: '' }, back = { idle: '', setAttribute(_: string, value: string) { this.idle = value; } };
+  const boxes = rows.map((value) => ({ value, checked: !TOP.includes(value), closest: () => menu })), label = { textContent: '' }, back = { idle: '', setAttribute(_: string, value: string) { this.idle = value; } };
   const menu = { boxes, querySelector: (selector: string) => selector === '[data-levels-off]' ? label : back };
   const document = { documentElement: { dataset }, addEventListener: (name: string, run: (event: unknown) => void) => { heard[name] = run; },
-    querySelectorAll: (selector: string) => selector === '[data-max-toggle]' ? [toggle] : selector === '[data-levels]' ? [menu] : [] };
+    querySelectorAll: (selector: string) => selector === '[data-max-toggle]' ? [toggle] : selector === '[data-levels]' ? [menu] : selector === '[data-levels] input' ? boxes : [] };
   const listen = (name: string, run: (event: unknown) => void) => { heard[name] = run; };
   Object.assign(menu, { querySelectorAll: () => boxes });
-  new Function('location', 'document', 'localStorage', 'history', 'dispatchEvent', 'addEventListener', MAX_BOOT)(location, document,
+  new Function('window', 'location', 'document', 'localStorage', 'history', 'dispatchEvent', 'addEventListener', MAX_BOOT)({}, location, document,
     { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => { store.set(key, value); }, removeItem: (key: string) => { store.delete(key); } },
     { state: null, replaceState: (_: unknown, __: string, url: URL) => { location.search = url.search; location.href = url.href; } },
     (event: Event) => { if (event.type === 'ai-stats:max-reasoning') told += 1; heard[event.type]?.(event); }, listen);
@@ -56,24 +57,55 @@ test('a press works before any other script, and leaves a running button to its 
   page.max();
   expect([page.shown(), page.saved(), page.address(), page.pressed(), page.told()]).toEqual([[undefined, undefined], ['0', undefined], '?chart=price&max=0', 'false', 2]);
 });
-test('the Max button and the Max row are one switch', () => {
+test('the Max button turns Max and Persistent on and off together, and is half on for one of them', () => {
   const page = boot('');
-  expect([page.ticked(), page.label(), page.idle()]).toEqual([ALL_BUT_MAX, ', 1 off', 'true']);
+  expect([page.ticked(), page.label(), page.idle(), page.pressed()]).toEqual([ALL_BUT_MAX, '', 'true', 'false']);
   page.tick('max');
-  expect([page.pressed(), page.ticked(), page.label(), page.address(), page.idle()]).toEqual(['true', ROWS.join(' '), '', '?max=1', 'false']);
+  expect([page.pressed(), page.label(), page.address(), page.idle(), page.saved()]).toEqual(['mixed', ', 1 off', '?max=1&off=persistent', 'false', ['1', 'persistent']]);
   page.max();
-  expect([page.pressed(), page.ticked()]).toEqual(['false', ALL_BUT_MAX]);
+  expect([page.pressed(), page.ticked(), page.label(), page.address(), page.saved()]).toEqual(['true', ROWS.join(' '), ', all on', '?max=1', ['1', undefined]]);
+  page.max();
+  expect([page.pressed(), page.ticked(), page.label(), page.address()]).toEqual(['false', ALL_BUT_MAX, '', '?max=0']);
+});
+test('a link that differs only in Persistent survives a reload, a visit and an old reader', () => {
+  for (const [row, search] of [['max', '?max=1&off=persistent'], ['persistent', '?max=1&off=max']]) {
+    const page = boot('');
+    page.tick(row);
+    expect(page.address()).toBe(search);
+    expect(boot(search, { max: '0', off: 'low' }).ticked()).toBe(page.ticked());
+    expect(boot('', { max: page.saved()[0], off: page.saved()[1] }).ticked()).toBe(page.ticked());
+  }
+  // Both named is both off, however the link says it.
+  expect(boot('?max=1&off=max+persistent').pressed()).toBe('false');
+  expect(boot('?max=0&off=persistent').shown()).toEqual([undefined, undefined]);
+});
+test('where a page has only a Max row, it moves Persistent with it', () => {
+  const page = boot('', {}, ['low', 'max', 'unknown']);
+  page.tick('max');
+  expect([page.pressed(), page.shown()]).toEqual(['true', ['1', undefined]]);
+  page.tick('low');
+  expect(page.shown()).toEqual(['1', 'low']);
+  page.tick('max');
+  expect([page.pressed(), page.shown()]).toEqual(['false', [undefined, 'low']]);
+});
+test('a press saves only the part it changes', () => {
+  const page = boot('?max=0', { max: '1', off: 'persistent' });
+  page.tick('low');
+  expect(page.saved()).toEqual(['1', 'low persistent']);
+  const other = boot('?max=0', { max: '0', off: 'low' });
+  other.max();
+  expect(other.saved()).toEqual(['1', 'low']);
 });
 test('a level goes off, into the link and into the next visit, and one press brings the default back', () => {
   const page = boot('');
   page.tick('low'); page.tick('none');
-  expect([page.shown(), page.saved(), page.address(), page.label()]).toEqual([[undefined, 'none low'], [undefined, 'none low'], '?max=0&off=none+low', ', 3 off']);
+  expect([page.shown(), page.saved(), page.address(), page.label()]).toEqual([[undefined, 'none low'], [undefined, 'none low'], '?max=0&off=none+low', ', 4 off']);
   expect(boot(page.address()).shown()).toEqual(page.shown());
   expect(boot('', { off: page.saved()[1] }).shown()).toEqual(page.shown());
   page.max();
   expect([page.shown(), page.address()]).toEqual([['1', 'none low'], '?max=1&off=none+low']);
   page.back();
-  expect([page.shown(), page.saved(), page.address(), page.ticked()]).toEqual([[undefined, undefined], ['0', undefined], '?max=0', ALL_BUT_MAX]);
+  expect([page.shown(), page.saved(), page.address(), page.ticked(), page.label()]).toEqual([[undefined, undefined], ['0', undefined], '?max=0', ALL_BUT_MAX, '']);
 });
 test('a level this page has no row for keeps its state, except when everything was off', () => {
   const page = boot('', { off: 'minimal' });
@@ -92,11 +124,11 @@ test('Back and Forward follow the address, and only one that says something', ()
   page.go('?chart=price');
   expect(page.told()).toBe(1);
 });
-test('Home draws its chart both ways, and each button says what its chart shows', () => {
+test('Home draws its chart both ways, and each button keeps its name and says what its chart shows', () => {
   const row = (reasoning: string, intelligence: number) => ({ id: reasoning, name: `Alpha (${reasoning})`, family: 'Alpha', provider: 'Lab', source: 'aa' as const, sourceModelId: reasoning,
     current: true, reasoning, intelligence, aaTaskCost: intelligence / 10, priceBlended: 2, indexVersion: '4.3', performancePrompt: 'long' });
   const initial = buildOverviewInitial([row('high', 50), row('max', 60)], 'task-cost');
   const draw = (still: boolean) => renderToStaticMarkup(createElement(OverviewExplorer, { initial, catalogUrl: '/test.json', still }));
-  const read = (html: string) => [html.match(/aria-pressed="(\w+)"[^>]*><span class="max-toggle-label"/)?.[1], html.match(/Exact data, (?:<!-- -->)?(\d+)/)?.[1]];
+  const read = (html: string) => [html.match(/aria-pressed="(\w+)"[^>]*><span class="max-toggle-label">Max reasoning<small>Benchmaxxed<\/small><\/span>/)?.[1], html.match(/Exact data, (?:<!-- -->)?(\d+)/)?.[1]];
   expect([read(draw(false)), read(draw(true))]).toEqual([['false', '1'], ['true', '2']]);
 });

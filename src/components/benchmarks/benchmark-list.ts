@@ -1,5 +1,5 @@
 /** Search, filters and sorting for the Benchmarks list. Every row is in the page already, so it reads without this. */
-import { maxShown, onMaxChange } from '../../lib/max-reasoning-setting';
+import { onMaxChange } from '../../lib/max-reasoning-setting';
 import { bindSearchField } from '../../lib/search-field';
 import { sortByMeasure } from '../models/model-table-sort';
 
@@ -8,12 +8,11 @@ type Direction = 'asc' | 'desc';
 const FIRST: Record<Key, Direction> = { name: 'asc', released: 'desc', runs: 'desc' };
 const isKey = (value: string | null): value is Key => value !== null && Object.hasOwn(FIRST, value);
 
-/** A row whose leader differs with Max on holds both versions. This reads one of them. */
-const version = (tr: HTMLTableRowElement, withMax: boolean) => {
-  const own = withMax && tr.dataset.lm !== undefined, lab = own ? tr.dataset.lm! : tr.dataset.l ?? '', day = own ? tr.dataset.dm : tr.dataset.d;
-  const words = [...tr.cells].filter((cell) => !cell.classList.contains(withMax ? 'without-max' : 'with-max')).map((cell) => cell.textContent);
-  return { lab, released: day ? Number(day) : null, text: `${words.join(' ')} ${tr.dataset.s}`.toLowerCase().replace(/\s+/g, ' ') };
-};
+/** The row as it reads now. The page's own script writes the leader for the visitor's levels before this runs. */
+const version = (tr: HTMLTableRowElement) => ({
+  lab: tr.dataset.l ?? '', released: tr.dataset.d ? Number(tr.dataset.d) : null,
+  text: `${[...tr.cells].map((cell) => cell.textContent).join(' ')} ${tr.dataset.s}`.toLowerCase().replace(/\s+/g, ' '),
+});
 
 const input = document.getElementById('bench-search') as HTMLInputElement | null;
 const status = document.getElementById('bench-search-status');
@@ -23,14 +22,14 @@ if (input && status) {
   const groups = [...document.querySelectorAll<HTMLElement>('[data-group]')].map((box) => {
     const body = box.querySelector('tbody')!;
     const rows = [...body.rows].map((tr) => ({
-      tr, name: tr.cells[0].querySelector('a')!.textContent!, ...version(tr, maxShown()),
+      tr, name: tr.cells[0].querySelector('a')!.textContent!, ...version(tr),
       runs: tr.dataset.n ? Number(tr.dataset.n) : null,
     }));
     return { box, body, count: box.querySelector('[data-group-count]')!, rows, rest: box.querySelector<HTMLLabelElement>('.show-rest'), kept: rows.filter(({ tr }) => !tr.classList.contains('u')).length };
   });
   const total = groups.reduce((sum, group) => sum + group.rows.length, 0);
   let sort: Key = 'runs', dir: Direction = 'desc';
-  /** The choices name each leading lab and how often it leads, which Max can change. */
+  /** The choices name each leading lab and how often it leads, which the levels can change. */
   const countLabs = () => {
     const counts = new Map<string, number>(), chosen = labBox.value;
     for (const { rows } of groups) for (const { lab } of rows) if (lab) counts.set(lab, (counts.get(lab) ?? 0) + 1);
@@ -109,10 +108,10 @@ if (input && status) {
     header.replaceChildren(button);
   }
   bindSearchField(input, document, '.bl-table tbody th a');
-  if (maxShown()) countLabs();
+  countLabs();
   read();
   onMaxChange(() => {
-    for (const { rows } of groups) for (const row of rows) Object.assign(row, version(row.tr, maxShown()));
+    for (const { rows } of groups) for (const row of rows) Object.assign(row, version(row.tr));
     countLabs(); save(); show();
   });
   input.addEventListener('input', show);
