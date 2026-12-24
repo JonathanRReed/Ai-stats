@@ -24,7 +24,7 @@ const folded = new Set(long ? [...others, ...aa].slice(FOLD) : []);
         <th scope="col" class="mr-level">Tested at</th>
         <th scope="col" class="mr-field" aria-hidden="true"><span class="mr-scale"><i>Worst</i><i>Best</i></span></th>
         <th scope="col" class="n mr-score">Score</th>
-        <th scope="col" class="mr-rank" title="Among every model and effort level the benchmark lists">Rank</th>
+        <th scope="col" class="mr-rank" title="Among every model and effort level the benchmark lists, Max included">Rank, all levels</th>
       </tr>
     </thead>
     {groups.map(({ name, rows }) => (
