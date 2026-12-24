@@ -1,6 +1,6 @@
 import {readAppReleaseArtifacts} from './publish-app-release.mjs';
-import { readFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { readdir, readFile } from 'node:fs/promises';
+import { join, relative, resolve } from 'node:path';
 
 export function validateComparisonBuild(data) {
   if (!data || !Array.isArray(data.validModels) || data.validModels.length < 2) {
@@ -33,7 +33,45 @@ export function validateComparisonBuild(data) {
   return { models: models.size, defaults: defaults.length, benchmarks: Object.keys(benchmarks).length };
 }
 
+/** Half of what each held on December 24, 2026. A smaller file means a source went missing, not that the data changed. */
+const LEAST_BYTES = {
+  'api/models.json': 650_000, 'api/model-catalog.json': 2_400_000, 'api/public-catalogs.json': 1_300_000, 'api/model-index.json': 1_150_000,
+  'api/model-passports.json': 1_500_000, 'api/compare-manifest.json': 650_000, 'api/compare-initial.json': 350_000, 'api/model-browser.json': 80_000,
+  'api/polibench-lab.json': 50_000, 'api/intelligence.json': 6_000,
+  'index.html': 200_000, 'explore.html': 100_000, 'compare.html': 70_000, 'models.html': 200_000, 'benchmarks.html': 70_000, 'labs.html': 40_000, 'market.html': 240_000,
+};
+const LEAST_FILES = { 'api/models': 400, 'api/model-pages': 400, 'api/compare-benchmarks': 50, models: 400, benchmarks: 55, labs: 30 };
+
+/**
+ * Reads the finished site. A static build writes an endpoint's error body to disk as if it were the file.
+ * @param {string} directory
+ * @param {Record<string, number>} leastBytes
+ * @param {Record<string, number>} leastFiles
+ */
+export async function validateDataFiles(directory, leastBytes = LEAST_BYTES, leastFiles = LEAST_FILES) {
+  const files = (await readdir(directory, { recursive: true, withFileTypes: true })).filter(entry => entry.isFile())
+    .map(entry => relative(directory, join(entry.parentPath, entry.name)).replaceAll('\\', '/'));
+  let checked = 0;
+  for (const file of files.filter(name => name.endsWith('.json'))) {
+    let value;
+    try { value = JSON.parse(await readFile(join(directory, file), 'utf8')); }
+    catch { throw new Error(`Release blocked: ${file} is not valid JSON.`); }
+    if (value && typeof value === 'object' && !Array.isArray(value) && 'error' in value) throw new Error(`Release blocked: ${file} holds an error instead of data.`);
+    checked += 1;
+  }
+  for (const [file, least] of Object.entries(leastBytes)) {
+    const length = files.includes(file) ? (await readFile(join(directory, file))).length : 0;
+    if (length < least) throw new Error(`Release blocked: ${file} is ${length} bytes; at least ${least} are expected.`);
+  }
+  for (const [folder, least] of Object.entries(leastFiles)) {
+    const count = files.filter(name => name.startsWith(folder + '/')).length;
+    if (count < least) throw new Error(`Release blocked: ${folder} holds ${count} files; at least ${least} are expected.`);
+  }
+  return { dataFiles: checked, sizes: Object.keys(leastBytes).length, folders: Object.keys(leastFiles).length };
+}
+
 if (import.meta.main) {
+  console.log('Validated data files:', await validateDataFiles('dist'));
   for (const page of ['index.html', 'explore.html', 'compare.html']) {
     const { length } = await readFile(resolve('dist', page));
     if (length >= 1_000_000) throw new Error(`Release blocked: ${page} is ${length} bytes. Initial HTML must be under 1 MB.`);

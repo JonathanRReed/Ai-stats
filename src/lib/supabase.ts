@@ -10,6 +10,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { AA_MODEL_SELECT_COLUMNS } from './aa-model-columns';
 import type { AaAdditionalMetrics } from './aa-metrics';
 import { fetchAllPages } from './supabase-pages';
+import { copyOnly, noteRead, openSiteData } from './site-data';
 import { createSharedReads, createSteadyFetch, localFiles } from './steady-reads';
 import {
   dedupeAaModelsBySlug,
@@ -30,9 +31,11 @@ if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
 // Every page and build step shares one read of each address, even across separate module graphs.
 const shared = globalThis as typeof globalThis & { aiStatsReads?: Parameters<typeof createSharedReads>[0]['reads'] };
 const readDatabase = createSharedReads({
-  fetchImpl: createSteadyFetch({ waits: [1_000, 4_000, 15_000], timeoutMs: 30_000 }),
+  fetchImpl: copyOnly(createSteadyFetch({ waits: [1_000, 4_000, 15_000], timeoutMs: 30_000 })),
   // Only Astro sets SSR. A command that saves a deal or a release must always read the live database.
   files: import.meta.env.SSR ? localFiles(process.env) : null,
+  copy: async () => typeof process === 'undefined' ? null : (await openSiteData({ ...process.env, PUBLIC_SUPABASE_ANON_KEY: SUPABASE_ANON_KEY }, Boolean(import.meta.env.SSR)))?.reads ?? null,
+  onRead: noteRead,
   reads: shared.aiStatsReads ??= new Map(),
 });
 

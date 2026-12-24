@@ -129,6 +129,9 @@ const query = {
     queryState.select = select;
     return this;
   },
+  range() {
+    return this;
+  },
   order(...args: unknown[]) {
     queryState.order = args;
     return this;
