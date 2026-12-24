@@ -7,11 +7,12 @@ import { getModelPageRecords } from "../lib/model-pages-data";
 import { SITE_ORIGIN } from "../lib/model-pages";
 import type { DealsFile } from "../lib/daily-deals";
 import { daysToHold, pickDays } from "../lib/daily-deals-writer";
+import { savedGames } from "../lib/daily-deals";
 import { loadGameData } from "../lib/daily-game-source";
 import { GAME_EPOCH, MAX_GUESSES, PLACE_FALLOFF, placementScore, utcDayIndex } from "../lib/daily-game";
 import savedDeals from "../data/daily-deals.json";
 import { dollars, HAND_COUNT, MIN_CENTS } from "../lib/budget-game";
-import { DAILY_NAMES, DAILY_SLOT, type DailyId } from "../lib/daily-set";
+import { DAILY_SLOT, INSTEAD, SET_THIRD, type DailyId } from "../lib/daily-set";
 import { availableDailies } from "../components/play/day-state";
 import { PLAY_PATH } from "../lib/site-routes";
 import { TIE_DAYS } from "../lib/daily-lineup";
@@ -26,15 +27,13 @@ data.saved = JSON.stringify(pickDays(savedDeals as unknown as DealsFile, daysToH
 const url = SITE_ORIGIN + PLAY_PATH;
 const pool = unpackReleases(data.releases ?? ""), releases = pool.length;
 for (const lab of missingLabs(pool)) console.warn(`[play] No releases from ${lab}. Has Artificial Analysis renamed it? See MONTH_LABS.`);
-/** The games on the page today. The words below follow this list. */
+/** The games on the page. The words below follow this list. */
 const dailies = availableDailies(data), offers = (id: DailyId) => dailies.includes(id);
-const dated = (["month", "lineup"] as const).filter(offers).map((id) => DAILY_NAMES[id]);
+/** Guess the month stays for as long as a day in the archive holds it. */
+const archivedMonth = savedGames(data).has("month");
 const slots = Object.fromEntries(dailies.map((id) => [id, DAILY_SLOT[id]]));
-const DOES: Record<DailyId, string> = {
-  pairs: "call higher or lower", name: "name the dot", place: "place releases", month: "guess release months", lineup: "build a timeline", budget: "spend a budget",
-};
-const count = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"][dailies.length] ?? String(dailies.length);
-const description = `${count} daily puzzles on real AI model data: ${new Intl.ListFormat("en-US").format(dailies.map((id) => DOES[id]))}.`;
+const thirds = SET_THIRD.filter(offers);
+const description = "Three quick puzzles a day on real AI model data: call higher or lower, build a timeline, and one that changes daily.";
 const dataDate = data.dataDate
   ? new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(data.dataDate + "T00:00:00Z"))
   : null;
@@ -45,21 +44,23 @@ const dataDate = data.dataDate
   description={description}
   dateModified={data.dataDate ?? undefined}>
   <Header currentPage="play" />
-  {/* Before first paint: which game the link names (or was played last), whether this browser has played before,
-      and whether that game is under way today. play.css lays the page out from these, so nothing swaps in later. */}
-  <script is:inline define:vars={{ epoch: GAME_EPOCH, slots }}>
+  {/* Before first paint: the day's third game, which game the link names (or was played last today), whether this browser
+      has played before, and whether that game is under way. play.css lays the page out from these, so nothing swaps in later. */}
+  <script is:inline define:vars={{ epoch: GAME_EPOCH, slots, thirds, instead: INSTEAD }}>
     (() => {
       const root = document.documentElement, P = "aistats-play:v1:";
+      const today = Math.floor((Date.now() - Date.parse(epoch + "T00:00:00Z")) / 864e5);
       let h = location.hash.slice(1);
-      try { h = h || localStorage.getItem(P + "mode") || ""; } catch { /* storage blocked */ }
+      try { if (!h && Number(localStorage.getItem(P + "mode-day") ?? NaN) === today) h = localStorage.getItem(P + "mode") || ""; } catch { /* storage blocked */ }
       // A friend's link carries more after the game's name. The page checks it; here only its game and day set the layout.
-      const [id, sent] = h.split("-");
+      const [named, sent] = h.split("-"), day = sent && named !== "endless" ? Number(sent) : today;
+      const id = Object.hasOwn(slots, named) ? named : instead[named] ?? named;
+      if (thirds.length) root.dataset.playThird = thirds[day % thirds.length];
       const mode = id !== "pairs" && Object.hasOwn(slots, id) ? id : id === "higher" || id === "endless" ? "endless" : "";
       if (mode) root.dataset.playHash = mode;
       try {
-        if (Object.keys(localStorage).some((k) => k.startsWith(P) && !k.endsWith(":mode"))) root.dataset.playSaved = "";
+        if (Object.keys(localStorage).some((k) => k.startsWith(P) && !/:mode(-day)?$/.test(k))) root.dataset.playSaved = "";
         const slot = slots[mode];
-        const today = Math.floor((Date.now() - Date.parse(epoch + "T00:00:00Z")) / 864e5), day = sent ? Number(sent) : today;
         const saved = day !== today && localStorage.getItem(P + "archive:" + slot + ":" + day) || localStorage.getItem(P + slot + ":" + day);
         const play = slot && JSON.parse(saved || "null");
         if (play && (play.hands ? play.at || play.hands[0].moves.length : (play.picks || play).length)) root.dataset.playStarted = "";
@@ -80,12 +81,12 @@ const dataDate = data.dataDate
     <details class="play-about">
       <summary>How to play, and where the numbers come from</summary>
       <ul>
-        <li><strong>Today.</strong> New puzzles arrive at 00:00 UTC. Finish any one of them and your streak grows. A day's puzzles never change once the day starts, even if one of their numbers is corrected later.</li>
+        <li><strong>Today's three.</strong> Higher or lower, Line up, and a third game that changes every day. The rest stay open if you want more. New puzzles arrive at 00:00 UTC, and finishing any one of them grows your streak. A day's puzzles never change once the day starts, even if one of their numbers is corrected later.</li>
         <li><strong>Freezes.</strong> Every 7th day of a streak earns one, and you can hold 2. If you miss a day, a freeze covers it for you.</li>
         <li><strong>Higher or lower.</strong> Call ten hidden values. Everyone gets the same pairs, and they get closer as you go.</li>
         <li><strong>Name the dot.</strong> Find the model behind the copper dot in {MAX_GUESSES} guesses. Hot, warm, cool and cold say how near each guess sits on the chart.</li>
         {offers("place") ? <li><strong>Place the release.</strong> Pick where five releases landed on the Index. A release scores 1,000 within one point, then 1,000 × e<sup>−(miss − 1) ÷ {PLACE_FALLOFF}</sup>, so 3 points off is {placementScore(3)} and 10 off is {placementScore(10)}.</li> : null}
-        {offers("month") ? <li><strong>Guess the month.</strong> Date five releases, spread from the oldest to the newest. A guess scores 1,000 within a month, then 1,000 × e<sup>−(months off − 1) ÷ {MONTH_FALLOFF}</sup>, so 3 months off is {monthScore(3)} and a year off is {monthScore(12)}.</li> : null}
+        {archivedMonth ? <li><strong>Guess the month.</strong> Still there on past days that had it. Date five releases, spread from the oldest to the newest. A guess scores 1,000 within a month, then 1,000 × e<sup>−(months off − 1) ÷ {MONTH_FALLOFF}</sup>, so 3 months off is {monthScore(3)} and a year off is {monthScore(12)}.</li> : null}
         {offers("lineup") ? <li><strong>Line up.</strong> Put eight releases in date order, one at a time. The endless line runs until your third miss. On it, two releases from the same month, or {TIE_DAYS} days or fewer apart, are right either way round.</li> : null}
         {offers("budget") ? <li><strong>Under budget.</strong> Models come up one at a time, and you take or pass on each before you see its cost per task. Every price in the hand is listed, so you can work out what's left. Go over the budget and the hand scores 0, so you can stop whenever you like and keep what you took. Your score is your Index total as a share of the best total that budget could buy, averaged over {HAND_COUNT} hands. Afterwards each card shows how many of the prices left fit when you chose. Costliest marks the choice that took the most off the best total you could still reach. Costs under {dollars(MIN_CENTS)} are left out.</li> : null}
         <li><strong>Shared results.</strong> ◆ is a bullseye, ■ right or close, ▣ near and □ a miss. They never name a model.</li>
@@ -96,7 +97,7 @@ const dataDate = data.dataDate
       <p>
         The numbers are Artificial Analysis measurements{data.indexVersion ? ` on Intelligence Index v${data.indexVersion}` : ""}{dataDate ? <>, as of <time datetime={data.dataDate}>{dataDate}</time></> : null},
         for the {data.candidates.length} highest scoring paid model families.
-        {dated.length ? ` ${dated.join(" and ")} ${dated.length > 1 ? "reach" : "reaches"} further back: ${releases} releases from ${MONTH_LABS.length} labs, dated by the first day Artificial Analysis records for each name, with prices and speeds as it lists them now.` : ""}
+        {offers("lineup") ? ` Line up reaches further back: ${releases} releases from ${MONTH_LABS.length} labs, dated by the first day Artificial Analysis records for each name, with prices and speeds as it lists them now.` : ""}
         Answers ship with the page, so a determined player can find them.
         <a href="/explore">See the full chart with labels</a>.
       </p>

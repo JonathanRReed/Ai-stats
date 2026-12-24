@@ -5,7 +5,6 @@ import { candidatesByKey, dataForDay, dealFor, emptyDeals, fromRuns, openDay, re
 import { addDay, assertKept, daysToHold, DAYS_AHEAD, pickDays, printDeals, saveMissing } from './daily-deals-writer';
 import { chartSpan, cluesFor, dayDate, guessMark, placementError, placementScore, utcDayIndex, type GameData } from './daily-game';
 import { judge, lineOf } from './daily-lineup';
-import { monthOf } from './daily-month';
 import { ARCHIVE_DAYS } from './daily-set';
 import { correctAnswer, shownValue } from './higher-lower';
 import { LINEUP_RELEASES } from './lineup-releases.fixture';
@@ -28,7 +27,7 @@ const corrected: GameData = (() => {
   const gone = new Set([asked.name!, asked.place[0], asked.pairs[0].right, asked.budget[0].cards[0].key]);
   const candidates = data.candidates.filter((item) => !gone.has(item.key)).map((item) => ({ ...item, index: 100 - item.index, cost: 40 / item.cost, speed: 500, release: '2025-01-01' }));
   const points = data.points.filter((item) => !gone.has(item.family)).map((item) => ({ ...item, y: 100 - item.y, x: 40 / item.x, release: '2025-01-01' }));
-  const lost = new Set([asked.month[0], asked.lineup[1]].map((key) => releasePool(data).find((item) => item.key === key)!.name));
+  const lost = new Set([asked.lineup[0], asked.lineup[1]].map((key) => releasePool(data).find((item) => item.key === key)!.name));
   const releases = LINEUP_RELEASES.split('\n').filter((line) => !lost.has(line.split('|')[0])).map((line) => line.replace(/\|\d{4}-\d{2}-\d{2}\|/, '|2024-06-01|')).join('\n');
   return { ...data, axis: 'blended-price', indexVersion: '6', candidates, points, placeable: candidates.map((item) => item.key), releases };
 })();
@@ -54,10 +53,9 @@ test('a saved day plays and scores as it was dealt after its numbers are correct
   for (const key of deal.place) expect(placementScore(placementError(40, is.get(key)!.index))).toBe(placementScore(placementError(40, was.get(key)!.index)));
   // The fact under a reveal.
   for (const key of [deal.name!, ...deal.place]) expect(factFor(after, is.get(key)!)).toBe(factFor(before, was.get(key)!));
-  // Guess the month and Line up: the date, and which gap is right.
+  // Line up: which gap is right.
   const dated = (from: GameData) => new Map(releasePool(from).map((item) => [item.key, item]));
   const [dates, kept] = [dated(before), dated(after)];
-  for (const key of deal.month) expect(monthOf(kept.get(key)!.date)).toBe(monthOf(dates.get(key)!.date));
   deal.lineup.slice(1).forEach((key, step) => {
     const line = (from: typeof kept) => lineOf(deal.lineup.slice(0, step + 1).map((other) => from.get(other)!));
     for (let gap = 0; gap <= step + 1; gap++) expect(judge(line(kept), kept.get(key)!, gap)).toEqual(judge(line(dates), dates.get(key)!, gap));
@@ -104,7 +102,24 @@ test('a file in which anything saved has moved is never written', () => {
 
 test('thin data saves nothing', () => {
   expect(() => addDay(emptyDeals(), { ...data, axis: 'blended-price' }, TODAY)).toThrow('budget');
-  expect(() => addDay(emptyDeals(), { ...data, releases: '' }, TODAY)).toThrow('month, lineup');
+  expect(() => addDay(emptyDeals(), { ...data, releases: '' }, TODAY)).toThrow('lineup');
+});
+
+test('no new day deals Guess the month, and the days that hold one keep it', () => {
+  const live = committed as unknown as DealsFile, last = utcDayIndex(new Date(Object.keys(live.days).at(-1)!));
+  const held = Object.entries(live.days).filter(([, saved]) => saved.month);
+  expect(held.length).toBeGreaterThan(0);
+  const next = saveMissing(live, data, last);
+  const first = dayDate(last + 1);
+  expect(next.days[first]).not.toHaveProperty('month');
+  for (const [date, saved] of held) {
+    expect(next.days[date]).toEqual(saved);
+    // The page ships it, and the game opens on the same five.
+    const day = utcDayIndex(new Date(date)), shipped = page(corrected, pickDays(next, [day]));
+    expect(dealFor(shipped, day).month).toEqual(openDay(live, day)!.deal.month!);
+    expect(dealFor(shipped, day).month).toHaveLength(5);
+  }
+  expect(dealFor(page(data, next), last + 1).month).toBeUndefined();
 });
 
 test('a day with no saved deal is dealt by the rules on current data', () => {
@@ -141,7 +156,7 @@ test('the committed file opens on every day it holds', () => {
     const { deal, candidates, reserve, releases } = openDay(saved, utcDayIndex(new Date(date)))!;
     const models = new Set([...candidates, ...reserve].map((item) => item.key)), dated = new Set(releases.map((item) => item.key));
     for (const key of [deal.name!, ...deal.place!, ...deal.pairs!.flatMap((pair) => [pair.left, pair.right])]) expect(models).toContain(key);
-    for (const key of [...deal.month!, ...deal.lineup!]) expect(dated).toContain(key);
+    for (const key of [...(deal.month ?? []), ...deal.lineup!]) expect(dated).toContain(key);
     for (const card of deal.budget!.flatMap((hand) => hand.cards)) expect(card.lab && Number.isInteger(card.cents)).toBe(true);
   }
 });

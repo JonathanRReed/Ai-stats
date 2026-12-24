@@ -64,7 +64,7 @@ test('it refuses a date it cannot replace, a missing reason, and data too thin t
  await refused({date:undefined},'Give a date and a reason');
  await refused({reason:'  '},'Give a date and a reason');
  await refused({reason:'x'.repeat(201)},'under 200');
- await refused({load:async()=>({...fixed,releases:''})},'month, lineup');
+ await refused({load:async()=>({...fixed,releases:''})},'lineup');
  await refused({load:async()=>data},'exactly as it is saved');
 });
 test('it never runs in CI, and no workflow, package script or other script names it',async()=>{

@@ -140,15 +140,28 @@ export function isLineupPlay(value: unknown): value is LineupPlay {
 export const totalScore = (scores: number[]): number => scores.reduce((sum, score) => sum + score, 0);
 export const formatScore = (score: number): string => score.toLocaleString('en-US');
 
-/** Every daily there has been. A game that is no longer offered stays here, so its saved days still count for a streak. */
-export type DailyId = 'pairs' | 'name' | 'place' | 'month' | 'lineup' | 'budget';
-/** The games on offer, in order. Taking one out here takes it off the page: its tab, link, help line, share text and picture. */
-export const DAILY_IDS: DailyId[] = ['pairs', 'name', 'place', 'month', 'lineup', 'budget'];
+/** Every daily there has been. A game that is no longer dealt stays here, so its saved days still open and still count for a streak. */
+export type DailyId = 'pairs' | 'lineup' | 'name' | 'place' | 'budget' | 'month';
+export const DAILY_IDS: DailyId[] = ['pairs', 'lineup', 'name', 'place', 'budget', 'month'];
+/** The two games every set opens with, and the ones that take turns to be the third. */
+export const SET_FIRST: DailyId[] = ['pairs', 'lineup'];
+export const SET_THIRD: DailyId[] = ['name', 'place', 'budget'];
+
+/**
+ * A day's games: the three that make its set, and the others it can still be played with. Those are
+ * extras, so nothing counts them as unfinished. `offered` is what the day holds.
+ */
+export type DayGames = { set: DailyId[]; more: DailyId[] };
+export function dayGames(day: number, offered: DailyId[]): DayGames {
+  const turns = SET_THIRD.filter((id) => offered.includes(id)), third = turns[day % turns.length];
+  const set = [...SET_FIRST, third].filter((id) => offered.includes(id));
+  return { set, more: offered.filter((id) => !set.includes(id)) };
+}
+/** Where a link to a game the day does not hold leads. Line up asks what Guess the month asked. */
+export const INSTEAD: Partial<Record<DailyId, DailyId>> = { month: 'lineup' };
 export const DAILY_NAMES: Record<DailyId, string> = {
   pairs: 'Higher or lower', name: 'Name the dot', place: 'Place the release', month: 'Guess the month', lineup: 'Line up', budget: 'Under budget',
 };
-/** What fits a tab on a phone, seven to a row. */
-export const DAILY_SHORT: Record<DailyId, string> = { pairs: 'Hi-lo', name: 'Dot', place: 'Place', month: 'Month', lineup: 'Line up', budget: 'Budget' };
 /** Where each game keeps a day in this browser. */
 export const DAILY_SLOT: Record<DailyId, string> = { pairs: 'pairs', name: 'guess', place: 'place5', month: 'month', lineup: 'lineup', budget: 'budget' };
 
@@ -213,9 +226,9 @@ export function dailyResultText(id: DailyId, day: number, status: DailyStatus, u
     shareRow(status), url].join('\n');
 }
 
-/** Everything finished today in one block of text. Null when nothing is finished. */
-export function todayShareText(day: number, statuses: Partial<Record<DailyId, DailyStatus>>, url: string): string | null {
-  const lines = DAILY_IDS.flatMap((id) => {
+/** Everything finished today in one block of text, the set first. Null when nothing is finished. */
+export function todayShareText(day: number, statuses: Partial<Record<DailyId, DailyStatus>>, url: string, games: DailyId[] = DAILY_IDS): string | null {
+  const lines = games.flatMap((id) => {
     const status = statuses[id];
     if (!status || status.state !== 'done') return [];
     return [`${shareRow(status)} ${DAILY_NAMES[id]} ${shareScore(id, status)}${hints(status.hints)}`];

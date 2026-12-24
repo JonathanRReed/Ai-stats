@@ -2,12 +2,12 @@
 import { budgetDeck, budgetStatus, isBudgetPlay, MIN_DECK, type BudgetPlay } from '../../lib/budget-game';
 import { candidatesByKey, dataForDay, dealFor, releasePool, savedGames } from '../../lib/daily-deals';
 import { chartSpan, guessMark, MAX_GUESSES, parseStats, type GameCandidate, type GameData } from '../../lib/daily-game';
-import { withoutNames } from '../../lib/daily-lineup';
+import { LINEUP_CARDS, withoutNames } from '../../lib/daily-lineup';
 import { dealTag, readFriendHash, type FriendPicks } from '../../lib/friend-picks';
-import { MONTH_ROUNDS, type Release } from '../../lib/daily-month';
+import type { Release } from '../../lib/daily-month';
 import {
-  archiveDays, DAILY_IDS, fromSingleShot, isLineupPlay, isMonthPlay, isPairsPlay, isPlacePlay, lineupStatus, monthStatus, nameStatus, pairsStatus, placeStatus,
-  type DailyId, type DailyStatus, type LineupPlay, type MonthPlay, type PairsPlay, type PlacePlay,
+  archiveDays, DAILY_IDS, dayGames, fromSingleShot, INSTEAD, isLineupPlay, isMonthPlay, isPairsPlay, isPlacePlay, lineupStatus, monthStatus, nameStatus, pairsStatus, placeStatus,
+  type DailyId, type DailyStatus, type DayGames, type LineupPlay, type MonthPlay, type PairsPlay, type PlacePlay,
 } from '../../lib/daily-set';
 import { parseStreak, recordDay, seedStreak, settleStreak, type SetStreak } from '../../lib/daily-streak';
 import { parseJson, readDay, readStore, STORE_PREFIX, writeStore } from './play-utils';
@@ -64,7 +64,7 @@ export function loadPlace(data: GameData, day: number, archive: boolean): PlaceP
 
 export function loadMonth(data: GameData, day: number, archive: boolean): MonthPlay {
   const known = new Set(releasePool(dataForDay(data, day)).map((item) => item.key));
-  const { month } = dealFor(data, day);
+  const { month = [] } = dealFor(data, day);
   const stored = parseJson<MonthPlay | null>(readDay('month', day, archive), null, isMonthPlay);
   if (stored) return { ...stored, keys: playable(stored.keys, stored.scores.length, (key) => known.has(key), month) };
   return { keys: month, picks: [], scores: [] };
@@ -93,11 +93,25 @@ export function openFriendLink(data: GameData, hash: string, today: number): Fri
     : { game, day, friend: null, notice: 'You played different cards that day, so there’s nothing to compare.' };
 }
 
-/** The dailies on offer that a saved day holds or today's data can fill, in order. */
+/** The dailies on offer that a saved day holds or today's data can fill, in order. Guess the month is no longer one of them. */
 export function availableDailies(data: GameData): DailyId[] {
-  const saved = savedGames(data), dated = releasePool(data).length >= MONTH_ROUNDS;
-  const fits: Record<DailyId, boolean> = { pairs: true, name: true, place: data.placeable.length > 0, month: dated, lineup: dated, budget: budgetDeck(data).length >= MIN_DECK };
-  return DAILY_IDS.filter((id) => saved.has(id) || fits[id]);
+  const saved = savedGames(data);
+  const fits: Record<DailyId, boolean> = { pairs: true, name: true, place: data.placeable.length > 0, lineup: releasePool(data).length > LINEUP_CARDS, budget: budgetDeck(data).length >= MIN_DECK, month: false };
+  return DAILY_IDS.filter((id) => id !== 'month' && (saved.has(id) || fits[id]));
+}
+
+/**
+ * The games of one day. A past day that was saved with Guess the month keeps it. Today shows it only
+ * to a player who had already begun it when it left the set, so nobody's half-played game is taken away.
+ */
+export function gamesOn(data: GameData, day: number, archive: boolean): DayGames {
+  const month = dealFor(data, day).month !== undefined && (archive || loadMonth(data, day, false).scores.length > 0);
+  return dayGames(day, [...availableDailies(data), ...(month ? ['month' as const] : [])]);
+}
+/** The game a link or a saved choice opens on a day: the one it names, the one that took its place, or the first of the set. */
+export function gameOn({ set, more }: DayGames, wanted: DailyId): DailyId {
+  const offered = [...set, ...more], instead = INSTEAD[wanted];
+  return offered.includes(wanted) ? wanted : instead && offered.includes(instead) ? instead : set[0];
 }
 
 /** Names the day's other games ask a date or a number for, so that Line up's facts leave them out. */

@@ -51,9 +51,9 @@ const rowFor = (id: DailyId, status: DailyStatus, heights?: number[]): PictureRo
 export const dailyPicture = (id: DailyId, day: number, status: DailyStatus, heights?: number[]): PictureInput | null =>
   status.state === 'done' ? { ...stamp(day), rows: [rowFor(id, status, heights)], file: `ai-stats-${id}-${puzzleNumber(day)}` } : null;
 
-/** Everything finished on a day. Null when nothing is. */
-export function todayPicture(day: number, statuses: Partial<Record<DailyId, DailyStatus>>): PictureInput | null {
-  const rows = DAILY_IDS.flatMap((id) => (statuses[id]?.state === 'done' ? [rowFor(id, statuses[id])] : []));
+/** Everything finished on a day, in the order given. Null when nothing is. */
+export function todayPicture(day: number, statuses: Partial<Record<DailyId, DailyStatus>>, games: DailyId[] = DAILY_IDS): PictureInput | null {
+  const rows = games.flatMap((id) => (statuses[id]?.state === 'done' ? [rowFor(id, statuses[id])] : []));
   return rows.length ? { ...stamp(day), rows, file: `ai-stats-${puzzleNumber(day)}` } : null;
 }
 

@@ -18,12 +18,12 @@
 import { budgetDeck, dailyHands, type BudgetCard, type BudgetHand } from './budget-game';
 import { dailyPick, dayDate, placeablePool, type GameAxis, type GameCandidate, type GameData, type GamePoint } from './daily-game';
 import { lineupDeal, withoutNames } from './daily-lineup';
-import { monthContext, monthTargets, packReleases, unpackReleases, type Release } from './daily-month';
+import { monthContext, packReleases, unpackReleases, type Release } from './daily-month';
 import { dailyPairs, easiestFirst, placeTargets, type Pair } from './daily-set';
 import { factRival } from './play-facts';
 
-/** One day of every daily. Models and releases are named by key; a budget hand carries its own cards. */
-export type DayDeal = { pairs: Pair[]; name: string | null; place: string[]; month: string[]; lineup: string[]; budget: BudgetHand[] };
+/** One day of every daily. Models and releases are named by key; a budget hand carries its own cards. `month` is only on days saved before Line up took its place. */
+export type DayDeal = { pairs: Pair[]; name: string | null; place: string[]; month?: string[]; lineup: string[]; budget: BudgetHand[] };
 
 /* What the games read ------------------------------------------------------- */
 /** Every model a stored game might name, including any that has slipped out of the pool since. */
@@ -53,9 +53,9 @@ function dealByRule(data: GameData, day: number): DayDeal {
 
   // Another daily prints these dates outright, so they are not asked again.
   const shown = models(answers).map((item) => item.family);
-  const month = kept.month ?? monthTargets(pool, day, shown).map((item) => item.key);
-  // Line up prints dates too. Guess the month also names what came out around each answer, which would date a card just as well.
-  const dates = pool.filter((item) => month.includes(item.key));
+  const { month } = kept;
+  // Line up prints dates too. A day that still holds Guess the month names what came out around each answer, which would date a card just as well.
+  const dates = month ? pool.filter((item) => month.includes(item.key)) : [];
   const told = dates.flatMap((target) => monthContext(pool, target).named);
   const lineup = kept.lineup ?? lineupDeal(pool, day, [...shown, ...[...dates, ...told].map((item) => item.name)]).map((item) => item.key);
 
@@ -67,7 +67,7 @@ function dealByRule(data: GameData, day: number): DayDeal {
     const rivals = models([...answers, ...pairs.map((pair) => pair.right)]).flatMap((model) => factRival(data, model)?.id ?? []);
     budget = dailyHands(budgetDeck(data), day, answers, [...asked, ...rivals]);
   }
-  return { pairs, name, place, month, lineup, budget };
+  return { pairs, name, place, ...(month ? { month } : {}), lineup, budget };
 }
 
 const dealCache = new WeakMap<GameData, Map<number, DayDeal>>();

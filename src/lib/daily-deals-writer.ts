@@ -7,7 +7,6 @@ import { HAND_COUNT } from './budget-game';
 import { dayDate, utcDayIndex, type GameData } from './daily-game';
 import { dealFor, emptyDeals, openDay, releasePool, toRuns, type DayDeal, type DealsFile, type OpenedDay, type SavedDay } from './daily-deals';
 import { LINEUP_CARDS } from './daily-lineup';
-import { MONTH_ROUNDS } from './daily-month';
 import { ARCHIVE_DAYS, PAIR_COUNT, PLACE_ROUNDS } from './daily-set';
 
 /** Days saved in advance, so a refresh can fail for this long before a day falls back to the rules. */
@@ -17,7 +16,7 @@ export const DAYS_AHEAD = 3;
 function complete(deal: DayDeal): string | null {
   const short = (Object.entries({
     pairs: deal.pairs.length === PAIR_COUNT, name: deal.name !== null, place: deal.place.length === PLACE_ROUNDS,
-    month: deal.month.length === MONTH_ROUNDS, lineup: deal.lineup.length === LINEUP_CARDS + 1, budget: deal.budget.length === HAND_COUNT,
+    lineup: deal.lineup.length === LINEUP_CARDS + 1, budget: deal.budget.length === HAND_COUNT,
   })).filter(([, full]) => !full).map(([game]) => game);
   return short.length ? short.join(', ') : null;
 }
@@ -64,7 +63,7 @@ export function addDay(file: DealsFile, data: GameData, day: number): DealsFile 
   if (file.days[dayDate(day)]) throw new Error(`${dayDate(day)} is already saved, and a saved deal never changes.`);
   const deal = dealFor(data, day), short = complete(deal);
   if (short) throw new Error(`${dayDate(day)} is not saved: today's data cannot fill ${short}.`);
-  const dated = new Set([...deal.month, ...deal.lineup]);
+  const dated = new Set(deal.lineup);
   const next = append(file, day, { ...data, reserve: data.reserve ?? [], releases: releasePool(data).filter((item) => dated.has(item.key)), deal });
   if (JSON.stringify(openDay(next, day)!.deal) !== JSON.stringify(deal)) throw new Error(`${dayDate(day)} does not read back as it was dealt.`);
   return next;
