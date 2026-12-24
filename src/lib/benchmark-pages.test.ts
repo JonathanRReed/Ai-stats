@@ -12,7 +12,8 @@ import {
 } from "./benchmark-pages";
 import { withRecordedLevel } from "./epoch-model-display-name";
 import { modelNameParts } from "./model-name-parts";
-import { aaPageRuns, epochBenchmarkFacts, epochBenchmarkName, epochPageRuns, lastReadBeforeFailing } from "./benchmark-pages-data";
+import { getCompareBenchmarkLabel } from "./benchmark-catalog";
+import { aaPageRuns, epochBenchmarkFacts, epochPageRuns, lastReadBeforeFailing } from "./benchmark-pages-data";
 import type { PublisherSnapshot } from "./publisher-evidence";
 import type { EpochBenchmark, EpochBenchmarkRun } from "./supabase";
 import type { ExplorerModel } from "./compare-series";
@@ -161,8 +162,8 @@ test("benchmark facts come only from recorded metadata", () => {
     { label: "Score column", value: "Score" },
     { label: "Random baseline, as recorded", value: "0.25" },
   ]);
-  expect(epochBenchmarkName(benchmark)).toBe("Remote Labor Index");
-  expect(epochBenchmarkName({ ...benchmark, slug: "gpqa_diamond" })).toBe("GPQA Diamond");
+  expect(getCompareBenchmarkLabel(benchmark)).toBe("Remote Labor Index");
+  expect(getCompareBenchmarkLabel({ ...benchmark, slug: "gpqa_diamond" })).toBe("GPQA Diamond");
 });
 
 test("AA pages use current rows only and keep index versions apart", () => {

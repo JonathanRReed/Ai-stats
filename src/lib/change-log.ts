@@ -6,6 +6,7 @@
 import type {NewResult} from './change-log-diff';
 import type {SourceHistory} from './change-history';
 import {displayScale, formatScore, type BenchmarkRun} from './benchmark-pages';
+import {benchmarkName} from './benchmark-names';
 import {formatPoints} from './format-utils';
 import {displayLevel, displayName, modelNameParts, modelTitle} from './model-name-parts';
 
@@ -132,7 +133,7 @@ export function formatRevision(before: number, after: number, unit: string | nul
 
 const entry = (kind: string, date: string, fetchedAt: string, source: string, row: {benchmarkSlug: string; benchmarkName: string}, names: ChangeNames): BenchmarkChange => {
   const page = names.benchmark(row.benchmarkSlug);
-  return {id: `${kind}:${date}|${source}|${row.benchmarkSlug}`, date, timestamp: stamp(fetchedAt), benchmark: page?.name ?? row.benchmarkName, path: page?.path ?? null, source: names.source(source)};
+  return {id: `${kind}:${date}|${source}|${row.benchmarkSlug}`, date, timestamp: stamp(fetchedAt), benchmark: page?.name ?? benchmarkName(row.benchmarkSlug, null, row.benchmarkName), path: page?.path ?? null, source: names.source(source)};
 };
 
 /** New results per benchmark per day, best place first. */

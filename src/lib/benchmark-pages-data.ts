@@ -10,7 +10,6 @@ import { formatIsoDay, publisherSourceFreshness } from './data-freshness';
 import type { PublisherSnapshot } from './publisher-evidence';
 import {
   AA_BENCHMARK_ATTRIBUTION,
-  EPOCH_BENCHMARK_LABELS,
   getCompareBenchmarkLabel,
   getEpochBenchmarkAttribution,
   getEpochBenchmarksWithRuns,
@@ -168,16 +167,6 @@ const latest = (values: Array<string | null | undefined>): string | null => {
   return times.length ? new Date(Math.max(...times)).toISOString() : null;
 };
 
-/**
- * Compare's label, except that a benchmark without a curated label uses the name in its own
- * source file ("Remote Labor Index") rather than one rebuilt from the slug ("Rli").
- */
-export const epochBenchmarkName = (benchmark: EpochBenchmark): string =>
-  getCompareBenchmarkLabel({
-    ...benchmark,
-    name: EPOCH_BENCHMARK_LABELS[benchmark.slug] ?? text(benchmark.metadata?.benchmark) ?? benchmark.name,
-  });
-
 const COMPARE_SLUG = /^[a-z0-9_-]{1,120}$/;
 
 async function load(): Promise<BenchmarkPage[]> {
@@ -220,7 +209,7 @@ async function load(): Promise<BenchmarkPage[]> {
     if (newestModelRelease) facts.push({ label: 'Newest evaluated model release', value: newestModelRelease.slice(0, 10) });
     pages.push(assembleBenchmarkPage({
       slug: benchmark.slug,
-      name: epochBenchmarkName(benchmark),
+      name: getCompareBenchmarkLabel(benchmark),
       source,
       experimental: benchmark.metadata?.experimental === true,
       archived: !current.has(benchmark),

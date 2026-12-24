@@ -82,7 +82,7 @@ test("a rating that moves is not a revised score, however far it moves; any othe
   ] })];
   const revisions = revisionChanges(histories, window, names), ratings = ratingChanges(histories, window, names);
   expect(revisions.map((item) => item.benchmark)).toEqual(["ale_bench", "forecastbench", "hle"]);
-  expect(ratings.map((item) => item.benchmark)).toEqual(["gobench", "lmarena_text", "webdev_arena_external"]);
+  expect(ratings.map((item) => item.benchmark)).toEqual(["gobench", "lmarena_text", "WebDev Arena"]);
   expect(changeCounts({ models: [], results: [], revisions, ratings })).toMatchObject({ revisions: 3, ratings: 4 });
   expect(ratings[0].id).toBe("ratings-moved:2026-10-02|epoch-ai|gobench");
 });

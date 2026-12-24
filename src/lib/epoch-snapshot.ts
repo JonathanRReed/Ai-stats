@@ -1,6 +1,7 @@
 import { normalizeEpochConditions, normalizeEpochEvaluationDate, normalizeEpochScoreUnit } from '../../scripts/epoch-records.mjs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { benchmarkName } from './benchmark-names';
 import { hydrateEpochModelsFromRuns } from './data-integrity';
 import type { EpochBenchmark, EpochBenchmarkRun, EpochModel } from './supabase';
 
@@ -31,7 +32,7 @@ const toNumberOrNull = (value: unknown): number | null => {
 const normalizeBenchmark = (row: Record<string, unknown>): EpochBenchmark => ({
   id: toStringOrEmpty(row.id || row.slug),
   slug: toStringOrEmpty(row.slug),
-  name: toStringOrEmpty(row.name || row.slug),
+  name: benchmarkName(toStringOrEmpty(row.slug), (row.metadata as { benchmark?: unknown } | null | undefined)?.benchmark, toStringOrEmpty(row.name || row.slug)),
   description: toStringOrNull(row.description),
   source: toStringOrNull(row.source),
   metadata: row.metadata && typeof row.metadata === 'object' && !Array.isArray(row.metadata) ? row.metadata as Record<string, string | null> : null,
