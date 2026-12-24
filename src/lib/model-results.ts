@@ -12,7 +12,7 @@ import { modelDisplayFacets } from './compare-catalog';
 import type { ExplorerModel } from './compare-series';
 import { buildRunColumns, runDate } from './benchmark-run-columns';
 import { formatUsd, reportedCost } from './measure-format';
-import { modelNameParts, modelTitle, type ModelNameParts } from './model-name-parts';
+import { modelNameParts, modelTitle, statedLevel, type ModelNameParts } from './model-name-parts';
 import type { PublisherSnapshot } from './publisher-evidence';
 import { RUN_IDENTITIES } from './run-identities';
 import { standsFirst } from './standing-level';
@@ -22,17 +22,6 @@ import { IDENTITY_FIELD, publisherIdentity, splitAaName, type TaskSourceKey } fr
 type Metric = { key: string; label: string; value: number | null };
 export type ResultRecord = { id: string; slug: string; name: string; path: string; provider: string; indexes: Metric[]; benchmarks: Metric[] };
 
-type Conditions = Readonly<Record<string, unknown>> | null | undefined;
-/** The level a run was made at, worded as model names word it. Null when the publisher states none. GDP.pdf calls it the configuration. */
-const statedLevel = (conditions: Conditions): ModelNameParts | null => {
-  const stated = conditions?.reasoningEffort ?? conditions?.configuration;
-  if (typeof stated !== 'string') return null;
-  const text = stated.trim().replace(/^adaptive\//i, '').replace(/^(?:extra|x)[ -]?high$/i, 'xhigh');
-  const parts = modelNameParts(`Model (${text})`);
-  if (parts.effort) return parts;
-  // Some labs set the effort as a number and give it no name.
-  return /^[01]?\.\d+$/.test(text) ? { ...parts, effort: `Effort ${text}`, qualifiers: [] } : null;
-};
 const indexOf = (record: ResultRecord) => record.indexes.find(({ key }) => key === 'aa_intelligence_index')?.value ?? -1;
 
 /** What one Index task cost at each level, for the levels with a recorded cost. */
