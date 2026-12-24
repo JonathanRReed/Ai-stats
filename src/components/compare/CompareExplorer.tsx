@@ -239,7 +239,11 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   const scoreMetrics=useMemo(()=>[...new Set(observations.map(epochScoreKey))].sort(),[observations]);
   const scoreOptions=scoreMetricOptions(scoreMetrics,state.scoreMetricKey);
   const unverifiedMembership=useMemo(()=>pickerPreview?.unverifiedMembership??visibleModels.some(model=>model.source==='aa'&&model.current===null),[pickerPreview?.unverifiedMembership,visibleModels]);
-  const linkParams=(next:CompareState,automatic:boolean)=>{const params=writeViewOptions(keepMax(comparisonParams(next,automatic)),optionsRef.current);if(embedRef.current)params.set('embed','1');return params;};
+  const linkParams=(next:CompareState,automatic:boolean)=>{const params=writeViewOptions(keepMax(comparisonParams(next,automatic)),optionsRef.current);
+    // A selection of the visitor's own names what it holds, so a copied address opens the same way.
+    const holdsMax=!automatic&&next.modelIds.some(id=>maxRecords.has(id));
+    if(holdsMax||params.has('max'))params.set('max',(automatic?maxShown():holdsMax)?'1':'0');
+    if(embedRef.current)params.set('embed','1');return params;};
   const updateOptions=(patch:Partial<CompareViewOptions>)=>{
     const next={...optionsRef.current,...patch};
     // Costing a workload changes the horizontal axis from dollars per million tokens to dollars per month.
@@ -263,7 +267,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   const maxPressed=ownSelection?state.modelIds.some(id=>maxRecords.has(id)):maxOn;
   // Nothing to add or take away: a benchmark that ran no lower level, or a selection of models without a Max record.
   const maxIdle=ownSelection?!maxPressed&&!maxSiblings.length:!maxRecords.size&&!(epochSlug&&!observations.length);
-  const toggleMax=()=>{setMaxShown(!maxPressed);
+  const toggleMax=()=>{setMaxShown(!maxPressed,ownSelection);
     if(ownSelection)update({modelIds:maxPressed?state.modelIds.filter(id=>!maxRecords.has(id)):[...state.modelIds,...maxSiblings].slice(0,100)});};
   const toggle=(id:string)=>update({modelIds:state.modelIds.includes(id)?state.modelIds.filter(value=>value!==id):[...state.modelIds,id].slice(0,100)});
   const chooseSuggested=(chart:CompareChart)=>{
@@ -327,7 +331,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   const chooseMeasured=()=>update(benchmarkStartingSelection(visibleModels,observations.filter(row=>!state.conditionKey||epochConditionKey(row.conditions, row.sourceKey)===state.conditionKey),state.scoreMetricKey,maxOn),true);
   const chooseBenchmark=(metricId:string)=>{const slug=metricId.startsWith('epoch_')?metricId.slice(6):null;const rows=slug?readBenchmarkCache(benchmarkCache,slug):null;if(!slug){update({metricId,conditionKey:null,scoreMetricKey:null,modelIds:delivery?.aaBenchmarkSelections?.[metricId]?.[state.includeHistory?'historical':'current']??selectAaBenchmarkModels(measuredModels,metricId,8,state.includeHistory),missingModelIds:[]},true);return;}update({metricId,conditionKey:null,scoreMetricKey:null,...(rows?{...benchmarkStartingSelection(models,rows,null,maxOn),missingModelIds:[]}: {})},true);pendingBenchmarkChoice.current=rows?null:slug;};
   // A shared link names the choice, so it opens on this chart whatever the other person last picked.
-  const sharedParams=()=>{const params=writeViewOptions(comparisonParams(state,!customSelection.current),optionsRef.current);params.set('max',maxOn?'1':'0');return params;};
+  const sharedParams=()=>{const params=writeViewOptions(comparisonParams(state,!customSelection.current),optionsRef.current);params.set('max',maxPressed?'1':'0');return params;};
   const share=async()=>{try{const url=new URL(window.location.href);url.search=sharedParams().toString();
     await navigator.clipboard.writeText(url.href);setNotice(COPIED_NOTICE);setLinkCopied(true);window.clearTimeout(copiedTimer.current);
     copiedTimer.current=window.setTimeout(()=>{setLinkCopied(false);setNotice(current=>current===COPIED_NOTICE?'':current);},2000);}catch{setNotice('Copy the address bar to share this comparison.');}};

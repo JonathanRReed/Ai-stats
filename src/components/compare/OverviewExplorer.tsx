@@ -4,7 +4,7 @@ import { buildOverviewSeries, overviewHiddenMax, overviewSelection, overviewObse
 import ComparisonChart from './ComparisonChart';
 import ObservationDetails from './ObservationDetails';
 import {compareFamilyKey} from '../../lib/compare-families';
-import {maxDrawn,setMaxShown} from '../../lib/max-reasoning-setting';
+import {setMaxShown} from '../../lib/max-reasoning-setting';
 import {useMaxShown} from '../../lib/use-max-reasoning';
 import MaxReasoningButton from '../MaxReasoningButton';
 import {usePageData} from '../../lib/use-page-data';
@@ -49,7 +49,6 @@ export default function OverviewExplorer({initial,catalogUrl}: Props) {
   const [pinned, setPinned] = useState<string|null>(null);
   const svg = useRef<SVGSVGElement>(null);
   const maxOn=useMaxShown();
-  useEffect(()=>{if(maxOn)maxDrawn();},[maxOn]);
   const hiddenMax=useMemo(()=>overviewHiddenMax(everyLevel,metric,cohort),[everyLevel,metric,cohort]);
   const models=useMemo(()=>maxOn?everyLevel:everyLevel.filter(model=>!hiddenMax.has(model)),[maxOn,everyLevel,hiddenMax]);
   const modelById=useMemo(()=>new Map(models.map(model=>[model.id,model])),[models]);
@@ -96,7 +95,7 @@ export default function OverviewExplorer({initial,catalogUrl}: Props) {
   const pickerItems = useMemo(()=>remaining?matchingRows.slice(0,40).map(model=><li key={model.id}><label><input type="checkbox" checked={selectedSet.has(model.id)} onChange={()=>{setChosenIds(selectedSet.has(model.id)?selectedIds.filter(id=>id!==model.id):[...selectedIds,model.id]);setShowAllMeasured(false);}}/>{displayName(model.name)} · {model.provider??'Unknown provider'}</label></li>):null,[remaining,matchingRows,selectedSet,selectedIds]);
 
   const chooseMetric=(next:OverviewMetric)=>{setMetric(next);setActiveId(null);setPinned(null);};
-  return <section className="overview-explorer compare-explorer" aria-label="AA Intelligence Index cost comparison">
+  return <section className="overview-explorer compare-explorer" data-max-drawn={maxOn||undefined} aria-label="AA Intelligence Index cost comparison">
     <header className="overview-chart-heading">
       <div className="chart-heading"><h2>Cost and Intelligence Index</h2></div>
       <div className="chart-controls" aria-label="Overview chart controls">
