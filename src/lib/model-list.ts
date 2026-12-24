@@ -7,7 +7,7 @@ export type ModelRow = {
   input: number | null; output: number | null; speed: number | null;
   /** YYYY-MM-DD. */
   released: string | null;
-  /** Another level of the same model scores at least as well, so this row is not the one to show for it. */
+  /** Another level of the same model scores higher, or as high for less, so this row is not the one to show for it. */
   otherLevel: boolean;
 };
 /** Sortable columns, in table order. The browser reads a row's values from one attribute in this order. */
@@ -59,13 +59,16 @@ export function buildModelRows(records: SourceRecord[], extras: ReadonlyMap<stri
   return rows;
 }
 
-/** Highest Index, then the newest, then the most effort: the order a list opens in. */
+/** Highest Index, then the newest, then the cheapest, then the most effort: the order a list opens in. */
 export function byIndex(a: ModelRow, b: ModelRow): number {
   return (b.index ?? -1) - (a.index ?? -1)
     || (b.released ?? '').localeCompare(a.released ?? '')
+    || byCost(a.cost, b.cost)
     || (b.parts.effortStep ?? -1) - (a.parts.effortStep ?? -1)
     || a.name.localeCompare(b.name, 'en', { numeric: true });
 }
+
+const byCost = (a: number | null, b: number | null) => a === b ? 0 : (a ?? Infinity) - (b ?? Infinity);
 
 export type ModelGroup = { provider: string; id: string; rows: ModelRow[]; indexed: number };
 /** One group per lab, the lab with the best row first. Labs with no Index follow, largest first. */

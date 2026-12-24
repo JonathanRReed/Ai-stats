@@ -93,10 +93,10 @@ test('levels that share the top Index are shown at the lower one, even when its 
  expect(strongestRecord([persistent,max])?.id).toBe(max.id);
 });
 
-test('strongest record is the highest Index, ties going to the lower level, then the lower task cost', () => {
+test('strongest record is the highest Index, ties going to the lower task cost', () => {
  const x=rec('A','L','high',50,{aaTaskCost:5}),y=rec('A','L','max',50,{aaTaskCost:3}),z=rec('A','L','low',null),twin=rec('A','L','high',50,{aaTaskCost:4});
- expect(strongestRecord([x,y,z])?.id).toBe(x.id);
- expect(strongestRecord([x,y,twin])?.id).toBe(twin.id);
+ expect(strongestRecord([x,y,z])?.id).toBe(y.id);
+ expect(strongestRecord([x,z,twin])?.id).toBe(twin.id);
  expect(strongestRecord([z])).toBeNull();
 });
 

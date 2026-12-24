@@ -14,7 +14,7 @@ const identities=new Map(buildExplorerCatalog(models,[]).map(model=>[model.id,mo
 const hidden=new Set([...hiddenMax([...identities.values()],catalogLevel(model=>typeof model.intelligence==='number'))].map(model=>model.id));
 const candidates=models.map(model=>({id:model.id,name:model.name,family:identities.get(model.id)?.family??model.name??model.id,
  provider:model.company_name??model.creator_name??'Unknown provider',releaseDate:model.source_metadata?.release_date??null,
- current:model.current_source_member??null,score:model.aa_intelligence_index}));
+ current:model.current_source_member??null,score:model.aa_intelligence_index,taskCost:identities.get(model.id)?.aaTaskCost??null}));
 const releases=recentModelReleases(candidates.filter(model=>!hidden.has(model.id))),withMax=recentModelReleases(candidates);
 /** The order is by date, so only a model whose best level is Max needs a second version. */
 const versions:{model:typeof releases[number];shown?:string}[]=releases.flatMap((model,index)=>withMax[index]?.id===model.id?[{model}]:[{model,shown:'without-max'},...(withMax[index]?[{model:withMax[index],shown:'with-max'}]:[])]);
