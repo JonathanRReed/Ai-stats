@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react';
 import { formatChartNumber, plotGeometry } from '../../lib/compare-geometry';
 import { AXIS_LABELS, type GameAxis, type GamePoint, type Heat } from '../../lib/daily-game';
 import { cq, pct, round3, scopeClass } from '../../lib/chart-responsive';
@@ -14,12 +14,17 @@ export type ChartMark = {
    * mystery: the copper target. guess: a wrong guess. answer: the revealed model.
    * pending: the player's placement. known: a model whose values are shown.
    * ghost-pick and ghost-answer: the other rounds on a finished day, drawn small.
+   * slot: a numbered dot waiting for a name, or carrying one.
    */
-  tone: 'mystery' | 'guess' | 'answer' | 'pending' | 'known' | 'ghost-pick' | 'ghost-answer';
+  tone: 'slot' | 'mystery' | 'guess' | 'answer' | 'pending' | 'known' | 'ghost-pick' | 'ghost-answer';
   /** How close a wrong guess came. The label says the word too. */
   heat?: Heat;
   /** Where the dot starts its trip to (x, y). */
   from?: { x?: number; y?: number };
+  /** On a slot: its number, whether it is the one picked up, and its lab's color once it is known. */
+  number?: number;
+  picked?: boolean;
+  lab?: CSSProperties;
 };
 
 export type ChartLink = { x1: number; y1: number; x2: number; y2: number; faint?: boolean; draw?: boolean };
@@ -46,13 +51,17 @@ type Props = {
   unknown?: string | null;
   /** Dragging or clicking the plot reports an Index value (Place the release). */
   onPickY?: (value: number) => void;
+  /** A click or tap on or near a slot reports it. The same slots are buttons beside the chart, so this is never the only way. */
+  onPickSlot?: (id: string) => void;
   /** Lines from where the player stood to the true point. */
   links?: ChartLink[];
   onScale?: (scale: { yMax: number }) => void;
 };
 
 const money = (value: number) => '$' + formatChartNumber(value);
-const order = { 'ghost-pick': 0, 'ghost-answer': 1, guess: 2, known: 3, pending: 4, answer: 5, mystery: 6 } as const;
+const order = { 'ghost-pick': 0, 'ghost-answer': 1, guess: 2, slot: 3, known: 3, pending: 4, answer: 5, mystery: 6 } as const;
+/** How far from a numbered dot's middle a tap still means that dot, in pixels. */
+const SLOT_REACH = 30;
 type Box = { left: number; right: number; top: number; bottom: number };
 type Spot = { dy: number; anchor: 'start' | 'middle' | 'end'; hidden?: boolean };
 
@@ -70,7 +79,7 @@ const frame = (width: number, height: number) => {
 const WIDTHS = { min: 240, max: 1400, step: 24 };
 const HEIGHTS = { min: 120, max: 560, step: 24 };
 
-export default function GameChart({ domain, background, marks, axis, indexVersion, label, guideX, guideY, beatX, beatY, unknown, onPickY, links, onScale }: Props) {
+export default function GameChart({ domain, background, marks, axis, indexVersion, label, guideX, guideY, beatX, beatY, unknown, onPickY, onPickSlot, links, onScale }: Props) {
   const scope = scopeClass(useId());
   const chartEl = useRef<HTMLDivElement>(null);
   const plotBox = useRef<HTMLDivElement>(null);
@@ -114,6 +123,14 @@ export default function GameChart({ domain, background, marks, axis, indexVersio
     // A press on the axis labels is not a pick, but a drag that strays there still follows the finger.
     if (!anywhere && (event.clientY < rect.top - 8 || event.clientY > rect.bottom + 8)) return;
     onPickY(valueAt((event.clientY - rect.top) / rect.height));
+  };
+  const tapped = (event: MouseEvent<HTMLDivElement>) => {
+    const rect = plotBox.current?.getBoundingClientRect();
+    if (!onPickSlot || !rect) return;
+    const near = marks.filter((mark) => mark.tone === 'slot')
+      .map((mark) => ({ id: mark.id, away: Math.hypot(rect.left + tx(mark.x) * rect.width - event.clientX, rect.top + ty(mark.y) * rect.height - event.clientY) }))
+      .sort((a, b) => a.away - b.away)[0];
+    if (near && near.away <= SLOT_REACH) onPickSlot(near.id);
   };
   const pressed = (event: PointerEvent<HTMLDivElement>) => {
     if (!onPickY) return;
@@ -159,7 +176,7 @@ export default function GameChart({ domain, background, marks, axis, indexVersio
       return { left: x, right: x + flagWidth, top: y, bottom: y + 20 };
     })() : null;
     const placed: Box[] = [
-      ...marks.filter((mark) => !mark.tone.startsWith('ghost')).map((mark) => ({ left: px(tx(mark.x)) - 8, right: px(tx(mark.x)) + 8, top: py(ty(mark.y)) - 8, bottom: py(ty(mark.y)) + 8 })),
+      ...marks.filter((mark) => !mark.tone.startsWith('ghost')).map((mark) => { const reach = mark.tone === 'slot' ? 11 : 8; return { left: px(tx(mark.x)) - reach, right: px(tx(mark.x)) + reach, top: py(ty(mark.y)) - reach, bottom: py(ty(mark.y)) + reach }; }),
       ...(flag ? [flag] : []),
       ...sides.map((side) => {
         const x = px(side.at[0]) + side.offset[0], y = py(side.at[1]) + side.offset[1];
@@ -192,7 +209,8 @@ export default function GameChart({ domain, background, marks, axis, indexVersio
         + Math.min(3, covers(box, dots)) + (misread(box) ? 12 : 0) + (spot.dy / 10) ** 2;
       const chosen = spots.map((option) => ({ ...option, cost: cost(option) })).reduce((best, next) => (next.cost < best.cost ? next : best));
       // A helper's name with no clean spot is left out: its dot still shows, and two names on one line read as neither.
-      const hidden = mark.tone === 'known' && covers(chosen.box, placed) > 0;
+      // So is a slot's when it would read as its neighbor's: the list beside the chart says whose it is.
+      const hidden = (mark.tone === 'known' || mark.tone === 'slot') && (covers(chosen.box, placed) > 0 || (mark.tone === 'slot' && misread(chosen.box)));
       if (!hidden) placed.push(chosen.box);
       result[index] = { ...chosen.spot, hidden };
     }
@@ -251,7 +269,7 @@ export default function GameChart({ domain, background, marks, axis, indexVersio
     // The layout depends only on what layoutKey lists (and the measured client box size).
   }, [layoutKey, scope, measured]);
 
-  return <div ref={chartEl} className={'play-chart ' + scope + (onPickY ? ' is-pickable' : '')} onPointerDown={pressed} onPointerMove={dragged}>
+  return <div ref={chartEl} className={'play-chart ' + scope + (onPickY ? ' is-pickable' : onPickSlot ? ' has-slots' : '')} onPointerDown={pressed} onPointerMove={dragged} onClick={onPickSlot ? tapped : undefined}>
     {labelRules ? <style dangerouslySetInnerHTML={{ __html: labelRules }} /> : null}
     <svg className="play-frame-layer" aria-hidden="true">
       <text className="play-axis-label play-x-title" textAnchor="middle">{AXIS_LABELS[axis].axis}</text>
@@ -283,8 +301,9 @@ export default function GameChart({ domain, background, marks, axis, indexVersio
           {[...marks].sort((a, b) => order[a.tone] - order[b.tone]).map((mark) =>
             // The outer svg places the mark; the group inside carries the motion, so neither overrides the other.
             <svg key={mark.id} x={pct(tx(mark.x))} y={pct(ty(mark.y))} overflow="visible">
-              <g className={`play-mark is-${mark.tone}${mark.heat ? ` is-${mark.heat}` : ''}${mark.from ? ' is-travelling' : ''}`} style={travel(mark)}>
-                {mark.tone === 'mystery' ? <><circle className="play-mystery-ping" r="14" /><circle className="play-mystery-halo" r="14" /><circle className="play-target-dot" r="7" /></>
+              <g className={`play-mark is-${mark.tone}${mark.heat ? ` is-${mark.heat}` : ''}${mark.from ? ' is-travelling' : ''}${mark.picked ? ' is-picked' : ''}${mark.lab ? ' is-known-lab' : ''}`} style={mark.lab ? { ...travel(mark), ...mark.lab } : travel(mark)}>
+                {mark.tone === 'slot' ? <><circle className="play-slot-ring" r="14" /><circle className="play-slot-dot" r="10" /><text className="play-slot-number" y="4" textAnchor="middle">{mark.number}</text></>
+                  : mark.tone === 'mystery' ? <><circle className="play-mystery-ping" r="14" /><circle className="play-mystery-halo" r="14" /><circle className="play-target-dot" r="7" /></>
                   : mark.tone === 'answer' ? <><circle className="play-answer-ring" r="13" /><circle className="play-target-dot" r="7" /></>
                   : mark.tone === 'ghost-pick' ? <circle className="play-ghost-pick" r="4" />
                   : mark.tone === 'ghost-answer' ? <circle className="play-ghost-answer" r="4" />

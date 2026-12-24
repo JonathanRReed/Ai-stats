@@ -1,13 +1,14 @@
 /** What each daily of one day holds in this browser, and the set streak. The rules live in src/lib. */
 import { budgetDeck, budgetStatus, isBudgetPlay, MIN_DECK, type BudgetPlay } from '../../lib/budget-game';
 import { candidatesByKey, dataForDay, dealFor, releasePool, savedGames } from '../../lib/daily-deals';
+import { DOT_COUNT, dotsOver, isDotsPlay, newDots, type DotsPlay } from '../../lib/daily-dots';
 import { chartSpan, guessMark, MAX_GUESSES, parseStats, type GameCandidate, type GameData } from '../../lib/daily-game';
-import { withoutNames } from '../../lib/daily-lineup';
+import { LINEUP_CARDS, withoutNames } from '../../lib/daily-lineup';
 import { dealTag, readFriendHash, type FriendPicks } from '../../lib/friend-picks';
-import { MONTH_ROUNDS, type Release } from '../../lib/daily-month';
+import type { Release } from '../../lib/daily-month';
 import {
-  archiveDays, DAILY_IDS, fromSingleShot, isLineupPlay, isMonthPlay, isPairsPlay, isPlacePlay, lineupStatus, monthStatus, nameStatus, pairsStatus, placeStatus,
-  type DailyId, type DailyStatus, type LineupPlay, type MonthPlay, type PairsPlay, type PlacePlay,
+  archiveDays, DAILY_IDS, dayGames, dotsStatus, fromSingleShot, INSTEAD, isLineupPlay, isMonthPlay, isPairsPlay, isPlacePlay, lineupStatus, monthStatus, nameStatus, pairsStatus, placeStatus,
+  type DailyId, type DailyStatus, type DayGames, type LineupPlay, type MonthPlay, type PairsPlay, type PlacePlay,
 } from '../../lib/daily-set';
 import { parseStreak, recordDay, seedStreak, settleStreak, type SetStreak } from '../../lib/daily-streak';
 import { parseJson, readDay, readStore, STORE_PREFIX, writeStore } from './play-utils';
@@ -42,6 +43,12 @@ export function loadGuesses(data: GameData, day: number, archive: boolean): stri
   return parseJson(readDay('guess', day, archive), [], isKeyList).filter((key) => byKey.has(key)).slice(0, MAX_GUESSES);
 }
 
+export function loadDots(data: GameData, day: number, archive: boolean): DotsPlay {
+  const byKey = candidatesByKey(dataForDay(data, day));
+  const stored = parseJson<DotsPlay | null>(readDay('dots', day, archive), null, isDotsPlay);
+  return stored && (dotsOver(stored) || stored.keys.every((key) => byKey.has(key))) ? stored : newDots(dealFor(data, day).dots ?? []);
+}
+
 export function loadPairs(data: GameData, day: number, archive: boolean): PairsPlay {
   const byKey = candidatesByKey(dataForDay(data, day));
   const { pairs } = dealFor(data, day);
@@ -64,7 +71,7 @@ export function loadPlace(data: GameData, day: number, archive: boolean): PlaceP
 
 export function loadMonth(data: GameData, day: number, archive: boolean): MonthPlay {
   const known = new Set(releasePool(dataForDay(data, day)).map((item) => item.key));
-  const { month } = dealFor(data, day);
+  const { month = [] } = dealFor(data, day);
   const stored = parseJson<MonthPlay | null>(readDay('month', day, archive), null, isMonthPlay);
   if (stored) return { ...stored, keys: playable(stored.keys, stored.scores.length, (key) => known.has(key), month) };
   return { keys: month, picks: [], scores: [] };
@@ -93,18 +100,34 @@ export function openFriendLink(data: GameData, hash: string, today: number): Fri
     : { game, day, friend: null, notice: 'You played different cards that day, so there’s nothing to compare.' };
 }
 
-/** The dailies on offer that a saved day holds or today's data can fill, in order. */
+/** Every daily this page has a day for, in order. Guess the month is no longer offered, and Name the dot only while a saved day holds it. */
 export function availableDailies(data: GameData): DailyId[] {
-  const saved = savedGames(data), dated = releasePool(data).length >= MONTH_ROUNDS;
-  const fits: Record<DailyId, boolean> = { pairs: true, name: true, place: data.placeable.length > 0, month: dated, lineup: dated, budget: budgetDeck(data).length >= MIN_DECK };
-  return DAILY_IDS.filter((id) => saved.has(id) || fits[id]);
+  const saved = savedGames(data);
+  const dots = data.candidates.length >= DOT_COUNT * 3;
+  const fits: Record<DailyId, boolean> = { pairs: true, dots, name: !dots, place: data.placeable.length > 0, lineup: releasePool(data).length > LINEUP_CARDS, budget: budgetDeck(data).length >= MIN_DECK, month: false };
+  return DAILY_IDS.filter((id) => id !== 'month' && (saved.has(id) || fits[id]));
+}
+
+/**
+ * The games of one day: Six names, six dots or the Name the dot it was saved with, never both. A past day that was saved with Guess the month keeps it. Today shows it only
+ * to a player who had already begun it when it left the set, so nobody's half-played game is taken away.
+ */
+export function gamesOn(data: GameData, day: number, archive: boolean): DayGames {
+  const deal = dealFor(data, day), month = deal.month !== undefined && (archive || loadMonth(data, day, false).scores.length > 0);
+  const offered = availableDailies(data).filter((id) => (id !== 'dots' || deal.dots) && (id !== 'name' || deal.name));
+  return dayGames(day, [...offered, ...(month ? ['month' as const] : [])]);
+}
+/** The game a link or a saved choice opens on a day: the one it names, the one that took its place, or the first of the set. */
+export function gameOn({ set, more }: DayGames, wanted: DailyId): DailyId {
+  const offered = [...set, ...more], instead = INSTEAD[wanted];
+  return offered.includes(wanted) ? wanted : instead && offered.includes(instead) ? instead : set[0];
 }
 
 /** Names the day's other games ask a date or a number for, so that Line up's facts leave them out. */
 export function askedNames(data: GameData, day: number, archive: boolean): string[] {
   const view = dataForDay(data, day), byKey = candidatesByKey(view), known = new Map(releasePool(view).map((item) => [item.key, item.name]));
-  const { name, place } = dealFor(data, day);
-  const models = [...(name ? [name] : []), ...place, ...loadPairs(data, day, archive).pairs.map((pair) => pair.right)];
+  const { dots = [], name, place } = dealFor(data, day);
+  const models = [...dots, ...(name ? [name] : []), ...place, ...loadPairs(data, day, archive).pairs.map((pair) => pair.right)];
   return [...models.map((key) => byKey.get(key)?.family), ...loadMonth(data, day, archive).keys.map((key) => known.get(key))].filter((item) => item !== undefined);
 }
 
@@ -122,6 +145,7 @@ export function readStatuses(data: GameData, day: number, archive: boolean): Day
   const marks = mystery ? loadGuesses(data, day, archive).map((key) => guessMark(byKey.get(key)!, mystery, span)) : [];
   return {
     pairs: pairsStatus(loadPairs(data, day, archive)),
+    dots: dotsStatus(loadDots(data, day, archive)),
     name: nameStatus(marks, MAX_GUESSES, Math.max(0, (Number(readDay('hints:guess', day, archive) ?? 0) || 0) - (readDay('hintfree:guess', day, archive) === '1' ? 1 : 0))),
     place: placeStatus(loadPlace(data, day, archive)),
     month: monthStatus(loadMonth(data, day, archive)),
@@ -139,7 +163,7 @@ function finishedDays(): number[] {
   try {
     for (let index = 0; index < window.localStorage.length; index++) {
       const key = window.localStorage.key(index);
-      const match = key?.startsWith(STORE_PREFIX) ? /^(guess|place|place5|pairs|month|lineup|budget):(\d+)$/.exec(key.slice(STORE_PREFIX.length)) : null;
+      const match = key?.startsWith(STORE_PREFIX) ? /^(guess|dots|place|place5|pairs|month|lineup|budget):(\d+)$/.exec(key.slice(STORE_PREFIX.length)) : null;
       if (!match) continue;
       const [, game, number] = match;
       const raw = readStore(`${game}:${number}`);
@@ -151,6 +175,7 @@ function finishedDays(): number[] {
       } else {
         const status = game === 'pairs' ? pairsStatus(parseJson<PairsPlay | null>(raw, null, isPairsPlay))
           : game === 'budget' ? budgetStatus(parseJson<BudgetPlay | null>(raw, null, isBudgetPlay))
+          : game === 'dots' ? dotsStatus(parseJson<DotsPlay | null>(raw, null, isDotsPlay))
           : game === 'month' ? monthStatus(parseJson<MonthPlay | null>(raw, null, isMonthPlay))
           : game === 'lineup' ? lineupStatus(parseJson<LineupPlay | null>(raw, null, isLineupPlay))
           : placeStatus(parseJson<PlacePlay | null>(raw, null, isPlacePlay));

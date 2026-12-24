@@ -1,13 +1,12 @@
 import { expect, test } from "bun:test";
 import type { ExplorerModel } from "./compare-series";
 import {
-  MONTH_LABS, MONTH_ROUNDS, buildReleases, middleMonth, missingLabs, monthContext, monthName, monthOf, monthScore, monthTargets, packReleases, releaseName, timelineFor, unpackReleases,
+  MONTH_LABS, buildReleases, missingLabs, monthContext, monthName, monthOf, monthScore, packReleases, releaseName, unpackReleases,
 } from "./daily-month";
 import { dailyResultText, isMonthPlay, monthStatus, todayShareText } from "./daily-set";
 import { REAL_RELEASES } from "./play-releases.fixture";
 
 const real = unpackReleases(REAL_RELEASES.split("\n").map((line) => `${line}||||`).join("\n"));
-const days = Array.from({ length: 90 }, (_, index) => 39 + index);
 
 test("a name keeps nothing that would print its date", () => {
   expect(releaseName("GPT-4o (May '24)")).toBe("GPT-4o");
@@ -39,40 +38,6 @@ test("the sizes and variants of one release become one, dated to its first recor
 
 test("full marks within a month, then a published fall-off", () => {
   expect([0, 1, 2, 3, 6, 12].map(monthScore)).toEqual([1000, 1000, 846, 717, 435, 160]);
-});
-
-test("the day deals five releases, the same for everyone, spread along the timeline", () => {
-  for (const day of days) {
-    const five = monthTargets(real, day);
-    expect(five).toHaveLength(MONTH_ROUNDS);
-    expect(new Set(five.map((item) => item.key)).size).toBe(MONTH_ROUNDS);
-    const months = five.map((item) => monthOf(item.date));
-    expect(Math.max(...months) - Math.min(...months)).toBeGreaterThanOrEqual(12);
-  }
-  expect(monthTargets([...real].reverse(), 39)).toEqual(monthTargets(real, 39));
-  expect(monthTargets(real, 40)).not.toEqual(monthTargets(real, 39));
-  expect(monthTargets(real, -1)).toEqual([]);
-});
-
-test("a release another game dates for the player is not asked", () => {
-  const first = monthTargets(real, 39)[0];
-  expect(monthTargets(real, 39, [first.name]).map((item) => item.key)).not.toContain(first.key);
-});
-
-test("a player who reasons about the date beats one who always picks the middle", () => {
-  const span = timelineFor(real);
-  const average = (guess: (month: number, index: number) => number) => {
-    const scores = days.flatMap((day) => monthTargets(real, day).map((item, index) => {
-      const month = monthOf(item.date);
-      return monthScore(Math.abs(Math.min(span.last, Math.max(span.first, guess(month, index))) - month));
-    }));
-    return scores.reduce((sum, score) => sum + score, 0) / scores.length;
-  };
-  const middle = average(() => middleMonth(span));
-  expect(middle).toBeGreaterThan(280);
-  expect(middle).toBeLessThan(420);
-  // Four months out, in either direction.
-  expect(average((month, index) => month + (index % 2 ? 4 : -4))).toBeGreaterThan(middle + 200);
 });
 
 test("the reveal places the release in its lab's line and its month", () => {

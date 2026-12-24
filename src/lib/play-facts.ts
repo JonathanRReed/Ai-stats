@@ -16,7 +16,9 @@ const atEffort = (effort?: string) => (effort ? ` ${EFFORT_WORDS[effort] ?? `at 
 /** The share of the pool that is slower. Only a figure near either end is worth saying. */
 const STANDOUT = 0.85;
 
-type FactData = Pick<GameData, 'axis' | 'points' | 'candidates' | 'reserve'>;
+type FactData = Pick<GameData, 'axis' | 'points' | 'candidates' | 'reserve'> & { dealt?: { dots?: string[] } };
+/** The day's six dots are named by the player, so no other game's fact may say what one of them scores. */
+const hushed = (data: FactData, key: string): boolean => data.dealt?.dots?.includes(key) ?? false;
 /** Every record that scores as high for a visibly lower cost, the nearest score first. */
 function cheaperRecords(data: FactData, model: GameCandidate): GamePoint[] {
   // A record drawn at the same cost is no cheaper to a reader, whatever the hidden digits say.
@@ -26,7 +28,7 @@ function cheaperRecords(data: FactData, model: GameCandidate): GamePoint[] {
 }
 const rivalIn = (data: FactData, cheaper: GamePoint[], model: GameCandidate): GamePoint | undefined => {
   const named = new Set([...data.candidates, ...(data.reserve ?? [])].map((item) => item.key));
-  return cheaper.find((point) => named.has(point.family) && model.cost / point.x >= 2);
+  return cheaper.find((point) => named.has(point.family) && !hushed(data, point.family) && model.cost / point.x >= 2);
 };
 /** The other record a fact about `model` may print the cost of, so a game that hides costs can leave it out. */
 export const factRival = (data: FactData, model: GameCandidate): GamePoint | undefined => rivalIn(data, cheaperRecords(data, model), model);
@@ -39,7 +41,7 @@ export function factFor(data: FactData, model: GameCandidate): string {
   const ahead = others.filter((item) => item.index > model.index).length;
   const level = others.filter((item) => item.index === model.index);
   if (!ahead) return level.length
-    ? `${model.family} shares the highest Index here with ${level.length === 1 ? level[0].family : `${level.length} others`}.`
+    ? `${model.family} shares the highest Index here with ${level.length > 1 ? `${level.length} others` : hushed(data, level[0].key) ? 'one other model' : level[0].family}.`
     : `${model.family} has the highest Index of the ${pool.length} models here.`;
 
   const cheaper = cheaperRecords(data, model);

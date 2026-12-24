@@ -1,14 +1,15 @@
 /**
- * Rules for "Guess the month", the fourth daily at /play: five releases, each to be dated on a
- * month timeline. Pure and seeded, like the other games.
+ * The dated releases behind the date games at /play, and the rules of "Guess the month": five releases,
+ * each to be dated on a month timeline. Line up took its place in the daily set, so no new day deals it;
+ * the days saved before that still hold theirs, and still play and score by what is here.
  *
- * Its pool is wider than the other games' on purpose. They ask about today's measurements, so they
+ * The pool is wider than the other games' on purpose. They ask about today's measurements, so they
  * use current top models. A date game needs history, so it reads every Artificial Analysis record
  * with a release date from the labs below.
  */
 import type { ExplorerModel } from './compare-series';
 import { DISPUTED_RELEASES } from './aa-corrections';
-import { dailyPick, hashString, PLACE_MAX } from './daily-game';
+import { PLACE_MAX } from './daily-game';
 import { familySlug } from './site-routes';
 
 export const MONTH_ROUNDS = 5;
@@ -166,32 +167,11 @@ export function monthScore(miss: number): number {
   return Math.round(PLACE_MAX * Math.exp(-Math.max(0, miss - MONTH_FULL_WITHIN) / MONTH_FALLOFF));
 }
 
-/* The day's five ---------------------------------------------------------- */
 /**
- * One release from each stretch of the timeline, so a day is never five from one season. The edges
- * are fixed dates: a new release only ever joins the last stretch and leaves the rest as dealt.
+ * The timeline in five stretches, so a deal is never all from one season. The edges are fixed dates:
+ * a new release only ever joins the last stretch and leaves the rest as dealt.
  */
 export const ERAS = ['2022-01-01', '2024-07-01', '2025-04-01', '2025-10-01', '2026-04-01'];
-const eraOf = (date: string): number => ERAS.filter((start) => date >= start).length - 1;
-
-/** `avoid` holds names whose release date another of today's games prints. */
-export function monthTargets(pool: Release[], day: number, avoid: Iterable<string> = []): Release[] {
-  if (!Number.isInteger(day) || day < 0) return [];
-  const line = (name: string) => lineName(releaseName(name) ?? name).toLowerCase();
-  const skip = new Set([...avoid].map(line));
-  const open = pool.filter((item) => !skip.has(line(item.name)));
-  const chosen: Release[] = [];
-  for (let era = 0; era < ERAS.length; era++) {
-    const stretch = open.filter((item) => eraOf(item.date) === era);
-    const pick = dailyPick(stretch, day, `month:${era}`);
-    if (pick) chosen.push(pick);
-  }
-  // A pool with an empty stretch is topped up from what is left.
-  const rest = open.filter((item) => !chosen.includes(item)).sort((a, b) => hashString(`month:${day}:${a.key}`) - hashString(`month:${day}:${b.key}`));
-  chosen.push(...rest.slice(0, Math.max(0, MONTH_ROUNDS - chosen.length)));
-  // Dealt in a seeded order, or the first round would always be the oldest.
-  return chosen.slice(0, MONTH_ROUNDS).sort((a, b) => hashString(`month-order:${day}:${a.key}`) - hashString(`month-order:${day}:${b.key}`));
-}
 
 /* What the reveal teaches ------------------------------------------------- */
 const ago = (months: number): string => (months === 1 ? 'a month' : `${months} months`);
