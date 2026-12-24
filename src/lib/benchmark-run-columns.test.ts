@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { makeRun, type BenchmarkRun } from "./benchmark-pages";
-import { buildDateColumns, buildRunColumns, conditionParts, conditionText, runInterval, spreadSummary } from "./benchmark-run-columns";
+import { buildDateColumns, buildRunColumns, conditionParts, conditionText, runInterval, splitConditions, spreadSummary } from "./benchmark-run-columns";
+import { runNameParts } from "./model-name-parts";
 import { formatDuration, formatTokens, formatUsd, reportedCost } from "./measure-format";
 
 const run = (id: string, extra: Partial<BenchmarkRun> = {}): BenchmarkRun => makeRun({
@@ -96,4 +97,35 @@ test("model page experimental rows name the spread, sample unit and cost", async
   expect(formatExperimentalCost(row)).toBe("$4.43 per task");
   expect(formatExperimentalCost({ ...base, costUsdTotal: 0 })).toBeNull();
   expect(formatExperimentalSpread(base)).toBeNull();
+});
+
+test("a run's level reads beside its name, once", () => {
+  const level = (modelName: string, conditions: BenchmarkRun["conditions"]) => runNameParts(run("a", { modelName, conditions })).effort;
+  expect(level("gpt-6-astra", { reasoningEffort: "xhigh" })).toBe("Extra high");
+  expect(level("claude-opus-4.8", { reasoningEffort: "none" })).toBe("Non-reasoning");
+  expect(level("GPT 6.3 Astra", { configuration: "Max reasoning" })).toBe("Max");
+  expect(level("Claude Opus 5.6 (High)", { reasoningEffort: "max" })).toBe("High");
+  expect(level("Claude Fable 5.1 Max Effort", { reasoningEffort: "Max" })).toBeNull();
+  expect(level("qwen4-max", { reasoningEffort: "max" })).toBe("Max");
+  expect(level("MiniMax M4", { reasoningEffort: "max" })).toBe("Max");
+  expect(level("openai/gpt-5.4-nano", null)).toBeNull();
+  expect(level("gpt-6-astra", { reasoningEffort: "unknown" })).toBeNull();
+});
+
+test("settings every run shares are said once, and each row keeps what sets it apart", () => {
+  const runs = [
+    run("a", { conditions: { harness: "mini", reasoningEffort: "max", temperature: 1 } }),
+    run("b", { conditions: { harness: "mini", reasoningEffort: "high" } }),
+  ];
+  const { shared, own } = splitConditions(runs);
+  expect(shared).toBe("harness mini");
+  expect(runs.map(own)).toEqual(["temperature 1", null]);
+  // A name that states another level than the setting keeps the setting in view.
+  const clash = run("c", { modelName: "Claude Opus 5.6 (High)", conditions: { harness: "mini", reasoningEffort: "max" } });
+  expect(splitConditions([...runs, clash]).own(clash)).toBe("reasoning effort max");
+  // A run with nothing recorded shares nothing, and nothing is filled in for it.
+  const bare = run("d");
+  expect(splitConditions([...runs, bare]).shared).toBeNull();
+  expect(splitConditions([...runs, bare]).own(bare)).toBeNull();
+  expect(splitConditions([]).shared).toBeNull();
 });

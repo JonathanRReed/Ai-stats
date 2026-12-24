@@ -74,7 +74,7 @@
 .bench-bar-name > a, .bench-bar-name > span { overflow-wrap: anywhere; }
 .bench-bar-name a { color: var(--ink-0); text-decoration: none; }
 .bench-bar-name a:hover { color: var(--signal-text); text-decoration: underline; text-underline-offset: 3px; }
-.bench-bar-name small { color: var(--ink-2); font-size: var(--text-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bench-bar-name small { color: var(--ink-2); font-size: var(--text-xs); overflow-wrap: anywhere; }
 .bench-bar-track { position: relative; height: 14px; background: linear-gradient(to right, var(--line-0) 1px, transparent 1px) 0 0 / 25% 100%, var(--surface-1); border-radius: 2px; }
 .bench-bar-fill { position: absolute; top: 4px; bottom: 4px; border-radius: 1px; background: color-mix(in srgb, var(--lab, var(--ink-3)) 62%, var(--surface-0)); }
 .bench-bar-dot { position: absolute; top: 50%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: var(--lab); box-shadow: 0 0 0 2px var(--surface-0); }
@@ -209,7 +209,8 @@ th[aria-sort] .bench-sort { color: var(--ink-0); }
   .bench-bar-name > a { padding-block: 12px; margin-block: -12px; }
 }
 
-.bench-filter { grid-template-columns: minmax(0, 1fr) auto; align-items: center; margin-bottom: var(--space-3); }
+.bench-filter { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 0; margin-bottom: var(--space-3); }
+.bench-filter span:not(:empty) { margin-left: var(--space-2); }
 .bench-filter span { color: var(--ink-1); font-size: var(--text-sm); }
 .bench-bars-frame[data-filtered] .bench-bars-more > summary,
 .bench-bar-row[hidden] { display: none; }

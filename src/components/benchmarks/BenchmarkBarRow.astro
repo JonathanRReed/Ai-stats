@@ -1,9 +1,9 @@
 ---
 import { type BenchmarkRun, type LeaderRow } from "../../lib/benchmark-pages";
-import { conditionText, runInterval, spreadText } from "../../lib/benchmark-run-columns";
+import { runInterval, spreadText } from "../../lib/benchmark-run-columns";
 import { formatResult, leadingLab } from "../../lib/benchmark-leaders";
 import { labFamilyColor } from "../../lib/family-color";
-import { modelNameParts } from "../../lib/model-name-parts";
+import { runNameParts } from "../../lib/model-name-parts";
 import ModelLabel from "../models/ModelLabel.astro";
 import LabKey from "../LabKey.astro";
 
@@ -13,7 +13,8 @@ interface Props {
   unit: BenchmarkRun["unit"];
   min: number;
   max: number;
-  showConditions: boolean;
+  /** The settings that set this run apart from the others in the list, or null. */
+  conditions: string | null;
   /** True when some run in the cohort records a spread, so a row without one says so. */
   anySpread: boolean;
   /** True when the cohort mixes kinds of spread, so each row names its own. */
@@ -22,7 +23,7 @@ interface Props {
   rating: boolean;
 }
 
-const { row, rank, unit, min, max, showConditions, anySpread, mixedSpread, rating } = Astro.props;
+const { row, rank, unit, min, max, conditions, anySpread, mixedSpread, rating } = Astro.props;
 const at = (value: number) => Math.min(100, Math.max(0, ((value - min) / (max - min)) * 100));
 const zero = at(Math.max(min, 0));
 const end = at(row.value);
@@ -32,9 +33,9 @@ const barWidth = Math.max(0.4, Math.abs(end - zero));
 const interval = runInterval(row);
 const whisker = interval === null ? null : { left: at(interval.low), right: at(interval.high) };
 const spread = spreadText(row, mixedSpread);
-const parts = modelNameParts(row.modelName);
+const parts = runNameParts(row);
 const lab = leadingLab(row.lab, parts.model);
-const detail = [lab, showConditions && row.conditions !== null ? conditionText(row.conditions) : null, row.runsForModel > 1 ? `best of ${row.runsForModel} runs` : null]
+const detail = [lab, conditions, row.runsForModel > 1 ? `best of ${row.runsForModel} runs` : null]
   .filter(Boolean)
   .join(" · ");
 ---
