@@ -21,3 +21,9 @@ export const taskCost = (usd: number | null): string | null => (usd === null ? n
 /** A token price per million, always in cents so a column lines up. */
 export const tokenPrice = (usd: number | null): string | null =>
   usd === null ? null : usd > 0 && usd < 0.01 ? formatUsd(usd) : `$${usd.toFixed(2)}`;
+/** Input and output prices in one cell, whole dollars without the cents: "$8/$40", "$1.50/$7.50". */
+export const pricePair = (input: number | null, output: number | null): string | null => {
+  if (input === null || output === null) return null;
+  const short = (usd: number) => Number.isInteger(usd) ? `$${usd}` : tokenPrice(usd);
+  return `${short(input)}/${short(output)}`;
+};
