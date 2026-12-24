@@ -554,7 +554,7 @@ const sourceLinks = [
                 <tr><th scope="row">OpenRouter usage position</th><td>#{record.catalog.usageRank}</td><td>{compact(record.catalog.usageTokens)} tokens in the usage window</td></tr>
               ) : null}
               {record.catalog.endpointProviderCount ? (
-                <tr><th scope="row">OpenRouter routes</th><td>{record.catalog.endpointProviderCount} providers</td><td>{record.catalog.endpointProviders.slice(0, 8).join(", ")}{record.catalog.quantizations.length ? ` · ${record.catalog.quantizations.join(", ")}` : ""}</td></tr>
+                <tr><th scope="row">OpenRouter routes</th><td>{record.catalog.endpointProviderCount} {record.catalog.endpointProviderCount === 1 ? "provider" : "providers"}</td><td>{record.catalog.endpointProviders.slice(0, 8).join(", ")}{record.catalog.quantizations.length ? ` · ${record.catalog.quantizations.join(", ")}` : ""}</td></tr>
               ) : null}
               {record.catalog.huggingFaceDownloads ? (
                 <tr><th scope="row">Hugging Face activity</th><td>{compact(record.catalog.huggingFaceDownloads)} downloads</td><td>{compact(record.catalog.huggingFaceLikes)} likes · updated {formatDate(record.catalog.huggingFaceLastModified)}</td></tr>
