@@ -8,6 +8,7 @@ import Footer from "./Footer.astro";
 import ScrollToTop from "./ScrollToTop.astro";
 import {modelBrowserTableColumns,selectBrowserModels} from "../lib/model-browser";
 import CatalogCoverage from "./CatalogCoverage.astro";
+import { displayName } from "../lib/model-name-parts";
 import { getDataFreshness } from "../lib/data-freshness";
 import TaskWorkbench from "./TaskWorkbench.astro";
 import { buildReasoningHighlights } from "../lib/reasoning-highlights";
@@ -45,7 +46,7 @@ const dailyUsage = await getUsagePageData();
 const benchmarkSnapshotModels = selectBenchmarkSnapshotModels(currentMeasuredModels);
 const workbenchModels = currentMeasuredModels.map((model) => ({
   id: model.id,
-  label: model.name,
+  label: displayName(model.name ?? model.id),
   provider: model.company_name ?? model.creator_name ?? "Unknown provider",
   inputPrice: model.price_1m_input_tokens,
   outputPrice: model.price_1m_output_tokens,
@@ -111,7 +112,7 @@ for (const [cohortKey, attributionKey] of Object.entries(leaderboard.cohortAttri
     class="telemetry-main eco-container page-main flex flex-col gap-8"
   >
     <header class="page-head stats-page-heading">
-      <div><h1>AI model stats</h1><p class="page-lede">Scores, prices, speed and usage for current models, with sources and dates.</p></div>
+      <h1>AI model stats</h1>
       <a href="/compare" class="eco-btn eco-btn-primary">Compare models</a>
     </header>
     <nav class="stats-nav" aria-label="Stats sections">
@@ -136,21 +137,21 @@ for (const [cohortKey, attributionKey] of Object.entries(leaderboard.cohortAttri
       <OpenRouterUsage packed={dailyUsage.packed} models={dailyUsage.models} historyUrl={dailyUsage.history?.url} receipt={dailyUsage.receipt} client:visible />
     </section>
     <details class="stats-disclosure" id="stats-tasks">
-      <summary><span>Compare by task</span><small>Shortlist models for a task and a budget</small></summary>
+      <summary><span>Compare by task</span></summary>
       <div class="stats-disclosure-content"><TaskWorkbench models={workbenchModels} reasoningHighlights={buildReasoningHighlights(epochRuns, epochModels)} /></div>
     </details>
     <details class="stats-disclosure" id="stats-profiles">
-      <summary><span>PoliBench V1 (legacy)</span><small>Nine-axis political profiles</small></summary>
+      <summary><span>PoliBench V1 (legacy)</span></summary>
       <div class="stats-disclosure-content"><PoliBenchLab snapshot={publicPoliBenchSnapshot} /></div>
     </details>
     <details class="stats-disclosure" id="stats-models">
-      <summary><span>Browse all models</span><small>Price, speed and scores for every model</small></summary>
+      <summary><span>Browse all models</span></summary>
       <div class="stats-disclosure-content">
         <ModelBrowserSection initialModels={initialModels} tableColumns={tableColumns} totalModels={totalModels} initialVisibleModels={INITIAL_VISIBLE_MODELS} />
       </div>
     </details>
     <details class="stats-disclosure" id="stats-sources">
-      <summary><span>Sources and coverage</span><small>Refresh times, source health and what each source covers</small></summary>
+      <summary><span>Sources and coverage</span></summary>
       <div class="stats-disclosure-content">
         <SourceHealthStrip freshness={dataFreshness} />
         <OverviewDataStatus models={currentMeasuredModels} epochModels={catalog.epoch.epochModels} epochRuns={catalog.epoch.epochRuns} polibench={publicPoliBenchSnapshot} freshness={dataFreshness} />

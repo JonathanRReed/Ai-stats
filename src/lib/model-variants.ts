@@ -16,14 +16,17 @@ export type ModelVariantRow = {
   index: number | null;
   blendedPrice: number | null;
   outputSpeed: number | null;
+  /** Seconds and output tokens for one Index task. Null when not recorded. */
+  taskSeconds: number | null;
+  taskOutputTokens: number | null;
   /** USD for one Index task. Null when not recorded or recorded as zero. */
   taskCost: number | null;
   /** USD for the full evaluation. Null when not recorded or recorded as zero. */
   evaluationCost: number | null;
 };
 
-const positive = (cost: number | null | undefined): number | null =>
-  typeof cost === "number" && Number.isFinite(cost) && cost > 0 ? cost : null;
+const positive = (recorded: number | null | undefined): number | null =>
+  typeof recorded === "number" && Number.isFinite(recorded) && recorded > 0 ? recorded : null;
 
 const value = (group: VariantSource["pricing"], key: string): number | null =>
   group.find((metric) => metric.key === key)?.value ?? null;
@@ -51,6 +54,8 @@ export function buildModelVariantRows(
       index: value(record.indexes, "aa_intelligence_index"),
       blendedPrice: value(record.pricing, "price_1m_blended_3_to_1"),
       outputSpeed: value(record.speed, "median_output_tokens_per_second"),
+      taskSeconds: positive(value(record.speed, "aa_task_seconds")),
+      taskOutputTokens: positive(value(record.speed, "aa_task_output_tokens")),
       taskCost: positive(record.id ? costs.get(record.id)?.taskCost : null),
       evaluationCost: positive(record.id ? costs.get(record.id)?.evaluationCost : null),
     });

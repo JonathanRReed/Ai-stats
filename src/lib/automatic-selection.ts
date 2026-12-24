@@ -1,6 +1,6 @@
 import type {ExplorerModel} from './compare-series';
 import {suggestedModelFrontier} from './suggested-models';
-export const AUTOMATIC_SELECTION_POLICY='nonfree-defaults.v1';
+export const AUTOMATIC_SELECTION_POLICY='leading-lines.v1';
 /** Unknown prices stay unknown; a missing price is never evidence of a free route. */
 export function isAutomaticCandidate(model:ExplorerModel):boolean{
  return model.priceBlended!==0&&!(model.priceInput===0&&model.priceOutput===0);

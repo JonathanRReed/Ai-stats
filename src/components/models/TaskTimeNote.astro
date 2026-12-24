@@ -1,0 +1,9 @@
+---
+/** Where time per task comes from. Artificial Analysis works it out and does not clock it, so the note travels with the figure. */
+import { TASK_SOURCES } from "../../lib/task-sources";
+import { formatIsoDay } from "../../lib/data-freshness";
+interface Props { readAt: string | null }
+const { readAt } = Astro.props;
+const source = TASK_SOURCES.find(({ key }) => key === "artificial-analysis")!;
+---
+<span>Time per task: {source.secondsNote?.toLowerCase()}. Source: <a href={source.url} rel="noopener noreferrer">{source.label}</a>{readAt ? `, read ${formatIsoDay(readAt.slice(0, 10))}` : ""}</span>

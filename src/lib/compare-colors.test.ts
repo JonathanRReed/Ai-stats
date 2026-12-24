@@ -6,11 +6,12 @@ test('the default provider families have distinguishable stable plot colors',()=
 });
 import {labFamilyColor} from './family-color';
 import {labFromOpenRouterSlug,providerIcon} from './provider-icons';
+const hue=(color:string)=>color.match(/family-(\d)/)![1];
 test('every family of one lab shares a hue, and named families keep the hue they had',()=>{
   expect(labFamilyColor('Claude Opus 5.5','Anthropic')).toBe(familyColor('Claude Opus 5.5'));
-  expect(labFamilyColor('Some Other Anthropic Line','Anthropic')).toBe(familyColor('Claude Opus 5.5'));
-  expect(labFamilyColor('Nano Banana','Google')).toBe(familyColor('Gemini 4 Argon'));
-  expect(labFamilyColor('Unlisted One','Mystery Lab')).toBe(labFamilyColor('Unlisted Two','Mystery Lab'));
+  expect(hue(labFamilyColor('Some Other Anthropic Line','Anthropic'))).toBe(hue(familyColor('Claude Opus 5.5')));
+  expect(hue(labFamilyColor('Nano Banana','Google'))).toBe(hue(familyColor('Gemini 4 Argon')));
+  expect(hue(labFamilyColor('Unlisted One','Mystery Lab'))).toBe(hue(labFamilyColor('Unlisted Two','Mystery Lab')));
   expect(labFamilyColor('Unlisted One')).toBe(familyColor('Unlisted One'));
 });
 test('OpenRouter authors map to labs, hyphens included',()=>{

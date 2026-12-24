@@ -6,6 +6,7 @@ import {formatContextLength,getModelContextLength,getScoreClass} from "../../lib
 import {createTableHeaderMarkup} from "./client/model-markup";
 import type {modelBrowserTableColumns} from "../../lib/model-browser";
 import type {AaModel} from "../../lib/supabase";
+import {displayName} from "../../lib/model-name-parts";
 
 // "Browse all models": the first page of cards and table rows is rendered
 // here; the client script loads the full list when the disclosure opens.
@@ -210,8 +211,8 @@ const {initialModels, tableColumns, totalModels, initialVisibleModels: INITIAL_V
               data-table-row
               tabindex="0"
               role="button"
-              aria-label={`Open details for ${model.name ?? "Unknown model"}, ${model.company_name ?? "Unknown provider"}`}
-              data-card-label={`${model.name ?? "Unknown model"}, ${model.company_name ?? "Unknown provider"}`}
+              aria-label={`Open details for ${displayName(model.name ?? "Unknown model")}, ${model.company_name ?? "Unknown provider"}`}
+              data-card-label={`${displayName(model.name ?? "Unknown model")}, ${model.company_name ?? "Unknown provider"}`}
               data-model-id={model.id}
               data-name={(model.name ?? "").toLowerCase()}
               data-company={(model.company_name ?? "").toLowerCase()}
@@ -224,7 +225,7 @@ const {initialModels, tableColumns, totalModels, initialVisibleModels: INITIAL_V
               data-output-price={parseFiniteMetricValue(model.price_1m_output_tokens) ?? ''}
               data-tps={parseFiniteMetricValue(model.median_output_tokens_per_second) ?? ''}
             >
-              <td class="px-4 py-3 font-medium text-text">{model.name}</td>
+              <td class="px-4 py-3 font-medium text-text">{displayName(model.name ?? "")}</td>
               <td class="px-4 py-3 text-subtle">
                 {model.company_name ?? "-"}
               </td>

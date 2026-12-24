@@ -1,17 +1,20 @@
 ---
 import { formatPoints } from '../../lib/format-utils';
+import { taskCost } from "../../lib/task-format";
 import { differenceParts, type Comparison } from "../../lib/model-position";
+import { modelNameParts } from "../../lib/model-name-parts";
+import ModelLabel from "./ModelLabel.astro";
 import LabKey from "../LabKey.astro";
 
 type Props = { item: Comparison; href: string | undefined };
 const { item, href } = Astro.props;
 const [score, cost] = differenceParts(item);
-const money = (value: number): string => `$${value.toFixed(value < 0.01 ? 4 : value < 1 ? 3 : 2)}`;
+const parts = modelNameParts(item.point.record.name);
 ---
 <li>
   {href
-    ? <a href={href}><LabKey provider={item.point.record.provider} />{item.point.record.name}</a>
-    : <span><LabKey provider={item.point.record.provider} />{item.point.record.name}</span>}
+    ? <a href={href}><LabKey provider={item.point.record.provider} /><span><ModelLabel parts={parts} /></span></a>
+    : <span><LabKey provider={item.point.record.provider} /><ModelLabel parts={parts} /></span>}
   <span class="position-diff"><span data-tone={score.tone}>{score.text}</span>, <span data-tone={cost.tone}>{cost.text}</span></span>
-  <span class="position-values mono">{formatPoints(item.point.y)} · {money(item.point.x)}</span>
+  <span class="position-values mono">{formatPoints(item.point.y)} · {taskCost(item.point.x)}</span>
 </li>

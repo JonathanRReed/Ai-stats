@@ -1,3 +1,4 @@
+import {displayName} from './model-name-parts';
 import {expect,test} from 'bun:test';
 import {createElement} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
@@ -25,7 +26,9 @@ test('manual selection can render the complete current frontier as a separate ch
  expect(selected.points.map(point=>point.modelId)).toEqual(['a']);
  expect(Object.values(reference.frontierGroups).flat()).toEqual(['a','b']);
  expect(html).toContain('Pareto line');
- expect((html.match(/current-frontier-mark/g)??[]).length).toBe(2);
+ // Both records on the line are drawn as frontier points, the unselected one included.
+ expect((html.match(/chart-point[^"]* is-frontier/g)??[]).length).toBe(2);
+ expect(html).toContain('data-point="b"');
 });
 test('receipts keep source, current values and exact identity immediate while audit fields are disclosed',()=>{
  const models=[{id:'native:exact-id',name:'Opus',family:'Opus',source:'aa' as const,sourceModelId:'native:exact-id',current:true,intelligence:42,aaTaskCost:.25,indexVersion:'4.3',observedAt:'2026-10-01T00:00:00Z',fetchedAt:'2026-10-02T00:00:00Z'}];
@@ -59,10 +62,10 @@ test('benchmark bar categories distinguish same-family reasoning variants withou
  const series=buildCompareSeries({models,observations:[]},parseCompareState(new URLSearchParams('chart=benchmark&metric=aa_intelligence_index&m='+models.map(row=>row.id).join('&m=')),models));
  const coordinates=series.points.map(point=>[point.x,point.y]);
  const html=renderToStaticMarkup(createElement(ComparisonChart,{series,labels:true,activeId:null,onPreview:()=>{},onPin:()=>{},svgRef:{current:null}}));
- for(const effort of efforts)expect(html).toContain(`Claude Opus 5.5 (${effort})`);
+ for(const effort of ['max','extra high','high','medium','low'])expect(html).toContain(`Claude Opus 5.5 (${effort})`);
  expect(html).toContain('horizontal-bars');
  for(const model of models){
-  const full=`${model.name} · Anthropic · Artificial Analysis`;
+  const full=`${displayName(model.name)} · Anthropic · Artificial Analysis`;
   // The name is HTML so it can wrap, so its full identity is a title attribute rather than an SVG <title>.
   expect(html).toContain(`title="${full}"`);expect(html).toContain(`aria-label="${full}"`);
  }

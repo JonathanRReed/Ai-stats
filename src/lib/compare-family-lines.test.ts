@@ -24,3 +24,10 @@ test('unknown ids are dropped and the input is not mutated',()=>{
  expect(expandSelectionToFamilies(catalog,ids)).toEqual(['c']);
  expect(ids).toEqual(['missing','c']);
 });
+
+test('a sibling with reasoning off stays out, unless it is on the Pareto line or the family has no levels',()=>{
+ const mixed=[row('a-none','Alpha','none'),...catalog,row('d-none','Delta','none')];
+ expect(expandSelectionToFamilies(mixed,['a-high'])).toEqual(['a-high','a-low','a-max']);
+ expect(expandSelectionToFamilies(mixed,['a-none'])).toEqual(['a-none','a-low','a-high','a-max']);
+ expect(expandSelectionToFamilies(mixed,['d-none'])).toEqual(['d-none']);
+});

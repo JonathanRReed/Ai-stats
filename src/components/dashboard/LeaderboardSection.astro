@@ -5,6 +5,8 @@ import {leaderboardComparisonHref,leaderboardRunCatalogRecord} from "../../lib/l
 import {parseFiniteMetricValue} from "../../lib/metric-values";
 import {epochRunHref,epochRunSettings,formatEpochLeaderboardScore,type DashboardLeaderboard} from "../../lib/dashboard-leaderboard";
 import type {ExplorerModel} from "../../lib/compare-series";
+import {modelDisplayFacets,qualifierParts} from "../../lib/model-name";
+import {displayName} from "../../lib/model-name-parts";
 import LabKey from "../LabKey.astro";
 
 // Render the default panel and AA variants. Other benchmarks load on interaction.
@@ -39,8 +41,8 @@ const {availableBenchmarkConfigs, defaultBenchmarkKey, topByBenchmark, topBenchm
       </div>
       <div id="leaderboard-family-controls" class="leaderboard-family-controls" data-disabled={defaultBenchmarkKey.startsWith('epoch_') ? '' : undefined}>
         <div class="leaderboard-field leaderboard-field-grow">
-          <label for="leaderboard-family-search" class="leaderboard-filter-label">Find family</label>
-          <input id="leaderboard-family-search" class="toolbar-control leaderboard-family-search" type="search" placeholder="Search models or providers" autocomplete="off" disabled={defaultBenchmarkKey.startsWith('epoch_')} />
+          <label for="leaderboard-family-search" class="leaderboard-filter-label">Find a model</label>
+          <input id="leaderboard-family-search" class="toolbar-control leaderboard-family-search" type="search" placeholder="Search models or labs" autocomplete="off" disabled={defaultBenchmarkKey.startsWith('epoch_')} />
         </div>
         <div class="leaderboard-field">
           <label for="leaderboard-family-mode" class="leaderboard-filter-label">Show</label>
@@ -51,24 +53,10 @@ const {availableBenchmarkConfigs, defaultBenchmarkKey, topByBenchmark, topBenchm
         </div>
         <fieldset class="leaderboard-reasoning" aria-label="Reasoning effort" disabled={defaultBenchmarkKey.startsWith('epoch_')}>
           <legend class="leaderboard-filter-label">Reasoning</legend>
-          {['low','medium','high','xhigh','max','minimal','none'].map((effort) => <label><input type="checkbox" data-leaderboard-reasoning value={effort} disabled={defaultBenchmarkKey.startsWith('epoch_')} /> {effort === 'none' ? 'None' : effort}</label>)}
+          {['low','medium','high','xhigh','max','minimal','none'].map((effort) => <label><input type="checkbox" data-leaderboard-reasoning value={effort} disabled={defaultBenchmarkKey.startsWith('epoch_')} /> {effort === 'none' ? 'None' : effort === 'xhigh' ? 'extra high' : effort}</label>)}
         </fieldset>
       </div>
     </div>
-    <p
-      id="leaderboard-attribution"
-      class="leaderboard-attribution"
-    >
-      Source:
-      <a
-        href={benchmarkAttributions[defaultBenchmarkKey]?.sourceUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        class="text-text underline decoration-highlight-med/70 underline-offset-4"
-      >
-        {benchmarkAttributions[defaultBenchmarkKey]?.sourceName}
-      </a>
-    </p>
 
     <div
       class="relative z-10 space-y-3 px-4 pb-4 pt-3 md:px-6 md:pb-6"
@@ -105,9 +93,10 @@ const {availableBenchmarkConfigs, defaultBenchmarkKey, topByBenchmark, topBenchm
                     "lbbx",
                   ];
 
+                  const modelFamily = modelDisplayFacets(model.name ?? "").family;
                   const family = !isEpoch ? modelFamiliesByBenchmark[key]?.find((item:any)=>item.best.id===model.id) : null;
                   return (
-                    <li class="lbi">
+                    <li class="lbi" data-family={isEpoch ? undefined : modelFamily}>
                       <button
                         type="button"
                         class="lr"
@@ -123,38 +112,20 @@ const {availableBenchmarkConfigs, defaultBenchmarkKey, topByBenchmark, topBenchm
 
                         <div class="lbr">
                           {/* Rank */}
-                          <div class="lrw">
-                            {index === 0 ? (
-                              <div class="lrn lrn1">
-                                1
-                              </div>
-                            ) : index === 1 ? (
-                              <div class="lrn lrn2">
-                                2
-                              </div>
-                            ) : index === 2 ? (
-                              <div class="lrn lrn3">
-                                3
-                              </div>
-                            ) : (
-                              <div class="lrn lrnx">
-                                {index + 1}
-                              </div>
-                            )}
-                          </div>
+                          <div class="lrw"><div class={`lrn ${index < 3 ? `lrn${index + 1}` : "lrnx"}`}>{index + 1}</div></div>
 
                           {/* Model info */}
                           <div class="lbm">
                             <div class="lbml">
                               <span
                                 class={`lbn ${index === 0 ? "lbnt" : "lbnx"}`}
-                                title={model.name}
+                                title={displayName(model.name)}
                               >
-                                {model.name}
+                                {isEpoch || modelFamily === model.name ? displayName(model.name) : <>{modelFamily}<small> {qualifierParts(displayName(model.name)).join(", ")}</small></>}
                               </span>
                             </div>
                             <div class="lbc">
-                              {isEpoch && epochRunSettings(model) ? epochRunSettings(model) : <><LabKey provider={model.company_name} />{model.company_name ?? "Unknown provider"}</>}
+                              {isEpoch && epochRunSettings(model) ? epochRunSettings(model) : <><LabKey provider={model.company_name} family={isEpoch ? null : modelFamily} />{model.company_name ?? "Unknown provider"}</>}
                             </div>
                           </div>
 
@@ -168,13 +139,13 @@ const {availableBenchmarkConfigs, defaultBenchmarkKey, topByBenchmark, topBenchm
                           </div>
                         </div>
                       </button>
-                      {family && family.variants.length > 1 && <details class="leaderboard-variants"><summary>{family.variants.length - 1} other measured variants</summary><ul>{family.variants.filter((variant:any)=>variant.id!==model.id).map((variant:any)=><li><a href={'/explore?'+new URLSearchParams({chart:'benchmark',metric:key,m:variant.id}).toString()} rel="nofollow">{variant.name} <span>{key.endsWith('_index')?formatIndex(variant[key]):formatScore(variant[key])}</span></a></li>)}</ul></details>}
+                      {family && family.variants.length > 1 && <details class="leaderboard-variants"><summary aria-label={`${family.variants.length - 1} other measured levels of ${family.family}`}>+{family.variants.length - 1}</summary><ul>{family.variants.filter((variant:any)=>variant.id!==model.id).map((variant:any)=><li><a href={'/explore?'+new URLSearchParams({chart:'benchmark',metric:key,m:variant.id}).toString()} rel="nofollow">{displayName(variant.name)} <span>{key.endsWith('_index')?formatIndex(variant[key]):formatScore(variant[key])}</span></a></li>)}</ul></details>}
                     </li>
                   );
                 })}
               </ul>
               <div class="flex items-center justify-between gap-3 px-3 py-2 text-xs text-muted">
-                <span>Showing {list.length} of {totalCount} ranked results</span>
+                <span>{list.length} of {totalCount}</span>
                 {list.length < totalCount && <button type="button" class="underline underline-offset-2" data-leaderboard-more={key}>Show more</button>}
               </div>
             </div>
@@ -182,6 +153,20 @@ const {availableBenchmarkConfigs, defaultBenchmarkKey, topByBenchmark, topBenchm
         })
       }
     </div>
+    <p
+      id="leaderboard-attribution"
+      class="leaderboard-attribution"
+    >
+      Source:
+      <a
+        href={benchmarkAttributions[defaultBenchmarkKey]?.sourceUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        class="text-text underline decoration-highlight-med/70 underline-offset-4"
+      >
+        {benchmarkAttributions[defaultBenchmarkKey]?.sourceName}
+      </a>
+    </p>
     <p id="leaderboard-load-status" role="status" class="leaderboard-attribution" hidden></p>
   </article>
 </section>

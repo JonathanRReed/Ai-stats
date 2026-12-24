@@ -1,0 +1,7 @@
+---
+/** A model's name with its qualifiers and effort level as separate, quieter parts. */
+import type { ModelNameParts } from "../../lib/model-name-parts";
+interface Props { parts: ModelNameParts }
+const { parts } = Astro.props;
+---
+{parts.model}{parts.qualifiers.length ? <span class="fq"> {parts.qualifiers.join(" ")}</span> : null}{parts.effort ? <> <i class={parts.effortStep === null ? "fx" : `fx f${parts.effortStep}`}>{parts.effort}</i></> : null}

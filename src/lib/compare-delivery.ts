@@ -5,10 +5,15 @@ import {isAaAdditionalMetric,isAaAdditionalMetricValue} from './aa-metrics';
 import {buildBrowseRanks,type BrowseRanks} from './compare-browse-rank';
 const SOURCES:ExplorerModel['source'][]=['aa','epoch','openrouter','huggingface','litellm','catalog','publisher'];
 type CompactRow=[string,string,number,number,boolean|null,string|null,string|null,string|null,string|null,number];
-export type CompactCatalog={providers:string[];rows:CompactRow[];browseRanks?:BrowseRanks};
-export type CompareDelivery={automaticSelectionPolicy?:string;frontierPolicy?:'compatible-cohort-frontier.v1';suggestedModelIds?:Partial<Record<CompareChart,string[]>>;suggestionFrontierCounts?:Partial<Record<CompareChart,{total:number;truncated:boolean}>>;aaBenchmarkSelections?:Record<string,{current:string[];historical:string[]}>;assetBase?:string;benchmarkBase?:string;catalog:CompactCatalog;revision:string;presets:ComparePreset[];charts:Array<{id:CompareChart;label:string}>;aaMetrics:Array<[string,string]>};
+/** What the model list prints beside a current AA record: Index, dollars per Index task, tokens a second. */
+export type ModelMeasures={intelligence:number|null;cost:number|null;speed:number|null};
+type CompactMeasures=[row:number,intelligence:number|null,cost:number|null,speed:number|null];
+export type CompactCatalog={providers:string[];rows:CompactRow[];browseRanks?:BrowseRanks;measures?:CompactMeasures[]};
+export type CompareDelivery={automaticSelectionPolicy?:string;frontierPolicy?:'compatible-cohort-frontier.v1';suggestedModelIds?:Partial<Record<CompareChart,string[]>>;
+ /** The best record of each leading model line (leading-lines.ts). Opened beside the Pareto line, never drawn as part of it. */
+ leadingModelIds?:Partial<Record<CompareChart,string[]>>;suggestionFrontierCounts?:Partial<Record<CompareChart,{total:number;truncated:boolean}>>;aaBenchmarkSelections?:Record<string,{current:string[];historical:string[]}>;assetBase?:string;benchmarkBase?:string;catalog:CompactCatalog;revision:string;presets:ComparePreset[];charts:Array<{id:CompareChart;label:string}>;aaMetrics:Array<[string,string]>};
 const finite=(value:unknown):value is number=>typeof value==='number'&&Number.isFinite(value);
-const metricKeys=['intelligence','coding','priceInput','priceOutput','priceBlended','outputSpeed','latency','aaTaskCost','aaEvaluationCost'] as const;
+const metricKeys=['intelligence','coding','priceInput','priceOutput','priceBlended','outputSpeed','latency','aaTaskCost','aaEvaluationCost','aaTaskSeconds','aaTaskTokens'] as const;
 export function compactCatalog(models:ExplorerModel[]):CompactCatalog{
  const providers=[...new Set(models.map(model=>model.provider??'Unknown'))];
  const catalog:CompactCatalog={providers,rows:models.map(model=>{
@@ -20,7 +25,19 @@ export function compactCatalog(models:ExplorerModel[]):CompactCatalog{
  native===model.sourceModelId?null:model.sourceModelId,(prices?1:0)|(detail?2:0)];})};
  // Always carried (even when empty) so a release states its rank contract explicitly.
  catalog.browseRanks=buildBrowseRanks(models);
+ catalog.measures=models.flatMap((model,index)=>{
+  const row:CompactMeasures=[index,...([model.intelligence,model.aaTaskCost,model.outputSpeed].map(value=>finite(value)&&value>0?value:null) as [number|null,number|null,number|null])];
+  return model.source==='aa'&&model.current===true&&row.slice(1).some(value=>value!==null)?[row]:[];
+ });
  return catalog;
+}
+export function catalogMeasures(catalog:CompactCatalog|undefined):Map<string,ModelMeasures>{
+ return new Map((catalog?.measures??[]).flatMap(([row,intelligence,cost,speed])=>catalog!.rows[row]?[[catalog!.rows[row][0],{intelligence,cost,speed}] as const]:[]));
+}
+/** A smaller catalog for the first paint. Measures point at rows by number, so they are renumbered with them. */
+export function pickCatalogRows(catalog:CompactCatalog,keep:(id:string)=>boolean):CompactCatalog{
+ const numbers=new Map<number,number>(),rows=catalog.rows.filter(([id],index)=>keep(id)&&Boolean(numbers.set(index,numbers.size)));
+ return {providers:catalog.providers,rows,measures:(catalog.measures??[]).flatMap(([row,...values])=>numbers.has(row)?[[numbers.get(row)!,...values] as CompactMeasures]:[])};
 }
 export function expandCatalog(catalog:CompactCatalog):ExplorerModel[]{
  return catalog.rows.map(([id,name,provider,sourceIndex,current,family,reasoning,slug,native,flags])=>{

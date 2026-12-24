@@ -3,6 +3,7 @@
  * Best recorded score against date as a step line, over every dated run. Static SVG drawn at
  * one width for wide screens and one for phones so text stays legible at both.
  */
+import { shortModelName } from "../../lib/model-name-parts";
 import { formatScore, formatTick, linearTicks, timeTicks, unitLabel, type BenchmarkCohort } from "../../lib/benchmark-pages";
 
 interface Props {
@@ -16,7 +17,7 @@ interface Props {
 
 const { cohort, width, height, class: className, titleId, descId } = Astro.props;
 const { steps, unit, metric, higherIsBetter } = cohort;
-const left = width < 500 ? 54 : 66, right = width - (width < 500 ? 14 : 24), top = 16, bottom = height - 44;
+const left = width < 500 ? 54 : 66, right = width - (width < 500 ? 14 : 24), top = 34, bottom = height - 44;
 const times = steps.dated.map((point) => Date.parse(point.date));
 const pad = Math.max(864e5 * 20, (Math.max(...times) - Math.min(...times)) * 0.03);
 const t0 = Math.min(...times) - pad, t1 = Math.max(...times) + pad;
@@ -65,8 +66,8 @@ const basis = steps.evaluationDated === 0 ? "Model release date" : steps.release
   {steps.dated.map((point) => <circle class="bench-step-run" data-reading={`${point.modelName}\n${formatScore(point.value, unit)} · ${point.basis === "release" ? "Released" : "Evaluated"} ${point.date}${recordsById.has(point.runId) ? " · Record" : ""}`} cx={x(Date.parse(point.date))} cy={y(point.value)} r="2.5" />)}
   <path class="bench-step-line" d={path} />
   {records.map((point) => <circle class="bench-step-record" cx={x(Date.parse(point.date))} cy={y(point.value)} r="4" />)}
-  <text class="plot-label bench-step-callout" x={labelLeft ? lastX - 8 : lastX + 8} y={Math.max(top + 10, lastY - 8)} text-anchor={labelLeft ? "end" : "start"}>
-    {last.modelName.length > 28 ? `${last.modelName.slice(0, 26)}…` : last.modelName} · {formatScore(last.value, unit)}
+  <text class="plot-label bench-step-callout" x={labelLeft ? right : lastX} y={lastY - 14} text-anchor={labelLeft ? "end" : "start"}>
+    {shortModelName(last.modelName)} {formatScore(last.value, unit)}
   </text>
   <text class="plot-tick bench-axis-title" x={(left + right) / 2} y={height - 6} text-anchor="middle">{basis}</text>
   <text class="plot-tick bench-axis-title" transform={`translate(12 ${(top + bottom) / 2}) rotate(-90)`} text-anchor="middle">{unitLabel(unit, metric).replace(/^./, (c) => c.toUpperCase())}</text>

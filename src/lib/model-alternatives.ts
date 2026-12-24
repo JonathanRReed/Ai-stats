@@ -1,4 +1,4 @@
-import { compareTo, familyKey, type Comparison, type PositionPoint } from "./model-position";
+import { compareTo, familyKey, findDominators, type Comparison, type PositionPoint } from "./model-position";
 
 /**
  * Two short lists built only from recorded values, inside windows the page states:
@@ -54,3 +54,12 @@ export function higherScoreAtSimilarCost(target: PositionPoint, population: Posi
 export const indexWindowText = (window = INDEX_WINDOW_POINTS): string => `within ${window} Index ${window === 1 ? "point" : "points"} either way`;
 export const costWindowText = (ratio = COST_WINDOW_RATIO): string =>
   `between ${Math.round(100 / ratio)}% and ${Math.round(ratio * 100)}% of this record’s cost`;
+
+/** The cheapest records that score at least as high for no more, one per family, so three rows name three models. */
+export function cheapestDominators(target: PositionPoint, population: PositionPoint[], limit: number): PositionPoint[] {
+  const seen = new Set<string>();
+  return findDominators(target, population, population.length).nearest.map(({ point }) => point)
+    .sort((a, b) => a.x - b.x || b.y - a.y || a.id.localeCompare(b.id))
+    .filter((point) => { const key = familyKey(point.record); if (seen.has(key)) return false; seen.add(key); return true; })
+    .slice(0, limit);
+}

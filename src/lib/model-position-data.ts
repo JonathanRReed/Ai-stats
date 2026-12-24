@@ -25,7 +25,8 @@ import {
   type PositionPoint,
   type PositionRecord,
 } from "./model-position";
-import { higherScoreAtSimilarCost, similarScoreForLess } from "./model-alternatives";
+import { shortModelName } from "./model-name-parts";
+import { cheapestDominators, higherScoreAtSimilarCost, similarScoreForLess } from "./model-alternatives";
 
 export type ChartSize = "wide" | "narrow";
 
@@ -80,6 +81,8 @@ export type ModelPosition = {
   familyCount: number;
   charts: Record<ChartSize, SharedChart & { familyPath: string | null; target: Plotted }>;
   dominators: { total: number; items: Comparison[] };
+  /** The cheapest models that score at least as high for no more, one level of each. */
+  cheapest: PositionPoint[];
   cheaperSimilar: Comparison[];
   higherSimilar: Comparison[];
   pathById: Map<string, string>;
@@ -196,7 +199,7 @@ export async function getModelPosition(recordId: string): Promise<ModelPosition 
     cost: target.x,
     indexVersion: record.indexVersion,
     onFrontier: group.frontier.has(target.id),
-    summary: positionSummary(record.name, positionCounts(target, group.population), measure),
+    summary: positionSummary(shortModelName(record.name), positionCounts(target, group.population), measure),
     dataDate: group.dataDate,
     cohortSize: group.population.length,
     family: record.family,
@@ -204,6 +207,7 @@ export async function getModelPosition(recordId: string): Promise<ModelPosition 
     familyCount: line.length,
     charts: { wide: withFamily(group.charts.wide), narrow: withFamily(group.charts.narrow) },
     dominators: { total: dominators.total, items: dominators.nearest },
+    cheapest: cheapestDominators(target, group.population, 3),
     cheaperSimilar: similarScoreForLess(target, group.population),
     higherSimilar: higherScoreAtSimilarCost(target, group.population),
     pathById: ctx.pathById,

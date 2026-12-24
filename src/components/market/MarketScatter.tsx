@@ -1,187 +1,222 @@
-import { useMemo, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
 import { axisScale } from '../../lib/market-axis';
-import { labFamilyColor } from '../../lib/family-color';
+import { bestScores, fastestAtEachWait, LABEL_LINE, labKey, placeLabels, type MarketKind, type MarketPoint, type PlacedLabel } from '../../lib/market-chart';
+import { formatPoints } from '../../lib/format-utils';
+import { cq, pct, round3, stepLength } from '../../lib/chart-responsive';
 
 import '../../styles/compare-explorer.css';
 import '../../styles/market.css';
-import { cq, pct, stepLength } from '../../lib/chart-responsive';
-
-export type MarketPoint = {
-  id: string; label: string; family: string; provider: string; x: number; y: number;
-  /** Model page on AI Stats. */
-  path: string;
-  sourceUrl: string; source: string;
-  /** Label and preformatted value, in display order. */
-  facts: [string, string][];
-};
-
-type Props = {
-  points: MarketPoint[];
-  xLabel: string; yLabel: string;
-  logX: boolean; logY: boolean;
-  label: string;
-};
 
 const compactFmt = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
 const sigFmt = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 3 });
 const tickLabel = (value: number) => (value >= 1000 ? compactFmt.format(value) : sigFmt.format(value));
 
-/**
- * Scatter with an independent log or linear scale per axis. Hover previews, click or Enter pins, the panel links to the model page.
- * The frame and its margins come from market.css; points sit at percentages of the plot box, so the server drawing is final at any width.
- */
-export default function MarketScatter({ points, xLabel, yLabel, logX, logY, label }: Props) {
-  const [activeId, setActiveId] = useState<string | null>(null);
+type Axis = { title: string; log: boolean; fact: string; format: (value: number) => string };
+const AXES: Record<MarketKind, { label: string; x: Axis; y: Axis }> = {
+  latency: {
+    label: 'Time to first token against output speed',
+    x: { title: 'Time to first token (seconds)', log: true, fact: 'First token', format: (value) => (value < 1 ? `${Math.round(value * 1000)} ms` : `${sigFmt.format(value)} s`) },
+    y: { title: 'Output speed (tokens/s)', log: true, fact: 'Tokens/s', format: formatPoints },
+  },
+  usage: {
+    label: 'OpenRouter usage against AA Intelligence Index',
+    x: { title: 'OpenRouter tokens in 7 days', log: true, fact: 'OpenRouter tokens', format: (value) => compactFmt.format(value) },
+    y: { title: 'AA Intelligence Index', log: false, fact: 'AA Index', format: formatPoints },
+  },
+};
+/** Plot boxes the names are placed on: the desktop column, and a phone. In between, CSS shows the phone's shorter set. */
+const WIDE = [800, 460] as const, NARROW = [324, 300] as const;
+
+type Entry = { point: MarketPoint; fx: number; fy: number; cx: string; cy: string; color: string | undefined };
+
+/** Every model by two measures. Hover reads one, click or Enter pins it, a second click compares, and the key picks out a lab. */
+export default function MarketScatter({ points, kind }: { points: MarketPoint[]; kind: MarketKind }) {
+  const { label, x: xAxis, y: yAxis } = AXES[kind];
+  const [hovered, setHovered] = useState<string | null>(null);
   const [pinned, setPinned] = useState<string | null>(null);
   const [comparison, setComparison] = useState<string | null>(null);
   const [focusId, setFocusId] = useState<string | null>(null);
-  const pin = (id: string | null) => {
-    setPinned(id);
-    setComparison(null);
-    setActiveId(null);
-  };
+  const [lab, setLab] = useState<string | null>(null);
+  const plot = useRef<SVGSVGElement>(null);
+
+  const pin = useCallback((id: string | null) => { setPinned(id); setComparison(null); setHovered(null); }, []);
   const choose = (id: string) => {
     if (!pinned || pinned === id) pin(pinned ? null : id);
-    else { setActiveId(null); setComparison(comparison === id ? null : id); }
+    else { setHovered(null); setComparison(comparison === id ? null : id); }
   };
 
-  const xScale = useMemo(() => axisScale(points.map((point) => point.x), logX), [points, logX]);
-  const yScale = useMemo(() => axisScale(points.map((point) => point.y), logY), [points, logY]);
+  const key = useMemo(() => labKey(points, kind === 'usage' ? 1 : undefined), [points, kind]);
+  const xScale = useMemo(() => axisScale(points.map((point) => point.x), xAxis.log), [points, xAxis]);
+  const yScale = useMemo(() => axisScale(points.map((point) => point.y), yAxis.log), [points, yAxis]);
   const plotted = useMemo(() => {
-    const out: Array<{ point: MarketPoint; fx: number; fy: number; cx: string; cy: string; color: string; ariaLabel: string }> = [];
-    for (const point of points) {
-      const fx = xScale.fraction(point.x);
-      const fyRaw = yScale.fraction(point.y);
-      if (fx === null || fyRaw === null) continue;
-      const fy = 1 - fyRaw;
-      out.push({
-        point, fx, fy, cx: pct(fx), cy: pct(fy),
-        color: labFamilyColor(point.family, point.provider),
-        ariaLabel: `${point.label}, ${point.provider}. ${point.facts.map(([name, value]) => `${name} ${value}`).join(', ')}`,
-      });
-    }
-    return out;
-  }, [points, xScale, yScale]);
+    const colors = new Map(key.labs.map((item) => [item.lab, item.color]));
+    return points.flatMap((point): Entry[] => {
+      const fx = xScale.fraction(point.x), up = yScale.fraction(point.y);
+      if (fx === null || up === null) return [];
+      return [{ point, fx, fy: 1 - up, cx: pct(fx), cy: pct(1 - up), color: colors.get(point.provider) }];
+    }).sort((a, b) => a.point.x - b.point.x || b.point.y - a.point.y);
+  }, [points, key, xScale, yScale]);
   const byId = useMemo(() => new Map(plotted.map((entry) => [entry.point.id, entry])), [plotted]);
-  const activeEntry = byId.get(pinned ?? activeId ?? '');
-  const active = activeEntry?.point;
-  const secondId = pinned ? (comparison ?? activeId) : null;
-  const secondEntry = pinned && secondId && secondId !== pinned ? byId.get(secondId) : undefined;
-  const second = secondEntry?.point;
-  const options = useMemo(() => [...plotted].map((entry) => entry.point).sort((a, b) => a.label.localeCompare(b.label, 'en')), [plotted]);
-  const pinOptions = useMemo(() => options.map(point => <option key={point.id} value={point.id}>{point.label}</option>), [options]);
-  const compareOptions = useMemo(() => pinned ? options.filter(point => point.id !== pinned).map(point => <option key={point.id} value={point.id}>{point.label}</option>) : null, [options, pinned]);
-  const tabId = focusId ?? pinned ?? plotted[0]?.point.id;
-  // Sparse tick labels on narrow screens so they never collide; market.css hides the rest below 600px.
+  const shown = useMemo(() => (lab ? plotted.filter(({ point }) => point.provider === lab) : plotted), [plotted, lab]);
+
+  // The address holds the lab, so a picked-out lab can be shared. An unknown lab is ignored.
+  useEffect(() => {
+    const asked = new URLSearchParams(location.search).get('lab');
+    if (asked && points.some((point) => point.provider === asked)) setLab(asked);
+  }, [points]);
+  const pickLab = (next: string | null) => {
+    setLab(next);
+    setFocusId(null);
+    if (next && pinned && byId.get(pinned)?.point.provider !== next) pin(null);
+    const url = new URL(location.href);
+    if (next) url.searchParams.set('lab', next); else url.searchParams.delete('lab');
+    try { history.replaceState(history.state, '', url.pathname + url.search + url.hash); } catch { /* history unavailable */ }
+  };
+
+  const active = byId.get(pinned ?? hovered ?? '');
+  const secondId = pinned ? (comparison ?? hovered) : null;
+  const second = secondId && secondId !== pinned ? byId.get(secondId) : undefined;
+  const tabId = focusId ?? (pinned && shown.some(({ point }) => point.id === pinned) ? pinned : shown[0]?.point.id);
+
+  const options = useMemo(() => shown.map(({ point }) => point).sort((a, b) => a.label.localeCompare(b.label, 'en')), [shown]);
+  const optionNodes = useMemo(() => options.map((point) => <option key={point.id} value={point.id}>{point.label}</option>), [options]);
+
+  // The names worth printing: the fastest at each wait, then the best AA Index of each lab in the key.
+  const marks = useMemo(() => {
+    const at = (list: MarketPoint[]) => list.map((point) => byId.get(point.id)!);
+    const inView = shown.map(({ point }) => point);
+    const front = kind === 'latency' ? at(fastestAtEachWait(inView)) : [];
+    // Usage has few enough models to name nearly all: first those no model beats on both use and score, then the most used.
+    let top = -Infinity;
+    const byUse = kind === 'usage' ? [...shown].sort((a, b) => b.point.x - a.point.x || b.point.y - a.point.y) : null;
+    const all = byUse && [...byUse.filter(({ point }) => point.y > top && ((top = point.y), true)), ...byUse];
+    const best = all ? [] : at(bestScores(inView, lab ? [lab] : key.labs.map((item) => item.lab)));
+    const names = (list: Entry[], box: readonly [number, number], most?: number) => placeLabels([...new Set(list)].map(({ point, fx, fy }) => ({ id: point.id, label: point.label, fx, fy })), ...box, shown, most);
+    // On a phone the best scores of a full chart sit deep among the others, so they are named once a lab is picked out.
+    const narrowBest = lab ? best.slice(0, 4) : [];
+    return { front, best, wide: names(all ?? [...front, ...best], WIDE), narrow: names(all ?? [...front.slice(-3), ...narrowBest], NARROW, 12), narrowBest };
+  }, [shown, byId, key, lab, kind]);
+  const frontPath = marks.front.map(({ fx, fy }, i) => `${i ? `H${round3(fx * 100)}V` : `M${round3(fx * 100)} `}${round3(fy * 100)}`).join('') + (marks.front.length ? 'H100' : '');
+
   const gridNodes = useMemo(() => {
     const decade = (value: number) => Math.abs(Math.log10(value) - Math.round(Math.log10(value))) < 1e-9;
-    const sparse = (value: number) => xScale.ticks.length <= 6 || (logX && decade(value));
-    return <>
+    const sparse = (value: number) => xScale.ticks.length <= 6 || (xAxis.log && decade(value));
+    return <g aria-hidden="true">
       {yScale.ticks.map((tick) => <g key={'y' + tick.value}><line className="plot-grid" x1="0" x2="100%" y1={pct(1 - tick.fraction)} y2={pct(1 - tick.fraction)} />
         <text className="plot-tick" x="0" dx="-8" y={pct(1 - tick.fraction)} dy="4" textAnchor="end">{tickLabel(tick.value)}</text></g>)}
       {xScale.ticks.map((tick) => <g key={'x' + tick.value}><line className="plot-grid market-grid-x" x1={pct(tick.fraction)} x2={pct(tick.fraction)} y1="0" y2="100%" />
         <text className={'plot-tick' + (sparse(tick.value) ? '' : ' market-tick-dense')} x={pct(tick.fraction)} y="100%" dy="18" textAnchor="middle">{tickLabel(tick.value)}</text></g>)}
       <line className="plot-axis" x1="0" x2="100%" y1="100%" y2="100%" />
-    </>;
-  }, [xScale, yScale, logX]);
-  const families = useMemo(() => {
-    const counts = new Map<string, number>();
-    points.forEach((point) => counts.set(point.family, (counts.get(point.family) ?? 0) + 1));
-    return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-  }, [points]);
-  const providerOf = useMemo(() => new Map(points.map((point) => [point.family, point.provider])), [points]);
-  const familyKeyItems = useMemo(() => families.map(([family, count]) => <li key={family}><i style={{ background: labFamilyColor(family, providerOf.get(family)) }} aria-hidden="true" />{family} <span>{count}</span></li>), [families, providerOf]);
+    </g>;
+  }, [xScale, yScale, xAxis]);
 
-  // A tap that lands beside a dot picks the nearest one within reach; a tap on empty plot clears.
-  const pickNearest = (event: MouseEvent<HTMLDivElement>) => {
-    if ((event.target as Element).closest('.market-point')) return;
-    const box = event.currentTarget.querySelector('.market-plot-layer')?.getBoundingClientRect();
-    if (!box || !box.width || !box.height) return;
+  /** The point under the pointer, or the nearest one a fingertip away. Points of a lab that is not picked out don't answer. */
+  const nearest = (event: MouseEvent, reach: number): string | null => {
+    const box = plot.current!.getBoundingClientRect();
     const x = event.clientX - box.left, y = event.clientY - box.top;
-    let best: string | null = null, reach = 28;
-    for (const entry of plotted) {
+    let best: string | null = null;
+    for (const entry of shown) {
       const distance = Math.hypot(entry.fx * box.width - x, entry.fy * box.height - y);
       if (distance <= reach) { best = entry.point.id; reach = distance; }
     }
-    if (best) choose(best); else pin(null);
+    return best;
   };
-  const move = (event: KeyboardEvent<SVGGElement>, id: string) => {
+  const hover = (event: PointerEvent) => { if (event.pointerType === 'mouse') setHovered(nearest(event, 16)); };
+  const press = (event: MouseEvent) => { const id = nearest(event, 28); if (id) choose(id); else pin(null); };
+  const move = (event: KeyboardEvent<SVGCircleElement>) => {
+    const id = event.currentTarget.dataset.id!, at = shown.findIndex(({ point }) => point.id === id);
     if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); choose(id); return; }
     if (event.key === 'Escape') { pin(null); return; }
-    if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
+    const to = { ArrowRight: at + 1, ArrowDown: at + 1, ArrowLeft: at - 1, ArrowUp: at - 1, Home: 0, End: shown.length - 1 }[event.key];
+    if (to === undefined) return;
     event.preventDefault();
-    const nodes = [...event.currentTarget.ownerSVGElement!.querySelectorAll<SVGGElement>('.market-point')];
-    if (event.key === 'Home') return nodes[0]?.focus();
-    if (event.key === 'End') return nodes.at(-1)?.focus();
-    nodes[Math.max(0, Math.min(nodes.length - 1, nodes.indexOf(event.currentTarget) + (event.key === 'ArrowRight' ? 1 : -1)))]?.focus();
+    const next = shown[Math.max(0, Math.min(shown.length - 1, to))].point.id;
+    plot.current!.querySelector<SVGElement>(`[data-id="${CSS.escape(next)}"]`)?.focus();
   };
 
-  // The name sits right of the point, or left of it once the point is past 65% of the frame's width.
+  // The read-out name sits right of its point, or left of it once the point is past 65% of the frame's width.
   // Both are drawn; CSS sizes the one that does not apply down to nothing.
-  const pastLine = activeEntry ? `var(--ml) + ${cq(activeEntry.fx, 'w')} - 0.65 * (100cqw + var(--ml) + 20px)` : '';
+  const pastLine = active ? `var(--ml) + ${cq(active.fx, 'w')} - 0.65 * (100cqw + var(--ml) + 20px)` : '';
+  const names = (labels: PlacedLabel[], when: string) => <g className={when} aria-hidden="true">
+    {/* The ground goes under every name first, so no line's ground cuts into the line above it. */}
+    {['market-name market-ground', 'market-name'].flatMap((part) => labels.filter(({ id }) => id !== active?.point.id).flatMap(({ id, lines, dx, dy, anchor }) => lines.map((line, i) => <text key={`${part}-${id}-${i}`} className={part} x={byId.get(id)!.cx} y={byId.get(id)!.cy} dx={dx} dy={dy + i * LABEL_LINE} textAnchor={anchor}>{line}</text>)))}
+  </g>;
+  const otherPicked = key.others.some((item) => item.lab === lab);
+  const others = key.others.reduce((sum, { count }) => sum + count, 0);
 
   return <div className="market-scatter compare-explorer">
     <div className="market-scatter-plot" data-chart-frame>
-      <div className="market-canvas" data-chart-canvas onClick={pickNearest}>
+      {/* The points inside are the keyboard and screen reader route; this adds a wider reach for a pointer. */}
+      <div className="market-canvas" data-chart-canvas onClick={press} onPointerMove={hover} onPointerLeave={() => setHovered(null)}>
         <svg className="market-frame-layer" aria-hidden="true">
-          <text className="plot-label" x={8} y={14}>{yLabel}{logY ? ' · log scale' : ''}</text>
-          <text className="plot-label market-x-title" textAnchor="middle">{xLabel}{logX ? ' · log scale' : ''}</text>
+          <text className="plot-label" x={8} y={14}>{yAxis.title}{yAxis.log ? ' · log scale' : ''}</text>
+          <text className="plot-label market-x-title" textAnchor="middle">{xAxis.title}{xAxis.log ? ' · log scale' : ''}</text>
         </svg>
-        <div className="market-plot-box">
-          <svg className="market-plot-layer" role="group" aria-label={`${label}. Arrow keys move between points. Enter pins the first model and compares a second. Escape clears both.`} data-inspecting={active ? 'true' : undefined}>
-            <title>{label}</title>
+        <div className="market-plot-box" data-lab={lab ? '' : undefined} data-reading={active ? '' : undefined}>
+          <svg className="market-plot-layer" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+            <path className="market-front" d={frontPath} />
+          </svg>
+          <svg ref={plot} className="market-plot-layer" role="group" aria-label={`${label}. Arrow keys move between models, Enter pins one, Enter on another compares, Escape clears.`}>
             {gridNodes}
-            {activeEntry ? <g className="point-guide" aria-hidden="true">
-              <line x1={activeEntry.cx} x2={activeEntry.cx} y1={activeEntry.cy} y2="100%" />
-              <line x1="0" x2={activeEntry.cx} y1={activeEntry.cy} y2={activeEntry.cy} />
+            {plotted.map(({ point, cx, cy, color }) => lab && point.provider !== lab
+              ? <circle key={point.id} className="market-point" cx={cx} cy={cy} r="3.5" />
+              : <circle key={point.id} className="market-point" cx={cx} cy={cy} r="4" style={color ? { fill: color } : undefined} data-on={color ? '' : undefined}
+                role="button" tabIndex={tabId === point.id ? 0 : -1} data-id={point.id}
+                aria-label={`${point.label}, ${point.provider}, ${xAxis.fact} ${xAxis.format(point.x)}, ${yAxis.fact} ${yAxis.format(point.y)}`}
+                aria-pressed={pinned === point.id || comparison === point.id || undefined}
+                onFocus={() => { setFocusId(point.id); setHovered(point.id); }} onBlur={() => setHovered(null)} onKeyDown={move} />)}
+            <g aria-hidden="true">{marks.best.map(({ point, cx, cy }) => <circle key={point.id} className={marks.narrow.some(({ id }) => id === point.id) && marks.narrowBest.length ? 'market-best' : 'market-best market-wide'} cx={cx} cy={cy} r="7" />)}</g>
+            {names(marks.wide, 'market-wide')}
+            {names(marks.narrow, 'market-narrow')}
+            {active ? <g className="market-read" aria-hidden="true">
+              <g className="point-guide">
+                <line x1={active.cx} x2={active.cx} y1={active.cy} y2="100%" />
+                <line x1="0" x2={active.cx} y1={active.cy} y2={active.cy} />
+              </g>
+              {second ? <line className="market-comparison-link" x1={active.cx} y1={active.cy} x2={second.cx} y2={second.cy} /> : null}
+              {[active, second].map((entry) => entry && <circle key={entry.point.id} className={entry === second ? 'market-comparison-ring' : 'market-ring'} cx={entry.cx} cy={entry.cy} r="9" />)}
+              <text className="point-label" x={active.cx} dx="14" y={active.cy} dy="-12" textAnchor="start" style={{ fontSize: stepLength(`-1 * (${pastLine})`, '12px', '0px') }}>{active.point.label}</text>
+              <text className="point-label" x={active.cx} dx="-14" y={active.cy} dy="-12" textAnchor="end" style={{ fontSize: stepLength(pastLine, '12px', '0px') }}>{active.point.label}</text>
             </g> : null}
-            {activeEntry && secondEntry && <line className="market-comparison-link" aria-hidden="true"
-              x1={activeEntry.cx} y1={activeEntry.cy} x2={secondEntry.cx} y2={secondEntry.cy} />}
-            {plotted.map(({ point, cx, cy, color, ariaLabel }) => {
-              const isActive = point.id === active?.id || point.id === second?.id;
-              return <g key={point.id} className={'market-point' + (isActive ? ' is-active' : '')} role="button" tabIndex={tabId === point.id ? 0 : -1}
-                aria-label={ariaLabel}
-                aria-pressed={pinned === point.id || comparison === point.id}
-                data-dim={active && !isActive ? 'true' : undefined}
-                onPointerEnter={() => setActiveId(point.id)} onPointerLeave={() => setActiveId(null)}
-                onFocus={() => { setFocusId(point.id); setActiveId(point.id); }} onBlur={() => setActiveId(null)}
-                onClick={() => choose(point.id)} onKeyDown={(event) => move(event, point.id)}>
-                <circle cx={cx} cy={cy} r="10" fill="transparent" />
-                {point.id === second?.id && <circle cx={cx} cy={cy} r="10" className="market-comparison-ring" />}
-                <circle className="point-mark" cx={cx} cy={cy} r={isActive ? 6.5 : 4} fill={color} />
-              </g>;
-            })}
-            {activeEntry ? <>
-              <text className="point-label" x={activeEntry.cx} dx="12" y={activeEntry.cy} dy="-10" textAnchor="start" style={{ fontSize: stepLength(`-1 * (${pastLine})`, '12px', '0px') }}>{activeEntry.point.label}</text>
-              <text className="point-label" x={activeEntry.cx} dx="-12" y={activeEntry.cy} dy="-10" textAnchor="end" style={{ fontSize: stepLength(pastLine, '12px', '0px') }}>{activeEntry.point.label}</text>
-            </> : null}
           </svg>
         </div>
       </div>
     </div>
-    <aside className="market-point-panel" aria-live="polite">
-      <select aria-label="Pinned model" value={pinned ?? ''} onChange={event => pin(event.target.value || null)}>
+    <aside className="market-panel">
+      <div className="market-key" role="group" aria-label="Labs">
+        {key.labs.map((item) => <button key={item.lab} type="button" aria-pressed={lab === item.lab} onClick={() => pickLab(lab === item.lab ? null : item.lab)}>
+          <i style={{ background: item.color }} aria-hidden="true" />{item.lab}<span>{item.count}</span></button>)}
+        {key.others.length ? <label data-on={otherPicked ? '' : undefined}><i className="is-other" aria-hidden="true" />
+          <select aria-label="Other labs" value={otherPicked ? lab! : ''} onChange={(event) => pickLab(event.target.value || null)}>
+            <option value="">Other labs</option>
+            {key.others.map((item) => <option key={item.lab} value={item.lab}>{item.lab} ({item.count})</option>)}
+          </select><span>{others}</span></label> : null}
+      </div>
+      <ul className="market-legend">
+        {marks.front.length ? <li><svg aria-hidden="true"><path className="market-front" d="M0 11H8V5H22" /></svg>Fastest at each wait</li> : null}
+        {marks.best.length ? <li className={marks.narrowBest.length ? undefined : 'market-wide'}><svg aria-hidden="true"><circle className="market-best" cx="11" cy="8" r="6" /></svg>{lab ? 'Best' : 'Lab’s best'} AA Index plotted</li> : null}
+      </ul>
+      <select aria-label="Pinned model" value={pinned ?? ''} onChange={(event) => pin(event.target.value || null)}>
         <option value="">Pin a model</option>
-        {pinOptions}
+        {optionNodes}
       </select>
-      {pinned && <select aria-label="Compare with" value={comparison ?? ''} onChange={event => setComparison(event.target.value || null)}>
+      {pinned ? <select aria-label="Compare with" value={comparison ?? ''} onChange={(event) => setComparison(event.target.value || null)}>
         <option value="">Compare with</option>
-        {compareOptions}
-      </select>}
-      {[active, second].map(point => point && <section key={point.id} aria-label={point === second ? 'Comparison model' : 'Selected point'}>
-        <div className="market-point-head"><strong>{point === second && <i className="market-comparison-ring" aria-hidden="true" />}{point.label}</strong></div>
-        <p className="market-point-lab"><i style={{ background: labFamilyColor(point.family, point.provider) }} aria-hidden="true" />{point.provider} · {point.family}</p>
-        <dl>{point.facts.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
-        <p className="market-point-links">
-          <a href={point.path}>Model page</a>
-          <a href={point.sourceUrl} rel="noopener noreferrer">{point.source}</a>
-        </p>
-      </section>)}
-      {pinned && <button type="button" onClick={() => pin(null)}>Clear selection</button>}
-      <details className="market-family-key">
-        <summary>Colour key ({families.length})</summary>
-        <ul>{familyKeyItems}</ul>
-      </details>
+        {options.filter((point) => point.id !== pinned).map((point) => <option key={point.id} value={point.id}>{point.label}</option>)}
+      </select> : null}
+      <div className="market-readout" aria-live="polite">
+        {active ? <table>
+          <thead><tr><td />{[active, second].map((entry) => entry && <th key={entry.point.id} scope="col">
+            <a href={`/models/${entry.point.id}`}>{entry.point.label}</a><small>{entry.point.provider}</small></th>)}</tr></thead>
+          <tbody>
+            {[xAxis, yAxis].map((axis, i) => <tr key={axis.fact}><th scope="row">{axis.fact}</th>
+              {[active, second].map((entry) => entry && <td key={entry.point.id}>{axis.format(i ? entry.point.y : entry.point.x)}</td>)}</tr>)}
+            {kind === 'latency' ? <tr><th scope="row">AA Index</th>
+              {[active, second].map((entry) => entry && <td key={entry.point.id}>{entry.point.index === null ? <span aria-label="not recorded">–</span> : formatPoints(entry.point.index)}</td>)}</tr> : null}
+          </tbody>
+        </table> : null}
+      </div>
+      {pinned ? <button type="button" onClick={() => pin(null)}>Clear</button> : null}
     </aside>
   </div>;
 }

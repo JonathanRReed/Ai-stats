@@ -12,8 +12,10 @@ import {buildOverviewInitial} from './overview-series';
 import {enrichModelsWithPublicCatalogData,getPublicCatalogModels} from './supabase';
 import {memoizeBuildRead} from './build-read';
 import {AA_LEADERBOARD_CONFIGS} from './dashboard-leaderboard';
-import {expandCatalog} from './compare-delivery';
+import {expandCatalog,pickCatalogRows} from './compare-delivery';
 import {parseCompareState} from './compare-state';
+import {getTaskSources} from './task-sources-data';
+import type {TaskData} from './task-view';
 import {compareCatalogScope,groupCompareFamilies} from './compare-families';
 import {browseRankingFor} from './compare-browse-rank';
 import {COMPARE_FAMILY_PAGE_SIZE} from './compare-family-pages';
@@ -67,7 +69,7 @@ export const getUsagePageData=memoizeBuildRead(async()=>{
 });
 
 export const getComparePageData=memoizeBuildRead(async()=>{
- const manifest=await getCompareReleaseManifest();
+ const [manifest,tasks]=await Promise.all([getCompareReleaseManifest(),getTaskSources()]);
  const {delivery,benchmarks}=manifest;
  const {catalog}=delivery;
  const models=expandCatalog(catalog);
@@ -96,11 +98,17 @@ export const getComparePageData=memoizeBuildRead(async()=>{
   delivery:{
    revision:delivery.revision,charts:delivery.charts,aaMetrics:[],
    suggestedModelIds:{[state.chart]:delivery.suggestedModelIds?.[state.chart]},
+   leadingModelIds:{[state.chart]:delivery.leadingModelIds?.[state.chart]},
    suggestionFrontierCounts:{[state.chart]:delivery.suggestionFrontierCounts?.[state.chart]},
    presets:delivery.presets.map(preset=>({...preset,modelIds:[]})),
-   catalog:{providers:catalog.providers,rows:catalog.rows.filter(([id])=>selected.has(id)||shownModels.has(id))},
+   catalog:pickCatalogRows(catalog,id=>selected.has(id)||shownModels.has(id)),
   },
  };
  const catalogAsset=pageDataAsset('compare',{delivery,benchmarks});
- return {initial,picker,catalogAsset};
+ // Per task by source opens on the same models as Cost per task, by the names the reviewed list gives them.
+ const byId=new Map(models.map(model=>[model.id,model]));
+ const leading=new Set([...delivery.suggestedModelIds?.['task-cost']??[],...delivery.leadingModelIds?.['task-cost']??[]].map(id=>byId.get(id)?.family));
+ const providers=new Map(models.filter(model=>model.source==='aa').map(model=>[model.family,model.provider??null]));
+ const taskData:TaskData={sources:tasks.sources,entries:tasks.entries.map(entry=>({...entry,provider:providers.get(entry.name)??null,lead:leading.has(entry.name)}))};
+ return {initial,picker,catalogAsset,taskAsset:pageDataAsset('task-sources',taskData)};
 });

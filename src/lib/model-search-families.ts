@@ -1,9 +1,10 @@
 import type { ModelSearchEntry } from './model-search-index';
+import { isNoise } from './model-name-parts';
 import { modelDisplayFacets, qualifierParts, reasoningRank, sharedQualifiers } from './model-name';
 
 export type FamilyVariant = {
   entry: ModelSearchEntry;
-  /** What tells this record apart inside its family, e.g. "Xhigh". Empty when the family has one record. */
+  /** What tells this record apart inside its family, e.g. "Extra high". Empty when the family has one record. */
   tag: string;
 };
 export type ModelFamily = {
@@ -12,7 +13,7 @@ export type ModelFamily = {
   lab: string;
   /** Named only for records from a source with no model page. */
   source: string | null;
-  /** Qualifier every variant carries, said once for the family, e.g. "Default Fallback". */
+  /** Qualifier every variant carries, said once for the family, e.g. "Preview". */
   shared: string;
   /** Best first: highest AA Index, then highest reasoning effort. */
   variants: FamilyVariant[];
@@ -22,6 +23,9 @@ export type ModelFamily = {
 const labOf = (entry: ModelSearchEntry) => entry.p.split(' · ')[0];
 const sourceOf = (entry: ModelSearchEntry) => entry.p.split(' · ').slice(1).join(' · ') || null;
 export const hasModelPage = (entry: ModelSearchEntry) => entry.u.startsWith('/models/');
+
+/** "Xhigh" is a setting's name, not a word. */
+const readable = (part: string) => part.replace(/^xhigh\b/i, 'Extra high');
 
 function build(key: string, entries: ModelSearchEntry[]): ModelFamily {
   const [first] = entries;
@@ -37,12 +41,12 @@ function build(key: string, entries: ModelSearchEntry[]): ModelFamily {
     family,
     lab: labOf(first),
     source: hasModelPage(first) ? null : sourceOf(first),
-    shared: shared.join(', '),
+    shared: shared.filter((part) => !isNoise(part)).join(', '),
     variants: sorted.map((entry, index) => ({
       entry,
       tag: sorted.length === 1
-        ? (entry.n === family ? '' : qualifierParts(entry.n).join(', '))
-        : parts[index].filter((part) => !shared.includes(part)).join(', ') || 'Standard',
+        ? (entry.n === family ? '' : qualifierParts(entry.n).map(readable).join(', '))
+        : parts[index].filter((part) => !shared.includes(part)).map(readable).join(', ') || 'Standard',
     })),
     best: sorted[0].i,
   };

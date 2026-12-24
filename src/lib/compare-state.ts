@@ -8,7 +8,7 @@ export const AA_METRIC_LABELS:Record<string,string> = {
  mmlu_pro:'MMLU-Pro',gpqa:'GPQA Diamond',hle:"Humanity's Last Exam",livecodebench:'LiveCodeBench',scicode:'SciCode',math_500:'MATH-500',aime:'AIME',
  ...Object.fromEntries(Object.entries(AA_ADDITIONAL_METRICS).map(([key,metric])=>[key,metric.label])),
 };
-export const COMPARE_CHARTS = ['cost-intelligence','speed-intelligence','price','benchmark','task-cost','total-cost'] as const;
+export const COMPARE_CHARTS = ['cost-intelligence','speed-intelligence','price','benchmark','task-cost','total-cost','task-sources'] as const;
 export type CompareChart = typeof COMPARE_CHARTS[number];
 export type CompareCatalogEntry = {id:string; name?:string; slug?:string; source?:string; sourceModelId?:string; family?:string; reasoning?:string; current?:boolean|null};
 export type CompareState = {

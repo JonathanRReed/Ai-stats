@@ -1,4 +1,5 @@
 import type {SeriesPoint,CompareSeries} from '../../lib/compare-series';
+import {reasoningLabel} from '../../lib/compare-family-lines';
 import {formatChartNumber} from '../../lib/compare-geometry';
 import {conditionText,formatCount,formatUsd,reportedCost} from '../../lib/measure-format';
 const KIND:Record<string,string>={ci95:'95% CI',stderr:'Standard error',sd:'Standard deviation'};
@@ -14,17 +15,15 @@ type Props={point:SeriesPoint|null;series:CompareSeries;pinned:boolean;onPin:()=
  /** Records shown that beat this one on both axes. Omit to leave the section out entirely. */
  beatenBy?:SeriesPoint[];onInspect?:(id:string)=>void;
  /** Arms the next point selection as the second half of a side-by-side comparison. */
- onCompare?:()=>void;comparing?:boolean;
- /** The chart behind this can be drag-zoomed, so the idle hint says how. */
- zoomable?:boolean};
+ onCompare?:()=>void;comparing?:boolean};
 const midpoint=(values:number[],log:boolean)=>{
  const finite=values.filter(value=>Number.isFinite(value)&&(!log||value>0));
  if(!finite.length)return 0;
  const min=Math.min(...finite),max=Math.max(...finite);
  return log?10**((Math.log10(min)+Math.log10(max))/2):(min+max)/2;
 };
-export default function ObservationDetails({point,series,pinned,onPin,onClose,floating=false,beatenBy,onInspect,onCompare,comparing=false,zoomable=false}:Props){
-  if(!point)return <p className="inspect-hint">Select a point or bar for details.{zoomable?<span className="zoom-hint"> Drag to zoom, double-click to reset.</span>:null}</p>;
+export default function ObservationDetails({point,series,pinned,onPin,onClose,floating=false,beatenBy,onInspect,onCompare,comparing=false}:Props){
+  if(!point)return null;
   const receipt=point.receipt;
   const horizontalValue=series.kind==='bars'?point.y:point.x;
   const anchorX=horizontalValue>midpoint(series.points.map(row=>series.kind==='bars'?row.y:row.x),series.scale==='log')?'left':'right';
@@ -51,7 +50,7 @@ export default function ObservationDetails({point,series,pinned,onPin,onClose,fl
     {pinned&&onCompare?<button type="button" className="observation-compare" aria-pressed={comparing} onClick={onCompare}>{comparing?'Now select a second point':'Compare with another point'}</button>:null}
     <div className="observation-source-link">{receipt.sourceUrl?<a href={receipt.sourceUrl} target="_blank" rel="noreferrer">{receipt.source} ↗</a>:receipt.source}</div>
     <details className="observation-receipt"><summary>Measurement details</summary><dl>
-      <div><dt>Reasoning label</dt><dd>{point.reasoning}</dd></div>
+      <div><dt>Reasoning label</dt><dd>{reasoningLabel(point.reasoning)}</dd></div>
       {receipt.indexVersion?<div><dt>Index version</dt><dd>{receipt.indexVersion}</dd></div>:null}
       <div><dt>Observed</dt><dd>{receipt.observedAt?.slice(0,10)??'Not recorded'}</dd></div>
       {receipt.fetchedAt?<div><dt>Retrieved</dt><dd>{receipt.fetchedAt.slice(0,10)}</dd></div>:null}

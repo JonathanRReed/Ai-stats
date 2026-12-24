@@ -1,6 +1,7 @@
 import {Fragment,useId,type CSSProperties,type RefObject} from 'react';
 import {horizontalBarLayout} from '../../lib/horizontal-bar-layout';
 import {formatChartNumber} from '../../lib/compare-geometry';
+import {axisTick,axisWords,exactValue} from '../../lib/chart-axis';
 import {labFamilyColor} from '../../lib/family-color';
 import {providerIcon} from '../../lib/provider-icons';
 import {EXPLORER_SOURCE_LABELS,type CompareSeries,type SeriesPoint} from '../../lib/compare-series';
@@ -48,20 +49,20 @@ export default function HorizontalBars({series,points,scale,activeId,onPreview,o
   {tickRules?<style dangerouslySetInnerHTML={{__html:tickRules}}/>:null}
   <svg ref={svgRef} className="hbars-frame-layer" role="group" aria-label={series.yLabel+' by model'}>
    <title>{series.yLabel+' by model'}</title>
-   <text className="plot-label hbars-title" y="16">{series.yLabel}{scale==='log'?' · log scale':''}</text>
+   <text className="plot-label hbars-title" y="16">{axisWords(series.yLabel).title}</text>
    {prices?<text className="plot-legend" x="8" y="33">Input tokens (light) · Output tokens (solid)</text>:null}
-   {errors?<text className="plot-legend" x="8" y="33">Whiskers show one standard error either side, where the publisher records it</text>:null}
+   {errors?<text className="plot-legend" x="8" y="33">± one standard error</text>:null}
   </svg>
   <div className="hbars-axis">
    <svg aria-hidden="true">
     {layout.ticks.map((tick,index)=><g key={tick.label} data-tick={index}><line className="plot-grid" x1={pct(tick.position)} x2={pct(tick.position)} y1="0" y2="100%"/>
-     <text className="plot-tick" x={pct(tick.position)} y="100%" dy="20" textAnchor="middle">{tick.label}</text></g>)}
+     <text className="plot-tick" x={pct(tick.position)} y="100%" dy="20" textAnchor="middle">{axisTick(tick.value,series.yLabel)}</text></g>)}
     <line className="plot-axis" x1={pct(layout.baseline)} x2={pct(layout.baseline)} y1="0" y2="100%"/>
    </svg>
   </div>
   <div className="hbars-rows">
    {layout.rows.map(row=>{const member=row.members[0],mark=providerIcon(member.provider,member.family),color=labFamilyColor(member.family,member.provider);
-    return <div key={row.x} className="hbars-row" style={{minHeight:row.minHeight}}>
+    return <div key={row.x} className="hbars-row" data-family={member.family} style={{'--bars':row.members.length} as CSSProperties}>
      {mark?<img className={'hbars-mark lab-mark'+(mark.mono?' is-mono':'')} src={mark.src} alt="" width="14" height="14"/>:
       <svg className="hbars-mark hbars-dot" viewBox="0 0 7 7" width="7" height="7" aria-hidden="true"><circle cx="3.5" cy="3.5" r="3.5" fill={color}/></svg>}
      <span className="bar-identity" aria-label={identity(member)} title={identity(member)}>{wordsKeptWhole(row.label)}</span>
@@ -80,7 +81,7 @@ export default function HorizontalBars({series,points,scale,activeId,onPreview,o
           {span?<g className="bar-whisker" aria-hidden="true" style={{'--low':round3(span.low),'--high':round3(span.high)} as CSSProperties}>
            <rect className="bar-whisker-span" y={point.offset-.625} height="1.25"/>
            <rect className="bar-whisker-cap is-low" y={point.offset-4} width="1.25" height="8"/><rect className="bar-whisker-cap is-high" y={point.offset-4} width="1.25" height="8"/></g>:null}
-          <text className="bar-value" y={point.offset+4} style={{'--reach':round3(reach)} as CSSProperties}>{formatChartNumber(point.y)}{point.stderr!==undefined?' ± '+formatChartNumber(point.stderr):''}</text>
+          <text className="bar-value" y={point.offset+4} style={{'--reach':round3(reach)} as CSSProperties}>{exactValue(point.y,series.yLabel)}{point.stderr!==undefined?' ± '+formatChartNumber(point.stderr):''}</text>
          </svg>
         </g>;})}
       </svg>

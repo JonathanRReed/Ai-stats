@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import {
+  cheapestDominators,
   higherScoreAtSimilarCost,
   similarScoreForLess,
 } from "./model-alternatives";
@@ -65,4 +66,19 @@ test("same-family reasoning levels, other cohorts and zero-cost records are left
 test("lists respect the limit and ties order by id", () => {
   const population = points([rec("t", 50, 4), rec("b", 51, 2), rec("a", 51, 2), rec("c", 50, 3)]);
   expect(similarScoreForLess(population[0], population, 2).map((c) => c.point.id)).toEqual(["a", "b"]);
+});
+
+test("scores as high for less: cheapest first, one level of each model, never the target or a dearer one", () => {
+  const population = points([
+    rec("t", 50, 4),
+    rec("a-low", 51, 1, { family: "a" }),
+    rec("a-high", 60, 3, { family: "a" }),
+    rec("b", 50, 2),
+    rec("c", 70, 3.5),
+    rec("lower", 49, 0.5),
+    rec("dearer", 80, 5),
+  ]);
+  expect(cheapestDominators(population[0], population, 3).map((point) => point.id)).toEqual(["a-low", "b", "c"]);
+  expect(cheapestDominators(population[0], population, 1).map((point) => point.id)).toEqual(["a-low"]);
+  expect(cheapestDominators(population.find((p) => p.id === "lower")!, population, 3)).toEqual([]);
 });

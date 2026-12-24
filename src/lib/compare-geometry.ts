@@ -3,7 +3,9 @@ export type PlotPoint={id:string;x:number;y:number};
 export type PlotZoom={x?:[number,number];y?:[number,number]};
 export const formatChartNumber=(value:number)=>Math.abs(value)>=1e6||(value!==0&&Math.abs(value)<.001)
   ?value.toExponential(1):new Intl.NumberFormat('en-US',Math.abs(value)<1?{maximumSignificantDigits:4}:{maximumFractionDigits:2}).format(value);
-export function plotGeometry<T extends PlotPoint>(points:T[],kind:'scatter'|'bars',scale:'linear'|'log',width=1000,height=520,topPadding=20,rightPadding=24,leftPadding=70,zoom?:PlotZoom|null){
+export function plotGeometry<T extends PlotPoint>(points:T[],kind:'scatter'|'bars',scale:'linear'|'log',width=1000,height=520,topPadding=20,rightPadding=24,leftPadding=70,zoom?:PlotZoom|null,
+  /** Ticks at every 1, 2 and 5 over a few decades, and a vertical axis that ends just above the best score. */
+  fine=false){
   const left=leftPadding,right=Math.max(left+100,width-rightPadding),top=topPadding,bottom=Math.max(top+100,height-66);
   // Nonpositive coordinates never enter log geometry (no epsilon / Number.MIN_VALUE clamp).
   const logX=kind==='scatter'&&scale==='log',logY=kind==='bars'&&scale==='log';
@@ -16,12 +18,12 @@ export function plotGeometry<T extends PlotPoint>(points:T[],kind:'scatter'|'bar
   // Linear axes use value-space domains. Log axes use EXPONENT domains, so every
   // finite positive double (including subnormals and values near Number.MAX_VALUE) maps
   // exactly, with no epsilon or 1e±300 clamp and no overflow when forming 10**exponent.
-  const linearDomain=(values:number[]):[number,number]=>{
+  const linearDomain=(values:number[],headroom=.08):[number,number]=>{
     const usable=values.filter(value=>Number.isFinite(value));
     if(!usable.length)return [0,1];
     const min=Math.min(0,...usable);let max=Math.max(0,...usable);
     if(min===max)max=min+1;
-    else {const padded=max+(max-min)*.08;max=Number.isFinite(padded)?padded:max;}
+    else {const padded=max+(max-min)*headroom;max=Number.isFinite(padded)?padded:max;}
     const step=niceStep(max-min);
     return [Math.floor(min/step)*step,Math.ceil(max/step)*step];
   };
@@ -48,7 +50,7 @@ export function plotGeometry<T extends PlotPoint>(points:T[],kind:'scatter'|'bar
     return low>0?[Math.log10(low),Math.log10(high)]:null;
   };
   const xDomain=windowFor(zoom?.x,logX)??(logX?logDomain(finite.map(point=>point.x)):linearDomain(finite.map(point=>point.x)));
-  const yDomain=windowFor(zoom?.y,logY)??(logY?logDomain(finite.map(point=>point.y)):linearDomain(finite.map(point=>point.y)));
+  const yDomain=windowFor(zoom?.y,logY)??(logY?logDomain(finite.map(point=>point.y)):linearDomain(finite.map(point=>point.y),fine&&kind==='scatter'?.02:.08));
   const fraction=(value:number,[min,max]:[number,number],log:boolean)=>{
     if(log)return (Math.log10(value)-min)/(max-min);
     const magnitude=Math.max(Math.abs(min),Math.abs(max),1);
@@ -72,7 +74,7 @@ export function plotGeometry<T extends PlotPoint>(points:T[],kind:'scatter'|'bar
       const exponents:number[]=[];
       if(range[1]-range[0]<=12){
         for(let exponent=Math.floor(range[0]);exponent<=Math.ceil(range[1]);exponent++){
-          for(const multiplier of (range[1]-range[0]<3&&(range[1]-range[0]<2||range.some(value=>!Number.isInteger(value)))&&range[0]>=-300&&range[1]<=300?[1,2,5]:[1])){
+          for(const multiplier of ((range[1]-range[0]<3||(fine&&range[1]-range[0]<=5))&&(range[1]-range[0]<2||range.some(value=>!Number.isInteger(value)))&&range[0]>=-300&&range[1]<=300?[1,2,5]:[1])){
             const value=exponent+Math.log10(multiplier);
             if(value>=range[0]-1e-12&&value<=range[1]+1e-12)exponents.push(value);
           }

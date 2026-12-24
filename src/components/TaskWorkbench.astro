@@ -1,5 +1,6 @@
 ---
 import { formatPoints } from '../lib/format-utils';
+import { displayName } from '../lib/model-name-parts';
 import { scriptSafeJson } from "../lib/script-json";
 import {
   DEFAULT_TASK_PRESETS,
@@ -131,7 +132,7 @@ const workbenchPayloadJson = JSON.stringify({
             <ol>
               {benchmark.rows.map(row => (
                 <li>
-                  <div><strong>{row.name}</strong><small title={row.version}>{row.releaseDate ? `Released ${row.releaseDate.slice(0,10)}` : row.version}</small></div>
+                  <div><strong>{displayName(row.name)}</strong><small title={row.version}>{row.releaseDate ? `Released ${row.releaseDate.slice(0,10)}` : row.version}</small></div>
                   <span>{row.score.toFixed(1)}{row.unit === 'percent' ? '%' : ` ${row.metric}`}</span>
                 </li>
               ))}

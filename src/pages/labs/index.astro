@@ -1,6 +1,6 @@
 ---
 import { formatPoints } from '../../lib/format-utils';
-import { FILTERING_FLAG, PREFILL_SEARCH } from "../../lib/search-field";
+import { PREFILL_SEARCH } from "../../lib/search-field";
 import CohortNotice from "../../components/CohortNotice.astro";
 import { scriptSafeJson } from "../../lib/script-json";
 import Layout from "../../components/Layout.astro";
@@ -14,7 +14,11 @@ import { labFamilyColor } from "../../lib/family-color";
 import { SITE_ORIGIN } from "../../lib/model-pages";
 import { AUTHOR_REF } from "../../lib/author";
 import { LABS_INDEX_PATH } from "../../lib/site-routes";
-import "../../styles/benchmark-pages.css";
+import ModelLabel from "../../components/models/ModelLabel.astro";
+import { barPath, costScale, costPlace, labRow, tickPath } from "../../lib/lab-list";
+import { indexCeiling } from "../../lib/model-list";
+import { taskCost } from "../../lib/task-format";
+import "../../styles/data-table.css";
 import "../../styles/lab-pages.css";
 
 export const prerender = true;
@@ -22,16 +26,21 @@ export const prerender = true;
 const labs = await getLabPageData();
 const modelCount = labs.reduce((sum, lab) => sum + lab.models.length, 0);
 const versions = [...new Set(labs.flatMap((lab) => lab.indexVersions))];
-// Keep the same domain when filtering. Never draw different Index versions on one scale.
+// Never draw different Index versions on one scale.
 const sharedScale = versions.length === 1 && labs.every(lab =>
   lab.models.every(model => model.index === null || model.indexVersion === versions[0]));
-const floor = Math.min(0, ...labs.map(lab => lab.indexRange?.min ?? 0));
-const ceiling = Math.max(1, ...labs.map(lab => lab.indexRange?.max ?? 0));
-const at = (score: number) => (score - floor) / (ceiling - floor) * 100;
 const lastSeen = labs.map((lab) => lab.lastSeenDate).filter((value): value is string => Boolean(value)).sort();
 const dateModified = lastSeen[lastSeen.length - 1];
-const range = (lab: (typeof labs)[number]) =>
-  !lab.indexRange ? null : lab.indexRange.min === lab.indexRange.max ? formatPoints(lab.indexRange.min) : `${formatPoints(lab.indexRange.min)} – ${formatPoints(lab.indexRange.max)}`;
+const today = dateModified ?? new Date().toISOString().slice(0, 10);
+const rows = labs.map((lab) => ({ lab, ...labRow(lab, today) }))
+  .sort((a, b) => (b.best?.index ?? -1) - (a.best?.index ?? -1) || b.lab.models.length - a.lab.models.length || a.lab.provider.localeCompare(b.lab.provider));
+const top = indexCeiling(rows.map((row) => ({ index: row.best?.index ?? null })));
+const costs = costScale(rows.flatMap((row) => row.costs));
+const most = Math.max(1, ...rows.flatMap((row) => row.months));
+const without = rows.filter((row) => !row.best).length;
+const values = ({ lab, best, cost, releases }: (typeof rows)[number]) =>
+  [best?.index, cost, releases, lab.newestRelease?.replaceAll("-", ""), lab.models.length].map((value) => value ?? "").join(",");
+const FILTERING = `try{if(/[?&](q|sort|dir)=/.test(location.search))document.documentElement.dataset.filtering="1"}catch{}`;
 
 const title = "AI labs and their models: prices, speed, benchmarks | AI Stats";
 const description = `${labs.length} AI labs and their ${modelCount} models: AA Index against cost, release timelines, prices, speed and context, with sources.`;
@@ -61,83 +70,99 @@ const jsonLd = JSON.stringify({
 ---
 
 <Layout title={title} description={description} dateModified={dateModified}>
-  {labs.length > 0 && <script is:inline slot="head" set:html={FILTERING_FLAG} />}
+  {labs.length > 0 && <script is:inline slot="head" set:html={FILTERING} />}
   <Fragment slot="head">
     <script type="application/ld+json" is:inline set:html={scriptSafeJson(jsonLd)} />
   </Fragment>
   <Header currentPage="labs" />
 
   <main id="main-content" class="eco-container page-main data-page lab-index">
-    <header class="page-head data-hero">
-      <h1>Labs</h1>
-      <p class="page-lede">
-        {labs.length
-          ? `${labs.length} labs and ${modelCount.toLocaleString("en-US")} models in the current Artificial Analysis list${versions.length === 1 ? `, AA Index v${versions[0]}` : ""}.`
-          : "Lab data is temporarily unavailable."}
-      </p>
+    <header class="page-head">
+      <div class="list-head">
+        <h1>Labs</h1>
+        <p class="list-count">{labs.length ? <>{labs.length} labs, {modelCount.toLocaleString("en-US")} models. Source: <a href="https://artificialanalysis.ai/" rel="noopener noreferrer">Artificial Analysis</a>{versions.length === 1 ? `, Index v${versions[0]}` : ""}, {formatIsoDay(today)}</> : "Lab data is temporarily unavailable."}</p>
+      </div>
       {labs.length > 0 && (
-        <div class="data-find">
-          <label>
-            <span class="eco-label">Find a lab</span>
-            <input id="lab-search" type="search" placeholder="Lab or model name" autocomplete="off" spellcheck="false" aria-describedby="lab-count" />
-          </label>
-          <script is:inline set:html={PREFILL_SEARCH} />
-          <p role="status" id="lab-count"></p>
-        </div>
+        <>
+          <div class="list-tools">
+            <div class="list-search">
+              <input id="lab-search" type="search" aria-label="Find a lab" placeholder="Lab or model" autocomplete="off" spellcheck="false" aria-describedby="lab-count" />
+            </div>
+            <script is:inline set:html={PREFILL_SEARCH} />
+            <select id="lab-sort" class="lb-phone" aria-label="Sort by"><option value="index">Sort: Best Index</option><option value="cost">Sort: Cost per task</option><option value="releases">Sort: Releases</option><option value="newest">Sort: Newest</option><option value="models">Sort: Models</option></select>
+          </div>
+          <p class="list-status" role="status" id="lab-count"></p>
+        </>
       )}
     </header>
     <CohortNotice />
 
     {labs.length ? (
-      <section class="data-section" aria-label="Labs">
-        <div class="lab-index-head" aria-hidden="true"><span></span><span>Lab</span><span>Models</span><span>AA Index range</span><span>Newest release</span></div>
-        <ul class="lab-index-list">
-          {labs.map((lab) => {
-            const indexRange = range(lab);
-            return (
-              <li data-search={[lab.provider, ...lab.models.map(model => model.name)].join(" ").toLowerCase()}>
-                <a href={lab.path} style={`--lab:${labFamilyColor("", lab.provider)}`}>
-                  <LabMark class="lab-index-mark" provider={lab.provider} size={20} lazy>
-                    <span class="lab-index-mark-empty" aria-hidden="true">{lab.provider.charAt(0)}</span>
-                  </LabMark>
-                  <span class="lab-index-name">{lab.provider}</span>
-                  <span class="lab-index-count">{lab.models.length}<span class="lab-index-unit"> {lab.models.length === 1 ? "model" : "models"}</span></span>
-                  <span class="lab-index-range">
-                    {sharedScale && lab.indexRange && (
-                      <span class="lab-spread" aria-hidden="true">
-                        <span style={`left:${at(lab.indexRange.min).toFixed(2)}%; right:${(100 - at(lab.indexRange.max)).toFixed(2)}%`}></span>
-                      </span>
-                    )}
-                    {indexRange ? <><span class="sr-only">AA Index </span>{indexRange}</> : <span class="data-missing">No Index recorded</span>}
-                  </span>
-                  <span class="lab-index-date">{lab.newestRelease ? <><span class="sr-only">newest release </span>{formatIsoDay(lab.newestRelease)}</> : <span class="data-missing">No date</span>}</span>
-                </a>
-              </li>
-            );
-          })}
-        </ul>
+      <section class="lb" aria-label="Labs">
+        <table class="dt lb-table" id="lab-table">
+          <caption class="sr-only">Labs by their best model</caption>
+          <thead>
+            <tr>
+              <th class="l0" scope="col">Lab</th>
+              <th class="l1" scope="col">Best model</th>
+              <th class="l2" scope="col" data-sort="index"><span class="strip-head"><span class="strip-scale" aria-hidden="true">{sharedScale ? [0, 20, 40, 60].filter((value) => value < top).map((value) => <i style={`--x:${value / top * 100}`}>{value}</i>) : null}</span><span data-label>Index</span></span></th>
+              <th class="l3" scope="col" data-sort="cost"><span class="strip-head"><span class="strip-scale" aria-hidden="true">{costs ? costs.ticks.map((value) => <i style={`--x:${costPlace(value, costs)}`}>{`$${value}`}</i>) : null}</span><span data-label>Cost per task</span></span></th>
+              <th class="l4" scope="col" data-sort="releases"><span class="strip-head"><span data-label>Releases in a year</span></span></th>
+              <th class="l5 n" scope="col" data-sort="newest">Newest</th>
+              <th class="l6 n" scope="col" data-sort="models">Models</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => {
+              const { lab, best, parts } = row;
+              return (
+                <tr class={best ? undefined : "u"} style={`--lab:${labFamilyColor("", lab.provider)}`} data-v={values(row)} data-s={[lab.provider, ...new Set(lab.models.map((model) => model.family))].join(" ").toLowerCase()}>
+                  <th scope="row"><LabMark class="ml-mark" provider={lab.provider} size={16} lazy><span class="ml-mark ml-mark-empty" aria-hidden="true">{lab.provider.charAt(0)}</span></LabMark><a href={lab.path}>{lab.provider}</a></th>
+                  <td class="lb-best">{best && parts ? <a href={best.path}><ModelLabel parts={parts} /></a> : null}</td>
+                  <td class="n strip">{best ? <>{sharedScale ? <span class="strip-plot" style={`--x:${((best.index ?? 0) / top * 100).toFixed(1)}`}><svg viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true"><path d={tickPath(row.indexes.map((value) => value / top * 100))} /></svg></span> : null}<b>{formatPoints(best.index!)}</b></> : null}</td>
+                  <td class="n strip lb-cost">{row.costs.length && costs ? <><span class="strip-plot" style={row.cost === null ? undefined : `--x:${costPlace(row.cost, costs)}`}><svg viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true"><path d={tickPath(row.costs.map((value) => costPlace(value, costs)))} /></svg></span><b>{taskCost(row.cost)}</b></> : null}</td>
+                  <td class="n lb-pace"><svg viewBox="0 0 48 12" aria-hidden="true"><path d={barPath(row.months, most)} /></svg><b>{row.releases}</b></td>
+                  <td class="n lb-new">{formatIsoDay(lab.newestRelease)}</td>
+                  <td class="n lb-models">{lab.models.length}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        {without ? <label class="show-rest"><input type="checkbox" /><span class="if-off">Show </span><span class="if-on">Hide </span><span data-rest>{without} labs with no Index</span></label> : null}
       </section>
     ) : null}
 
-    <p class="data-foot"><a href="/models">Every model</a> · <a href="/about">How the data is gathered</a></p>
+    <p class="list-foot"><a href="/models">Every model</a> <a href="/about">How the data is gathered</a></p>
   </main>
 
   <script>
     import { bindSearchField } from "../../lib/search-field";
+    import { bindValueTable } from "../../components/labs/value-table";
     const input = document.querySelector<HTMLInputElement>("#lab-search");
     const count = document.getElementById("lab-count");
-    if (input && count) {
-      const labs = Array.from(document.querySelectorAll<HTMLLIElement>(".lab-index-list li"));
+    const table = document.querySelector<HTMLTableElement>("#lab-table");
+    if (input && count && table) {
+      const list = bindValueTable({
+        table, rest: document.querySelector<HTMLLabelElement>(".lb .show-rest"), noun: " labs", sortBox: document.querySelector<HTMLSelectElement>("#lab-sort"),
+        columns: [
+          { key: "index", missing: "no Index", best: "desc" }, { key: "cost", missing: "no cost per task", best: "asc" },
+          { key: "releases", missing: "no releases", best: "desc" }, { key: "newest", missing: "no release date", best: "desc" }, { key: "models", missing: "no models", best: "desc" },
+        ],
+      });
       const apply = () => {
         const terms = input.value.toLowerCase().split(/\s+/).filter(Boolean);
-        let shown = 0;
-        for (const lab of labs) {
-          lab.hidden = !terms.every(term => lab.dataset.search!.includes(term));
-          if (!lab.hidden) shown++;
-        }
-        count.textContent = !terms.length ? "" : shown ? `${shown} of ${labs.length} labs` : "No matching labs";
+        const shown = list.filter(terms.length ? (row) => terms.every((term) => row.dataset.s!.includes(term)) : null);
+        count.textContent = !terms.length ? "" : shown ? `${shown} of ${list.total} labs` : `No match for “${input.value.trim()}”`;
+        if (!terms.length) return;
+        const clear = document.createElement("button");
+        clear.type = "button";
+        clear.className = "text-button";
+        clear.textContent = "Clear";
+        clear.addEventListener("click", () => { input.value = ""; input.dispatchEvent(new Event("input")); input.focus(); });
+        count.append(clear);
       };
-      bindSearchField(input, document, ".lab-index-list a");
+      bindSearchField(input, document, "#lab-table tbody th a");
       input.addEventListener("input", apply);
       apply();
     }

@@ -15,6 +15,7 @@ import PhoneFold from "../../components/PhoneFold.astro";
 import LabMark from "../../components/LabMark.astro";
 import H2HDifference from "../../components/versus/H2HDifference.astro";
 import { qualifierParts, sharedQualifiers } from "../../lib/model-name";
+import { displayLevel, displayName, isNoise } from "../../lib/model-name-parts";
 import { familyColor } from "../../lib/family-color";
 import { AUTHOR_REF } from "../../lib/author";
 import { SITE_ORIGIN, type ModelPageRecord } from "../../lib/model-pages";
@@ -110,10 +111,11 @@ const tokens = (value: number | null | undefined) => (value == null ? NA : `${va
 // A qualifier every setting of a family carries is said once under the family name.
 const sharedA = sharedQualifiers(a.records.map((record) => record.name));
 const sharedB = sharedQualifiers(b.records.map((record) => record.name));
+const toldA = sharedA.filter((part) => !isNoise(part)), toldB = sharedB.filter((part) => !isNoise(part));
 const shared = new Map([...a.records.map((r) => [r.id, sharedA] as const), ...b.records.map((r) => [r.id, sharedB] as const)]);
 const ownParts = (record: ExplorerModel) => qualifierParts(record.name).filter((part) => !shared.get(record.id)?.includes(part));
 const variantName = (record: ExplorerModel) =>
-  ownParts(record).join(", ") || (record.reasoning && record.reasoning !== "unknown" ? levelLabel(record.reasoning) : "level not recorded");
+  displayLevel(ownParts(record).join(", ")) || (record.reasoning && record.reasoning !== "unknown" ? levelLabel(record.reasoning) : "level not recorded");
 // Inside a level's rows the heading already names the level, so only the rest is repeated.
 const beyondLevel = (record: ExplorerModel) => ownParts(record).filter((part) => !/^(non-reasoning|reasoning|xhigh|high|medium|low|minimal|max)$/i.test(part)).join(", ");
 const whyText: Record<UnmatchedRecord["why"], string> = {
@@ -160,7 +162,7 @@ const description = topA && topB
 const modelLinks = (family: H2HFamily): PageLink[] =>
   family.records.flatMap((record) => {
     const fact = recordFacts[record.id];
-    return fact ? [{ id: record.id, path: fact.path, name: record.reasoning === "unknown" ? record.name : variantName(record) }] : [];
+    return fact ? [{ id: record.id, path: fact.path, name: record.reasoning === "unknown" ? displayName(record.name) : variantName(record) }] : [];
   });
 const linksA = modelLinks(a);
 const linksB = modelLinks(b);
@@ -235,8 +237,8 @@ const sideRows = (row: { level: string; a: ExplorerModel; b: ExplorerModel }) =>
         Data observed <time datetime={dataDate ?? undefined}>{formatDate(dataDate)}</time>{indexVersions.length === 1 ? `, AA Index v${indexVersions[0]}` : ""}.
       </p>
       <dl class="h2h-labs">
-        <div><dt><span class="h2h-swatch" data-side="a" aria-hidden="true"></span>{a.name}</dt><dd>{a.provider} · {a.records.length} {a.records.length === 1 ? "setting" : "settings"}{sharedA.length ? `, all ${sharedA.join(", ")}` : ""} · {a.rank ? `#${a.rank} by highest AA Index` : "No AA Index"}</dd></div>
-        <div><dt><span class="h2h-swatch" data-side="b" aria-hidden="true"></span>{b.name}</dt><dd>{b.provider} · {b.records.length} {b.records.length === 1 ? "setting" : "settings"}{sharedB.length ? `, all ${sharedB.join(", ")}` : ""} · {b.rank ? `#${b.rank} by highest AA Index` : "No AA Index"}</dd></div>
+        <div><dt><span class="h2h-swatch" data-side="a" aria-hidden="true"></span>{a.name}</dt><dd>{a.provider} · {a.records.length} {a.records.length === 1 ? "setting" : "settings"}{toldA.length ? `, all ${toldA.join(", ")}` : ""} · {a.rank ? `#${a.rank} by highest AA Index` : "No AA Index"}</dd></div>
+        <div><dt><span class="h2h-swatch" data-side="b" aria-hidden="true"></span>{b.name}</dt><dd>{b.provider} · {b.records.length} {b.records.length === 1 ? "setting" : "settings"}{toldB.length ? `, all ${toldB.join(", ")}` : ""} · {b.rank ? `#${b.rank} by highest AA Index` : "No AA Index"}</dd></div>
       </dl>
       <div class="h2h-actions">
         <a class="eco-btn eco-btn-primary" href={compareHref} rel="nofollow">Open both in Explore</a>
@@ -341,7 +343,7 @@ const sideRows = (row: { level: string; a: ExplorerModel; b: ExplorerModel }) =>
                   <ul>
                     {rows.map(({ record, why }) => (
                       <li>
-                        <span class="h2h-unmatched-name">{record.reasoning === "unknown" ? record.name : variantName(record)}</span>
+                        <span class="h2h-unmatched-name">{record.reasoning === "unknown" ? displayName(record.name) : variantName(record)}</span>
                         <span class="num">Index {points(record.intelligence)} · {money(record.aaTaskCost)}/task · {money(record.priceBlended)}/1M</span>
                         {why === "level-only-here" ? null : <span class="h2h-why">{whyText[why]}</span>}
                       </li>
@@ -400,7 +402,7 @@ const sideRows = (row: { level: string; a: ExplorerModel; b: ExplorerModel }) =>
           return top?.sourceUrl ? (
             <li>
               <a href={top.sourceUrl} rel="noopener noreferrer">{family.name} on Artificial Analysis</a>
-              <span>{top.name}, observed <time datetime={top.observedAt ?? undefined}>{formatDate(top.observedAt)}</time>.</span>
+              <span>{displayName(top.name)}, observed <time datetime={top.observedAt ?? undefined}>{formatDate(top.observedAt)}</time>.</span>
             </li>
           ) : null;
         })}

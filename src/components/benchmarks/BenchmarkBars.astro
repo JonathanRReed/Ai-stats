@@ -5,15 +5,19 @@
  */
 import BenchmarkBarRow from "./BenchmarkBarRow.astro";
 import { formatTick, type BenchmarkCohort } from "../../lib/benchmark-pages";
-import { spreadSummary } from "../../lib/benchmark-run-columns";
+import { runInterval, spreadSummary } from "../../lib/benchmark-run-columns";
 
 interface Props {
   cohort: BenchmarkCohort;
   visible?: number;
 }
 
-const { cohort, visible = 25 } = Astro.props;
-const { scaleMin: min, scaleMax: max, unit } = cohort;
+const { cohort, visible = 15 } = Astro.props;
+const { unit } = cohort;
+// A rating has no zero: its bars become dots on the range the runs cover.
+const rating = /\b(elo|arena)\b/i.test(cohort.metric ?? "");
+const lows = cohort.runs.map((run) => runInterval(run)?.low ?? run.value);
+const min = rating ? Math.min(...lows) : cohort.scaleMin, max = cohort.scaleMax;
 const showConditions = cohort.conditionCount > 1;
 const spread = spreadSummary(cohort.runs);
 const anySpread = spread !== null;
@@ -32,22 +36,22 @@ const rest = cohort.leaderboard.slice(visible);
       <span role="status"></span>
     </div>
   )}
-  <ol class="bench-bars">
-    {head.map((row, index) => <BenchmarkBarRow row={row} rank={index + 1} unit={unit} min={min} max={max} showConditions={showConditions} anySpread={anySpread} mixedSpread={mixedSpread} />)}
-  </ol>
-  {rest.length ? (
-    <details class="bench-bars-more">
-      <summary>Show the other {rest.length} {rest.length === 1 ? "model" : "models"}</summary>
-      <ol class="bench-bars" start={visible + 1}>
-        {rest.map((row, index) => <BenchmarkBarRow row={row} rank={visible + index + 1} unit={unit} min={min} max={max} showConditions={showConditions} anySpread={anySpread} mixedSpread={mixedSpread} />)}
-      </ol>
-    </details>
-  ) : null}
   <div class="bench-bar-axis" aria-hidden="true">
     <span></span><span></span>
     <span class="bench-bar-axis-scale"><span>{formatTick(min, unit)}</span>{zeroLabel !== null ? <span class="bench-bar-axis-zero" style={`left:${zeroLabel.toFixed(2)}%`}>0</span> : null}<span>{formatTick(max, unit)}</span></span>
     <span></span>
   </div>
+  <ol class="bench-bars">
+    {head.map((row, index) => <BenchmarkBarRow row={row} rank={index + 1} unit={unit} min={min} max={max} showConditions={showConditions} anySpread={anySpread} mixedSpread={mixedSpread} rating={rating} />)}
+  </ol>
+  {rest.length ? (
+    <details class="bench-bars-more">
+      <summary>Show the other {rest.length}</summary>
+      <ol class="bench-bars" start={visible + 1}>
+        {rest.map((row, index) => <BenchmarkBarRow row={row} rank={visible + index + 1} unit={unit} min={min} max={max} showConditions={showConditions} anySpread={anySpread} mixedSpread={mixedSpread} rating={rating} />)}
+      </ol>
+    </details>
+  ) : null}
 </div>
 <script>
   for (const frame of document.querySelectorAll(".bench-bars-frame")) {

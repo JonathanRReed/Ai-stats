@@ -5,17 +5,9 @@
 .overview-metric-switch legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .overview-chart-wrap{min-width:0;container-type:inline-size}
 .overview-explorer .observation-details{position:relative;inset:auto;width:auto;max-width:none;margin:.5rem 0}
-.overview-family-key{display:flex;flex-wrap:wrap;gap:.35rem .9rem;padding:.5rem 0 0}
-.overview-family-key>span{display:flex;align-items:center;gap:.45rem;color:var(--ink-1);font-size:12px;line-height:1.35;overflow-wrap:anywhere}
-.overview-family-key>span[data-active]{color:var(--ink-0);text-decoration:underline;text-underline-offset:3px}
-.overview-family-key i{width:.5rem;height:.5rem;border-radius:50%;flex:0 0 auto}
-.overview-key-mark{width:14px;height:14px;flex:none;object-fit:contain}
-.overview-key-mark.is-mono{filter:var(--mark-filter)}
-.overview-family-key p{margin:0;color:var(--ink-2);font-size:12px;line-height:1.5}
-/* Wide plots name every family in the label lane, so the key would repeat it. */
-@container (min-width:720px){.overview-family-key:has(span){display:none}}
-.overview-footer{display:flex;align-items:baseline;justify-content:space-between;gap:.5rem 1.5rem;flex-wrap:wrap;margin:.5rem 0 0;padding-top:.75rem;border-top:1px solid var(--line-0)}
-.overview-plot-status{color:var(--ink-2);font-size:12px;line-height:1.5;margin:0}
+.overview-footer{display:flex;align-items:center;justify-content:space-between;gap:.25rem 1.5rem;flex-wrap:wrap;margin:.25rem 0 0;min-height:44px}
+.overview-footer p a{color:var(--ink-1);text-underline-offset:3px}
+.overview-footer p{color:var(--ink-2);font-size:12px;line-height:1.5;margin:0}
 .overview-open-compare{display:inline-flex;align-items:center;min-height:24px;color:var(--signal-text);font-size:13px;font-weight:500;text-decoration:none;white-space:nowrap}
 .overview-open-compare:hover{text-decoration:underline;text-underline-offset:3px}
 .overview-chart-controls{display:flex;align-items:flex-end;flex-wrap:wrap;gap:.6rem 1rem;margin:1rem 0 .75rem}
@@ -23,9 +15,9 @@
 .overview-chart-controls>label:not(.overview-check){display:grid;gap:.3rem;flex:0 1 12rem;color:var(--ink-2);font-size:12px}
 .overview-chart-controls select{width:100%}
 .overview-check{display:flex;align-items:center;gap:.45rem;min-height:34px;color:var(--ink-1);font-size:13px;cursor:pointer}
-.overview-model-picker,.overview-methodology,.overview-excluded,.overview-exact-data{border-top:1px solid var(--line-0)}
-.overview-model-picker>summary,.overview-methodology>summary,.overview-excluded>summary,.overview-exact-data>summary{display:flex;align-items:center;min-height:44px;color:var(--ink-1);font-size:13px;font-weight:500;cursor:pointer}
-.overview-model-picker>summary:hover,.overview-methodology>summary:hover,.overview-excluded>summary:hover,.overview-exact-data>summary:hover{color:var(--ink-0)}
+.overview-model-picker,.overview-methodology,.overview-exact-data{border-top:1px solid var(--line-0)}
+.overview-model-picker>summary,.overview-methodology>summary,.overview-exact-data>summary{display:flex;align-items:center;min-height:44px;color:var(--ink-1);font-size:13px;font-weight:500;cursor:pointer}
+.overview-model-picker>summary:hover,.overview-methodology>summary:hover,.overview-exact-data>summary:hover{color:var(--ink-0)}
 .overview-model-picker>label{display:grid;gap:.35rem;margin:0 0 .6rem;color:var(--ink-2);font-size:12px}
 .overview-model-picker input[type=search]{width:100%;min-width:0;min-height:44px;padding:0 .7rem;font-size:16px}
 .overview-model-picker ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr));max-height:18rem;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line-1) transparent;margin:0;padding:0 0 .6rem;list-style:none}
@@ -33,13 +25,7 @@
 .overview-model-picker li label{display:flex;align-items:flex-start;gap:.5rem;min-height:44px;padding:.65rem .35rem;border-radius:var(--radius-md);color:var(--ink-1);font-size:13px;line-height:1.5;overflow-wrap:anywhere;cursor:pointer}
 .overview-model-picker li label:hover{background:var(--surface-2);color:var(--ink-0)}
 .overview-model-picker>p{margin:.25rem 0 .8rem;color:var(--ink-2);font-size:12px;line-height:1.5}
-.overview-methodology p,.overview-methodology-note{max-width:75ch;color:var(--ink-2);font-size:13px;line-height:1.6;margin:0 0 .75rem}
-.overview-methodology-note{border-top:1px solid var(--line-0);padding-top:.75rem;margin-bottom:0}
-.overview-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 1.5rem;border-top:1px solid var(--line-0);margin:0;padding:.85rem 0}
-.overview-summary>div{min-width:0}
-.overview-summary dt{color:var(--ink-2);font-size:12px}
-.overview-summary dd{margin:.2rem 0 0;color:var(--ink-0);font:500 var(--text-sm) var(--font-mono);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.overview-excluded ul{max-height:18rem;overflow:auto;margin:0 0 .75rem;padding-left:1.2rem;font-size:12px;color:var(--ink-2);line-height:1.6;scrollbar-width:thin}
+.overview-methodology p,.overview-exact-data>ul{max-height:18rem;overflow:auto;margin:0 0 .75rem;padding-left:1.2rem;font-size:12px;color:var(--ink-2);line-height:1.6;scrollbar-width:thin}
 .overview-exact-data{border-bottom:1px solid var(--line-0)}
 .overview-exact-data[open]{padding-bottom:1rem}
 .overview-exact-data .exact-table-scroll{max-height:26rem;overflow:auto;border:1px solid var(--line-0);border-radius:var(--radius-md);scrollbar-width:thin;scrollbar-color:var(--line-1) transparent}
@@ -63,9 +49,18 @@
  .overview-explorer button,.overview-explorer select,.overview-check{min-height:44px}
  .overview-explorer select{font-size:16px}
  .overview-chart-controls>label:not(.overview-check){flex:1 1 calc(50% - 1rem)}
- .overview-summary{grid-template-columns:1fr 1fr;gap:.75rem 1rem}
-}
+ }
 @media(pointer:coarse){
  .overview-open-compare{min-height:44px}
  .compare-explorer .overview-exact-data tbody th button,.overview-exact-data .overview-compare-link,.overview-exact-data td a{display:inline-flex;align-items:center;min-width:44px;min-height:44px}
+}
+
+/* Phones: the line toggle shares the title's row, so the plot starts a row higher. */
+@media(max-width:600px){
+.overview-chart-heading{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px}
+.overview-chart-heading>.chart-controls{display:contents}
+.overview-chart-heading .pareto-toggle{grid-area:1/2;padding-right:0}
+.overview-chart-heading .overview-metric-switch{justify-self:start}
+.overview-chart-heading .overview-scale{justify-self:end}
+.overview-chart-heading h2{font-size:1rem}
 }

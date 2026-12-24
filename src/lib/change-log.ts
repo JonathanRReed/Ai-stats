@@ -5,6 +5,7 @@
  */
 import type {FirstRecorded, ScoreRevision} from './change-log-diff';
 import {benchmarkPath} from './site-routes';
+import {displayLevel, displayName} from './model-name-parts';
 
 export type ChangeKind = 'model-release' | 'model-added' | 'score-revised' | 'results-recorded' | 'result-evaluated' | 'source-refresh';
 
@@ -76,10 +77,10 @@ export function modelEntries(models: ModelChangeInput[], window: ChangeWindow, o
     const releasedInWindow = inWindow(released, window);
     if (releasedInWindow && released) {
       entries.push({...base, id: `model-release:${model.id}`, date: released, timestamp: stamp(released), kind: 'model-release',
-        title: model.name, summary: `${model.provider}.${seen ? ` First observed by AI Stats ${shortDate(seen)}.` : ''}${page}`});
+        title: displayName(model.name), summary: `${model.provider}.${seen ? ` First observed by AI Stats ${shortDate(seen)}.` : ''}${page}`});
     } else if (inWindow(seen, window) && seen !== observationStart && (released === null || released < window.start)) {
       entries.push({...base, id: `model-added:${model.id}`, date: seen, timestamp: stamp(model.firstSeen as string), kind: 'model-added',
-        title: model.name, summary: `${model.provider}. First observed by AI Stats in the Artificial Analysis feed. ${released ? `Released ${shortDate(released)}.` : 'Release date not recorded.'}${page}`});
+        title: displayName(model.name), summary: `${model.provider}. First observed by AI Stats in the Artificial Analysis feed. ${released ? `Released ${shortDate(released)}.` : 'Release date not recorded.'}${page}`});
     }
   }
   return entries;
@@ -113,7 +114,8 @@ export function revisionEntries(revisions: ScoreRevision[], window: ChangeWindow
       const [before, after] = formatScorePair(revision.before, revision.after, revision.unit);
       const detail = [revision.metric, revision.version ? `version ${revision.version}` : null,
         revision.conditions ? Object.entries(revision.conditions).map(([name, value]) => `${name}: ${String(value)}`).join(', ') : null].filter(Boolean).join(' · ');
-      return {label: detail ? `${revision.model} (${detail})` : revision.model, before, after,
+      const model = displayName(revision.model);
+      return {label: detail ? `${model} (${displayLevel(detail)})` : model, before, after,
         beforeDate: revision.beforeFetchedAt, afterDate: revision.afterFetchedAt};
     }).sort((a, b) => a.label.localeCompare(b.label));
     const latest = group.map((revision) => revision.afterFetchedAt).sort().at(-1) as string;
@@ -128,7 +130,7 @@ export function firstRecordedEntries(groups: FirstRecorded[], window: ChangeWind
     const date = day(group.fetchedAt);
     if (!inWindow(date, window)) return [];
     const source = sources[group.source] ?? {name: group.source, url: null};
-    const shown = group.models.slice(0, 8);
+    const shown = group.models.slice(0, 8).map(displayName);
     return [{id: `results-recorded:${date}|${group.source}|${group.benchmarkSlug}`, date, timestamp: stamp(group.fetchedAt), kind: 'results-recorded' as const,
       title: group.benchmarkName, href: benchmarkPath(group.benchmarkSlug), source: source.name, sourceUrl: source.url,
       summary: `${group.count} ${group.count === 1 ? 'model' : 'models'} with a first result in the ${source.name} snapshot of ${shortDate(group.fetchedAt)}: ${shown.join(', ')}${group.models.length > shown.length ? `, and ${group.models.length - shown.length} more` : ''}.`}];
@@ -141,7 +143,7 @@ export function evaluationEntries(runs: EvaluatedRun[], window: ChangeWindow): C
   return runs.flatMap((run) => {
     const date = day(run.evaluationDate);
     if (!inWindow(date, window)) return [];
-    return [{id: `result-evaluated:${run.id}`, date, timestamp: stamp(date), kind: 'result-evaluated' as const, title: `${run.benchmarkName}: ${run.model}`,
+    return [{id: `result-evaluated:${run.id}`, date, timestamp: stamp(date), kind: 'result-evaluated' as const, title: `${run.benchmarkName}: ${displayName(run.model)}`,
       href: benchmarkPath(run.benchmarkSlug), source: run.source.name, sourceUrl: run.source.url, summary: `Evaluation date as recorded by ${run.source.name}.`}];
   });
 }

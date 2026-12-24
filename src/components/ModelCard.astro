@@ -12,6 +12,7 @@ import {hasFiniteMetricValue,parseFiniteMetricValue} from "../lib/metric-values"
 
 import {formatContextLength,getModelContextLength} from "../lib/dashboard-format";
 import LabKey from "./LabKey.astro";
+import { displayName } from "../lib/model-name-parts";
 
 interface Props {
   model: any;
@@ -195,7 +196,7 @@ const formatCompactNumber = (value: number | null | undefined): string => {
 <div
   data-model-card
   data-model-id={model.id}
-  data-card-label={`${model.name ?? "Unknown model"}, ${providerName}`}
+  data-card-label={`${displayName(model.name ?? "Unknown model")}, ${providerName}`}
   data-name={(model.name ?? "").toLowerCase()}
   data-company={(model.company_name ?? "").toLowerCase()}
   data-intelligence={parseFiniteMetricValue(model.aa_intelligence_index) ?? ''}
@@ -232,7 +233,7 @@ const formatCompactNumber = (value: number | null | undefined): string => {
         <h3
           class="break-words text-sm font-semibold text-text"
         >
-          {model.name}
+          {displayName(model.name ?? "")}
         </h3>
         <p class="mt-0.5 text-xs tsub">
           <LabKey provider={model.company_name} />{providerName}

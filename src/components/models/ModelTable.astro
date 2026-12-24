@@ -1,0 +1,23 @@
+---
+/** Model rows in the shared column grid. Rows without an Index carry "u", so a long list can hold them back. */
+import type { ModelRow } from "../../lib/model-list";
+import { MODEL_COLUMNS, packValues } from "../../lib/model-list";
+import { formatPoints } from "../../lib/format-utils";
+import { formatIsoDay } from "../../lib/data-freshness";
+import { taskCost, taskTime, tokenPrice } from "../../lib/task-format";
+import ModelLabel from "./ModelLabel.astro";
+
+interface Props { rows: ModelRow[]; top: number; caption: string; fold?: boolean;
+  /** Names the columns for sorting and draws the Index scale, for a table that stands on its own. */
+  sortable?: boolean }
+const { rows, top, caption, fold = false, sortable = false } = Astro.props;
+const LABELS = { index: "Index", cost: "Cost per task", seconds: "Time per task", input: "In $/1M", output: "Out $/1M", speed: "Tokens/s", released: "Released" };
+const scale = Array.from({ length: Math.floor(top / 20) + 1 }, (_, step) => step * 20).filter((value) => value < top);
+---
+<table class="dt ml-table">
+  <caption class="sr-only">{caption}</caption>
+  {sortable
+    ? <thead><tr><th class="c0" scope="col">Model</th>{MODEL_COLUMNS.map(({ key }, index) => <th class={`n c${index + 1}`} scope="col" data-sort={key} aria-sort={key === "index" ? "descending" : undefined}>{key === "index" ? scale.map((value) => <span class="ml-tick" style={`--x:${(value / top * 100).toFixed(1)}`} aria-hidden="true">{value}</span>) : null}<span data-label>{LABELS[key]}</span></th>)}</tr></thead>
+    : <thead><tr><th class="c0" scope="col">Model</th><th class="c1" scope="col">Index</th><th class="c2" scope="col">Cost per task</th><th class="c3" scope="col">Time per task</th><th class="c4" scope="col">Input, $ per 1M tokens</th><th class="c5" scope="col">Output, $ per 1M tokens</th><th class="c6" scope="col">Tokens per second</th><th class="c7" scope="col">Released</th></tr></thead>}
+  <tbody>{rows.map((row) => <tr class={fold && row.index === null ? "u" : undefined} data-v={packValues(row)} data-e={row.parts.effortStep ?? undefined} data-o={row.otherLevel ? "" : undefined}><th scope="row"><a href={row.path}><ModelLabel parts={row.parts} /></a></th><td class="n track" style={row.index === null ? undefined : `--x:${Number((row.index / top * 100).toFixed(1))}`}>{row.index === null ? null : formatPoints(row.index)}</td><td class="n c-cost">{taskCost(row.cost)}</td><td class="n c-time">{taskTime(row.seconds)}</td><td class="n c-in">{tokenPrice(row.input)}</td><td class="n c-out">{tokenPrice(row.output)}</td><td class="n c-speed">{row.speed === null ? null : formatPoints(row.speed)}</td><td class="n c-day">{formatIsoDay(row.released)}</td></tr>)}</tbody>
+</table>

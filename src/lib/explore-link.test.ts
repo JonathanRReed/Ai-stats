@@ -24,6 +24,7 @@ describe('old /compare explorer links', () => {
     const params = writeViewOptions(comparisonParams(state, true), {
       view: 'table', budget: 2, valueLines: true, sizeBySpeed: true, asOf: '2026-01-01',
       workload: { inputTokensPerDay: 1, outputTokensPerDay: 1 }, weights: { intelligence: 1, coding: 1, speed: 1 },
+      task: { metric: 'seconds', sources: ['deepswe'], merged: true, allModels: true, order: '-deepswe' },
     });
     expect([...params.keys()].filter((key) => !EXPLORE_PARAMS.includes(key))).toEqual([]);
   });

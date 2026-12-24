@@ -9,44 +9,53 @@
 .market-section-head h2 { margin: 0; font-size: var(--text-lg); font-weight: 600; color: var(--ink-0); }
 .market-section-head p { margin: var(--space-2) 0 0; max-width: 70ch; color: var(--ink-1); font-size: var(--text-sm); line-height: var(--leading-normal); }
 .market-sources { margin: 0; max-width: 70ch; font-size: var(--text-xs); color: var(--ink-2); line-height: var(--leading-relaxed); }
-.market-sources a, .market-table a, .market-point-links a { color: var(--signal-text); }
-.market-sources a:hover, .market-table a:hover, .market-point-links a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.market-sources a, .market-table a { color: var(--signal-text); }
+.market-sources a:hover, .market-table a:hover { text-decoration: underline; text-underline-offset: 3px; }
 
 /* Exact-data tables */
 .market-table summary { cursor: pointer; padding-block: var(--space-2); font-size: var(--text-sm); color: var(--ink-1); }
 .market-table summary:hover { color: var(--ink-0); }
 .market-table summary:focus-visible, .market-jump a:focus-visible, .market-table a:focus-visible,
 .market-sources a:focus-visible, .route-name a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 2px; }
-.market-table-scroll { overflow-x: auto; max-height: 36rem; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line-1) transparent; }
-.market-table table { width: 100%; min-width: 40rem; border-collapse: collapse; font-size: var(--text-sm); }
-.market-table th, .market-table td { padding: var(--space-2) var(--space-3); border-top: 1px solid var(--line-0); text-align: left; vertical-align: top; }
-.market-table thead th { position: sticky; top: 0; border-top: 0; background: var(--surface-0); font-size: var(--text-xs); font-weight: 500; color: var(--ink-2); }
-.market-table th:first-child, .market-table td:first-child { padding-left: 0; }
-.market-table tbody th { font-weight: 500; color: var(--ink-1); }
-.market-table tbody th small { display: block; margin-top: 2px; font-family: var(--font-mono); font-size: var(--text-xs); font-weight: 400; color: var(--ink-2); overflow-wrap: anywhere; }
-.market-table td { color: var(--ink-1); }
-.market-table .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; color: var(--ink-0); }
+.market-table-scroll { overflow: auto; max-height: 36rem; scrollbar-width: thin; scrollbar-color: var(--line-1) transparent; --dt-top: 0; }
+.market-table-scroll:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.market-table .dt a { color: var(--ink-0); }
+.market-table tbody th small { display: block; font-family: var(--font-mono); font-size: var(--text-xs); color: var(--ink-2); overflow-wrap: anywhere; }
 .market-table code { font-family: var(--font-mono); font-size: var(--text-xs); overflow-wrap: anywhere; }
-.market-table tbody tr:hover { background: var(--surface-1); }
+.market-lab { white-space: nowrap; }
+.market-lab .lab-key { margin-right: var(--space-2); }
 .market-table-note { margin: var(--space-2) 0 0; font-size: var(--text-xs); color: var(--ink-2); }
 
 /* Interactive scatter */
-.market-scatter { display: grid; grid-template-columns: minmax(0, 1fr) 17rem; gap: var(--space-5); align-items: start; }
+.market-scatter { display: grid; grid-template-columns: minmax(0, 1fr) 16rem; gap: var(--space-5); align-items: start; }
 .market-scatter-plot { min-width: 0; container: chart / inline-size; }
-.market-point-panel { display: grid; gap: var(--space-4); padding-left: var(--space-5); border-left: 1px solid var(--line-0); font-size: var(--text-sm); }
-.market-point-head { display: grid; gap: var(--space-2); }
-.market-point-head strong { color: var(--ink-0); font-weight: 600; line-height: var(--leading-snug); overflow-wrap: anywhere; }
-.market-point-lab { display: flex; align-items: center; gap: var(--space-2); margin: var(--space-2) 0 0; color: var(--ink-2); font-size: var(--text-xs); }
-.market-point-lab i, .market-family-key i { width: 0.5rem; height: 0.5rem; flex: none; }
-.market-point-panel dl { display: grid; gap: var(--space-2); margin: var(--space-3) 0 0; }
-.market-point-panel dl div { display: grid; gap: 2px; }
-.market-point-panel dt { font-size: var(--text-xs); color: var(--ink-2); }
-.market-point-panel dd { margin: 0; font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink-0); overflow-wrap: anywhere; }
-.market-point-links { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: var(--space-3) 0 0; }
-.market-family-key summary { cursor: pointer; color: var(--ink-1); font-size: var(--text-xs); }
-.market-family-key ul { list-style: none; margin: var(--space-2) 0 0; padding: 0; display: grid; gap: var(--space-1); max-height: 16rem; overflow-y: auto; }
-.market-family-key li { display: flex; align-items: center; gap: var(--space-2); color: var(--ink-1); font-size: var(--text-xs); }
-.market-family-key li span { margin-left: auto; font-family: var(--font-mono); color: var(--ink-2); }
+.market-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); min-width: 0; font-size: var(--text-sm); }
+.market-panel > select { width: 100%; min-width: 0; min-height: 40px; }
+
+/* The key is the filter: one line for each lab with a hue of its own, one choice for the rest. */
+.market-key { display: grid; grid-template-columns: minmax(0, 1fr); border-top: 1px solid var(--line-0); }
+.compare-explorer .market-key :is(button, label) { display: flex; align-items: center; gap: var(--space-2); min-height: 28px; padding: 0 var(--space-2); border: 0; border-bottom: 1px solid var(--line-0); border-radius: 0; background: none; color: var(--ink-1); font-size: var(--text-sm); text-align: left; }
+.compare-explorer .market-key :is(button, label):hover { background: var(--surface-1); color: var(--ink-0); }
+.compare-explorer .market-key :is(button[aria-pressed="true"], label[data-on]) { background: var(--surface-2); color: var(--ink-0); box-shadow: inset 2px 0 0 var(--signal); }
+.compare-explorer .market-key button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.market-key i { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+.market-key i.is-other { background: var(--market-other); }
+.market-key span { margin-left: auto; color: var(--ink-2); font: 400 var(--text-xs) var(--font-mono); font-variant-numeric: tabular-nums; }
+.compare-explorer .market-key select { flex: 1; min-width: 0; min-height: 27px; padding-left: 0; border: 0; background-color: transparent; color: inherit; font-size: var(--text-sm); }
+.market-legend { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); margin: 0; padding: 0; list-style: none; color: var(--ink-2); font-size: var(--text-xs); }
+.market-legend li { display: inline-flex; align-items: center; gap: var(--space-1); }
+.market-legend svg { width: 22px; height: 16px; }
+
+.market-readout:empty { display: none; }
+.market-readout table { width: 100%; border-collapse: collapse; }
+.market-readout :is(th, td) { padding: var(--space-1) 0 var(--space-1) var(--space-2); font-weight: 400; text-align: right; vertical-align: top; }
+.market-readout :is(th, td):first-child { padding-left: 0; text-align: left; }
+.market-readout tbody > tr > * { border-top: 1px solid var(--line-0); }
+.market-readout tbody th { color: var(--ink-2); font-size: var(--text-xs); white-space: nowrap; }
+.market-readout tbody td { color: var(--ink-0); font: 400 0.8125rem var(--font-mono); font-variant-numeric: tabular-nums; }
+.market-readout thead a { color: var(--ink-0); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
+.market-readout thead a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.market-readout thead small { display: block; color: var(--ink-2); font-size: var(--text-xs); }
 
 /* Paired-dot route chart */
 .route-chart { margin: 0; display: grid; gap: var(--space-3); }
@@ -71,16 +80,22 @@
 .route-ring { border: 2px solid var(--route-color, var(--ink-1)); background: var(--surface-0); }
 .route-dot { width: 7px; height: 7px; background: var(--route-color, var(--ink-1)); }
 .route-values { display: flex; flex-wrap: wrap; gap: .25rem .75rem; font-family: var(--font-mono); font-size: 11px; font-variant-numeric: tabular-nums; color: var(--ink-2); }
-.route-missing { position: absolute; top: 0.2rem; left: 0; font-size: var(--text-xs); color: var(--ink-2); }
 .route-mobile-title { display: none; }
 
 @media (max-width: 900px) {
   .market-scatter { grid-template-columns: minmax(0, 1fr); }
-  .market-point-panel { padding-left: 0; padding-top: var(--space-4); border-left: 0; border-top: 1px solid var(--line-0); }
-  .market-scatter button, .market-table summary, .market-jump a { min-height: 44px; }
+  .market-key { grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); column-gap: var(--space-4); }
+  .compare-explorer .market-key :is(button, label, select), .market-panel > select, .market-table summary, .market-jump a { min-height: 44px; }
+  .market-table summary { line-height: 44px; padding-block: 0; }
+  .market-table .dt :is(th, td) { padding-inline: 0 var(--space-2); }
+  .market-table .dt :is(th, td):last-child { padding-right: 0; }
+  .market-table .dt tbody .n { font-size: var(--text-xs); }
+  .market-table td.market-lab, .market-table th:nth-child(2):not([data-sort]) { display: none; }
   .market-jump a { display: inline-flex; align-items: center; }
   .route-row { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); padding-block: var(--space-3); }
   .route-axis-row { display: none; }
+  /* A 44px target without moving the names. */
+  .route-name a { padding-block: 0.7rem; margin-block: -0.7rem; }
   .route-mobile-title { display: block; font-size: 11px; color: var(--ink-2); }
 }
 
@@ -88,45 +103,46 @@
   .market-page * { transition: none !important; }
 }
 
-/* Scatter marks: emphasis follows inspection only. */
-.market-point { cursor: pointer; outline: none; }
-.market-point .point-mark { transition: opacity var(--dur-fast) var(--ease-standard); }
-.market-point[data-dim] .point-mark { opacity: 0.28; }
-.market-point:focus-visible .point-mark { stroke: var(--focus); stroke-width: 2; }
-.market-point.is-active .point-mark { stroke: var(--ink-0); stroke-width: 1.5; }
-.market-scatter .market-grid-x { opacity: 0.6; }
-.market-scatter .point-label { font-size: 12px; fill: var(--ink-0); paint-order: stroke; stroke: var(--surface-0); stroke-width: 4px; }
+/* Scatter marks. A lab in the key wears its hue; every other lab is one quiet grey behind them. */
+.market-scatter { --market-other: color-mix(in oklab, var(--ink-3) 70%, var(--surface-0)); }
+.market-point { cursor: pointer; outline: none; fill: var(--market-other); stroke: var(--surface-0); stroke-width: 1; }
+.market-plot-box[data-lab] .market-point[role] { fill: var(--ink-0); stroke-width: 1.5; }
+.market-plot-box[data-lab] .market-point:not([role]) { cursor: default; opacity: .3; }
+.market-point:focus-visible { stroke: var(--focus); stroke-width: 3; }
 .compare-explorer .market-point:focus-visible { outline: none; }
-.market-table thead th.num { font-family: var(--font-sans); color: var(--ink-2); }
+.market-front { fill: none; stroke: var(--ink-2); stroke-width: 1.25; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+.market-best { fill: none; stroke: var(--ink-1); stroke-width: 1.25; }
+.market-ring { fill: none; stroke: var(--ink-0); stroke-width: 2; }
+.market-name { fill: var(--ink-1); font: 500 12px var(--font-sans); transition: opacity var(--dur-fast) var(--ease-standard); }
+.market-ground { fill: none; stroke: var(--surface-0); stroke-width: 5px; stroke-linejoin: round; }
+.market-plot-box[data-reading] .market-name { opacity: .25; }
+.market-best, .market-name, .market-read { pointer-events: none; }
+.market-narrow { display: none; }
+/* A phone's names lie over many points, so each clears its own ground. */
+.market-narrow .market-ground { stroke-width: 9px; }
+.market-scatter .market-grid-x { opacity: 0.6; }
+.market-scatter .point-label { font-size: 12px; }
 .market-section > *, .market-hero > * { min-width: 0; }
-.market-section.is-pending { gap: var(--space-1); padding-top: var(--space-4); }
-.market-section.is-pending h2 { font-size: var(--text-base); color: var(--ink-1); }
-.market-section.is-pending a { color: var(--signal-text); text-underline-offset: 3px; }
-.market-section.is-pending ~ .market-section.is-pending { margin-top: calc(var(--page-gap) * -1 + var(--space-4)); }
 
 /* The scatter is drawn once and holds at every width: the frame and its margins are set here and the points
    sit at percentages of the plot box (MarketScatter.tsx). Below 600px the frame is shorter, the left margin
    narrower and only the sparse tick labels stay. */
-.market-canvas { position: relative; height: 480px; container: mcanvas / size; --ml: 58px; }
+.market-canvas { position: relative; height: 540px; container: mcanvas / size; --ml: 58px; }
 .market-frame-layer, .market-plot-layer { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; display: block; }
 .market-x-title { transform: translate(calc((100cqw + var(--ml) - 20px) / 2), calc(100cqh - 8px)); }
 .market-plot-box { position: absolute; left: var(--ml); right: 20px; top: 28px; bottom: 52px; container: mplot / size; }
+@container chart (max-width: 779.98px) {
+  .market-canvas { height: 420px; }
+  .market-wide { display: none; }
+  .market-narrow { display: block; }
+}
 @container chart (max-width: 599.98px) {
   .market-canvas { height: 380px; --ml: 46px; }
   .market-tick-dense { display: none; }
 }
 
-.market-point-panel, .market-point-panel select { min-width: 0; width: 100%; }
-.market-scatter .point-label { pointer-events: none; }
 .market-comparison-ring { fill: none; stroke: var(--signal-text); stroke-width: 2; }
-.market-point-head .market-comparison-ring { display: inline-block; width: .75rem; height: .75rem; border: 2px solid var(--signal-text); border-radius: 50%; margin-right: .5rem; }
-.market-scatter .market-point:focus-visible .point-mark { opacity: 1; stroke: var(--focus); stroke-width: 3; }
 
-.route-controls:not([hidden]) { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
-.route-controls input, .route-controls select { max-width: 100%; min-width: 0; min-height: 44px; }
-.route-controls input { padding-inline: .75rem; }
-.route-controls output { font-size: var(--text-xs); color: var(--ink-1); }
-.route-row[hidden] { display: none; }
 .route-row[role=listitem]:is(:hover, :focus-within) { background: var(--surface-1); }
 .route-track:not(.route-axis) { height: auto; min-height: 2.6rem; padding-top: 1.55rem; }
 .route-values b { font-weight: 500; color: var(--ink-0); }

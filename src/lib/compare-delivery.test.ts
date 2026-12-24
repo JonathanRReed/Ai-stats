@@ -1,5 +1,5 @@
 import {expect,test} from 'bun:test';
-import {compactCatalog,expandCatalog,measurementBucket,validateMeasurementChunk} from './compare-delivery';
+import {catalogMeasures,compactCatalog,expandCatalog,pickCatalogRows,measurementBucket,validateMeasurementChunk} from './compare-delivery';
 import type {ExplorerModel} from './compare-series';
 import {BROWSE_RANK_POLICY} from './compare-browse-rank';
 const models:ExplorerModel[]=Array.from({length:200},(_,i)=>({id:'litellm:lab/'+i,source:'litellm',sourceModelId:'lab/'+i,name:'Model '+i,family:'Model '+i,provider:'Lab',reasoning:'unknown',current:true,priceInput:.001,priceOutput:.002,sourceUrl:'https://models.litellm.ai/',observedAt:null,fetchedAt:'2026-10-02'}));
@@ -38,4 +38,15 @@ test('compact catalog carries revision-consistent browse ranks without restoring
  expect(expandCatalog(payload)[0].intelligence).toBeUndefined();
  // The rank contract is explicit even when nothing can be ranked.
  expect(compactCatalog(models).browseRanks).toEqual({policy:BROWSE_RANK_POLICY,ranks:{}});
+});
+
+test('the picker measures travel for current AA records only, and still point at the right rows after rows are picked',()=>{
+ const aa=(id:string,patch:Partial<ExplorerModel>):ExplorerModel=>({...models[0],id,source:'aa',sourceModelId:id,name:id,family:id,...patch});
+ const catalog=compactCatalog([models[0],aa('old',{current:false,intelligence:50}),aa('plain',{}),aa('a',{intelligence:60,aaTaskCost:0,outputSpeed:90}),aa('b',{aaTaskCost:.2})]);
+ const a={intelligence:60,cost:null,speed:90},b={intelligence:null,cost:.2,speed:null};
+ expect([...catalogMeasures(catalog)]).toEqual([['a',a],['b',b]]);
+ const picked=pickCatalogRows(catalog,id=>id==='b'||id==='old');
+ expect(expandCatalog(picked).map(model=>model.id)).toEqual(['old','b']);
+ expect([...catalogMeasures(picked)]).toEqual([['b',b]]);
+ expect(catalogMeasures(undefined).size).toBe(0);
 });

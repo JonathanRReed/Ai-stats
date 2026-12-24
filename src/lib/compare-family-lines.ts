@@ -13,6 +13,8 @@ export const reasoningLabel=(reasoning:string|undefined):string=>REASONING_LABEL
  * Automatic scatter selections start from the Pareto frontier. A frontier point alone hides how the
  * rest of that model's reasoning levels trade cost for score, so the default view adds every current
  * sibling record of each frontier family. Frontier records always survive the selection limit.
+ * A sibling with reasoning switched off is left to the visitor: it is another way to run the model,
+ * so it does not sit on the line from the lowest effort to the highest.
  */
 export function expandSelectionToFamilies(catalog:readonly CatalogRecord[],ids:readonly string[],limit=100):string[]{
  const byId=new Map(catalog.map(model=>[model.id,model]));
@@ -27,7 +29,8 @@ export function expandSelectionToFamilies(catalog:readonly CatalogRecord[],ids:r
  for(const id of ids){
   const model=byId.get(id);if(!model||!chosen.has(id))continue;
   const key=compareFamilyKey(model);if(seenFamilies.has(key))continue;seenFamilies.add(key);
-  const siblings=(families.get(key)??[]).filter(sibling=>!chosen.has(sibling.id))
+  const members=families.get(key)??[],reasons=members.some(member=>!['none','unknown'].includes(member.reasoning??'unknown'));
+  const siblings=members.filter(sibling=>!chosen.has(sibling.id)&&!(reasons&&sibling.reasoning==='none'))
    .sort((a,b)=>reasoningRank(a.reasoning)-reasoningRank(b.reasoning)||a.id.localeCompare(b.id));
   // A family joins whole or not at all, so a line is never cut off by the limit.
   if(result.length+siblings.length>limit)continue;

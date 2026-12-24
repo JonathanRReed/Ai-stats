@@ -2,12 +2,16 @@ import type {CompareState} from './compare-state';
 import {AA_ADDITIONAL_METRICS,isAaAdditionalMetric} from './aa-metrics';
 import {benchmarkHigherIsBetter,epochConditionKey,type EpochObservation} from './epoch-observations';
 import {formatChartNumber} from './compare-geometry';
+import {displayName} from './model-name-parts';
 
 export type ExplorerModel = {
   id:string; name:string; slug?:string; family:string; provider?:string; reasoning?:string;
   source:'aa'|'epoch'|'openrouter'|'huggingface'|'litellm'|'catalog'|'publisher'; sourceModelId:string; current:boolean|null;
   intelligence?:number|null; coding?:number|null; priceInput?:number|null; priceOutput?:number|null;
-  aaTaskCost?:number|null; aaEvaluationCost?:number|null; inputModalities?:string[]; outputModalities?:string[];
+  aaTaskCost?:number|null; aaEvaluationCost?:number|null;
+  /** Averages per Intelligence Index task, from Artificial Analysis' public pages. Tokens are output tokens, reasoning included. */
+  aaTaskSeconds?:number|null; aaTaskTokens?:number|null;
+  inputModalities?:string[]; outputModalities?:string[];
   priceBlended?:number|null; outputSpeed?:number|null; latency?:number|null;
   indexVersion?:string|null; performancePrompt?:string|null; observedAt?:string|null; fetchedAt?:string|null; sourceUrl?:string|null;
   metrics?:Record<string,number|null>; hasTokenPrices?:boolean; detailAvailable?:boolean;
@@ -48,7 +52,7 @@ export function barCategoryLabels(points:SeriesPoint[]):BarCategoryLabel[]{
  const categories=[...new Map(points.map(point=>[point.x,point])).values()];
  const familyCounts=new Map<string,number>();
  categories.forEach(point=>familyCounts.set(point.family,(familyCounts.get(point.family)??0)+1));
- const reasoningLabel=(value:string)=>value==='none'?'No reasoning':value==='unknown'?'':value==='xhigh'?'Xhigh':value.charAt(0).toUpperCase()+value.slice(1);
+ const reasoningLabel=(value:string)=>value==='none'?'No reasoning':value==='unknown'?'':value==='xhigh'?'Extra high':value.charAt(0).toUpperCase()+value.slice(1);
  const base=categories.map(point=>{
   const compactFamily=point.family.replace(/^Claude\s+/i,'');
   const family=compactFamily.length>16?compactFamily.slice(0,14)+'…':compactFamily;
@@ -182,6 +186,8 @@ export function buildCompareSeries(evidence:ExplorerEvidence,state:CompareState,
   const result:CompareSeries={available:true,unavailableReason:null,kind:['cost-intelligence','speed-intelligence','task-cost','total-cost'].includes(state.chart)?'scatter':'bars',
     points:[],excluded:[],xLabel:'Model',yLabel:'Value',scale:state.scale,scaleNotice:null,omittedFromLog:[],mixedConditions:false,
     frontierGroups:{},higherXIsBetter:state.chart==='speed-intelligence'};
+  // This view has rows of its own (task-view.ts) and draws none of these records.
+  if(state.chart==='task-sources')return result;
   const selected=new Set(state.modelIds);
   const models=evidence.models.filter(model=>{
     if(!selected.has(model.id))return false;
@@ -198,7 +204,7 @@ export function buildCompareSeries(evidence:ExplorerEvidence,state:CompareState,
     sourceUrl:sourceUrl(model.sourceUrl),observedAt:model.observedAt??null,fetchedAt:model.fetchedAt??null,indexVersion:model.indexVersion??null,
     conditions:model.performancePrompt?{performancePrompt:model.performancePrompt}:null,snapshotId:null});
   const add=(model:ExplorerModel,x:number,y:number,series:string,unit:string,receipt=receiptFor(model),id=model.id,cohortKey:string|null=null)=>{
-    result.points.push({id,modelId:model.id,label:model.name,family:model.family,reasoning:model.reasoning??'unknown',
+    result.points.push({id,modelId:model.id,label:displayName(model.name),family:model.family,reasoning:model.reasoning??'unknown',
       source:model.source,provider:model.provider??model.family,x,y,series,unit,receipt,cohortKey,
       ...(model.releaseDate?{releasedAt:model.releaseDate}:{}),...(finite(model.outputSpeed)&&model.outputSpeed>0?{outputSpeed:model.outputSpeed}:{})});
   };

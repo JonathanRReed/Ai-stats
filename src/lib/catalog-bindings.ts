@@ -1,3 +1,4 @@
+import {modelNameParts,modelTitle} from './model-name-parts';
 import type {AaModel,ModelAliasRow,IntelligenceSourceRow,PublicCatalogModels} from './supabase';
 export type BoundSource='openrouter'|'huggingface'|'litellm'|'epoch-ai'|'polibench'|'gobench'|'bullshitbench'|'llm-chess'|'matharena-arxivmath'|'matharena-brokenarxiv';
 export type VerifiedBindings=Record<string,Partial<Record<BoundSource,string>>>;
@@ -27,6 +28,15 @@ export function buildVerifiedBindings(models:AaModel[],aliases:ModelAliasRow[],s
  }
  return result;
 }
+/** Adds the hand-reviewed OpenRouter names (usage-identities.ts). A registry association always wins. */
+export function withReviewedRoutes(bindings:VerifiedBindings,models:Pick<AaModel,'id'|'name'>[],reviewed:Readonly<Record<string,string>>):VerifiedBindings{
+ const result={...bindings};
+ for(const {id,name} of models){
+  const title=modelTitle(modelNameParts(name??''));
+  if(!result[id]?.openrouter&&Object.hasOwn(reviewed,title))result[id]={...result[id],openrouter:reviewed[title]};
+ }
+ return result;
+}
 export function enrichVerifiedCatalog(models:AaModel[],catalogs:PublicCatalogModels,bindings:VerifiedBindings={}):AaModel[]{
  const or=new Map(catalogs.openRouterModels.map(row=>[row.openrouter_id,row]));
  const hf=new Map(catalogs.huggingFaceModels.map(row=>[row.model_id,row]));
@@ -46,8 +56,8 @@ export function enrichVerifiedCatalog(models:AaModel[],catalogs:PublicCatalogMod
     openrouter_supported_parameters:router.supported_parameters,openrouter_input_modalities:router.input_modalities,
     openrouter_output_modalities:router.output_modalities,openrouter_is_free:router.is_free}:{}),
    ...(endpoint?{openrouter_endpoint_provider_count:endpoint.provider_count,openrouter_endpoint_providers:endpoint.providers,
-    openrouter_endpoint_quantizations:endpoint.quantizations,openrouter_endpoint_min_prompt_price_1m:endpoint.min_prompt_price_1m,
-    openrouter_endpoint_min_completion_price_1m:endpoint.min_completion_price_1m}:{}),
+    openrouter_endpoint_quantizations:endpoint.quantizations,openrouter_endpoint_prompt_price_1m:endpoint.cheapest_route?.input??null,
+    openrouter_endpoint_completion_price_1m:endpoint.cheapest_route?.output??null}:{}),
    ...(hub?{hf_model_id:hub.model_id,hf_author:hub.author,hf_downloads:hub.downloads,hf_likes:hub.likes,hf_pipeline_tag:hub.pipeline_tag,
     hf_library_name:hub.library_name,hf_last_modified:hub.last_modified,hf_tags:hub.tags}:{}),
    ...(llm?{litellm_model_id:llm.model_id,litellm_provider:llm.provider,litellm_mode:llm.mode,litellm_max_input_tokens:llm.max_input_tokens,

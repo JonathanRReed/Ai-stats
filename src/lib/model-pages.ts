@@ -17,6 +17,7 @@ import { formatUsd, reportedCost } from './measure-format';
 import { aaEvidenceNote } from './aa-evidence';
 import { AA_ADDITIONAL_METRIC_IDS, AA_ADDITIONAL_METRICS, isAaAdditionalMetric } from './aa-metrics';
 import { isCurrentMeasuredModel } from './model-spotlight';
+import { displayName } from './model-name-parts';
 import { EXPERIMENTAL_SOURCES } from './publisher-evidence';
 import { datasetMetadata } from './dataset-metadata';
 import { fitDescription, META_DESCRIPTION_MAX } from './meta-description';
@@ -96,6 +97,8 @@ export type ModelPageRecord = {
   name: string;
   provider: string;
   aaSlug: string | null;
+  /** Artificial Analysis lists $0, which it also uses where it has no price, so no price is shown. */
+  priceListedAsZero: boolean;
   aaEvidenceNote: string;
   firstSeen: string | null;
   lastSeen: string | null;
@@ -365,6 +368,7 @@ export const buildModelPageRecord = (
     name,
     provider,
     aaSlug: text(model.slug),
+    priceListedAsZero: model.price_listed_as_zero === true,
     aaEvidenceNote: aaEvidenceNote(model.source_metadata),
     firstSeen: text(model.first_seen),
     lastSeen: text(model.last_seen),
@@ -376,13 +380,16 @@ export const buildModelPageRecord = (
       metric('price_1m_blended_3_to_1', 'Blended price per 1M tokens, 3:1 input to output', nonnegative(model.price_1m_blended_3_to_1), 'USD', 'Artificial Analysis'),
       metric('openrouter_prompt_price_1m', 'OpenRouter prompt price per 1M tokens', nonnegative(model.openrouter_prompt_price_1m), 'USD', 'OpenRouter'),
       metric('openrouter_completion_price_1m', 'OpenRouter completion price per 1M tokens', nonnegative(model.openrouter_completion_price_1m), 'USD', 'OpenRouter'),
-      metric('openrouter_endpoint_min_prompt_price_1m', 'Cheapest OpenRouter route, prompt', nonnegative(model.openrouter_endpoint_min_prompt_price_1m), 'USD', 'OpenRouter'),
-      metric('openrouter_endpoint_min_completion_price_1m', 'Cheapest OpenRouter route, completion', nonnegative(model.openrouter_endpoint_min_completion_price_1m), 'USD', 'OpenRouter'),
+      metric('openrouter_endpoint_prompt_price_1m', 'Cheapest OpenRouter route, prompt', nonnegative(model.openrouter_endpoint_prompt_price_1m), 'USD', 'OpenRouter'),
+      metric('openrouter_endpoint_completion_price_1m', 'Cheapest OpenRouter route, completion', nonnegative(model.openrouter_endpoint_completion_price_1m), 'USD', 'OpenRouter'),
     ],
     speed: [
       metric('median_output_tokens_per_second', 'Output speed', positive(model.median_output_tokens_per_second), 'tokens per second', 'Artificial Analysis'),
       metric('median_time_to_first_token_seconds', 'Time to first token', positive(model.median_time_to_first_token_seconds), 'seconds', 'Artificial Analysis'),
       metric('median_time_to_first_answer_token', 'Time to first answer token', positive(model.median_time_to_first_answer_token), 'seconds', 'Artificial Analysis'),
+      metric('aa_task_seconds', 'Time per Index task', positive(model.aa_task_seconds), 'seconds', 'Artificial Analysis'),
+      metric('aa_task_output_tokens', 'Output tokens per Index task', positive(model.aa_task_output_tokens), 'tokens', 'Artificial Analysis'),
+      metric('aa_task_input_tokens', 'Input tokens per Index task', positive(model.aa_task_input_tokens), 'tokens', 'Artificial Analysis'),
     ],
     context: [
       metric('openrouter_context_length', 'Context length on OpenRouter', positive(model.openrouter_context_length), 'tokens', 'OpenRouter'),
@@ -498,7 +505,7 @@ const SOURCE_URLS = {
 export const modelPageTitle = (name: string, catalogSlug?: string): string => {
   // Spell out a trailing plus so punctuation-insensitive search keeps variants distinct.
   // The visible model heading retains the original source name.
-  const searchName = name.replace(/\+\s*$/, ' Plus');
+  const searchName = displayName(name).replace(/\+\s*$/, ' Plus');
   const label = catalogSlug ? `${searchName} (${catalogSlug})` : searchName;
   const detailed = `${label} price, speed, and benchmarks | AI Stats`;
   if (detailed.length <= 70) return detailed;

@@ -86,7 +86,8 @@ test('homepage suggestions share the nonfree comparison policy, including after 
   aa('other','Other',{creator_name:'Provider B',price_1m_blended_3_to_1:3,aa_intelligence_index:30}),
   aa('zero-task','Zero task',{price_1m_blended_3_to_1:1,source_metadata:{intelligence_index_version:'4.3',index_cost:{cost_per_task:{total_cost:0}}}}),
  ],[]);
- expect(overviewSuggestions(rows,'task-cost','4.3')).toEqual(['paid']);
+ // The best model of each line joins the Pareto line; a free or zero-cost record still never does.
+ expect(overviewSuggestions(rows,'task-cost','4.3')).toEqual(['paid','other']);
  expect(overviewSuggestions(rows,'task-cost','4.3','Provider B')).toEqual(['other']);
  expect(overviewSuggestions(rows,'cost-intelligence','4.3')).not.toContain('free');
 });
