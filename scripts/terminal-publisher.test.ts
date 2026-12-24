@@ -23,7 +23,7 @@ test('Terminal collector reads the pinned 4.1 board from the current Harbor page
  const {result, requests} = await collect(fixture);
  expect(result.status).toBe('ready');
  expect(requests).toEqual([
-  {url: 'https://hub.harborframework.com/orgs/terminal-bench/datasets/terminal-bench/5?leaderboard=4-1-0&tab=leaderboard', method: 'GET'},
+  {url: 'https://hub.harborframework.com/orgs/terminal-bench/datasets/terminal-bench/5/leaderboard?leaderboard=4-1-0', method: 'GET'},
  ]);
  expect(result.snapshot?.benchmarkVersion).toBe('4.1.0');
  expect(result.snapshot?.records).toHaveLength(3);

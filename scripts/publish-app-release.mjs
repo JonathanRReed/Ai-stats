@@ -15,17 +15,25 @@ export async function readAppReleaseArtifacts(directory='dist',readFileImpl=path
  }
  return prepareAppRelease(manifest,assets);
 }
-export async function publishAppRelease({release,baseUrl,serviceKey,fetchImpl=(url,init)=>fetch(url,init)}){
+const PUBLISH_RETRY_MS=[5000,20000];
+export async function publishAppRelease({release,baseUrl,serviceKey,fetchImpl=(url,init)=>fetch(url,init),wait=ms=>new Promise(done=>setTimeout(done,ms))}){
  let origin;
  try{const url=new URL(baseUrl);if(url.protocol!=='https:'||url.hostname!=='bgbqdzmgxkwstjihgeef.supabase.co'||url.port||url.username||url.password||url.search||url.hash||!['','/'].includes(url.pathname))throw new Error();origin=url.origin;}
  catch{throw new Error('Invalid app release origin');}
  const prepared=prepareAppRelease(release.manifest,release.assets);
  if(prepared.revision!==release.revision)throw new Error('App release revision mismatch');
  if(typeof serviceKey!=='string'||!serviceKey.trim())throw new Error('Missing server publication identity');
+ const request={method:'POST',redirect:'error',headers:{apikey:serviceKey,Authorization:'Bearer '+serviceKey,'Content-Type':'application/json'},
+ body:JSON.stringify({p_revision:prepared.revision,p_manifest:prepared.manifest,p_assets:prepared.assets,p_source_receipts:prepared.sourceReceipts})};
+ // Publishing one revision twice returns the same receipt, so a gateway failure is safe to try again.
  let response;
- try{response=await fetchImpl(origin+'/rest/v1/rpc/publish_app_release',{method:'POST',redirect:'error',headers:{apikey:serviceKey,Authorization:'Bearer '+serviceKey,'Content-Type':'application/json'},
- body:JSON.stringify({p_revision:prepared.revision,p_manifest:prepared.manifest,p_assets:prepared.assets,p_source_receipts:prepared.sourceReceipts})});}
- catch{throw new Error('App release publication request failed');}
+ for(let attempt=0;;attempt++){
+ try{response=await fetchImpl(origin+'/rest/v1/rpc/publish_app_release',request);}
+ catch{response=undefined;}
+ if(response&&response.status<500||attempt>=PUBLISH_RETRY_MS.length)break;
+ await wait(PUBLISH_RETRY_MS[attempt]);
+ }
+ if(!response)throw new Error('App release publication request failed');
  if(!response.ok)throw new Error('App release publication failed ('+response.status+')');
  const receipt=await response.json();if(receipt!==prepared.revision)throw new Error('App release publication receipt mismatch');
  return {revision:receipt,models:prepared.manifest.delivery.catalog.rows.length,assets:Object.keys(prepared.assets).length};

@@ -212,3 +212,19 @@ test('Arena uses the exported model identifier, score bounds, votes and publicat
   samples:{count:4255,unit:'votes'},
  }]});
 });
+
+test('Arena drops a name the publisher lists twice and keeps the rest of the board',()=>{
+ const row=(model_name:string,rating:number)=>({model_name,category:'overall',organization:'lab',rating,
+  rating_lower:rating-5,rating_upper:rating+5,vote_count:100,leaderboard_publish_date:'2026-12-20'});
+ const result=normalizeArena([row('Twice',1435),row('Once',1500),row('Twice',1430)],'lmarena-text',experimentalFetchedAt);
+ expect(result.records.map(record=>record.modelId)).toEqual(['Once']);
+ const doubled=Array.from({length:6},(_,index)=>[row('M'+index,1400),row('M'+index,1401)]).flat();
+ expect(()=>normalizeArena(doubled,'lmarena-text',experimentalFetchedAt)).toThrow('more than once');
+});
+
+test('PostTrainBench v1.3 is read under its own version',()=>{
+ const result=normalizePostTrainBench({resultsVersion:'v1.3',benchmarkKeys:['a'],benchmarkWeights:{a:1},aggregatedScores:{'fable-5.1':{avg:42.64,std:.79,n:2}}},'a'.repeat(40),'2026-12-23T00:00:00Z');
+ expect(result.benchmarkVersion).toBe('v1.3');
+ expect(result.sourceUrl).toEndWith('/scores-v1.3.json');
+ expect(result.records[0]).toMatchObject({systemId:'posttrainbench:v1.3:fable-5.1',benchmarkVersion:'v1.3',score:42.64});
+});

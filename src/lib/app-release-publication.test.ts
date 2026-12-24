@@ -30,3 +30,15 @@ test('publisher uses the service-only atomic RPC and verifies its receipt',async
  }});
  expect(result.revision).toBe(release.revision);
 });
+test('publisher retries a gateway failure and stops on a rejected release',async()=>{
+ const {manifest,assets}=files(),release=prepareAppRelease(manifest,assets),baseUrl='https://bgbqdzmgxkwstjihgeef.supabase.co';
+ const attempt=async(statuses:number[])=>{
+ let calls=0;const waits:number[]=[];
+ const outcome=await publishAppRelease({release,baseUrl,serviceKey:'test-only',wait:async(ms:number)=>{waits.push(ms);},
+  fetchImpl:async()=>{const status=statuses[calls++];return status===200?Response.json(release.revision):new Response('',{status});}}).then(()=>'published',(error:Error)=>error.message);
+ return {outcome,calls,waits:waits.length};
+ };
+ expect(await attempt([520,200])).toEqual({outcome:'published',calls:2,waits:1});
+ expect(await attempt([520,520,520])).toEqual({outcome:'App release publication failed (520)',calls:3,waits:2});
+ expect(await attempt([400])).toEqual({outcome:'App release publication failed (400)',calls:1,waits:0});
+});
