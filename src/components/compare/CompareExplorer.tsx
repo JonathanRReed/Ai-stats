@@ -37,12 +37,14 @@ import ObservationDetails from './ObservationDetails';
 // Its own rows and its own code, both fetched when its tab is first opened.
 const TaskSources=lazy(()=>import('./TaskSources'));
 export type ExplorerBenchmark={slug:string;name:string;experimental?:boolean};
-type Props={models:ExplorerModel[];benchmarks:ExplorerBenchmark[];defaultModelIds:string[];delivery?:CompareDelivery;pickerPreview?:ComparePickerPreview;catalogError?:boolean;onRetryCatalog?:()=>void;taskSourcesUrl?:string;still?:boolean};
+type Props={models:ExplorerModel[];benchmarks:ExplorerBenchmark[];defaultModelIds:string[];delivery?:CompareDelivery;pickerPreview?:ComparePickerPreview;catalogError?:boolean;onRetryCatalog?:()=>void;taskSourcesUrl?:string;still?:boolean;
+  /** Set while this explorer waits out of sight: called once it has drawn the visitor's view, so it can take the place of the one shown. */
+  onDrawn?:()=>void};
 const COPIED_NOTICE='Comparison link copied.';
 const EMPTY_OBSERVATIONS:EpochObservation[]=[];
 const EMPTY_SUGGESTED_IDS:string[]=[];
 const SCATTER_CHARTS:CompareChart[]=['task-cost','cost-intelligence','speed-intelligence','total-cost'];
-export default function CompareExplorer({models:initialModels,benchmarks,defaultModelIds,delivery:fullDelivery,pickerPreview,catalogError=false,onRetryCatalog,taskSourcesUrl,still=false}:Props){
+export default function CompareExplorer({models:initialModels,benchmarks,defaultModelIds,delivery:fullDelivery,pickerPreview,catalogError=false,onRetryCatalog,taskSourcesUrl,still=false,onDrawn}:Props){
   const catalogReady=!pickerPreview;
   // The catalog and its measurements stay as they are; the button only changes what each view opens on.
   const maxOn=useMaxShown()||still;
@@ -136,11 +138,12 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   // The page holds the chart area for a link with its own view until that view and its numbers are in,
   // so a loading line never sits above the chart and then leaves.
   const viewDrawn=viewRead&&!pendingIds.length&&loadState!=='Loading benchmark observations…';
-  useEffect(()=>{if(!viewDrawn&&!catalogError)return;
+  useEffect(()=>{if(viewDrawn)onDrawn?.();},[viewDrawn,onDrawn]);
+  useEffect(()=>{if(onDrawn||(!viewDrawn&&!catalogError))return;
     // Settle the new view's styles while its transitions are still off, so nothing fades from the default view.
-    root.current?.getBoundingClientRect();delete document.documentElement.dataset.viewPending;},[viewDrawn,catalogError]);
+    root.current?.getBoundingClientRect();delete document.documentElement.dataset.viewPending;},[viewDrawn,catalogError,onDrawn]);
   // Without the catalog this drawing has no Max to show, but it does have the notice and the Retry button.
-  useTakeOver(maxOn,viewDrawn||catalogError);
+  useTakeOver(maxOn,!onDrawn&&(viewDrawn||catalogError));
   const failedReferenceIds=frontierUnresolvedIds.filter(id=>failedMeasurementIds.includes(id));
   const measurementStatus=pendingIds.length?'Loading comparison measurements…':failedSelectedIds.length?'Some selected measurements could not load. Retry, or reload for the latest data.':failedReferenceIds.length?'The current Pareto line reference could not be fully loaded.':'';
   useEffect(()=>{
@@ -484,7 +487,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
       <p className={notice===COPIED_NOTICE?'share-notice sr-only':'share-notice'} role="status">{notice}</p>
       {chartNotes.length?<ul className="chart-notes" aria-live="polite">{chartNotes.map(note=><li key={note}>{note}</li>)}</ul>:null}
       {state.missingModelIds.length?<p className="explorer-warning">Unavailable models in this link: {state.missingModelIds.join(', ')}</p>:null}
-      {measurementStatus?<p className="explorer-warning" role="status">{measurementStatus}</p>:null}
+      {measurementStatus?<p className={pendingIds.length?'explorer-warning is-loading':'explorer-warning'} role="status">{measurementStatus}</p>:null}
       {failedSelectedIds.length||failedReferenceIds.length?<button type="button" onClick={()=>setFailedMeasurementIds(previous=>previous.filter(id=>!state.modelIds.includes(id)&&!frontierReferenceIds.includes(id)))}>Retry measurements</button>:null}
       {loadState?<p className="explorer-warning" role="status">{loadState}</p>:null}
       {epochSlug&&scoreOptions.missing&&observations.length?<p className="explorer-warning">The saved score metric is no longer available. Choose a recorded score metric above.</p>:null}
