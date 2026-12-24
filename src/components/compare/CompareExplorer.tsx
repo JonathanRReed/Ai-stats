@@ -267,7 +267,10 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   const maxPressed=ownSelection?state.modelIds.some(id=>maxRecords.has(id)):maxOn;
   // Nothing to add or take away: a benchmark that ran no lower level, or a selection of models without a Max record.
   const maxIdle=ownSelection?!maxPressed&&!maxSiblings.length:!maxRecords.size&&!(epochSlug&&!observations.length);
-  const toggleMax=()=>{setMaxShown(!maxPressed,ownSelection);
+  // Until the first view is drawn the button reads on only while the chart is held (max-reasoning.css). A press counts at once.
+  const [maxDrawn,setMaxDrawn]=useState(false);
+  useEffect(()=>{if(viewDrawn)setMaxDrawn(true);},[viewDrawn]);
+  const toggleMax=()=>{const readsOn=maxDrawn||ownSelection?maxPressed:'maxPending' in document.documentElement.dataset;setMaxDrawn(true);setMaxShown(!readsOn,ownSelection);
     if(ownSelection)update({modelIds:maxPressed?state.modelIds.filter(id=>!maxRecords.has(id)):[...state.modelIds,...maxSiblings].slice(0,100)});};
   const toggle=(id:string)=>update({modelIds:state.modelIds.includes(id)?state.modelIds.filter(value=>value!==id):[...state.modelIds,id].slice(0,100)});
   const chooseSuggested=(chart:CompareChart)=>{
@@ -468,7 +471,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
           <button type="button" aria-pressed={view==='table'} onClick={()=>updateOptions({view:'table'})}>Table</button></div>
         <div className="scale-buttons" role="group" aria-label="Horizontal axis scale"><button type="button" aria-pressed={displayedScale==='linear'} onClick={()=>update({scale:'linear'})}>Linear</button>
           <button type="button" aria-pressed={displayedScale==='log'} onClick={()=>update({scale:'log'})}>Log</button></div>
-        {state.chart==='price'?null:<MaxReasoningButton pressed={maxPressed} disabled={maxIdle} onPress={toggleMax}/>}
+        {state.chart==='price'?null:<MaxReasoningButton pressed={maxPressed} drawn={maxDrawn} disabled={maxIdle} onPress={toggleMax}/>}
       </div>
       {view==='chart'?<ChartLayers options={options} onOptions={patch=>{if(catalogReady||!patch.asOf)updateOptions(patch);}} scatter={series.kind==='scatter'} costAxis={costAxis} canCostWorkload={state.chart==='cost-intelligence'}
         frontier={state.frontier} labels={state.labels} onFrontier={()=>update({frontier:!state.frontier})} onLabels={()=>update({labels:!state.labels})}
