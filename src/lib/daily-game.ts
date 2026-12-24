@@ -4,6 +4,7 @@
  * puzzle" and of every piece of feedback. Nothing here reads the clock,
  * storage or the network; callers pass dates and values in.
  */
+import type { DayDeal } from './daily-deals';
 import { withinOneEdit } from './model-search-match';
 
 /** Puzzle #1 is this UTC day. Changing it renumbers every puzzle. */
@@ -59,6 +60,11 @@ export type GameData = {
   placeable: string[];
   /** The "Guess the month" pool, packed by packReleases. */
   releases?: string;
+  /** The saved deals this page can show, as JSON. See daily-deals.ts. */
+  saved?: string;
+  /** Set on one day's data (dataForDay): the deals saved for it, and models only an older stored game may name. */
+  dealt?: Partial<DayDeal>;
+  known?: GameCandidate[];
 };
 
 export const AXIS_LABELS: Record<GameAxis, { axis: string; short: string; unit: string }> = {

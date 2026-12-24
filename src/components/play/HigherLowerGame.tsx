@@ -10,6 +10,8 @@ import { answerFor, AnswerButtons, enterIsFree, followFocus, gapLine, PairCards,
 import { CopyResult } from './ResultActions';
 import { readStore, STORE_PREFIX, writeStore } from './play-utils';
 import { feel } from './juice';
+import SharePicture from './SharePicture';
+import { PLAY_ADDRESS } from './share-picture';
 import { prefersReducedMotion, REVEAL_MS } from './use-play';
 
 /** `frame` draws the empty boxes for the server HTML and deals nothing. */
@@ -227,6 +229,8 @@ export default function HigherLowerGame({ data, url, active, frame }: Props) {
         <button key="again" type="button" className={`play-answer is-primary${streak ? '' : ' is-wide'}`} aria-keyshortcuts="Enter" onClick={restart}>Play again<kbd aria-hidden="true">Enter</kbd></button>
         {/* A run of nothing is nothing to send anyone. */}
         {streak ? <CopyResult key="copy" result={shareText} className="play-answer" label="Challenge a friend" /> : null}
+        {streak ? <SharePicture className="play-answer is-wide" text={shareText}
+          picture={{ rows: [{ name: 'Endless higher or lower', accent: '--play-game-pairs', score: String(streak), marks: [...Array.from({ length: Math.min(streak, 19) }, () => 'hit' as const), 'miss'] }], address: PLAY_ADDRESS, file: `ai-stats-endless-${streak}` }} /> : null}
       </> : <AnswerButtons pick={run?.pick ?? null} disabled={!run || phase === 'reveal'} onPick={pickOrMoveOn} />}
     </div>
 

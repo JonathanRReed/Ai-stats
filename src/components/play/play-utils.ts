@@ -46,12 +46,6 @@ export function pinnedAnswer<T extends { key: string }>(name: string, day: numbe
   if (computed) writeStore(daySlot(name, day, archive), computed.key, false);
   return computed;
 }
-/** A past day's answer as this visitor saw it, falling back to the current build's answer. */
-export function recalledAnswer<T extends { key: string }>(slot: string, computed: T | null, byKey: ReadonlyMap<string, T>): T | null {
-  const stored = readStore(slot);
-  return (stored ? byKey.get(stored) : undefined) ?? computed;
-}
-
 export async function copyText(text: string): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text);

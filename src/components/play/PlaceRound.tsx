@@ -112,7 +112,7 @@ export default function PlaceRound({ data, target, title, progress, aside, locke
     <div className="play-stage">
       {target ? <PlaceChart data={data} target={target} locked={locked} value={value} hinted={hinted} fresh={fresh} onPick={locked === null ? choose : undefined} onScale={onScale} />
         : <GameChart domain={data.points} background={[]} marks={[]} axis={data.axis} indexVersion={data.indexVersion} label="Today’s release is loading." />}
-      <p className="play-chart-note">Grey dots are earlier releases, at today’s measurements.</p>
+      <p className="play-chart-note">Gray dots are earlier releases, at today’s measurements.</p>
     </div>
 
     <div className="play-side">

@@ -126,6 +126,17 @@ jobs:
         run: |
           bun scripts/source-release-manifest.mjs .tmp/intelligence-input.json public/data/source-manifest.json
           bun scripts/build-app-release.mjs
+      # A failure here only warns: days are saved ahead, and one without a deal falls back to the rules.
+      - name: Save the daily games' deals
+        id: daily_deals
+        continue-on-error: true
+        env:
+          PUBLIC_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.PUBLIC_SUPABASE_ANON_KEY }}
+        run: bun scripts/save-daily-deals.mjs
+      - name: Report unsaved daily deals
+        if: steps.daily_deals.outcome == 'failure'
+        run: echo '::warning::The daily games were not saved for the days ahead. Days already saved still play.'
       - name: Publish validated app data independently of deployment
         id: app_release
         continue-on-error: true
@@ -138,7 +149,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git add -- public/data/epoch-benchmark-snapshot.json public/data/polibench-snapshot.json public/data/source-manifest.json public/data/aa-pages.json public/data/publisher-benchmarks
+          git add -- public/data/epoch-benchmark-snapshot.json public/data/polibench-snapshot.json public/data/source-manifest.json public/data/aa-pages.json public/data/publisher-benchmarks src/data/daily-deals.json
           if git diff --cached --quiet; then exit 0; fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
