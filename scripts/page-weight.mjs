@@ -51,11 +51,11 @@ export function pageWeight(html, read) {
 }
 
 /**
- * Weighs every page of a build and stops it when one is over the limit for its kind. A kind is a page ("index.html"),
+ * The heaviest page of each kind in a build, and what is wrong with it, if anything. A kind is a page ("index.html"),
  * a folder ("models/"), or "*" for all others, so a new page has a limit from its first day.
  * @param {string} root @param {Record<string, number>} most kB by kind
  */
-export function checkPageWeights(root, most) {
+export function pageWeights(root, most) {
   const read = siteReader(root), heaviest = {};
   for (const page of readdirSync(root, { recursive: true }).filter(name => name.endsWith('.html')).sort()) {
     const kind = [page, `${page.split('/')[0]}/`].find(name => name in most) ?? '*';
@@ -63,6 +63,25 @@ export function checkPageWeights(root, most) {
     if (size > (heaviest[kind]?.size ?? 0)) heaviest[kind] = { page, size };
   }
   const over = Object.entries(heaviest).filter(([kind, { size }]) => size > most[kind]);
-  if (over.length) throw new Error(`Release blocked: a first visit loads too much. ${over.map(([kind, { page, size }]) => `${page}: ${size} kB, limit ${most[kind]}.`).join(' ')} Find what grew, or raise the limit in scripts/validate-build.mjs and say why.`);
-  return Object.fromEntries(Object.entries(heaviest).map(([kind, { page, size }]) => [kind, `${size} of ${most[kind]} kB (${page})`]));
+  return {
+    sizes: Object.fromEntries(Object.entries(heaviest).map(([kind, { page, size }]) => [kind, `${size} of ${most[kind]} kB (${page})`])),
+    problem: over.length ? `A first visit loads too much. ${over.map(([kind, { page, size }]) => `${page}: ${size} kB, limit ${most[kind]}.`).join(' ')} Find what grew, or raise the limit in scripts/validate-build.mjs and say why.` : undefined,
+  };
+}
+
+/**
+ * Whether a page that is too heavy stops this build. It does in a pull request and on a developer's machine. The data
+ * grows every day, and old numbers are worse than a heavy page, so a refresh and a build of main only warn.
+ * @param {Record<string, string | undefined>} env
+ */
+export const weightStops = env => env.CF_PAGES ? Boolean(env.CF_PAGES_BRANCH) && env.CF_PAGES_BRANCH !== 'main'
+  : !env.GITHUB_ACTIONS || env.GITHUB_EVENT_NAME === 'pull_request';
+
+/** @param {string} root @param {Record<string, number>} most @param {Record<string, string | undefined>} env @param {(line: string) => void} warn */
+export function checkPageWeights(root, most, env, warn) {
+  const { sizes, problem } = pageWeights(root, most);
+  if (problem && weightStops(env)) throw new Error(`Release blocked: ${problem}`);
+  // GitHub lists a line that starts with ::warning:: on the run's own page.
+  if (problem) warn(`${env.GITHUB_ACTIONS ? '::warning::' : 'WARNING, page too heavy: '}${problem}`);
+  return sizes;
 }

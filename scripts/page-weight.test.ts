@@ -2,7 +2,7 @@ import { afterAll, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { checkPageWeights, importedFiles } from './page-weight.mjs';
+import { checkPageWeights, importedFiles, pageWeights, weightStops } from './page-weight.mjs';
 
 const root = mkdtempSync(join(tmpdir(), 'page-weight-'));
 afterAll(() => rmSync(root, { recursive: true }));
@@ -32,24 +32,49 @@ const roomy = { 'index.html': 500, 'explore.html': 500, 'models/': 500, '*': 500
 const size = (line: string) => Number.parseInt(line, 10);
 
 test('counts what a visit loads: styles, fonts, scripts with their imports and the chart data, each once', () => {
-  const home = size(checkPageWeights(root, roomy)['index.html']);
+  const home = size(pageWeights(root, roomy).sizes['index.html']);
   expect(home).toBeGreaterThan(72);
   expect(home).toBeLessThan(82);
 });
 
 test('leaves out what waits: a chart further down and a script fetched on a tap', () => {
-  expect(size(checkPageWeights(root, roomy)['explore.html'])).toBeLessThan(32);
+  expect(size(pageWeights(root, roomy).sizes['explore.html'])).toBeLessThan(32);
 });
 
-test('stops the build when a page grows past its limit, and names the page', () => {
-  expect(checkPageWeights(root, roomy)['models/']).toContain('models/large.html');
-  expect(() => checkPageWeights(root, { ...roomy, 'models/': 40 })).toThrow('models/large.html');
-  expect(() => checkPageWeights(root, { ...roomy, 'index.html': 40 })).toThrow('index.html');
+test('names the page that grew past its limit', () => {
+  expect(pageWeights(root, roomy).sizes['models/']).toContain('models/large.html');
+  expect(pageWeights(root, roomy).problem).toBeUndefined();
+  expect(pageWeights(root, { ...roomy, 'models/': 40 }).problem).toContain('models/large.html');
+  expect(pageWeights(root, { ...roomy, 'index.html': 40 }).problem).toContain('index.html');
 });
 
 // Joining small scripts once sent the chart code to the 404 and Compare pages, which no limit covered.
 test('a page with no limit of its own still has one', () => {
-  expect(() => checkPageWeights(root, { ...roomy, '*': 20 })).toThrow('404.html');
+  expect(pageWeights(root, { ...roomy, '*': 20 }).problem).toContain('404.html');
+});
+
+const PULL_REQUESTS = [{ CF_PAGES: '1', CF_PAGES_BRANCH: 'site/weight' }, { GITHUB_ACTIONS: 'true', GITHUB_EVENT_NAME: 'pull_request' }, {}];
+const REFRESHES = [{ CF_PAGES: '1', CF_PAGES_BRANCH: 'main' }, { CF_PAGES: '1' }, ...['schedule', 'workflow_dispatch', 'workflow_run', 'push'].map((GITHUB_EVENT_NAME) => ({ GITHUB_ACTIONS: 'true', GITHUB_EVENT_NAME }))];
+const heavy = { ...roomy, 'index.html': 40 };
+
+test('a heavy page stops a pull request and a local build', () => {
+  for (const env of PULL_REQUESTS) {
+    expect(weightStops(env)).toBe(true);
+    expect(() => checkPageWeights(root, heavy, env, () => {})).toThrow('index.html');
+  }
+});
+
+test('a heavy page never stops a data refresh or a build of main: it warns, by name', () => {
+  for (const env of REFRESHES) {
+    const lines: string[] = [];
+    expect(checkPageWeights(root, heavy, env, (line) => lines.push(line))['index.html']).toContain('of 40 kB');
+    expect(lines).toEqual([expect.stringContaining('index.html')]);
+    expect(lines[0].startsWith('::warning::')).toBe('GITHUB_ACTIONS' in env);
+  }
+});
+
+test('nothing is said when every page is within its limit', () => {
+  checkPageWeights(root, roomy, {}, (line) => { throw new Error(line); });
 });
 
 const scripts: Record<string, string> = {
