@@ -16,6 +16,7 @@ import TodaySet, { type Mode } from './TodaySet';
 import type { NextDaily, SetEnd } from './ResultActions';
 import { budgetAvailable, countDay, loadStreak, readStatuses, releasePool, type DayStatuses } from './day-state';
 import { readStore, STORE_EVENT, writeStore } from './play-utils';
+import { todayPicture } from './share-picture';
 
 import '../../styles/play.css';
 import '../../styles/play-budget.css';
@@ -120,7 +121,7 @@ export default function PlayGame({ data, url }: Props) {
   const share = today !== null && !archive && statuses ? todayShareText(today, statuses, url) : null;
   const dailies = DAILY_IDS.filter((id) => modes.includes(id));
   const setDone = Boolean(statuses) && dailies.every((id) => statuses![id].state === 'done');
-  const end: SetEnd = streak?.current && !archive && share ? { line: streakLine(streak, setDone), share: setDone ? share : null } : null;
+  const end: SetEnd = streak?.current && !archive && share ? { line: streakLine(streak, setDone), share: setDone ? share : null, picture: setDone ? todayPicture(today!, statuses!) : null } : null;
 
   return <div className="play-root" data-ready={today !== null || undefined} data-loaded={streak !== null || undefined}>
     <TodaySet modes={modes} mode={mode} onMode={choose} today={today} day={day} onDay={showDay} statuses={statuses ?? {}} streak={streak}

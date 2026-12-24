@@ -29,8 +29,9 @@
 @keyframes bud-wait { from { opacity: 0.35; } to { opacity: 1; } }
 /* Over the line: the limit gives way, once. */
 .bud-meter.is-bust .bud-bar { border-color: var(--bad); }
-.bud-meter.is-bust .bud-limit { background: var(--bad); transform: rotate(14deg); animation: bud-snap 420ms var(--play-ease-out) 200ms backwards; }
-@keyframes bud-snap { 0% { transform: none; background: var(--ink-0); } 35% { transform: rotate(30deg); } 65% { transform: rotate(8deg); } 100% { transform: rotate(14deg); } }
+.bud-overrun { position: absolute; inset-block: 0; background: var(--bad); transform-origin: left center; animation: bud-run 240ms var(--bud-ease) 300ms backwards; }
+.bud-meter.is-bust .bud-limit { width: 5px; box-shadow: 0 0 0 2px var(--surface-0); transform: rotate(14deg); animation: bud-snap 420ms var(--play-ease-out) 200ms backwards; }
+@keyframes bud-snap { 0% { transform: none; } 35% { transform: rotate(30deg); } 65% { transform: rotate(8deg); } 100% { transform: rotate(14deg); } }
 
 /* The prices still hidden, on one row whatever the hand holds. */
 .bud-prices { display: grid; grid-template-columns: repeat(var(--n, 6), minmax(0, 1fr)); gap: 3px; min-height: 1.75rem; margin: 0; padding: 0; list-style: none; }
@@ -83,7 +84,8 @@
 .bud-count { margin: 0; text-align: center; font-size: var(--text-xs); color: var(--ink-2); }
 
 .bud-actions .play-answer.is-primary.is-picked { background: var(--signal); border-color: var(--signal); color: var(--signal-ink); }
-.bud-actions .play-answer.is-primary[aria-disabled="true"]:not(.is-picked) { background: var(--surface-2); border-color: var(--line-1); color: var(--ink-0); }
+/* A card turning over is a beat, so the buttons only hold still for it. */
+.bud-actions .play-answer[aria-disabled="true"] { opacity: 1; }
 .bud-actions .play-answer kbd { margin-left: var(--space-1); }
 
 /* The cards played --------------------------------------------------------- */
@@ -91,6 +93,7 @@
 .bud-hand-head p { margin: 0; font-size: var(--text-sm); color: var(--ink-1); }
 .bud-hand-head strong { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: var(--text-xl); font-weight: 600; color: var(--ink-0); }
 .bud-bank:disabled { visibility: hidden; }
+.bud-bank[aria-disabled="true"] { cursor: default; }
 .bud-tray { display: grid; grid-template-columns: repeat(var(--n, 6), minmax(0, 1fr)); gap: 3px; margin: 0; padding: 0; list-style: none; }
 .bud-slot { position: relative; display: grid; justify-items: center; align-content: center; gap: 2px; height: 4.75rem; border: 1px solid var(--line-1); border-radius: var(--radius-md); background: var(--surface-1); }
 .bud-slot b { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: var(--text-base); font-weight: 600; line-height: 1.1; color: var(--ink-0); }
@@ -103,6 +106,11 @@
 .bud-slot.is-pass > :not(small) { opacity: 0.5; }
 .bud-slot.is-pass small { color: var(--ink-2); }
 
+/* A bust lets go of the hand. */
+.bud.is-bust .bud-slot.is-take { filter: grayscale(0.85); transform: translateY(5px) rotate(-3deg); animation: bud-drop 380ms var(--play-ease-out) 220ms backwards; }
+.bud.is-bust .bud-slot.is-take:nth-child(even) { transform: translateY(7px) rotate(4deg); }
+@keyframes bud-drop { from { filter: none; transform: none; } }
+
 /* The end of a hand --------------------------------------------------------- */
 .bud.is-over { grid-template-areas: "head head" "money money" "recap recap"; grid-template-rows: auto; }
 .bud.is-over .bud-recap { grid-area: recap; }
@@ -114,6 +122,7 @@
 .bud-score strong { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 3.25rem; font-weight: 600; letter-spacing: -0.05em; line-height: 1; color: var(--ink-0); border-radius: var(--radius-md); }
 .bud-score.is-perfect strong { color: var(--play-streak); }
 .bud-score.is-bust strong { font-family: var(--font-sans); font-weight: 700; letter-spacing: -0.03em; color: var(--bad); }
+.bud-lesson { margin: calc(var(--space-2) * -1) 0 0; font-size: var(--text-sm); color: var(--ink-0); }
 .bud-versus { display: grid; gap: var(--space-2); margin: 0; }
 .bud-versus > div { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr); align-items: center; }
 .bud-versus dt { font-size: var(--text-sm); color: var(--ink-1); }
@@ -138,7 +147,6 @@
 .bud-table .is-name { line-height: 1.25; }
 .bud-table a { text-underline-offset: 3px; }
 .bud-table small { display: block; font-size: var(--text-xs); color: var(--ink-2); }
-.bud-table .bud-cost { background: linear-gradient(90deg, var(--surface-2), var(--surface-2)) right center / var(--cost) 1.5rem no-repeat; }
 .bud-recap.is-fresh tbody tr { animation: play-fade-in 200ms var(--play-ease-out) calc(var(--order) * 45ms) backwards; }
 .bud-pick { display: inline-block; width: 14px; height: 14px; border: 1px solid var(--line-1); border-radius: var(--radius-sm); vertical-align: middle; }
 .bud-pick.is-on { border-color: var(--ink-0); background: var(--ink-0); }
@@ -149,7 +157,8 @@
 /* The day's three hands ------------------------------------------------------ */
 .bud-day { display: grid; grid-template-columns: minmax(19rem, 23rem) minmax(0, 1fr); gap: var(--space-6); align-items: start; }
 .bud-day-side, .bud-day-main { display: grid; gap: var(--space-4); min-width: 0; }
-.bud-day .play-total { margin: 0 0 var(--space-1); }
+.bud-day .play-total { display: flex; align-items: baseline; gap: var(--space-2); margin: 0 0 var(--space-2); font-size: 3.25rem; font-weight: 600; letter-spacing: -0.05em; line-height: 1; }
+.bud-day .play-total small { font-size: var(--text-base); font-weight: 400; letter-spacing: 0; color: var(--ink-1); }
 .bud-day .play-total:focus { outline: none; }
 .bud-hands { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .bud-hands button { display: flex; align-items: center; justify-content: center; gap: var(--space-2); }

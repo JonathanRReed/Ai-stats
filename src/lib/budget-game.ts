@@ -196,6 +196,18 @@ export function bestHand(cards: BudgetCard[], budget: number): BestHand {
   return best;
 }
 
+/**
+ * After a bust: the strongest card that would have fitted in place of the one that broke the budget.
+ * It cost no more than what was left just before, so it would have fitted whenever it came up.
+ * Null when the hand did not bust, or nothing would have.
+ */
+export function wouldHaveFit(hand: BudgetHand): BudgetCard | null {
+  if (!isBust(hand)) return null;
+  const room = leftCents(hand) + takenCards(hand).at(-1)!.cents;
+  return hand.cards.filter((card, index) => hand.moves[index] !== 'take' && card.cents <= room)
+    .sort((a, b) => b.index - a.index || a.cents - b.cents)[0] ?? null;
+}
+
 /** A finished hand as a share of the best one, in whole percent. 100 is kept for the best hand itself. */
 export function handPercent(hand: BudgetHand): number {
   if (isBust(hand)) return 0;

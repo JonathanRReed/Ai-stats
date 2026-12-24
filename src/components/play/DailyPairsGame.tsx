@@ -9,6 +9,8 @@ import { CopyResult, NextLabel, type NextDaily, type SetEnd } from './ResultActi
 import { candidatesByKey, loadPairs } from './day-state';
 import { announceStore, daySlot, readJson, writeStore } from './play-utils';
 import { feel } from './juice';
+import SharePicture from './SharePicture';
+import { dailyPicture } from './share-picture';
 import { prefersReducedMotion, REVEAL_MS } from './use-play';
 
 /** How long a right answer stays up. A miss waits to be read. */
@@ -165,6 +167,7 @@ export default function DailyPairsGame({ data, day, archive, url, active, next, 
     : done ? (score === total ? `All ${total} right` : `${score} of ${total} right`)
     : pairQuestion(left!, right, question);
   const share = done && day !== null && !archive ? dailyResultText('pairs', day, status, url) : null;
+  const picture = done && day !== null && !archive ? end?.picture ?? dailyPicture('pairs', day, status) : null;
   const missed = showing !== null && judged && play?.marks[showing] === 'miss';
   /** The fact stays on from the last reveal while the next pair is asked. */
   const taught = revealed && (done || judged) ? right : play && answered ? byKey.get(play.pairs[answered - 1].right) ?? null : null;
@@ -187,6 +190,7 @@ export default function DailyPairsGame({ data, day, archive, url, active, next, 
           : next ? <button type="button" className="play-answer is-primary" onClick={leave(next.go)}><NextLabel next={next} /></button> : null}
         {share && !end?.share ? <CopyResult result={share} className="play-answer" />
           : <button type="button" className={`play-answer${next || end?.share ? '' : ' is-primary is-wide'}`} onClick={leave(onEndless)}>Play endless</button>}
+        {picture && share ? <SharePicture picture={picture} text={end?.share ?? share} className="play-answer" /> : null}
       </> : missed ? <button type="button" className="play-answer is-primary is-wide" aria-keyshortcuts="Enter" onClick={advance}>
         {answered >= total ? 'See your score' : 'Next pair'}<kbd aria-hidden="true">Enter</kbd>
       </button> : <AnswerButtons pick={showing === null ? null : play?.picks[showing] ?? null} disabled={!play || (showing !== null && !judged)} onPick={pickOrMoveOn} />}

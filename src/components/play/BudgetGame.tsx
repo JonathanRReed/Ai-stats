@@ -12,6 +12,7 @@ import ResultActions, { type NextDaily, type SetEnd } from './ResultActions';
 import { candidatesByKey, loadBudget } from './day-state';
 import { announceStore, daySlot, readDay, readJson, writeStore } from './play-utils';
 import { feel } from './juice';
+import { dailyPicture } from './share-picture';
 import { showRound, useCountUp } from './use-play';
 
 type Props = { data: GameData; day: number; archive: boolean; url: string; active: boolean; next: NextDaily; end: SetEnd };
@@ -73,9 +74,7 @@ export default function BudgetGame({ data, day, archive, url, active, next, end 
     if (!done || !finishedHere || free) return;
     total.current?.focus({ preventScroll: true });
     feel(totalMoment(playPercent(play.hands), 100), total.current);
-    // Once, as the day ends.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [done, finishedHere]);
+  }, [done, finishedHere, free, play.hands]);
 
   const keepFree = (deal: FreeDeal | null) => {
     if (deal) writeStore(FREE_KEY, JSON.stringify(deal), false);
@@ -131,7 +130,7 @@ export default function BudgetGame({ data, day, archive, url, active, next, end 
           <h3 ref={total} tabIndex={-1} className={`play-total${percent === 100 ? ' is-perfect' : ''}`}><Total percent={percent} fresh={finishedHere} /> <small>of the best hands</small></h3>
           {end ? <p className="play-set-line">{end.line}</p> : null}
         </section>
-        <ResultActions result={archive ? null : dailyResultText('budget', day, status, url)} next={next} end={end}>
+        <ResultActions result={archive ? null : dailyResultText('budget', day, status, url)} picture={archive ? null : dailyPicture('budget', day, status, play.hands.map((hand) => handPercent(hand) / 100))} next={next} end={end}>
           <button type="button" className={`eco-btn ${next || end?.share ? 'eco-btn-secondary' : 'eco-btn-primary'}`} onClick={openFree}>Endless hands</button>
         </ResultActions>
         {!archive && stats && stats.days ? <dl className="play-stats-inline">

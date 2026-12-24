@@ -66,7 +66,7 @@ function Meter({ hand, holding }: { hand: BudgetHand; holding: boolean }) {
   return <div className={`bud-meter${bust ? ' is-bust' : ''}${near ? ' is-near' : ''}${holding ? ' is-holding' : ''}`}>
     <p className="bud-left">
       <strong>{dollars(Math.abs(shown))}</strong>
-      <span>{shown < 0 ? 'over' : 'left'} of {budgetLabel(hand.budget)}</span>
+      <span>{shown < 0 ? 'over' : 'left of'} {budgetLabel(hand.budget)}</span>
     </p>
     <div className="bud-bar" role="img" aria-label={bust ? `${dollars(-left)} over the ${budgetLabel(hand.budget)} budget` : `${dollars(left)} left of ${budgetLabel(hand.budget)}`}>
       {taken.map((card) => {
@@ -74,6 +74,7 @@ function Meter({ hand, holding }: { hand: BudgetHand; holding: boolean }) {
         from += card.cents;
         return <i key={card.id} className="bud-fill" style={{ ...labStyle(card.family, card.lab), left: `${start}%`, width: `${meterAt(from, hand.budget) - start}%` }} />;
       })}
+      {bust ? <i className="bud-overrun" style={{ left: `${LIMIT}%`, width: `${meterAt(spent, hand.budget) - LIMIT}%` }} /> : null}
       {prices.map((price, index) => <i key={`${index}-${prices.length}`} className={`bud-tick${price > left ? ' is-over' : ''}`} style={{ left: `${meterAt(spent + price, hand.budget)}%` }} />)}
       <b className="bud-limit" style={{ left: `${LIMIT}%` }} />
     </div>
@@ -296,7 +297,7 @@ export default function BudgetBoard({ hand, title, marks, current, active, intro
       <div className="bud-hand-head">
         {intro && !hand.moves.length ? <p>Go over {budgetLabel(hand.budget)} and the hand scores 0.</p>
           : <p><strong key={points} className={fresh && points ? 'play-bump' : undefined}>{points}</strong> in hand</p>}
-        <button type="button" className="eco-btn eco-btn-secondary bud-bank" disabled={!canBank} aria-keyshortcuts="S" onClick={bank}>Stop here<kbd aria-hidden="true">S</kbd></button>
+        <button type="button" className="eco-btn eco-btn-secondary bud-bank" disabled={!canBank && !(reveal && held.length)} aria-disabled={!canBank || undefined} aria-keyshortcuts="S" onClick={bank}>Stop here<kbd aria-hidden="true">S</kbd></button>
       </div>
       <Tray hand={reveal ? { ...hand, moves: hand.moves.slice(0, reveal.index) } : hand} current={index} />
     </div>}
