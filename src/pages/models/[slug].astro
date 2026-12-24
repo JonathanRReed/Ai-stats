@@ -184,7 +184,8 @@ const contextValues = contexts.length > 1
 // What people come to look up. A reading that was not measured is left out, never shown as zero.
 const best = results.find((row) => row.standing === results[0]?.standing && row.place !== null);
 const firsts = results.filter((row) => row.place === 1).length;
-const readouts = [
+type Readout = { label: string; hint: string; value: string | null; unit: string; href?: string; also?: { value: string; unit: string } };
+const allReadouts: Readout[] = [
   { label: "Benchmarks", hint: best ? `Best rank: ${best.place} of ${best.of} on ${best.fullName ?? best.name}` : "Benchmarks with a result for this model", value: results.length ? String(results.length) : null, unit: firsts > 1 ? `#1 on ${firsts}` : best ? `best #${best.place} of ${best.of}` : "", href: "#benchmarks-heading" },
   { label: "AA Index", hint: "Artificial Analysis Intelligence Index, in points", value: pointsOrNull(metricValue(record.indexes, "aa_intelligence_index")), unit: place ? `#${place.place} of ${place.of}` : "" },
   { label: "Cost per AA task", hint: "Artificial Analysis's average cost across its Index tasks", value: taskCost(taskCostUsd), unit: "" },
@@ -194,7 +195,8 @@ const readouts = [
   { label: "Speed", hint: "Output tokens per second, as Artificial Analysis reports it", value: pointsOrNull(metricValue(record.speed, "median_output_tokens_per_second")), unit: "tokens/s" },
   { label: "Context", hint: `Longest input in tokens, from ${contexts.length ? contexts.flatMap(({ sources }) => sources).join(" and ") : "LiteLLM"}`, value: contextValues[0]?.value ?? null, unit: contextValues[0]?.unit ?? "", also: contextValues[1] },
   { label: "Released", hint: "Release date Artificial Analysis records", value: releaseDate ? formatDate(releaseDate) : null, unit: "" },
-].filter((item): item is { label: string; hint: string; value: string; unit: string; href?: string; also?: { value: string; unit: string } } => item.value !== null);
+];
+const readouts = allReadouts.filter((item): item is Readout & { value: string } => item.value !== null);
 const modelId = record.aaSlug ?? record.slug;
 const family = modelDisplayFacets(record.name).family;
 const indexPanel = panels.find((panel) => panel.slug === "aa_intelligence_index");
@@ -430,10 +432,10 @@ const sourceLinks = [
             {band.source || band.note ? <p>{[band.source, band.note].filter(Boolean).join(", ")}</p> : null}
           </header>
           <dl>
-            {band.items.map((item) => <div><dt>{item.label}{item.sources && !band.source ? <small> {item.sources.join(" and ")}</small> : null}</dt><dd>{item.value}</dd></div>)}
+            {band.items.map((item) => <div><dt>{item.label}{item.sources && !band.source ? <small>, {item.sources.join(" and ")}</small> : null}</dt><dd>{item.value}</dd></div>)}
           </dl>
           {band.id === "speed-heading" && metricValue(record.speed, "aa_task_seconds") !== null ? <p class="list-foot"><TaskTimeNote readAt={aaPagesReadAt} /></p> : null}
-          {band.id === "context-heading" && metricValue(record.context, "aa_context_window") !== null ? <p class="list-foot">Context length from <a href={AA_LEADERBOARD_URL} rel="noopener noreferrer">Artificial Analysis</a>{aaPagesReadAt ? `, read ${formatIsoDay(aaPagesReadAt.slice(0, 10))}` : ""}</p> : null}
+          {band.id === "context-heading" && metricValue(record.context, "aa_context_window") !== null ? <p class="list-foot"><span>Context length from <a href={AA_LEADERBOARD_URL} rel="noopener noreferrer">Artificial Analysis</a>{aaPagesReadAt ? `, read ${formatIsoDay(aaPagesReadAt.slice(0, 10))}` : ""}</span></p> : null}
         </section>
       ))}
     </div> : null}
