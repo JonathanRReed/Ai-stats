@@ -783,7 +783,15 @@ html[data-embed] .compare-cohort-notice{display:none}
   .overview-explorer .overview-chart-heading .pareto-toggle{justify-self:center;margin:0;padding:0 4px}
 }
 @media(max-width:374px){
-  .overview-explorer .overview-chart-heading{grid-template-columns:minmax(0,1fr) auto}
-  .overview-explorer .overview-scale{grid-column:1/-1}
-  .overview-explorer .overview-chart-heading .pareto-toggle{justify-self:start;margin-left:-4px}
+  .overview-explorer .overview-chart-heading{grid-template-columns:auto minmax(0,1fr)}
+  .overview-explorer .overview-chart-heading .pareto-toggle{justify-self:start}
+}
+/* Explore on a narrower phone: the switches stay on one row and so do the layers, so every scatter chart starts at the same height. */
+@media(max-width:389px){
+  .explorer-workspace .chart-toolbar{column-gap:6px}
+  .compare-explorer .explorer-workspace .scale-buttons button{padding:0 6px}
+}
+@media(max-width:350px){
+  .compare-explorer .explorer-workspace .scale-buttons button{padding:0 4px}
+  .compare-explorer .chart-layers :is(.toggle-check,.axis-menu>summary){gap:5px;padding:0 3px;font-size:12px}
 }
