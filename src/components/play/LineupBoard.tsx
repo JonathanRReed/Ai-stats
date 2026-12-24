@@ -38,6 +38,8 @@ const DOUBLE_TAP_MS = 280;
 const EDGE_PX = 64;
 
 const across = () => window.matchMedia(ACROSS).matches;
+/** A carried card grows a little on a desktop. On a phone it shrinks, so the dates either side of the gap stay readable. */
+const heldScale = () => (across() ? 1.03 : 0.76);
 
 /** What happened to the card that landed last, so its landing can be played. */
 export type Landing = { key: string; mark: BlockMark };
@@ -166,8 +168,8 @@ export default function LineupBoard({ span, line, marks, card, onPlace, head, no
     const current = new DOMMatrix(getComputedStyle(face).transform);
     const x = current.e + (to.left + to.width / 2) - (from.left + from.width / 2), y = current.f + (to.top + to.height / 2) - (from.top + from.height / 2);
     const ms = carried ? DROP_MS : FLY_MS;
-    face.animate([{ transform: `translate(${current.e}px, ${current.f}px) scale(${carried ? 1.03 : 1})` },
-      { transform: `translate(${x}px, ${y}px) scale(${Math.min(1, to.width / face.offsetWidth)})` }], { duration: ms, easing: 'cubic-bezier(0.3, 0.7, 0.3, 1)', fill: 'forwards' });
+    face.animate([{ transform: `translate(${current.e}px, ${current.f}px) scale(${carried ? heldScale() : 1})` },
+      { transform: `translate(${x}px, ${y}px) scale(${Math.min(1, to.width / face.offsetWidth, to.height / face.offsetHeight)})` }], { duration: ms, easing: 'cubic-bezier(0.3, 0.7, 0.3, 1)', fill: 'forwards' });
     // A timer, because an animation's own end never comes in a background tab.
     wait(land, ms);
   };
@@ -226,7 +228,7 @@ export default function LineupBoard({ span, line, marks, card, onPlace, head, no
     const held = drag.current;
     if (!held?.moving || !seat.current || !hand.current) return;
     const home = seat.current.getBoundingClientRect(), wide = across();
-    hand.current.style.transform = `translate(${held.atX - held.grabX - home.left}px, ${held.atY - held.grabY - home.top}px) scale(1.03)`;
+    hand.current.style.transform = `translate(${held.atX - held.grabX - home.left}px, ${held.atY - held.grabY - home.top}px) scale(${heldScale()})`;
     const centreX = held.atX - held.grabX + home.width / 2, centreY = held.atY - held.grabY + home.height / 2;
     const trayTop = tray.current!.getBoundingClientRect().top;
     if (centreY < trayTop - 8) held.left = true;

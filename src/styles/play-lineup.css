@@ -31,6 +31,7 @@ html[data-play-started] .play-panel[data-frame] .lu { visibility: hidden; }
 @media (max-width: 480px) {
   .play-modes:has(> :nth-child(6):last-child) button { padding-inline: 4px 2px; }
   .play-modes:has(> :nth-child(6):last-child) :is(.play-mode-name, .play-mode-state) { font-size: 0.6875rem; letter-spacing: -0.01em; }
+  .play-modes:has(> :nth-child(6):last-child) .play-blocks i { width: 4px; }
 }
 
 /* The table ---------------------------------------------------------------- */
