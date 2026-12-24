@@ -1,5 +1,5 @@
 import {expect,test} from 'bun:test';
-import {fetchNewCompareRelease,isCompatibleLiveRelease,shouldApplyRelease,shownSources} from './compare-release-client';
+import {fetchNewCompareRelease,isCompatibleLiveRelease,releaseDrawings,shouldApplyRelease,shownSources,takesOver,type ReleaseCandidate} from './compare-release-client';
 import {readCompareRelease} from './compare-release';
 import {BROWSE_RANK_POLICY} from './compare-browse-rank';
 import {releaseDatasetRevision} from '../../scripts/app-release.mjs';
@@ -76,4 +76,16 @@ test('a live release with old free-model defaults cannot overwrite non-free auto
  const old=readCompareRelease(fixture());delete old.delivery.automaticSelectionPolicy;
  expect(isCompatibleLiveRelease(old)).toBe(false);
  expect(await fetchNewCompareRelease('old',serve(old))).toBeNull();
+});
+test('a new release is drawn out of sight and never replaces the chart in view before it is ready',()=>{
+ const [shown,release]=['a','b'].map(revision=>({revision,manifest:{}}) as ReleaseCandidate);
+ const read=(...args:Parameters<typeof releaseDrawings>)=>releaseDrawings(...args).map(({release:{revision},waiting})=>[revision,waiting]);
+ expect(read(shown,null)).toEqual([['a',false]]);
+ expect(read(shown,{release,asked:false})).toEqual([['a',false],['b',true]]);
+ // The same release, once shown, is the same drawing. It is not started again.
+ expect(read(release,{release,asked:true})).toEqual([['b',false]]);
+});
+test('a release that is ready leaves a chart in use alone unless the visitor asked for it',()=>{
+ const release={revision:'b',manifest:{}} as ReleaseCandidate;
+ expect([false,true].map(asked=>[false,true].map(interacted=>takesOver({release,asked},interacted)))).toEqual([[true,false],[true,true]]);
 });

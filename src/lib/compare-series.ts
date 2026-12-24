@@ -40,7 +40,7 @@ export type SeriesPoint = {
   id:string; modelId:string; label:string; family:string; reasoning:string; series:string;
   source:ExplorerModel['source']; provider?:string; x:number; y:number; unit:string; cohortKey:string|null; receipt:EvidenceReceipt;
   /** Display-only context for overlays; never used to place or rank a point. */
-  releasedAt?:string; outputSpeed?:number;
+  releasedAt?:string; outputSpeed?:number; taskCost?:number;
   /** Standard error in the same unit as `y`, when the source records one. */
   stderr?:number;
   /** Published interval in the same unit as `y`, as the source records it. Display only. */
@@ -202,7 +202,8 @@ export function buildCompareSeries(evidence:ExplorerEvidence,state:CompareState,
   const add=(model:ExplorerModel,x:number,y:number,series:string,unit:string,receipt=receiptFor(model),id=model.id,cohortKey:string|null=null)=>{
     result.points.push({id,modelId:model.id,label:displayName(model.name),family:model.family,reasoning:model.reasoning??'unknown',
       source:model.source,provider:model.provider??model.family,x,y,series,unit,receipt,cohortKey,
-      ...(model.releaseDate?{releasedAt:model.releaseDate}:{}),...(finite(model.outputSpeed)&&model.outputSpeed>0?{outputSpeed:model.outputSpeed}:{})});
+      ...(model.releaseDate?{releasedAt:model.releaseDate}:{}),...(finite(model.outputSpeed)&&model.outputSpeed>0?{outputSpeed:model.outputSpeed}:{}),
+      ...(finite(model.aaTaskCost)&&model.aaTaskCost>0?{taskCost:model.aaTaskCost}:{})});
   };
   if(state.chart==='benchmark'&&state.metricId.startsWith('epoch_')){
     const slug=state.metricId.slice(6);

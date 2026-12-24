@@ -48,3 +48,10 @@ test('a one-color lab mark is recolored by a filter in the same SVG, since WebKi
  expect(marks.length).toBeGreaterThan(0);
  for(const mark of marks){expect(mark).not.toContain('is-mono');expect(lane).toContain(`<filter id="${mark.match(/filter="url\(#([^)]+)\)"/)![1]}"`);}
 });
+test('on a tied score the cheaper level stands for the model on the time chart too, even when it is the slower one',()=>{
+ const tied=[{...level('A','high',3,50),aaTaskSeconds:900},{...level('A','xhigh',5,50),aaTaskSeconds:300}];
+ const html=renderToStaticMarkup(<ComparisonChart labels endpointLane activeId={null} onPreview={()=>{}} onPin={()=>{}} svgRef={{current:null}}
+  series={buildCompareSeries({models:tied,observations:[]},{...parseCompareState(new URLSearchParams('chart=task-time'),tied),modelIds:tied.map(model=>model.id)})}/>);
+ expect([...html.matchAll(/aria-label="([^"]+) endpoint"/g)].map(match=>match[1])).toEqual(expect.arrayContaining(['A, High']));
+ expect(html).not.toContain('A, Extra high endpoint');
+});

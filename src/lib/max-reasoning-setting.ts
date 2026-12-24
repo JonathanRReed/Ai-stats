@@ -8,10 +8,12 @@ const PARAM = 'max';
 const CHANGED = 'ai-stats:max-reasoning';
 
 /**
- * Runs inline in <head>. While `data-max-pending` is set, whatever the server drew without Max stays out of sight until
- * its script redraws it. After two seconds it shows as it is, and its button reads off until the redraw.
+ * Runs inline in <head>, before the first paint. It also answers the buttons until their own scripts run ([data-live]),
+ * so a press works on a slow connection, or with no other script at all. A chart's two drawings each carry a button
+ * that already says what that drawing shows, and React must find its own untouched, so only a list's button is
+ * changed. Focus follows from one drawing's button to the other's.
  */
-export const MAX_BOOT = `(function(){var v=new URLSearchParams(location.search).get("${PARAM}"),d=document.documentElement;if(v!=="0"&&v!=="1")try{v=localStorage.getItem("${KEY}")}catch(e){}if(v==="1"){d.dataset.max=d.dataset.maxPending="1";setTimeout(function(){delete d.dataset.maxPending},2000)}})()`;
+export const MAX_BOOT = `(function(){var d=document.documentElement,v=new URLSearchParams(location.search).get("${PARAM}");if(v!=="0"&&v!=="1")try{v=localStorage.getItem("${KEY}")}catch(e){}if(v==="1")d.dataset.max="1";document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest(".max-toggle:not([data-live])");if(!b||b.disabled)return;var n=d.dataset.max==="1"?"0":"1";try{localStorage.setItem("${KEY}",n)}catch(e){}try{var u=new URL(location.href);u.searchParams.set("${PARAM}",n);history.replaceState(history.state,"",u)}catch(e){}if(n==="1")d.dataset.max="1";else delete d.dataset.max;document.querySelectorAll("[data-max-toggle]").forEach(function(t){t.setAttribute("aria-pressed",String(n==="1"))});if(!b.offsetParent)document.querySelectorAll(".max-pair .max-toggle").forEach(function(o){if(o.offsetParent)o.focus({preventScroll:true})});dispatchEvent(new Event("${CHANGED}"))})})()`;
 
 export const maxShown = (): boolean => document.documentElement.dataset.max === '1';
 
@@ -27,7 +29,6 @@ export function setMaxShown(on: boolean, newEntry = false): void {
   const url = new URL(location.href);
   url.searchParams.set(PARAM, on !== newEntry ? '1' : '0');
   try { history.replaceState(history.state, '', url); } catch { /* history unavailable */ }
-  delete document.documentElement.dataset.maxPending;
   apply(on);
 }
 /** Back and Forward can land on an address that names the other choice. */

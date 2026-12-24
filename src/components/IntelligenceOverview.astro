@@ -17,8 +17,9 @@ const {overviewInitial,overviewAsset,catalog}=await getDashboardPageData();
 ---
 
 <section class="intelligence-overview" aria-label="Model intelligence and cost overview">
-  <div class="overview-chart-lead">
+  <div class="overview-chart-lead max-pair">
     <OverviewExplorer client:load initial={overviewInitial} catalogUrl={overviewAsset.url} timeReadAt={catalog.aaPagesReadAt} />
+    <div class="max-still"><OverviewExplorer still initial={overviewInitial} catalogUrl={overviewAsset.url} timeReadAt={catalog.aaPagesReadAt} /></div>
   </div>
   <RecentModelReleases models={models} />
   <LatestModelsStrip models={leaders} modelsWithMax={leadersWithMax} />

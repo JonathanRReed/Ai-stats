@@ -3,7 +3,7 @@ import {formatDay} from '../../lib/format-utils';
 import {comparisonParams} from '../../lib/compare-navigation';
 import {displayedComparisonPoints} from '../../lib/compare-displayed-points';
 import {validateBenchmarkAsset} from '../../lib/compare-benchmark-asset';
-import {lazy,Suspense,useCallback,useEffect,useMemo,useRef,useState} from 'react';
+import {lazy,Suspense,useCallback,useEffect,useId,useMemo,useRef,useState} from 'react';
 import {parseCompareState,hasExplicitCompareSelection,usesSuggestedCompareSelection,benchmarkStartingSelection,readBenchmarkCache,AA_METRIC_LABELS,scoreMetricOptions,changeScoreMetric,type CompareState,type CompareChart} from '../../lib/compare-state';
 import {SCATTER_CHARTS,buildCompareSeries,epochScoreKey,combinedLogOmissions,logOmissionHeading,plottableSeriesPoints,type ExplorerModel} from '../../lib/compare-series';
 import {currentConditionKey,epochConditionKey,type EpochObservation} from '../../lib/epoch-observations';
@@ -16,7 +16,7 @@ import {choosesByCost,droppedNote,lineOutside,modelsFrom,openingModels} from '..
 import {displayName} from '../../lib/model-name-parts';
 import {hiddenMaxRuns} from '../../lib/benchmark-suggestions';
 import {keepMax,maxShown,setMaxShown} from '../../lib/max-reasoning-setting';
-import {useMaxShown} from '../../lib/use-max-reasoning';
+import {useMaxShown,useTakeOver} from '../../lib/use-max-reasoning';
 import {compareFamilyKey,toggleCompareFamilySelection,type FamilyBrowseSort} from '../../lib/compare-families';
 import {browseRankingFor} from '../../lib/compare-browse-rank';
 import {frontierReferenceDisplayCount,shouldShowFrontierReference} from '../../lib/compare-frontier-reference';
@@ -40,15 +40,17 @@ import ObservationDetails from './ObservationDetails';
 // Its own rows and its own code, both fetched when its tab is first opened.
 const TaskSources=lazy(()=>import('./TaskSources'));
 export type ExplorerBenchmark={slug:string;name:string;experimental?:boolean};
-type Props={models:ExplorerModel[];benchmarks:ExplorerBenchmark[];defaultModelIds:string[];delivery?:CompareDelivery;pickerPreview?:ComparePickerPreview;catalogError?:boolean;onRetryCatalog?:()=>void;taskSourcesUrl?:string};
+type Props={models:ExplorerModel[];benchmarks:ExplorerBenchmark[];defaultModelIds:string[];delivery?:CompareDelivery;pickerPreview?:ComparePickerPreview;catalogError?:boolean;onRetryCatalog?:()=>void;taskSourcesUrl?:string;still?:boolean;
+  /** Set while this explorer waits out of sight: called once it has drawn the visitor's view, so it can take the place of the one shown. */
+  onDrawn?:()=>void};
 const COPIED_NOTICE='Comparison link copied.';
 const EMPTY_OBSERVATIONS:EpochObservation[]=[];
 const EMPTY_SUGGESTED_IDS:string[]=[];
-export default function CompareExplorer({models:initialModels,benchmarks,defaultModelIds,delivery:release,pickerPreview,catalogError=false,onRetryCatalog,taskSourcesUrl}:Props){
+export default function CompareExplorer({models:initialModels,benchmarks,defaultModelIds,delivery:release,pickerPreview,catalogError=false,onRetryCatalog,taskSourcesUrl,still=false,onDrawn}:Props){
   const catalogReady=!pickerPreview;
   const fullDelivery=useMemo(()=>release&&withTaskTime(release),[release]);
   // The catalog and its measurements stay as they are; the button only changes what each view opens on.
-  const maxOn=useMaxShown();
+  const maxOn=useMaxShown()||still;
   const delivery=useMemo(()=>fullDelivery&&!maxOn?leaveOutMax(fullDelivery):fullDelivery,[fullDelivery,maxOn]);
   const models=useMemo(()=>fullDelivery?expandCatalog(fullDelivery.catalog):initialModels,[fullDelivery,initialModels]);
   const modelById=useMemo(()=>new Map(models.map(model=>[model.id,model])),[models]);
@@ -141,9 +143,12 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   // The page holds the chart area for a link with its own view until that view and its numbers are in,
   // so a loading line never sits above the chart and then leaves.
   const viewDrawn=viewRead&&!pendingIds.length&&loadState!=='Loading benchmark observations…';
-  useEffect(()=>{if(!viewDrawn&&!catalogError)return;
+  useEffect(()=>{if(viewDrawn)onDrawn?.();},[viewDrawn,onDrawn]);
+  useEffect(()=>{if(onDrawn||(!viewDrawn&&!catalogError))return;
     // Settle the new view's styles while its transitions are still off, so nothing fades from the default view.
-    root.current?.getBoundingClientRect();delete document.documentElement.dataset.viewPending;},[viewDrawn,catalogError]);
+    root.current?.getBoundingClientRect();delete document.documentElement.dataset.viewPending;},[viewDrawn,catalogError,onDrawn]);
+  // Without the catalog this drawing has no Max to show, but it does have the notice and the Retry button.
+  useTakeOver(maxOn,!onDrawn&&(viewDrawn||catalogError));
   const failedReferenceIds=frontierUnresolvedIds.filter(id=>failedMeasurementIds.includes(id));
   const measurementStatus=pendingIds.length?'Loading comparison measurements…':failedSelectedIds.length?'Some selected measurements could not load. Retry, or reload for the latest data.':failedReferenceIds.length?'The current Pareto line reference could not be fully loaded.':'';
   useEffect(()=>{
@@ -272,10 +277,9 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   const maxPressed=ownSelection?state.modelIds.some(id=>maxRecords.has(id)):maxOn;
   // Nothing to add or take away: a benchmark that ran no lower level, or a selection of models without a Max record.
   const maxIdle=ownSelection?!maxPressed&&!maxSiblings.length:!maxRecords.size&&!(epochSlug&&!observations.length);
-  // Until the first view is drawn the button reads on only while the chart is held (max-reasoning.css). A press counts at once.
-  const [maxDrawn,setMaxDrawn]=useState(false);
-  useEffect(()=>{if(viewDrawn)setMaxDrawn(true);},[viewDrawn]);
-  const toggleMax=()=>{const readsOn=maxDrawn||ownSelection?maxPressed:'maxPending' in document.documentElement.dataset;setMaxDrawn(true);setMaxShown(!readsOn,ownSelection);
+  // Before the catalog the page's own drawing has no Max, whatever the visitor keeps, so the button never says it has.
+  const maxReads=maxPressed&&(catalogReady||still);
+  const toggleMax=()=>{setMaxShown(!maxReads,ownSelection);
     if(ownSelection)update({modelIds:maxPressed?state.modelIds.filter(id=>!maxRecords.has(id)):[...state.modelIds,...maxSiblings].slice(0,100)});};
   const toggle=(id:string)=>update({modelIds:state.modelIds.includes(id)?state.modelIds.filter(value=>value!==id):[...state.modelIds,id].slice(0,100)});
   const chooseSuggested=(chart:CompareChart)=>{
@@ -286,6 +290,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   };
   const changeChart=(chart:CompareChart)=>{if(!catalogReady)return;if(customSelection.current){update({chart});return;}if(chart==='benchmark'){const metric='aa_intelligence_index';const ids=delivery?.aaBenchmarkSelections?.[metric]?.[state.includeHistory?'historical':'current']??selectAaBenchmarkModels(measuredModels,metric,8,state.includeHistory);update({chart,metricId:metric,modelIds:ids,missingModelIds:[]},true);return;}if(delivery?.suggestedModelIds?.[chart])chooseSuggested(chart);else update({chart});};
   // Phones swap the tab row for a menu; arrows and a sideways swipe on the heading move one view at a time.
+  const pickerTitle=useId();
   const swipe=useRef<{x:number;y:number}|null>(null);
   const stepChart=(direction:number)=>{const next=charts[charts.findIndex(chart=>chart.id===state.chart)+direction];if(next)changeChart(next.id);};
   const [familyQuery,setFamilyQuery]=useState('');
@@ -484,7 +489,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
           <button type="button" aria-pressed={view==='table'} onClick={()=>updateOptions({view:'table'})}>Table</button></div>
         <div className="scale-buttons" role="group" aria-label="Horizontal axis scale"><button type="button" aria-pressed={displayedScale==='linear'} onClick={()=>update({scale:'linear'})}>Linear</button>
           <button type="button" aria-pressed={displayedScale==='log'} onClick={()=>update({scale:'log'})}>Log</button></div>
-        {state.chart==='price'?null:<MaxReasoningButton pressed={maxPressed} drawn={maxDrawn} disabled={maxIdle} onPress={toggleMax}/>}
+        {state.chart==='price'?null:<MaxReasoningButton pressed={maxReads} disabled={catalogReady&&maxIdle} onPress={toggleMax}/>}
       </div>
       {view==='chart'?<ChartLayers options={options} onOptions={patch=>{if(catalogReady||!patch.asOf)updateOptions(patch);}} scatter={series.kind==='scatter'} costAxis={costAxis} canCostWorkload={state.chart==='cost-intelligence'}
         frontier={state.frontier} labels={state.labels} onFrontier={()=>update({frontier:!state.frontier})} onLabels={()=>update({labels:!state.labels})}
@@ -495,7 +500,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
       <p className={notice===COPIED_NOTICE?'share-notice sr-only':'share-notice'} role="status">{notice}</p>
       {chartNotes.length?<ul className="chart-notes" aria-live="polite">{chartNotes.map(note=><li key={note}>{note}</li>)}</ul>:null}
       {state.missingModelIds.length?<p className="explorer-warning">Unavailable models in this link: {state.missingModelIds.join(', ')}</p>:null}
-      {measurementStatus?<p className="explorer-warning" role="status">{measurementStatus}</p>:null}
+      {measurementStatus?<p className={pendingIds.length?'explorer-warning is-loading':'explorer-warning'} role="status">{measurementStatus}</p>:null}
       {failedSelectedIds.length||failedReferenceIds.length?<button type="button" onClick={()=>setFailedMeasurementIds(previous=>previous.filter(id=>!state.modelIds.includes(id)&&!frontierReferenceIds.includes(id)))}>Retry measurements</button>:null}
       {loadState?<p className="explorer-warning" role="status">{loadState}</p>:null}
       {epochSlug&&scoreOptions.missing&&observations.length?<p className="explorer-warning">The saved score metric is no longer available. Choose a recorded score metric above.</p>:null}
@@ -543,7 +548,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
       <tbody>{exactTableRows}</tbody></table></div>
       {!series.points.length?<p>No measured rows for this selection.</p>:null}
     </details>}
-    <dialog className="model-filter-dialog" ref={dialog} onCancel={()=>setFiltersOpen(false)} onClose={()=>{setFiltersOpen(false);filterButton.current?.focus();}} aria-labelledby="model-picker-title">
-      <div className="picker-dialog-heading"><h2 id="model-picker-title">Choose model families</h2><button type="button" onClick={()=>setFiltersOpen(false)}>Done</button></div>{filtersOpen?<ModelSelector {...selectorProps}/>:null}</dialog>
+    <dialog className="model-filter-dialog" ref={dialog} onCancel={()=>setFiltersOpen(false)} onClose={()=>{setFiltersOpen(false);filterButton.current?.focus();}} aria-labelledby={pickerTitle}>
+      <div className="picker-dialog-heading"><h2 id={pickerTitle}>Choose model families</h2><button type="button" onClick={()=>setFiltersOpen(false)}>Done</button></div>{filtersOpen?<ModelSelector {...selectorProps}/>:null}</dialog>
   </section>;
 }

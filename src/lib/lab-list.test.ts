@@ -10,6 +10,9 @@ const model = (name: string, over: Partial<LabModel> = {}): LabModel => ({
 test('the best model has the highest Index, and a tie goes to the newer one', () => {
   expect(bestModel([model('A', { index: 60, releaseDate: '2026-01-01' }), model('B', { index: 60, releaseDate: '2026-02-01' }), model('C')])?.name).toBe('B');
   expect(bestModel([model('A')])).toBeNull();
+  // Two levels of one model are not two models: the cheaper stands, whichever came out first.
+  const dear = model('A (Persistent)', { index: 60, reasoning: 'persistent', taskCost: 30, releaseDate: '2026-02-01' }), cheap = model('A (Max)', { index: 60, reasoning: 'max', taskCost: 9, releaseDate: '2026-01-01' });
+  expect(bestModel([dear, cheap])?.name).toBe('A (Max)');
 });
 
 test('one model released at several levels counts once, in its own month', () => {

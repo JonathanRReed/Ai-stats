@@ -15,7 +15,7 @@
   "scripts": {
     "dev": "astro dev",
     "build": "bun run build:static-js && astro build && bun scripts/validate-build.mjs",
-    "build:static-js": "bun build scripts/static-js/header.js scripts/static-js/page-motion.js scripts/static-js/site-theme.js --target browser --format iife --minify --outdir public",
+    "build:static-js": "bun build scripts/static-js/header.js scripts/static-js/page-motion.js scripts/static-js/site-theme.js --target browser --format iife --minify --outdir public && bun build scripts/static-js/last-visit.ts --target browser --format iife --minify --outdir src/generated",
     "preview": "astro preview",
     "astro": "astro",
     "lint": "eslint \"src/**/*.{astro,ts,tsx}\" \"scripts/**/*.{ts,mjs}\" \"scripts/static-js/*.js\"",

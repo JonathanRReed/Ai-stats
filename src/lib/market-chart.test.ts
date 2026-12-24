@@ -89,8 +89,10 @@ test('each current model is shown once, at its best-scoring setting', () => {
   expect(bestSettings([low, high, tieSlow, tieFast, old, same])).toEqual(new Set([high, tieFast, same]));
 });
 
-test('two levels with the same Index are shown at the lower one', () => {
+test('two levels with the same Index are shown at the cheaper one, or the lower one when no cost is recorded', () => {
   const at = (reasoning: string, speed: number) => ({ family: 'GPT-6.3 Astra', provider: 'OpenAI', index: 61, speed, reasoning });
   const max = at('max', 50), persistent = at('persistent', 51);
   expect(bestSettings([persistent, max])).toEqual(new Set([max]));
+  const cheaper = { ...persistent, cost: 5 }, dearer = { ...max, cost: 9 };
+  expect(bestSettings([dearer, cheaper])).toEqual(new Set([cheaper]));
 });

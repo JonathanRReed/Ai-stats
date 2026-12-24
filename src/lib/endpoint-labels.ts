@@ -1,15 +1,14 @@
 export type EndpointCandidate={id:string;group:string;label:string;cx:number;cy:number};
 export type EndpointLabel=EndpointCandidate&{labelY:number};
 
-/** Position family labels in a separate lane without altering measured points. */
+/** Position family labels in a separate lane without altering measured points. The first candidate of a group is the one its label names. */
 export function endpointLabels(candidates:readonly EndpointCandidate[],options:{top:number;bottom:number;gap?:number;activeId?:string|null}):EndpointLabel[]{
  const {top,bottom,activeId}=options;const gap=options.gap??20;
  if(!Number.isFinite(top)||!Number.isFinite(bottom)||bottom<top||!Number.isFinite(gap)||gap<=0)return [];
  const groups=new Map<string,EndpointCandidate>();
  for(const point of candidates){
   if(!Number.isFinite(point.cx)||!Number.isFinite(point.cy))continue;
-  const old=groups.get(point.group);
-  if(!old||point.cx>old.cx||(point.cx===old.cx&&(point.cy<old.cy||(point.cy===old.cy&&point.id<old.id))))groups.set(point.group,point);
+  if(!groups.has(point.group))groups.set(point.group,point);
  }
  const capacity=Math.floor((bottom-top)/gap)+1;
  let endpoints=[...groups.values()].sort((a,b)=>a.cy-b.cy||a.group.localeCompare(b.group));

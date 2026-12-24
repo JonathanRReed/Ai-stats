@@ -52,8 +52,8 @@ describe('old /compare explorer links', () => {
     expect(hold('?view=bars')).toEqual([true, 8000, undefined, '1']);
     expect(hold('?view=bars', '1')).toEqual([true, 8000, undefined, '1']);
     expect(hold('?utm_source=x')).toEqual([false, 0, undefined, undefined]);
-    // The server draws the chart without Max, so a visitor who keeps it on waits for their own, but not for long.
-    expect(hold('', '1')).toEqual([true, 2000, undefined, '1']);
+    // The page has a drawing with Max, so a visitor who keeps it on waits for nothing.
+    expect(hold('', '1')).toEqual([false, 0, undefined, undefined]);
   });
 
   test('the old Matchups address redirects to Compare', () => {

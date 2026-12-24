@@ -5,7 +5,7 @@ import ComparisonChart from './ComparisonChart';
 import ObservationDetails from './ObservationDetails';
 import {compareFamilyKey} from '../../lib/compare-families';
 import {setMaxShown} from '../../lib/max-reasoning-setting';
-import {useMaxShown} from '../../lib/use-max-reasoning';
+import {useMaxShown,useTakeOver} from '../../lib/use-max-reasoning';
 import MaxReasoningButton from '../MaxReasoningButton';
 import {usePageData} from '../../lib/use-page-data';
 import {useFamilyLink} from '../../lib/use-family-link';
@@ -17,13 +17,14 @@ import '../../styles/compare-explorer.css';
 import {displayName} from '../../lib/model-name-parts';
 import '../../styles/overview-explorer.css';
 
-type Props = { initial: OverviewInitial; catalogUrl: string; /** When Artificial Analysis' time per task was read. */timeReadAt?: string | null };
+/** `still`: the drawing with Max on that a visitor sees until this chart runs. It never hydrates. */
+type Props = { initial: OverviewInitial; catalogUrl: string; still?: boolean; /** When Artificial Analysis' time per task was read. */timeReadAt?: string | null };
 const dateFormatter = new Intl.DateTimeFormat('en-US', {month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
 const dateLabel = (value: string | null) => value && Number.isFinite(Date.parse(value))
   ? dateFormatter.format(new Date(value))
   : 'Date unavailable';
 
-export default function OverviewExplorer({initial,catalogUrl,timeReadAt=null}: Props) {
+export default function OverviewExplorer({initial,catalogUrl,still=false,timeReadAt=null}: Props) {
   const {data: remaining,failed,retry}=usePageData<Array<[number,ExplorerModel]>>(catalogUrl);
   const everyLevel=useMemo(()=>{
     if(!remaining?.length)return initial.models;
@@ -51,7 +52,8 @@ export default function OverviewExplorer({initial,catalogUrl,timeReadAt=null}: P
   const [activeId, setActiveId] = useState<string|null>(null);
   const [pinned, setPinned] = useState<string|null>(null);
   const svg = useRef<SVGSVGElement>(null);
-  const maxOn=useMaxShown();
+  const maxOn=useMaxShown()||still;
+  useTakeOver(maxOn);
   const hiddenMax=useMemo(()=>overviewHiddenMax(everyLevel,metric,cohort),[everyLevel,metric,cohort]);
   const models=useMemo(()=>maxOn?everyLevel:everyLevel.filter(model=>!hiddenMax.has(model)),[maxOn,everyLevel,hiddenMax]);
   const modelById=useMemo(()=>new Map(models.map(model=>[model.id,model])),[models]);
@@ -107,7 +109,7 @@ export default function OverviewExplorer({initial,catalogUrl,timeReadAt=null}: P
   const untimed=useMemo(()=>{if(metric!==TASK_TIME)return null;const scored=everyLevel.filter(model=>model.source==='aa'&&model.current===true&&model.indexVersion===cohort&&typeof model.intelligence==='number');
     return {total:scored.length,models:scored.filter(model=>recordedSeconds(model.aaTaskSeconds)===null)};},[metric,everyLevel,cohort]);
   const chooseMetric=(next:OverviewMetric)=>{setMetric(next);setActiveId(null);setPinned(null);};
-  return <section className="overview-explorer compare-explorer" data-max-drawn={maxOn||undefined} aria-label="Models by AA Intelligence Index and what a task takes">
+  return <section className="overview-explorer compare-explorer" aria-label="Models by AA Intelligence Index and what a task takes">
     <header className="overview-chart-heading">
       <div className="chart-heading"><h2>{metric===TASK_TIME?'Time':'Cost'} and Intelligence Index</h2></div>
       <div className="chart-controls" aria-label="Overview chart controls">

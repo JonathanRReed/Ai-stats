@@ -11,11 +11,11 @@
 import type {ModelPageRecord} from './model-pages';
 import type {UsageSnapshot} from './openrouter-usage';
 import {modelDisplayFacets} from './compare-catalog';
-import {reasoningRank} from './model-name';
 import {modelNameParts, modelTitle} from './model-name-parts';
 import {blendedPrice, type PricedRoute} from './openrouter-routes';
 import {CHANGES_PATH, MARKET_PATH} from './site-routes';
 import {datasetMetadata} from './dataset-metadata';
+import {standsFirst} from './standing-level';
 
 /** The routes this lane adds. The lead wires nav, sitemap and cross-links from this list. */
 export const marketLaneRoutes = (): {path: string; title: string; kind: 'page' | 'feed'}[] => [
@@ -82,14 +82,16 @@ export type UsageScoreResult = {
   window: {startDate: string; endDate: string; asOf: string; missingDays: number} | null;
 };
 
-/** The best-scoring level of each model, keyed by lab and name. A tie goes to the lower level. */
-function bestLevels(records: MarketRecord[]): MarketRecord[] {
+/** What one Index task cost, by record id. It settles which of two tied levels stands for a model. */
+export type TaskCosts = ReadonlyMap<string, number>;
+
+/** The level that stands for each model with a score, keyed by lab and name. */
+function bestLevels(records: MarketRecord[], costs: TaskCosts): MarketRecord[] {
   const best = new Map<string, MarketRecord>();
-  const index = (record: MarketRecord) => metricValue(record.indexes, 'aa_intelligence_index');
-  const level = (record: MarketRecord) => reasoningRank(modelDisplayFacets(record.name).reasoning);
+  const level = (record: MarketRecord) => ({score: metricValue(record.indexes, 'aa_intelligence_index'), cost: costs.get(record.id), level: modelDisplayFacets(record.name).reasoning});
   for (const record of records) {
-    const own = index(record), key = `${record.provider}\n${modelTitle(modelNameParts(record.name))}`, held = best.get(key);
-    if (own !== null && (!held || own > index(held)! || (own === index(held) && level(record) < level(held)))) best.set(key, record);
+    const own = level(record), key = `${record.provider}\n${modelTitle(modelNameParts(record.name))}`, held = best.get(key);
+    if (own.score !== null && (!held || standsFirst(own, level(held)) < 0)) best.set(key, record);
   }
   return [...best.values()];
 }
@@ -99,8 +101,8 @@ function bestLevels(records: MarketRecord[]): MarketRecord[] {
  * canonical permaslug, is literally a key in the usage dataset. OpenRouter counts a model's free route
  * apart, as the same key with ":free" after it, so the two are added.
  */
-export function buildUsageScore(records: MarketRecord[], snapshot: UsageSnapshot | null, catalog: OpenRouterCatalogRow[], reviewed: Readonly<Record<string, string>> = {}): UsageScoreResult {
-  const scored = bestLevels(records);
+export function buildUsageScore(records: MarketRecord[], snapshot: UsageSnapshot | null, catalog: OpenRouterCatalogRow[], reviewed: Readonly<Record<string, string>> = {}, costs: TaskCosts = new Map()): UsageScoreResult {
+  const scored = bestLevels(records, costs);
   const totals = snapshot ? usageTotals(snapshot) : new Map<string, UsageTotal>();
   const permaslugs = new Map(catalog.filter((row) => row.canonical_slug).map((row) => [row.openrouter_id, row.canonical_slug as string]));
   const excluded: Record<UsageScoreExclusion, number> = {'no-openrouter-binding': 0, 'not-in-usage-dataset': 0};
@@ -192,12 +194,12 @@ export function logAxis(values: (number | null)[]): {min: number; max: number; p
 
 export type LatencySpeedPoint = {
   id: string; name: string; provider: string; path: string; family: string; reasoning: string;
-  ttft: number; speed: number; index: number | null; observedAt: string | null; sourceUrl: string; note: string;
+  ttft: number; speed: number; index: number | null; cost: number | null; observedAt: string | null; sourceUrl: string; note: string;
 };
 
 export type LatencySpeedResult = {points: LatencySpeedPoint[]; missing: number; notes: string[]};
 
-export function buildLatencySpeed(records: MarketRecord[]): LatencySpeedResult {
+export function buildLatencySpeed(records: MarketRecord[], costs: TaskCosts = new Map()): LatencySpeedResult {
   const points: LatencySpeedPoint[] = [];
   let missing = 0;
   for (const record of records) {
@@ -206,7 +208,7 @@ export function buildLatencySpeed(records: MarketRecord[]): LatencySpeedResult {
     if (ttft === null || speed === null || ttft <= 0 || speed <= 0) { missing++; continue; }
     const facets = modelDisplayFacets(record.name);
     points.push({id: record.id, name: record.name, provider: record.provider, path: record.path, family: facets.family, reasoning: facets.reasoning,
-      ttft, speed, index: metricValue(record.indexes, 'aa_intelligence_index'), observedAt: record.lastSeen, sourceUrl: aaSourceUrl(record), note: record.aaEvidenceNote});
+      ttft, speed, index: metricValue(record.indexes, 'aa_intelligence_index'), cost: costs.get(record.id) ?? null, observedAt: record.lastSeen, sourceUrl: aaSourceUrl(record), note: record.aaEvidenceNote});
   }
   points.sort((a, b) => a.ttft - b.ttft || b.speed - a.speed || a.name.localeCompare(b.name));
   return {points, missing, notes: [...new Set(points.map((point) => point.note))]};

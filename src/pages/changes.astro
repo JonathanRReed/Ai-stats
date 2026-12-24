@@ -76,6 +76,7 @@ const jsonLd = JSON.stringify({
 
 <Layout title={title} description={description} dateModified={log.updated.slice(0, 10)}>
   <Fragment slot="head">
+    <script is:inline>if(new URLSearchParams(location.search).get("show"))document.documentElement.dataset.filtering="1"</script>
     <link rel="alternate" type="application/atom+xml" title="AI Stats: what changed" href={`${CHANGES_PATH}.xml`} />
     <script type="application/ld+json" is:inline set:html={scriptSafeJson(jsonLd)} />
   </Fragment>
@@ -224,6 +225,7 @@ const jsonLd = JSON.stringify({
       dates.value = "";
     });
     show(new URLSearchParams(location.search).get("show") ?? "all");
+    delete document.documentElement.dataset.filtering;
   </script>
 
   <PhoneFold />

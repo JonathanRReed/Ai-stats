@@ -4,6 +4,13 @@ import {hasBrowseRankContract} from './compare-browse-rank';
 export type ReleaseCandidate={revision:string;manifest:CompareReleaseManifest};
 type Fetcher=(url:string,init?:RequestInit)=>Promise<Response>;
 export const shouldApplyRelease=(firstCheck:boolean,interacted:boolean)=>firstCheck&&!interacted;
+/** A release on its way in. `asked`: the visitor pressed Refresh for it. */
+export type NextRelease={release:ReleaseCandidate;asked:boolean};
+/** A new release starts from the default view and fetches its own numbers, so it is drawn out of sight beside the one in view. */
+export const releaseDrawings=(shown:ReleaseCandidate,next:NextRelease|null)=>
+ [{release:shown,waiting:false},...(next&&next.release.revision!==shown.revision?[{release:next.release,waiting:true}]:[])];
+/** Once drawn it takes over, unless the visitor has started using the one in view. Then it is only offered. */
+export const takesOver=(next:NextRelease,interacted:boolean)=>next.asked||!interacted;
 /**
  * A live release may replace the rendered one only if it satisfies the same client contract:
  * the current schema, the current browse-rank policy, the part that carries the time chart, data generated no earlier than the
