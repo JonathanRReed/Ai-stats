@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { assembleBenchmarkPage, makeRun, type BenchmarkRun } from './benchmark-pages';
-import { buildModelResults, reviewedRunPaths, rivalName, type ResultRecord } from './model-results';
+import { buildLevelPanels, buildModelResults, reviewedRunPaths, rivalName, type ResultRecord } from './model-results';
 
 const record = (name: string, index: number | null = null, provider = 'Anthropic'): ResultRecord => {
   const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/-$/, '');
@@ -67,5 +67,42 @@ test('best place first, no entry for a model without results, and a retired scor
   const results = buildModelResults([...opus, old, none], [weak, aa]);
   expect(results.get(opus[1].slug)!.map(({ name }) => name)).toEqual(['AA Intelligence Index', 'Terminal-Bench 1']);
   expect(results.has(none.slug)).toBe(false);
-  expect(results.get(old.slug)).toMatchObject([{ score: '30', place: null, standing: null, gap: null }]);
+  expect(results.get(old.slug)).toMatchObject([{ score: '30', place: null, standing: null, position: null, cost: null, gap: null }]);
+});
+
+test('every cost says what it paid for, and a cost of zero is not a cost', () => {
+  const cost = (extra: Partial<BenchmarkRun>) => buildModelResults(opus, [page([run('a', 70, { modelPath: opus[1].path, ...extra }), run('b', 60)])]).get(opus[1].slug)![0].cost;
+  expect(cost({ costUsdPerTask: 2.867773 })).toBe('$2.87 per task');
+  expect(cost({ costUsdTotal: 3719.35 })).toBe('$3,719 for the whole run');
+  expect(cost({ extras: { costUsdPerMove: 0.37 } })).toBe('$0.37 per move');
+  expect(cost({ costUsdPerTask: 0 })).toBeNull();
+  const index = page([run(opus[1].id, 65, { modelPath: opus[1].path, modelName: opus[1].name, unit: 'points' }), run('y', 60, { unit: 'points' })], true, 'artificial-analysis', 'aa_intelligence_index', 'Artificial Analysis Intelligence Index');
+  expect(buildModelResults(opus, [index], new Map([[opus[1].id, 11.56]])).get(opus[1].slug)![0].cost).toBe('$11.56 per Index task');
+});
+test('each score sits on its own benchmark\'s line, worst to best, whichever way is better', () => {
+  const at = (higher: boolean) => buildModelResults(opus, [page([run('a', 30, { modelPath: opus[1].path }), run('b', 10), run('c', 50)], higher)]).get(opus[1].slug)![0];
+  expect([at(true).position, at(false).position]).toEqual([50, 50]);
+  expect(at(true).ticks.match(/M/g)).toHaveLength(3);
+  const low = buildModelResults(opus, [page([run('a', 10, { modelPath: opus[1].path }), run('b', 90)], false)]).get(opus[1].slug)![0];
+  expect(low.position).toBe(100);
+});
+test('every result names where to check it and when it was measured', () => {
+  const source = (extra: Partial<BenchmarkRun>) => buildModelResults(opus, [page([run('a', 70, { modelPath: opus[1].path, sourceUrl: 'https://www.vals.ai/x', ...extra })])]).get(opus[1].slug)![0].source;
+  expect(source({ submittedAt: '2026-12-22T16:03:25Z' })).toEqual({ host: 'vals.ai', url: 'https://www.vals.ai/x', date: { verb: 'submitted', day: '2026-12-22' } });
+  expect(source({})!.date).toBeNull();
+});
+
+test('a benchmark lists only the levels its publisher ran, and never spreads one result over the others', () => {
+  const panel = (runs: BenchmarkRun[]) => buildLevelPanels(opus, [page([...runs, run('rival', 90)])]).get(opus[0].slug)![0];
+  const one = panel([run('high', 60, { modelPath: opus[1].path, conditions: { reasoningEffort: 'high' }, costUsdPerTask: 2 })]);
+  expect(one.rows).toMatchObject([{ level: { effort: 'High' }, path: null, place: 2, cells: ['$2.00'] }]);
+  expect(one.columns.map(({ label }) => label)).toEqual(['Cost per task']);
+  const two = panel([run('max', 70, { modelPath: opus[1].path, conditions: { reasoningEffort: 'max' } }), run('low', 50, { modelPath: opus[0].path, conditions: { reasoningEffort: 'low' } })]);
+  expect(two.rows.map(({ level, path }) => [level?.effort, path])).toEqual([['Low', opus[0].path], ['Max', opus[1].path]]);
+  expect(panel([run('plain', 60, { modelPath: opus[1].path })]).rows).toMatchObject([{ level: null, path: null }]);
+});
+test('other publishers come before Artificial Analysis, and two versions of one benchmark keep their numbers', () => {
+  const own = [run('a', 70, { modelPath: opus[1].path })];
+  const panels = buildLevelPanels(opus, [page(own, true, 'artificial-analysis', 'aa_legal_index', 'Artificial Analysis Legal Index'), page(own), page(own, true, 'publisher', 'bench-2', 'Terminal-Bench 2'), page(own, true, 'publisher', 'v', 'Vals Finance Agent v2.1')]);
+  expect(panels.get(opus[1].slug)!.map(({ tab }) => tab)).toEqual(['Terminal-Bench 1', 'Terminal-Bench 2', 'Vals Finance Agent', 'AA Legal']);
 });

@@ -1,0 +1,51 @@
+---
+/** One model at each effort level, read by one benchmark at a time. The slot is Artificial Analysis's own table. Tabs are radios, so they work without script. */
+import { formatIsoDay } from "../../lib/data-freshness";
+import { levelName } from "../../lib/model-name-parts";
+import type { LevelPanel } from "../../lib/model-results";
+
+type Props = { panels: LevelPanel[]; first: string; family: string; path: string; color: string };
+const { panels, first, family, path, color } = Astro.props;
+const step = (value: number | null) => value === null ? null : `f${value}`;
+---
+<div class="vt-tabs" role="radiogroup" aria-label="Benchmark" style={`--lab:${color}`}>
+  <input type="radio" name="level-benchmark" id="lv-0" class="sr-only" checked />
+  <label for="lv-0">{first}</label>
+  <div class="vt-panel"><slot /></div>
+  {panels.map((panel, index) => (
+    <>
+      <input type="radio" name="level-benchmark" id={`lv-${index + 1}`} class="sr-only" />
+      <label for={`lv-${index + 1}`} title={panel.fullName ?? panel.name}>{panel.tab}</label>
+      <div class="vt-panel">
+        <table class="dt vt vt-other">
+          <caption class="sr-only">{family} on {panel.fullName ?? panel.name}</caption>
+          <thead>
+            <tr>
+              <th scope="col">Level</th>
+              <th scope="col" class="n vt-index"><span class="strip-head"><span class="strip-scale vt-ends" aria-hidden="true"><i>Worst</i><i>Best</i></span><span>Score</span></span></th>
+              <th scope="col" class="n">Rank</th>
+              {panel.columns.map((column) => <th scope="col" class="n" title={column.title}>{column.label}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {panel.rows.map((row) => {
+              const own = row.path === path;
+              const name = row.level ? <span class:list={["fx", step(row.level.effortStep)]}>{levelName(row.level)}</span> : <span class="mr-none">Level not stated</span>;
+              return (
+                <tr aria-current={own ? "true" : undefined}>
+                  <th scope="row">{row.path && !own ? <a href={row.path}>{name}</a> : name}{row.agent ? <small>{row.agent}</small> : null}</th>
+                  <td class="n strip vt-index" data-label="Score">{row.position === null ? null : <span class="strip-plot" style={`--x:${row.position.toFixed(1)}`} aria-hidden="true"><svg viewBox="0 0 100 10" preserveAspectRatio="none"><path d={panel.ticks} /></svg></span>}{row.score}</td>
+                  <td class="n" data-label="Rank">{row.place} of {panel.of}</td>
+                  {row.cells.map((cell, at) => <td class="n" data-label={panel.columns[at].label}>{cell}</td>)}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        <p class="list-foot">
+          <span><a href={panel.path}>{panel.fullName ?? panel.name}</a>{panel.lowerIsBetter ? ", lower is better" : null}{panel.source ? <>. Source: <a href={panel.source.url} rel="noopener noreferrer">{panel.source.host}</a>{panel.source.date ? `, ${panel.source.date.verb} ${formatIsoDay(panel.source.date.day)}` : null}</> : null}</span>
+        </p>
+      </div>
+    </>
+  ))}
+</div>

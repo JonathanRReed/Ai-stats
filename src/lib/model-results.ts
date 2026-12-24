@@ -8,6 +8,8 @@ import { benchmarkCategory, type BenchmarkCategory } from './benchmark-category'
 import type { BenchmarkCohort, BenchmarkPage, LeaderRow } from './benchmark-pages';
 import type { VerifiedBindings } from './catalog-bindings';
 import { modelDisplayFacets } from './compare-catalog';
+import { buildRunColumns, runDate } from './benchmark-run-columns';
+import { formatUsd, reportedCost } from './measure-format';
 import { modelNameParts, modelTitle, type ModelNameParts } from './model-name-parts';
 import type { PublisherSnapshot } from './publisher-evidence';
 import { TASK_IDENTITIES, type TaskIdentity } from './task-identities';
@@ -55,8 +57,13 @@ export function reviewedRunPaths(
   return paths;
 }
 
+/** Where a figure can be checked, and the day it was measured, or read when the publisher gives no day. */
+export type RunSource = { host: string; url: string; date: { verb: string; day: string } | null };
+
 export type ModelResult = {
   slug: string; path: string; name: string;
+  /** Artificial Analysis's own indexes, apart from every other publisher's benchmarks. */
+  fromAa: boolean;
   /** The benchmark's full name, where the row shortens it. */
   fullName: string | null;
   category: BenchmarkCategory | null;
@@ -72,6 +79,12 @@ export type ModelResult = {
   place: number | null; of: number;
   /** The place on a line from last (0) to first (100). Null with nothing to compare. */
   standing: number | null;
+  /** The score on this benchmark's own line, from its worst entry (0) to its best (100). Null with nothing to compare. */
+  position: number | null;
+  /** Every entry on that line, as one SVG path 100 wide. */
+  ticks: string;
+  /** "$2.87 per task". Null when the publisher gives none. */
+  cost: string | null; source: RunSource | null;
   /** Distance to first, or first's lead over the next model. */
   gap: { kind: 'behind' | 'ahead' | 'tied'; text: string | null; rival: ModelNameParts; rivalPath: string | null } | null;
 };
@@ -79,7 +92,7 @@ export type ModelResult = {
 const familyKey = (record: Pick<ResultRecord, 'name' | 'provider'>) => JSON.stringify([record.provider, modelDisplayFacets(record.name).family]);
 const AA_PREFIX = /^Artificial Analysis /, AA_SUFFIX = / \(Artificial Analysis\)$/;
 const heading = (page: Pick<BenchmarkPage, 'name' | 'source'>) => page.source === 'artificial-analysis'
-  ? { name: `AA ${page.name.replace(AA_PREFIX, '').replace(AA_SUFFIX, '')}`, fullName: page.name } : { name: page.name, fullName: null };
+  ? { fromAa: true, name: `AA ${page.name.replace(AA_PREFIX, '').replace(AA_SUFFIX, '')}`, fullName: page.name } : { fromAa: false, name: page.name, fullName: null };
 const levelOf = (page: Pick<BenchmarkPage, 'source'>, run: LeaderRow): ModelNameParts | null => {
   const stated = page.source === 'artificial-analysis' ? null : statedLevel(run.conditions?.reasoningEffort);
   const parts = stated ?? modelNameParts(run.modelName);
@@ -104,45 +117,81 @@ const rivalParts = (run: LeaderRow, names: ReadonlyMap<string, string>): ModelNa
   return { ...(known ? modelNameParts(known) : recorded), effort, effortStep };
 };
 
-/** Every benchmark each model has a result on, best place first. A model with none gets no entry. */
-export function buildModelResults(records: ResultRecord[], pages: BenchmarkPage[]): Map<string, ModelResult[]> {
+const COSTS: [what: string, of: (run: LeaderRow) => number | undefined][] = [
+  ['per task', (run) => run.costUsdPerTask], ['for the whole run', (run) => run.costUsdTotal],
+  ['per move', (run) => run.extras?.costUsdPerMove], ['per run', (run) => run.extras?.meanApiCostUsdPerRun],
+];
+/** A cost with what it paid for, as one phrase. Benchmarks price different things, so the figure is never handed out alone. */
+function costOf(page: BenchmarkPage, run: LeaderRow, indexCosts: ReadonlyMap<string, number>): string | null {
+  const index = page.slug === 'aa_intelligence_index' ? reportedCost(indexCosts.get(run.modelKey)) : undefined;
+  if (index !== undefined) return `${formatUsd(index)} per Index task`;
+  for (const [what, of] of COSTS) {
+    const cost = reportedCost(of(run));
+    if (cost !== undefined) return `${formatUsd(cost)} ${what}`;
+  }
+  return null;
+}
+function sourceOf(page: BenchmarkPage, run: LeaderRow | null): RunSource | null {
+  const url = page.source === 'artificial-analysis' ? page.attribution.sourceUrl : run?.sourceUrl ?? page.attribution.sourceUrl;
+  if (!url) return null;
+  const measured = run && runDate(run), read = page.fetchedAt?.slice(0, 10);
+  return { host: new URL(url).hostname.replace(/^www\./, ''), url,
+    date: measured ? { verb: measured.basis.label.toLowerCase(), day: measured.value } : read ? { verb: 'read', day: read } : null };
+}
+/** One benchmark's own line, worst entry to best. Every entry is a tick on it. */
+function lineOf(cohort: BenchmarkCohort): { at: (value: number) => number | null; ticks: string } {
+  const best = cohort.leaderboard[0]?.value ?? 0, worst = cohort.leaderboard.at(-1)?.value ?? 0;
+  const at = (value: number) => best === worst ? null : (value - worst) / (best - worst) * 100;
+  const spots = new Set(cohort.leaderboard.flatMap(({ value }) => at(value) === null ? [] : [Math.round(at(value)! * 2) / 2]));
+  return { at, ticks: [...spots].map((spot) => `M${spot} 0v10`).join('') };
+}
+const placeOf = (cohort: BenchmarkCohort, run: LeaderRow) => 1 + cohort.leaderboard.filter((row) => cohort.higherIsBetter ? row.value > run.value : row.value < run.value).length;
+
+type FamilyRuns = { page: BenchmarkPage; cohort: BenchmarkCohort; line: ReturnType<typeof lineOf>; members: ResultRecord[]; own: LeaderRow[] };
+/** Each benchmark's runs of each model, best first. */
+function* runsByModel(records: ResultRecord[], pages: BenchmarkPage[]): Generator<FamilyRuns> {
   const families = new Map<string, ResultRecord[]>(), familyOfPath = new Map<string, string>();
   for (const record of records) {
     const key = familyKey(record);
     families.set(key, [...(families.get(key) ?? []), record]);
     familyOfPath.set(record.path, key);
   }
+  for (const page of pages) for (const cohort of page.cohorts) {
+    const runs = new Map<string, LeaderRow[]>();
+    for (const run of cohort.leaderboard) {
+      const family = run.modelPath && familyOfPath.get(run.modelPath);
+      if (family) runs.set(family, [...(runs.get(family) ?? []), run]);
+    }
+    if (!runs.size) continue;
+    const line = lineOf(cohort);
+    for (const [family, own] of runs) yield { page, cohort, line, members: families.get(family)!, own };
+  }
+}
+
+/** Every benchmark each model has a result on, best place first. A model with none gets no entry. `indexCosts` holds each record's cost of one Index task. */
+export function buildModelResults(records: ResultRecord[], pages: BenchmarkPage[], indexCosts: ReadonlyMap<string, number> = new Map()): Map<string, ModelResult[]> {
   const names = new Map(records.map(({ path, name }) => [path, name]));
   const results = new Map<string, ModelResult[]>();
   const add = (record: ResultRecord, result: ModelResult) => { const list = results.get(record.slug); if (list) list.push(result); else results.set(record.slug, [result]); };
   const listed = new Set<string>();
 
-  for (const page of pages) {
-    const shared = { slug: page.slug, path: page.path, ...heading(page), category: benchmarkCategory(page.name), experimental: page.experimental };
-    for (const cohort of page.cohorts) {
-      const runs = new Map<string, LeaderRow[]>();
-      for (const run of cohort.leaderboard) {
-        const family = run.modelPath && familyOfPath.get(run.modelPath);
-        if (family) runs.set(family, [...(runs.get(family) ?? []), run]);
-      }
-      for (const [family, own] of runs) {
-        const members = families.get(family)!, paths = new Set(members.map(({ path }) => path));
-        for (const record of members) {
-          const effort = modelNameParts(record.name).effort;
-          // Best first already, so each search finds the best run that fits.
-          const atLevel = own.find((run) => run.modelPath === record.path && (levelOf(page, run)?.effort ?? null) === effort);
-          const run = atLevel ?? own.find((row) => row.modelPath === record.path) ?? own[0];
-          const ahead = cohort.leaderboard.filter((row) => cohort.higherIsBetter ? row.value > run.value : row.value < run.value).length;
-          const place = ahead + 1, of = cohort.leaderboard.length;
-          const agent = run.conditions?.agent;
-          listed.add(`${record.slug} ${page.slug}`);
-          add(record, {
-            ...shared, lowerIsBetter: !cohort.higherIsBetter, score: formatResult(run.value, run.unit),
-            level: levelOf(page, run), sameLevel: atLevel !== undefined, agent: typeof agent === 'string' ? agent : null,
-            place, of, standing: of > 1 ? (of - place) / (of - 1) * 100 : null, gap: gapOf(cohort, run, place, paths, names),
-          });
-        }
-      }
+  for (const { page, cohort, line, members, own } of runsByModel(records, pages)) {
+    const paths = new Set(members.map(({ path }) => path));
+    for (const record of members) {
+      const effort = modelNameParts(record.name).effort;
+      // Best first already, so each search finds the best run that fits.
+      const atLevel = own.find((run) => run.modelPath === record.path && (levelOf(page, run)?.effort ?? null) === effort);
+      const run = atLevel ?? own.find((row) => row.modelPath === record.path) ?? own[0];
+      const place = placeOf(cohort, run), of = cohort.leaderboard.length;
+      const agent = run.conditions?.agent;
+      listed.add(`${record.slug} ${page.slug}`);
+      add(record, {
+        slug: page.slug, path: page.path, ...heading(page), category: benchmarkCategory(page.name), experimental: page.experimental,
+        lowerIsBetter: !cohort.higherIsBetter, score: formatResult(run.value, run.unit),
+        level: levelOf(page, run), sameLevel: atLevel !== undefined, agent: typeof agent === 'string' ? agent : null,
+        place, of, standing: of > 1 ? (of - place) / (of - 1) * 100 : null, position: line.at(run.value), ticks: line.ticks,
+        cost: costOf(page, run, indexCosts), source: sourceOf(page, run), gap: gapOf(cohort, run, place, paths, names),
+      });
     }
   }
   // Artificial Analysis stops ranking a model it retires, and the score it recorded stays true.
@@ -154,12 +203,56 @@ export function buildModelResults(records: ResultRecord[], pages: BenchmarkPage[
     add(record, {
       slug: page.slug, path: page.path, ...heading(page), category: benchmarkCategory(page.name), experimental: page.experimental, lowerIsBetter: false,
       score: formatResult(unit === 'percent' && metric.value <= 1 ? metric.value * 100 : metric.value, unit),
-      level: parts.effort ? parts : null, sameLevel: true, agent: null, place: null, of: 0, standing: null, gap: null,
+      level: parts.effort ? parts : null, sameLevel: true, agent: null, place: null, of: 0, standing: null, position: null, ticks: '', cost: null, source: sourceOf(page, null), gap: null,
     });
   }
-  for (const list of results.values()) list.sort((a, b) => (b.standing ?? -1) - (a.standing ?? -1) || (a.place ?? Infinity) - (b.place ?? Infinity) || a.name.localeCompare(b.name, 'en', { numeric: true }));
+  const lead = (result: ModelResult) => Number(result.slug === 'aa_intelligence_index');
+  for (const list of results.values()) list.sort((a, b) => (b.standing ?? -1) - (a.standing ?? -1) || (a.place ?? Infinity) - (b.place ?? Infinity) || lead(b) - lead(a) || a.name.localeCompare(b.name, 'en', { numeric: true }));
   return results;
 }
 
 /** The rival as one line of text, for a title or a screen reader. */
 export const rivalName = (parts: ModelNameParts): string => [modelTitle(parts), parts.effort].filter(Boolean).join(' ');
+
+export type LevelRow = {
+  /** Null when the publisher doesn't say which level it ran. */
+  level: ModelNameParts | null;
+  /** The page about this level, where one exists. */
+  path: string | null;
+  agent: string | null; score: string; position: number | null; place: number;
+  cells: (string | null)[];
+};
+/** One benchmark's results for one model, a row per level the publisher ran and none for a level it didn't. */
+export type LevelPanel = {
+  slug: string; path: string; name: string;
+  /** The name without its version, where that still tells it apart. */
+  tab: string; fullName: string | null; fromAa: boolean; lowerIsBetter: boolean; of: number; ticks: string;
+  source: RunSource | null; columns: { label: string; title?: string }[]; rows: LevelRow[];
+};
+const shortTab = (name: string) => name.replace(/ Index$/, '').replace(/ v?\d[\w.-]*$/, '');
+const SPENT = /cost|tokens|^Time per task$/i;
+const spentOrder = (label: string) => /cost/i.test(label) ? 0 : /^Time/.test(label) ? 1 : 2;
+
+/** Every benchmark a model can be read by, level by level, for each of its pages. Other publishers come before Artificial Analysis. */
+export function buildLevelPanels(records: ResultRecord[], pages: BenchmarkPage[]): Map<string, LevelPanel[]> {
+  const panels = new Map<string, LevelPanel[]>();
+  for (const { page, cohort, line, members, own } of runsByModel(records, pages)) {
+    const columns = buildRunColumns(own).filter(({ label }) => SPENT.test(label)).sort((a, b) => spentOrder(a.label) - spentOrder(b.label));
+    const rows = own.map((run): LevelRow => {
+      const level = levelOf(page, run), effort = level?.effort ?? null, agent = run.conditions?.agent;
+      return {
+        level, path: members.find((record) => record.path === run.modelPath && modelNameParts(record.name).effort === effort)?.path ?? null,
+        agent: typeof agent === 'string' ? agent : null, score: formatResult(run.value, run.unit), position: line.at(run.value), place: placeOf(cohort, run),
+        cells: columns.map((column) => column.cell(run)?.text ?? null),
+      };
+    }).sort((a, b) => (a.level?.effortStep ?? -1) - (b.level?.effortStep ?? -1));
+    const panel: LevelPanel = {
+      slug: page.slug, path: page.path, ...heading(page), tab: shortTab(heading(page).name), lowerIsBetter: !cohort.higherIsBetter, of: cohort.leaderboard.length, ticks: line.ticks,
+      source: sourceOf(page, own[0]), columns: columns.map(({ label, title }) => ({ label, title })), rows,
+    };
+    for (const { slug } of members) panels.set(slug, [...(panels.get(slug) ?? []), panel]);
+  }
+  for (const [slug, list] of panels) panels.set(slug, list.map((panel) => list.some((other) => other !== panel && other.tab === panel.tab) ? { ...panel, tab: panel.name } : panel));
+  for (const list of panels.values()) list.sort((a, b) => Number(a.fromAa) - Number(b.fromAa) || a.name.localeCompare(b.name, 'en', { numeric: true }));
+  return panels;
+}

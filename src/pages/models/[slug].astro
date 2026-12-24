@@ -11,7 +11,8 @@ import ScrollToTop from "../../components/ScrollToTop.astro";
 import { getModelPageRecords } from "../../lib/model-pages-data";
 import { buildModelSiblingLinks, type SiblingLink } from "../../lib/model-siblings";
 import { getModelResults } from "../../lib/model-results-data";
-import type { ModelResult } from "../../lib/model-results";
+import type { LevelPanel, ModelResult } from "../../lib/model-results";
+import ModelLevels from "../../components/models/ModelLevels.astro";
 import ModelResults from "../../components/models/ModelResults.astro";
 import { getMatchups, findMatchupFamily } from "../../lib/head-to-head-data";
 import { COMPARE_PATH } from "../../lib/site-routes";
@@ -43,7 +44,7 @@ import { taskCost, taskTime, taskTokens } from "../../lib/task-format";
 export const prerender = true;
 
 export const getStaticPaths = (async () => {
-  const [records, results] = await Promise.all([getModelPageRecords(), getModelResults()]);
+  const [records, { results, panels }] = await Promise.all([getModelPageRecords(), getModelResults()]);
   // Cost per task comes from the same Artificial Analysis catalog rows the position chart reads.
   const catalog = await getModelCatalogData();
   const variantCosts = new Map<string, VariantCost>(
@@ -93,7 +94,7 @@ export const getStaticPaths = (async () => {
     const pageTitle = (titleCounts.get(defaultTitle) ?? 0) > 1
       ? modelPageTitle(record.name, record.slug)
       : defaultTitle;
-    return { params: { slug: record.slug }, props: { record, siblings, results: results.get(record.slug) ?? [], pageTitle, releaseDate: releaseDates.get(record.id) ?? null, taskCostUsd: catalogCost.get(record.id) ?? null, place: placeOf(record), aaPagesReadAt: catalog.aaPagesReadAt, variants: variantRows.get(record.slug) ?? [], headToHead: matchupLinks.get(record.slug) ?? [] } };
+    return { params: { slug: record.slug }, props: { record, siblings, results: results.get(record.slug) ?? [], panels: panels.get(record.slug) ?? [], pageTitle, releaseDate: releaseDates.get(record.id) ?? null, taskCostUsd: catalogCost.get(record.id) ?? null, place: placeOf(record), aaPagesReadAt: catalog.aaPagesReadAt, variants: variantRows.get(record.slug) ?? [], headToHead: matchupLinks.get(record.slug) ?? [] } };
   });
 }) satisfies GetStaticPaths;
 
@@ -102,6 +103,7 @@ type Props = {
   pageTitle: string;
   siblings: SiblingLink[];
   results: ModelResult[];
+  panels: LevelPanel[];
   variants: ModelVariantRow[];
   headToHead: { name: string; path: string }[];
   releaseDate: string | null;
@@ -110,7 +112,7 @@ type Props = {
   aaPagesReadAt: string | null;
 };
 
-const { taskCostUsd, place, aaPagesReadAt, record, results, siblings, variants, headToHead, releaseDate, pageTitle: title } = Astro.props;
+const { taskCostUsd, place, aaPagesReadAt, record, results, panels, siblings, variants, headToHead, releaseDate, pageTitle: title } = Astro.props;
 const description = modelPageDescription(record);
 const graph = buildModelJsonLd(record);
 const jsonLd = JSON.stringify({ "@context": "https://schema.org", "@graph": graph });
@@ -171,19 +173,23 @@ const allMeasures = [...record.pricing, ...record.speed, ...record.context, ...r
 const metricValue = (group: ModelPageMetric[], key: string): number | null => group.find((m) => m.key === key)?.value ?? null;
 const contextLength = metricValue(record.context, "openrouter_context_length") ?? metricValue(record.context, "litellm_max_input_tokens");
 // What people come to look up. A reading that was not measured is left out, never shown as zero.
+const best = results.find((row) => row.standing === results[0]?.standing && row.place !== null);
+const firsts = results.filter((row) => row.place === 1).length;
 const readouts = [
+  { label: "Benchmarks", hint: best ? `Best rank: ${best.place} of ${best.of} on ${best.fullName ?? best.name}` : "Benchmarks with a result for this model", value: results.length ? String(results.length) : null, unit: firsts > 1 ? `#1 on ${firsts}` : best ? `best #${best.place} of ${best.of}` : "", href: "#benchmarks-heading" },
   { label: "AA Index", hint: "Artificial Analysis Intelligence Index, in points", value: pointsOrNull(metricValue(record.indexes, "aa_intelligence_index")), unit: place ? `#${place.place} of ${place.of}` : "" },
-  { label: "Cost per task", hint: "Artificial Analysis's average cost across its Index tasks", value: taskCost(taskCostUsd), unit: "" },
-  { label: "Time per task", hint: "Output tokens divided by output speed, as Artificial Analysis works it out", value: taskTime(metricValue(record.speed, "aa_task_seconds")), unit: "" },
-  { label: "Output per task", hint: "Output tokens for one Index task", value: taskTokens(metricValue(record.speed, "aa_task_output_tokens")), unit: "tokens" },
+  { label: "Cost per AA task", hint: "Artificial Analysis's average cost across its Index tasks", value: taskCost(taskCostUsd), unit: "" },
+  { label: "Time per AA task", hint: "Output tokens divided by output speed, as Artificial Analysis works it out", value: taskTime(metricValue(record.speed, "aa_task_seconds")), unit: "" },
   { label: "Input", hint: "US dollars per million input tokens", value: aaPrice("price_1m_input_tokens") === null ? null : money(aaPrice("price_1m_input_tokens")), unit: "/1M" },
   { label: "Output", hint: "US dollars per million output tokens", value: aaPrice("price_1m_output_tokens") === null ? null : money(aaPrice("price_1m_output_tokens")), unit: "/1M" },
   { label: "Speed", hint: "Output tokens per second, as Artificial Analysis reports it", value: pointsOrNull(metricValue(record.speed, "median_output_tokens_per_second")), unit: "tokens/s" },
   { label: "Context", hint: "Longest input a public catalog lists, in tokens", value: contextLength === null ? null : compact(contextLength), unit: "tokens" },
   { label: "Released", hint: "Release date Artificial Analysis records", value: releaseDate ? formatDate(releaseDate) : null, unit: "" },
-].filter((item): item is { label: string; hint: string; value: string; unit: string } => item.value !== null);
+].filter((item): item is { label: string; hint: string; value: string; unit: string; href?: string } => item.value !== null);
 const modelId = record.aaSlug ?? record.slug;
 const family = modelDisplayFacets(record.name).family;
+const indexPanel = panels.find((panel) => panel.slug === "aa_intelligence_index");
+const indexPlaces = new Map(indexPanel?.rows.flatMap((row) => row.path ? [[row.path, row.place] as const] : []));
 const costTop = Math.max(0, ...variants.map((row) => row.taskCost ?? 0));
 const hasIndex = variants.some((row) => row.index !== null);
 const hasSpeed = variants.some((row) => row.outputSpeed !== null);
@@ -322,7 +328,7 @@ const sourceLinks = [
       </div>
       {readouts.length ? (
         <dl class="model-readouts">
-          {readouts.map((item) => <div><dt title={item.hint}>{item.label}</dt><dd>{item.value}{item.unit ? <span> {item.unit}</span> : null}</dd></div>)}
+          {readouts.map((item) => <div><dt title={item.hint}>{item.label}</dt><dd>{item.href ? <a href={item.href}>{item.value}</a> : item.value}{item.unit ? <span> {item.unit}</span> : null}</dd></div>)}
         </dl>
       ) : null}
       {position ? (
@@ -371,14 +377,16 @@ const sourceLinks = [
         <header>
           <h2 id="variants-heading">{family} at each effort level</h2>
         </header>
-        <table class="dt vt" style={`--lab:${labFamilyColor(family, record.provider)}`}>
+        <ModelLevels panels={panels.filter((panel) => panel !== indexPanel)} first={hasIndex ? "AA Index" : "Artificial Analysis"} family={family} path={record.path} color={labFamilyColor(family, record.provider)}>
+        <table class="dt vt">
           <thead>
             <tr>
               <th scope="col">Level</th>
               {hasIndex ? <th scope="col" class="n vt-index"><span class="strip-head"><span class="strip-scale" aria-hidden="true">{[0, 20, 40, 60].map((value) => <i style={`--x:${(value / INDEX_TOP * 100).toFixed(1)}`}>{value}</i>)}</span><span>Index</span></span></th> : null}
-              {hasTaskCost ? <th scope="col" class="n vt-cost">Cost per task</th> : null}
-              {hasSeconds ? <th scope="col" class="n">Time per task</th> : null}
-              {hasTokens ? <th scope="col" class="n">Output per task</th> : null}
+              {indexPanel ? <th scope="col" class="n">Rank</th> : null}
+              {hasTaskCost ? <th scope="col" class="n vt-cost">Cost per Index task</th> : null}
+              {hasSeconds ? <th scope="col" class="n">Time per Index task</th> : null}
+              {hasTokens ? <th scope="col" class="n">Output per Index task</th> : null}
               {hasSpeed ? <th scope="col" class="n">Tokens/s</th> : null}
               {hasEvaluationCost ? <th scope="col" class="n vt-eval" title="What Artificial Analysis recorded for the full evaluation">Whole evaluation</th> : null}
             </tr>
@@ -391,6 +399,7 @@ const sourceLinks = [
                 <tr aria-current={own ? "true" : undefined}>
                   <th scope="row">{own ? name : <a href={row.path}>{name}</a>}</th>
                   {hasIndex ? <td class="n strip vt-index" data-label="Index">{row.index === null ? null : <><span class="strip-plot" style={`--x:${(row.index / INDEX_TOP * 100).toFixed(1)}`} aria-hidden="true"></span>{formatPoints(row.index)}</>}</td> : null}
+                  {indexPanel ? <td class="n" data-label="Rank">{indexPlaces.has(row.path) ? `${indexPlaces.get(row.path)} of ${indexPanel.of}` : null}</td> : null}
                   {hasTaskCost ? <td class="n vt-cost" data-label="Per task">{row.taskCost === null ? null : <><span class="vt-bar" style={`width:${(row.taskCost / costTop * 100).toFixed(1)}%`} aria-hidden="true"></span>{taskCost(row.taskCost)}</>}</td> : null}
                   {hasSeconds ? <td class="n" data-label="Time">{taskTime(row.taskSeconds)}</td> : null}
                   {hasTokens ? <td class="n" data-label="Output">{taskTokens(row.taskOutputTokens)}</td> : null}
@@ -401,6 +410,7 @@ const sourceLinks = [
             })}
           </tbody>
         </table>
+        </ModelLevels>
       </section>
     ) : null}
 

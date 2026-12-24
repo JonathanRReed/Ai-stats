@@ -1,9 +1,13 @@
 /** Every model's benchmark results, built once per build from the same pages Benchmarks shows. */
 import { getBenchmarkPageData } from './benchmark-pages-data';
+import { getModelCatalogData } from './model-catalog-data';
 import { getModelPageRecords } from './model-pages-data';
-import { buildModelResults, type ModelResult } from './model-results';
+import { buildLevelPanels, buildModelResults } from './model-results';
 
-let cached: Promise<Map<string, ModelResult[]>> | undefined;
-export const getModelResults = (): Promise<Map<string, ModelResult[]>> =>
-  (cached ??= Promise.all([getModelPageRecords(), getBenchmarkPageData()]).then(([records, pages]) => buildModelResults(records, pages))
-    .catch((error) => { cached = undefined; throw error; }));
+async function load() {
+  const [records, pages, catalog] = await Promise.all([getModelPageRecords(), getBenchmarkPageData(), getModelCatalogData()]);
+  const indexCosts = new Map(catalog.records.flatMap((model) => model.source === 'aa' && model.aaTaskCost ? [[model.id, model.aaTaskCost] as const] : []));
+  return { results: buildModelResults(records, pages, indexCosts), panels: buildLevelPanels(records, pages) };
+}
+let cached: ReturnType<typeof load> | undefined;
+export const getModelResults = (): ReturnType<typeof load> => (cached ??= load().catch((error) => { cached = undefined; throw error; }));
