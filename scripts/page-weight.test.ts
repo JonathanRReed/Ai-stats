@@ -1,0 +1,64 @@
+import { afterAll, expect, test } from 'bun:test';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { checkPageWeights, importedFiles } from './page-weight.mjs';
+
+const root = mkdtempSync(join(tmpdir(), 'page-weight-'));
+afterAll(() => rmSync(root, { recursive: true }));
+
+/** Bytes that do not compress, so sizes are the ones written. */
+const noise = (length: number) => crypto.getRandomValues(new Uint8Array(length));
+const put = (path: string, body: string | Uint8Array) => { mkdirSync(join(root, path, '..'), { recursive: true }); writeFileSync(join(root, path), body); };
+const text = (length: number) => Buffer.from(noise(Math.ceil(length * 0.75))).toString('base64');
+
+put('_astro/page.css', text(10_000));
+put('fonts/face.woff2', noise(20_000));
+put('_astro/react.js', `//${text(30_000)}`);
+put('_astro/chart.js', 'import"./react.js"');
+put('api/page-data/all.json', text(40_000));
+put('_astro/search.js', `//${text(50_000)}`);
+put('_astro/site.js', 'const later=()=>import("./search.js")');
+const head = '<link rel="stylesheet" href="/_astro/page.css"><link rel="preload" href="/fonts/face.woff2" as="font"><script type="module" src="/_astro/site.js"></script>';
+const island = (load: string) => `<astro-island component-url="/_astro/chart.js" renderer-url="/_astro/react.js" props="{&quot;catalogUrl&quot;:[0,&quot;/api/page-data/all.json&quot;]}" ssr client="${load}">`;
+put('index.html', head + island('load'));
+put('explore.html', head + island('visible'));
+put('models/small.html', head);
+put('models/large.html', `${head}<p>${text(60_000)}</p>`);
+
+put('404.html', head);
+
+const roomy = { 'index.html': 500, 'explore.html': 500, 'models/': 500, '*': 500 };
+const size = (line: string) => Number.parseInt(line, 10);
+
+test('counts what a visit loads: styles, fonts, scripts with their imports and the chart data, each once', () => {
+  const home = size(checkPageWeights(root, roomy)['index.html']);
+  expect(home).toBeGreaterThan(72);
+  expect(home).toBeLessThan(82);
+});
+
+test('leaves out what waits: a chart further down and a script fetched on a tap', () => {
+  expect(size(checkPageWeights(root, roomy)['explore.html'])).toBeLessThan(32);
+});
+
+test('stops the build when a page grows past its limit, and names the page', () => {
+  expect(checkPageWeights(root, roomy)['models/']).toContain('models/large.html');
+  expect(() => checkPageWeights(root, { ...roomy, 'models/': 40 })).toThrow('models/large.html');
+  expect(() => checkPageWeights(root, { ...roomy, 'index.html': 40 })).toThrow('index.html');
+});
+
+// Joining small scripts once sent the chart code to the 404 and Compare pages, which no limit covered.
+test('a page with no limit of its own still has one', () => {
+  expect(() => checkPageWeights(root, { ...roomy, '*': 20 })).toThrow('404.html');
+});
+
+const scripts: Record<string, string> = {
+  '/_astro/Chart.a.js': 'import{t as e}from"./react.b.js";import"./shared.c.js";const n=()=>import("./later.d.js");export default e',
+  '/_astro/react.b.js': 'import{a}from"./site.e.js";export{a as t}',
+  '/_astro/shared.c.js': 'export*from"./site.e.js"',
+  '/_astro/site.e.js': 'import{x}from"./react.b.js";export const a=1',
+  '/_astro/later.d.js': '',
+};
+test('follows static imports only, through a circle, once each', () => {
+  expect(importedFiles(['/_astro/Chart.a.js'], (url) => scripts[url]).sort()).toEqual(['/_astro/Chart.a.js', '/_astro/react.b.js', '/_astro/shared.c.js', '/_astro/site.e.js']);
+});
