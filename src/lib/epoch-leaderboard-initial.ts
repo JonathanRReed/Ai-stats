@@ -1,4 +1,7 @@
 import {buildBenchmarkCohorts} from './benchmark-leaderboard';
+import {resolveEpochLeaderboardRunNames} from './epoch-model-display-name';
+import {DEFAULT_OFF,LEVEL_ROWS,levelRow} from './levels';
+import {runResult,withLevels} from './max-reasoning';
 import type {EpochBenchmark,EpochBenchmarkRun} from './supabase';
 
 export const INITIAL_EPOCH_LEADERBOARD_LIMIT=5;
@@ -56,7 +59,11 @@ function compactRun(run:EpochBenchmarkRun):InitialRun{
  };
 }
 
-/** Minimal top-five rows per cohort for initial delivery; full ranking loads on demand. */
+/**
+ * Minimal top-five rows per cohort for initial delivery, with the levels the page opens on; full ranking loads on
+ * demand and holds every run. `totals` counts every run, `opening` the ones at those levels, and `levels` how many
+ * runs each row of the Levels menu has.
+ */
 export function buildInitialEpochLeaderboardData(
  benchmarks:EpochBenchmark[],
  runs:EpochBenchmarkRun[],
@@ -66,11 +73,16 @@ export function buildInitialEpochLeaderboardData(
 ){
  const compactBenchmarks=benchmarks.map(compactBenchmark);
  const selected=new Map<string,InitialRun>();
- const totals:Record<string,number>={};
+ const totals:Record<string,number>={},opening:Record<string,number>={},levels:Record<string,number[]>={};
  for(const benchmark of benchmarks){
   for(const cohort of buildBenchmarkCohorts(benchmark,runs)){
    totals[cohort.key]=cohort.runs.length;
-   for(const run of cohort.runs.slice(0,initialLimit)){
+   const named=resolveEpochLeaderboardRunNames(cohort.runs,modelNames);
+   const read=(run:typeof named[number])=>runResult({modelName:run.name,conditions:run.conditions});
+   const shown=withLevels(named,read,DEFAULT_OFF);
+   opening[cohort.key]=shown.length;
+   levels[cohort.key]=LEVEL_ROWS.map(row=>named.filter(run=>levelRow(read(run).level)===row).length);
+   for(const run of Number.isFinite(initialLimit)?shown.slice(0,initialLimit):cohort.runs){
     selected.set(run.id,compactRun(run));
    }
   }
@@ -83,6 +95,8 @@ export function buildInitialEpochLeaderboardData(
   labels,
   modelNames:neededNames,
   totals,
+  opening,
+  levels,
  };
 }
 

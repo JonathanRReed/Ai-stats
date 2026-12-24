@@ -1,0 +1,109 @@
+---
+/**
+ * The panel Home's leaderboard opens on. Every other benchmark is drawn in the browser when it is picked.
+ * It holds the rows for the default and for Max on. With `file` it is only the rows, every one that any choice of levels
+ * can need, for the page's file (home-level-rows.astro).
+ */
+import {formatIndex,formatScore} from "../../lib/format-utils";
+import {leaderboardBarWidth} from "../../lib/benchmark-leaderboard";
+import {leaderboardComparisonHref,leaderboardRunCatalogRecord} from "../../lib/leaderboard-comparison";
+import {parseFiniteMetricValue} from "../../lib/metric-values";
+import {epochRunHref,epochRunSettings,formatEpochLeaderboardScore,leveledRows,type DashboardLeaderboard} from "../../lib/dashboard-leaderboard";
+import type {ExplorerModel} from "../../lib/compare-series";
+import {modelDisplayFacets,qualifierParts} from "../../lib/model-name";
+import {displayName,runNameParts} from "../../lib/model-name-parts";
+import {DEFAULT_OFF,levelList,levelOpeners,levelsOffSentence} from "../../lib/levels";
+import {LEVELS_PICKED} from "../../lib/max-reasoning-setting";
+import LabKey from "../LabKey.astro";
+
+interface Props {
+  leaderboard: DashboardLeaderboard;
+  catalogRecords?: ExplorerModel[];
+  file?: boolean;
+}
+const {leaderboard, catalogRecords = [], file = false} = Astro.props;
+const {availableBenchmarkConfigs, defaultBenchmarkKey: key, topByBenchmark, topBenchmarkTotals, modelFamiliesByBenchmark, openingFamilies} = leaderboard;
+const isEpoch = availableBenchmarkConfigs.find((config) => config.key === key)?.source === "epoch";
+const LIMIT = 5, totalCount = topBenchmarkTotals[key] ?? 0;
+// The opening AA panel holds the rows for the default and for Max on, and the page's file those of any other choice.
+const rows = openingFamilies ? leveledRows(openingFamilies, key, LIMIT) : null;
+const list = rows ? levelList(rows.ordered, ({tag}) => tag, ({family}) => family.key, LIMIT, DEFAULT_OFF) : (topByBenchmark[key] ?? []).map((model) => ({model, family: null, tag: undefined}));
+const spare = !rows ? [] : file ? rows.picks : levelOpeners(rows.ordered, ({tag}) => tag, ({family}) => family.key, LIMIT), spareFamilies = [...new Set(spare.map(({family}) => family))];
+const families = modelFamiliesByBenchmark[key] ?? [];
+// For epoch benchmarks, score is stored in model.score; for AA, it's model[key]
+const getScore = (model: any) => parseFiniteMetricValue(isEpoch ? model.score : model[key]) ?? 0;
+const scoreText = (model: any) => isEpoch ? formatEpochLeaderboardScore(getScore(model), model.score_unit) : key.startsWith("aa_") ? formatIndex(model[key]) : formatScore(model[key]);
+const tagOf = new Map(rows?.ordered.map(({model, tag}) => [model.id, tag]));
+/** Runs after LEVEL_LISTS has put rows in the opening panel: their places, bars and other levels, the total, and the link. */
+const FIT = `(function(){var p=document.querySelector("#leaderboard-panels>[data-tag-sets]");if(!p)return;var list=p.querySelector("[data-pick]");
+function text(e,s,t){e.querySelector(s).textContent=t}
+list.addEventListener("${LEVELS_PICKED}",function(){var off=levelsOff(),rows=Array.from(list.querySelectorAll(".lbi")),best=rows.length?+rows[0].dataset.score:0,link=new URLSearchParams({chart:"benchmark",metric:p.dataset.metric}),n=0;
+rows.forEach(function(r,i){var s=+r.dataset.score,b=r.querySelector(".lbb"),d=r.querySelector("details");link.append("m",r.querySelector("[data-lr]").dataset.modelId);
+text(r,".lrn",i+1);r.querySelector(".lrn").className="lrn "+(i<3?"lrn"+(i+1):"lrnx");b.className="lbb "+(i<3?"lbb"+(i+1):"lbbx");b.style.cssText="--w:"+(best>0?Math.max(0,Math.min(100,s/best*100)):0)+"%;--row-index:"+i;
+r.querySelector(".lbn").className="lbn "+(i?"lbnx":"lbnt");r.querySelector(".lbs").className="lbs "+(i?i<3?"lbsp":"lbsx":"score-high");
+if(d)d.remove();d=document.importNode(list.querySelector("template").content.querySelector('details[data-family-key="'+CSS.escape(r.dataset.of)+'"]'),true);
+d.querySelectorAll("li").forEach(function(l){if(l.dataset.id===r.querySelector("[data-lr]").dataset.modelId||levelOut(l.dataset.l,off))l.remove()});
+var c=d.querySelectorAll("li").length;if(c){text(d,"summary","+"+c);d.querySelector("summary").setAttribute("aria-label",c+" other measured level"+(c>1?"s":"")+" of "+r.dataset.family);r.append(d)}});
+JSON.parse(p.dataset.tagSets).forEach(function(x){if(x[0].some(function(t){return !levelOut(t,off)}))n+=x[1]});
+p.dataset.compareHref=rows.length?"/explore?"+link:"";text(p,"[data-shown]",rows.length);text(p,"[data-total]",n);p.querySelector("[data-foot]").hidden=!rows.length;p.querySelector("[data-leaderboard-more]").hidden=n<=rows.length})})()`.replaceAll("\n", "");
+---
+{!list.length && !spare.length ? null : (() => {
+  const variantsOf = (variants: any[]) => variants.map((variant: any) => <li data-id={variant.id} data-l={tagOf.get(variant.id)}><a href={'/explore?'+new URLSearchParams({chart:'benchmark',metric:key,m:variant.id}).toString()} rel="nofollow">{displayName(variant.name)} <span>{scoreText(variant)}</span></a></li>);
+  const others = (model: any, family: any) => {
+    const count = (families.find((item) => item.key === family.key)?.variants.length ?? 1) - 1;
+    const shown = new Set(families.find((item) => item.key === family.key)?.variants.map(({id}) => id));
+    return count > 0 ? <details class="leaderboard-variants"><summary aria-label={`${count} other measured level${count > 1 ? "s" : ""} of ${family.family}`}>+{count}</summary><ul>{variantsOf(family.variants.filter(({id}: any) => id !== model.id && shown.has(id)))}</ul></details> : null;
+  };
+  const row = ({model, family, tag}: any, index: number, opens: boolean) => {
+    const place = opens ? index : LIMIT;
+    const modelFamily = modelDisplayFacets(model.name ?? "").family;
+    const run = isEpoch ? runNameParts({modelName: model.name, conditions: model.conditions}) : null;
+    const settings = isEpoch ? epochRunSettings(model) : "";
+    return (
+      <li class="lbi" data-family={isEpoch ? undefined : modelFamily} data-l={tag} data-of={family?.key} data-score={isEpoch ? undefined : getScore(model)}>
+        <button type="button" class="lr" data-lr data-model-id={isEpoch ? undefined : model.id} data-compare-href={isEpoch ? epochRunHref(model, key) : undefined}>
+          {/* Background bar */}
+          <div class={`lbb ${place < 3 ? `lbb${place + 1}` : "lbbx"}`} style={`--w:${leaderboardBarWidth(getScore(model),list.map((item) => getScore(item.model)),model.higher_is_better!==false)}%;--row-index:${place}`} />
+          <div class="lbr">
+            {/* Rank */}
+            <div class="lrw"><div class={`lrn ${place < 3 ? `lrn${place + 1}` : "lrnx"}`}>{place + 1}</div></div>
+            {/* Model info */}
+            <div class="lbm">
+              <div class="lbml">
+                <span class={`lbn ${place === 0 ? "lbnt" : "lbnx"}`} title={displayName(model.name)}>
+                  {run ? <>{run.model}{run.qualifiers.length || run.effort ? <>{" "}<small>{[...run.qualifiers, run.effort].filter(Boolean).join(", ")}</small></> : null}</>
+                    : modelFamily === model.name ? displayName(model.name) : <>{modelFamily}{" "}<small>{qualifierParts(displayName(model.name)).join(", ")}</small></>}
+                </span>
+              </div>
+              <div class="lbc">{settings ? settings : <><LabKey provider={model.company_name} family={isEpoch ? null : modelFamily} />{model.company_name ?? "Unknown provider"}</>}</div>
+            </div>
+            {/* Score */}
+            <div class={`lbs ${place === 0 ? "score-high" : place < 3 ? "lbsp" : "lbsx"}`}>{scoreText(model)}</div>
+          </div>
+        </button>
+        {opens && family ? others(model, family) : null}
+      </li>
+    );
+  };
+  const none = (why = "") => <li data-none class="levels-empty"><span data-why>{why}</span><button type="button" data-again hidden>Try again</button><button type="button" data-levels-default>Back to default</button></li>;
+  const kept = <template data-rows="board">{spare.map((item, index) => row(item, index, false))}{spareFamilies.map((family) => <details class="leaderboard-variants" data-family-key={family.key}><summary></summary><ul>{variantsOf(family.variants)}</ul></details>)}{none()}</template>;
+  if (file) return rows ? kept : null;
+  return (
+    <div
+      data-metric={key}
+      data-compare-href={leaderboardComparisonHref(list.map(({model}: any) => isEpoch ? epochRunHref(model, key) : '/explore?'+new URLSearchParams({chart:'benchmark',metric:key,m:model.id}).toString()), isEpoch ? list.map(({model}: any) => leaderboardRunCatalogRecord(model)) : catalogRecords)}
+      data-tag-sets={rows ? JSON.stringify(rows.tagSets) : undefined}
+      class="overflow-hidden border border-highlight-low/60"
+    >
+      <ul class="divide-y divide-highlight-low/40" data-pick={rows ? LIMIT : undefined} data-rows={rows ? "board" : undefined}>
+        {rows ? kept : null}
+        {list.length ? list.map((item: any, index: number) => row(item, index, true)) : none(levelsOffSentence(DEFAULT_OFF))}
+      </ul>
+      <div class="flex items-center justify-between gap-3 px-3 py-2 text-xs text-muted" data-foot hidden={!list.length}>
+        <span><span data-shown>{list.length}</span> of <span data-total>{totalCount}</span>{isEpoch ? " runs" : ""}</span>
+        <button type="button" class="underline underline-offset-2" data-leaderboard-more={key} hidden={list.length >= totalCount}>Show more</button>
+      </div>
+    </div>
+  );
+})()}
+{file ? null : <script is:inline set:html={FIT} />}

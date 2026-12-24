@@ -20,13 +20,13 @@ export function resolveEpochModelDisplayName(
   return displayName || modelVersion.replace(/_/g, ' ').replace(/-/g, ' ');
 }
 
-/** Shared row projection for the initial and refreshed Epoch leaderboard renders. */
+/** Shared row projection for the initial and refreshed Epoch leaderboard renders. Levels of one model read apart. */
 export function resolveEpochLeaderboardRunNames<T extends { model_version: string }>(
   runs: readonly T[],
   names: Readonly<Record<string, string>>,
 ): Array<T & { name: string }> {
   return runs.map(run => ({
     ...run,
-    name: resolveEpochModelDisplayName(run.model_version, names),
+    name: withRecordedLevel(resolveEpochModelDisplayName(run.model_version, names), run.model_version),
   }));
 }
