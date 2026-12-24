@@ -18,6 +18,7 @@ import {DEFAULT_OFF,LEVEL_ROWS,levelCounts,levelsOffSentence} from "../../../lib
 import {runResult} from "../../../lib/max-reasoning";
 import {runNameParts} from "../../../lib/model-name-parts";
 import {epochRunsAtLevels,epochRunSettings} from "../../../lib/dashboard-leaderboard";
+import {drawn,keepChoice} from "../../../lib/kept-choice";
 import {setLeaderboardCompareAction,setLeaderboardFamilyControlsDisabled,setLeaderboardPanel} from "../../../lib/leaderboard-panels";
 import {leaderboardComparisonHref,leaderboardRunCatalogRecord} from "../../../lib/leaderboard-comparison";
 import {buildBenchmarkCohorts,benchmarkRecordHref,leaderboardBarWidth} from '../../../lib/benchmark-leaderboard';
@@ -103,6 +104,8 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
   const familyModeSelect = document.getElementById("leaderboard-family-mode");
   const levelsMenu = document.querySelector("#leaderboard [data-levels]");
   const leaderboardVisibleCounts = new Map();
+  /** The benchmark in the page's HTML. */
+  const openingMetric = leaderboardPanels?.querySelector("[data-metric]")?.dataset.metric;
   const leaderboardFooter = (key, shown, total) => `<div class="flex items-center justify-between gap-3 px-3 py-2 text-xs text-muted"><span>${shown} of ${total}${key.startsWith("epoch_")?" runs":""}${shown>100?". Explore opens the first 100": ""}</span><span class="flex items-center gap-3">${shown < total ? `<button type="button" class="underline underline-offset-2" data-leaderboard-more="${escapeHtml(key)}">Show more</button>` : ""}${shown > 5 ? `<button type="button" class="underline underline-offset-2" data-leaderboard-less="${escapeHtml(key)}">Show fewer</button>` : ""}</span></div>`;
   const openRouterRankSelect = document.getElementById(
     "openrouter-rank-metric",
@@ -783,6 +786,7 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
 
     setLeaderboardPanel(Array.from(leaderboardPanels.querySelectorAll("[data-metric]")),metricSelect.value);
     bindLeaderboardRows();
+    delete leaderboardPanels.dataset.keeping;
     playBarFill(getActiveLeaderboardPanel());
   };
 
@@ -1111,7 +1115,22 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
     drawLeaderboard();
   };
   const epochRunCount = (key) => latestEpochBenchmarks.flatMap((benchmark) => buildBenchmarkCohorts(benchmark, latestEpochRuns)).find((cohort) => cohort.key === key)?.runs.length ?? 0;
-  metricSelect?.addEventListener("change", () => void drawMetricInView(), lifecycle);
+  metricSelect?.addEventListener("change", () => {
+    keepChoice("board", metricSelect.value, openingMetric);
+    void drawMetricInView();
+  }, lifecycle);
+  /** Draws a benchmark kept from before a reload or Back. If its rows cannot load, the menu names the ones on screen again. */
+  const openKeptMetric = async () => {
+    if (metricSelect && openingMetric && metricSelect.value !== openingMetric) {
+      await drawMetricInView();
+      if (!isCurrentDashboard()) return;
+      if (openingRows()) {
+        metricSelect.value = openingMetric;
+        setLeaderboardFamilyControlsDisabled(document.getElementById("leaderboard-family-controls"), openingMetric.startsWith("epoch_"));
+      }
+    }
+    drawn(leaderboardPanels);
+  };
 
   const refreshFamilyFilters = async () => {
     if (!await loadLeaderboard() || !isCurrentDashboard()) return;
@@ -1313,6 +1332,7 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
   bindLeaderboardRows();
   bindOpenRouterProviderRows();
   setupLeaderboardReveal();
+  void openKeptMetric();
   setupStickyToolbar();
   setupPublicCatalogHydration();
   updateLeaderboardCompareLink();

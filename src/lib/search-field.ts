@@ -26,12 +26,23 @@ export function queryFromUrl(href: string): string | null {
 }
 
 /** The same URL with the query set, or removed when blank. The hash and other parameters stay. */
-export function urlWithQuery(href: string, query: string): string {
+export function urlWithQuery(href: string, query: string, param = SEARCH_PARAM): string {
   const url = new URL(href);
   const value = query.trim();
-  if (value) url.searchParams.set(SEARCH_PARAM, value);
-  else url.searchParams.delete(SEARCH_PARAM);
+  if (value) url.searchParams.set(param, value);
+  else url.searchParams.delete(param);
   return url.pathname + url.search + url.hash;
+}
+
+/** Keeps the address in step with what is typed, without adding history entries. */
+export function keepQuery(input: HTMLInputElement, param = SEARCH_PARAM): void {
+  let timer = 0;
+  input.addEventListener('input', () => {
+    window.clearTimeout(timer);
+    timer = window.setTimeout(() => {
+      try { window.history.replaceState(window.history.state, '', urlWithQuery(window.location.href, input.value, param)); } catch { /* history unavailable */ }
+    }, 250);
+  });
 }
 
 /**
@@ -44,13 +55,7 @@ export function bindSearchField(input: HTMLInputElement, results: ParentNode, li
   // FILTERING_FLAG hid the results before first paint. The page filters synchronously right
   // after binding, so a microtask shows them already filtered.
   queueMicrotask(() => { delete document.documentElement.dataset.filtering; });
-  let timer = 0;
-  input.addEventListener('input', () => {
-    window.clearTimeout(timer);
-    timer = window.setTimeout(() => {
-      try { window.history.replaceState(window.history.state, '', urlWithQuery(window.location.href, input.value)); } catch { /* history unavailable */ }
-    }, 250);
-  });
+  keepQuery(input);
   input.addEventListener('keydown', (event) => {
     if (event.key !== 'Enter' || event.isComposing || !input.value.trim()) return;
     const first = Array.from(results.querySelectorAll<HTMLAnchorElement>(links)).find((link) => link.getClientRects().length > 0);

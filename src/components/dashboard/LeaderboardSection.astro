@@ -5,6 +5,8 @@ import LeaderboardOpening from "./LeaderboardOpening.astro";
 import MaxReasoningToggle from "../MaxReasoningToggle.astro";
 import LevelsMenu from "../LevelsMenu.astro";
 import {LEVELS_DRAWN} from "../../lib/max-reasoning-setting";
+import {holdBlock} from "../../lib/kept-choice";
+import {setLeaderboardFamilyControlsDisabled} from "../../lib/leaderboard-panels";
 
 interface Props {
   leaderboard: DashboardLeaderboard;
@@ -15,6 +17,8 @@ interface Props {
 const {leaderboard, dataUrl, benchmarkAttributions, catalogRecords} = Astro.props;
 const {availableBenchmarkConfigs, defaultBenchmarkKey: key} = leaderboard;
 const levels = leaderboardLevels(leaderboard);
+/** Puts a kept benchmark back in the menu before the first paint. Its rows come with the list's script (dashboard-client.ts). */
+const KEPT_METRIC = `(function(m){var o=Array.from(m.options).find(function(x){return x.value===kept.board});if(!o||o.selected)return false;m.value=o.value;(${String(setLeaderboardFamilyControlsDisabled).replace(/\s+/g, " ")})(document.getElementById("leaderboard-family-controls"),o.value.startsWith("epoch_"));return true})(document.getElementById("leaderboard-metric"))`;
 ---
 
 <section id="leaderboard" aria-label="Models by metric" class="space-y-4 fade-in-section scroll-mt-28">
@@ -56,9 +60,11 @@ const levels = leaderboardLevels(leaderboard);
       class="relative z-10 px-4 pb-4 pt-3 md:px-6 md:pb-6"
       id="leaderboard-panels"
       data-leaderboard-url={dataUrl}
+      data-hold="board"
     >
       <LeaderboardOpening leaderboard={leaderboard} catalogRecords={catalogRecords} />
     </div>
+    <script is:inline set:html={holdBlock(KEPT_METRIC)} />
     <script is:inline set:html={LEVELS_DRAWN} />
     <p
       id="leaderboard-attribution"

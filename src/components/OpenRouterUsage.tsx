@@ -1,9 +1,10 @@
-import {useMemo,useRef,useState} from 'react';
+import {useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {buildUsageSeries,buildUsageSummary,tokenWords,unpackUsageSnapshot,usageModels,usageMovers,usageKeyboardIndex,USAGE_PLOTTED,type UsageName,type UsageRow,type UsageSummary} from '../lib/openrouter-usage';
 import {usageLabColors} from '../lib/usage-colors';
 import {labFromOpenRouterSlug,providerIcon} from '../lib/provider-icons';
 import '../styles/compare-explorer.css';
 import {usePageData} from '../lib/use-page-data';
+import {drawn,keepChoice,keptChoice} from '../lib/kept-choice';
 import {pct} from '../lib/chart-responsive';
 type Props={packed:string|null;models?:string[];names?:Record<string,UsageName>;historyUrl?:string;receipt?:{fetchedAt:string;publishedAt:string;status:string}|null};
 const isRest=(key:string)=>key==='unselected'||key==='other';
@@ -45,6 +46,16 @@ export default function OpenRouterUsage({packed,models:initialModels,names={},hi
   if(days===90){setHistoryRequested(true);if(failed)retry();}
   else setShortWindow(days);
  };
+ /** The page opens on the defaults and holds this block until a choice kept from before a reload or Back is drawn. */
+ const frame=useRef<HTMLElement>(null),[restored,setRestored]=useState(false);
+ useLayoutEffect(()=>{
+  const days=keptChoice('usage-days',['7','90']);
+  if(days)chooseWindow(Number(days));
+  if(keptChoice('usage-measure',['volume']))setMode('volume');
+  setRestored(true);
+ },[]);
+ const ready=restored&&(!needsHistory||failed);
+ useLayoutEffect(()=>{if(ready)drawn(frame.current);},[ready]);
  /** Null until a model is picked: the chart then plots the window's most used models, whichever window it is. */
  const [picked,setPicked]=useState<string[]|null>(null),[search,setSearch]=useState('');
  const [activeDate,setActiveDate]=useState(snapshot?.endDate??'');
@@ -88,11 +99,11 @@ export default function OpenRouterUsage({packed,models:initialModels,names={},hi
  const inspect=(index:number)=>{setActiveDate(series.days[index].date);dayRefs.current[index]?.focus();};
  /** Before anything is picked, a new model takes the place of the least used one. After that, a full chart waits for a removal. */
  const toggle=(key:string)=>setPicked(selected.includes(key)?selected.filter(value=>value!==key):full?selected:[...(atLimit?selected.slice(0,-1):selected),key]);
- return <section className="usage-module" aria-labelledby="usage-title">
+ return <section ref={frame} className="usage-module" aria-labelledby="usage-title">
   <header className="usage-heading"><div><h2 id="usage-title">OpenRouter usage</h2></div>
    <div className="usage-controls">
-    <div role="group" aria-label="Usage window">{[7,30,90].map(days=><button type="button" key={days} aria-pressed={days===windowDays} onClick={()=>chooseWindow(days)}>{days} days</button>)}</div>
-    <div role="group" aria-label="Usage measure">{[['share','Share'],['volume','Token volume']].map(([key,name])=><button type="button" key={key} aria-pressed={key===mode} onClick={()=>setMode(key)}>{name}</button>)}</div>
+    <div role="group" aria-label="Usage window">{[7,30,90].map(days=><button type="button" key={days} aria-pressed={days===windowDays} onClick={()=>{keepChoice('usage-days',String(days),'30');chooseWindow(days);}}>{days} days</button>)}</div>
+    <div role="group" aria-label="Usage measure">{[['share','Share'],['volume','Token volume']].map(([key,name])=><button type="button" key={key} aria-pressed={key===mode} onClick={()=>{keepChoice('usage-measure',key,'share');setMode(key);}}>{name}</button>)}</div>
    </div>
   </header>
   <div className="usage-settings">

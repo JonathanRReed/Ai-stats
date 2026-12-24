@@ -3,6 +3,7 @@ import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { getUsagePageData } from "../lib/page-data-server";
 import OpenRouterUsage from "./OpenRouterUsage";
+import { holdBlock } from "../lib/kept-choice";
 import "../styles/openrouter-usage.css";
 
 // The page holds the finished drawing. Its 17 kB of data and its script come when the chart is near the screen
@@ -12,7 +13,8 @@ const { props, asset } = await getUsagePageData();
 const waiting = asset ? { "data-usage-live": asset.url, ssr: "" } : {};
 ---
 
-<div class="usage-live" {...waiting} set:html={renderToString(createElement(OpenRouterUsage, props))} />
+<div class="usage-live" data-hold="usage" {...waiting} set:html={renderToString(createElement(OpenRouterUsage, props))} />
+{asset ? <script is:inline set:html={holdBlock('kept["usage-days"]||kept["usage-measure"]')} /> : null}
 {asset ? <p class="usage-live-failed" role="status" data-usage-failed hidden><span>The chart's controls could not load.</span> <button type="button">Try again</button></p> : null}
 
 <script>

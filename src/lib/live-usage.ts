@@ -1,5 +1,6 @@
 import type { ComponentProps } from 'react';
 import type OpenRouterUsage from '../components/OpenRouterUsage';
+import { drawn } from './kept-choice';
 import { loadOrReload, readJson } from './lost-files';
 
 /** Far enough ahead that the controls usually work by the time the chart is on screen. */
@@ -29,6 +30,7 @@ export function bindLiveUsage(): void {
       };
       hydrateRoot(host, createElement(Live));
     } catch {
+      drawn(host);
       if (failed) failed.hidden = false;
     }
   };

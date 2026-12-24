@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
 import { axisScale } from '../../lib/market-axis';
 import { bestScores, fastestAtEachWait, LABEL_LINE, labKey, placeLabels, plotSizes, type MarketKind, type MarketPoint, type PlacedLabel } from '../../lib/market-chart';
 import { ANSWER_WAIT_LABEL } from '../../lib/compare-measures';
 import { formatPoints } from '../../lib/format-utils';
+import { drawn } from '../../lib/kept-choice';
 import { cq, pct, round3, stepLength } from '../../lib/chart-responsive';
 
 import '../../styles/compare-explorer.css';
@@ -65,26 +66,36 @@ export default function MarketScatter({ points: records, kind }: { points: Marke
   const byId = useMemo(() => new Map(plotted.map((entry) => [entry.point.id, entry])), [plotted]);
   const shown = useMemo(() => (lab ? plotted.filter(({ point }) => point.provider === lab) : plotted), [plotted, lab]);
 
-  // The address holds the lab, so a picked-out lab can be shared. An unknown lab is ignored.
-  useEffect(() => {
-    const asked = new URLSearchParams(location.search).get('lab');
-    if (!asked || !records.some((point) => point.provider === asked)) return;
-    setLab(asked);
-    if (!models.some((point) => point.provider === asked)) setEvery(true);
+  // The address holds the lab and "All records", so a view can be shared. An unknown value is ignored.
+  // The page holds the chart until then, so the default never shows first.
+  const [restored, setRestored] = useState(false);
+  useLayoutEffect(() => {
+    const search = new URLSearchParams(location.search), asked = search.get('lab');
+    const known = records.some((point) => point.provider === asked);
+    if (known) setLab(asked);
+    if (models.length && (search.get('records') === 'all' || (known && !models.some((point) => point.provider === asked)))) setEvery(true);
+    setRestored(true);
   }, [records, models]);
+  useLayoutEffect(() => { if (restored) drawn(plot.current); }, [restored]);
+  const save = (nextLab: string | null, all: boolean) => {
+    const url = new URL(location.href);
+    if (nextLab) url.searchParams.set('lab', nextLab); else url.searchParams.delete('lab');
+    // The chart without these buttons leaves the other chart's choice alone.
+    if (models.length) { if (all) url.searchParams.set('records', 'all'); else url.searchParams.delete('records'); }
+    try { history.replaceState(history.state, '', url.pathname + url.search + url.hash); } catch { /* history unavailable */ }
+  };
   const pickScope = (next: boolean) => {
     setEvery(next);
     setFocusId(null);
     if (!next && pinned && !models.some(({ id }) => id === pinned)) pin(null);
-    if (!next && lab && !models.some(({ provider }) => provider === lab)) pickLab(null);
+    if (!next && lab && !models.some(({ provider }) => provider === lab)) pickLab(null, next);
+    else save(lab, next);
   };
-  const pickLab = (next: string | null) => {
+  const pickLab = (next: string | null, all = every) => {
     setLab(next);
     setFocusId(null);
     if (next && pinned && byId.get(pinned)?.point.provider !== next) pin(null);
-    const url = new URL(location.href);
-    if (next) url.searchParams.set('lab', next); else url.searchParams.delete('lab');
-    try { history.replaceState(history.state, '', url.pathname + url.search + url.hash); } catch { /* history unavailable */ }
+    save(next, all);
   };
 
   const active = byId.get(pinned ?? hovered ?? '');
