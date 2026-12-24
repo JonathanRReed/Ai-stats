@@ -2,6 +2,7 @@ import {test,expect} from 'bun:test';
 import {normalizeLiveBench,normalizeLiveBenchV2,latestLiveBenchV2Release,normalizeWeirdML,normalizePostTrainBench,liveBenchMetadata,postTrainBenchMetadata} from './direct-benchmarks.mjs';
 import {normalizeGoBench,normalizeBullshitBench,normalizeLlmChess} from './direct-benchmarks.mjs';
 import {normalizeVectara,normalizeMathArena,normalizeDeepSwe,normalizeValsBenchmark,normalizeArena} from './direct-benchmarks.mjs';
+import {collectDirectBenchmarks} from './collect-direct-benchmarks.mjs';
 test('LiveBench matches equal category means, not a mean of all questions',()=>{
  const result=normalizeLiveBench({version:'2026-06-25',categories:{A:['x','y'],B:['z']},csv:'model,x,y,z\nm,100,0,100\n',fetchedAt:'2026-10-03T00:00:00Z'});
  expect(result.records[0].score).toBe(75);expect(result.records[0].benchmarkVersion).toBe('2026-06-25');
@@ -213,6 +214,22 @@ test('Arena uses the exported model identifier, score bounds, votes and publicat
  }]});
 });
 
+test('Arena asks again after a timeout, and gives up at once on a refusal',async()=>{
+ const row={model_name:'Gemini 4 Carbon (High)',category:'overall',organization:'google',license:'Proprietary',rating:1500,rating_lower:1490,rating_upper:1510,
+  variance:1,rank:1,vote_count:4255,leaderboard_publish_date:'2026-11-22'};
+ const run=async(answers:Array<()=>Response>)=>{
+  let calls=0;
+  const result=await collectDirectBenchmarks({sources:['lmarena-text'],now:()=>experimentalFetchedAt,fetchImpl:async()=>answers[calls++]()});
+  return{calls,result:JSON.stringify(result)};
+ };
+ const timeout=()=>{throw new DOMException('The operation timed out.','TimeoutError');};
+ const page=()=>Response.json({partial:false,num_rows_total:1,rows:[{row,truncated_cells:[]}]});
+ const late=await run([timeout,page]);
+ expect(late.calls).toBe(2);expect(late.result).toContain('Gemini 4 Carbon (High)');
+ expect((await run([timeout,timeout,timeout])).calls).toBe(3);
+ const refused=await run([()=>new Response('',{status:403})]);
+ expect(refused.calls).toBe(1);expect(refused.result).toContain('403');
+});
 test('Arena drops a name the publisher lists twice and keeps the rest of the board',()=>{
  const row=(model_name:string,rating:number)=>({model_name,category:'overall',organization:'lab',rating,
   rating_lower:rating-5,rating_upper:rating+5,vote_count:100,leaderboard_publish_date:'2026-12-20'});
