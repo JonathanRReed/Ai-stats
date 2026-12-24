@@ -10,20 +10,13 @@ type Props = { position: ModelPosition };
 const { position } = Astro.props;
 
 const color = labFamilyColor(position.family, position.provider);
-const money = (value: number): string => `$${value.toFixed(value < 0.01 ? 4 : value < 1 ? 3 : 2)}`;
 const dateFormatter = new Intl.DateTimeFormat("en-US", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
 const dataDate = position.dataDate ? dateFormatter.format(new Date(`${position.dataDate}T00:00:00Z`)) : null;
-const isTask = position.measure === "task";
 const others = position.cohortSize - 1;
 ---
 <section class="model-position compare-explorer" aria-labelledby="position-heading">
   <header class="model-section-head">
     <h2 id="position-heading">Where it sits</h2>
-    <p>
-      {isTask
-        ? <>AA Intelligence Index against <abbr title="Artificial Analysis's average cost across its Index tasks. It is not token price.">cost per task</abbr>.</>
-        : "AA Intelligence Index against blended token price. There is no cost per task for this record."}
-    </p>
   </header>
 
   <div class="position-layout">
@@ -33,13 +26,12 @@ const others = position.cohortSize - 1;
         <ModelPositionChart position={position} size="narrow" color={color} labelId="position-summary" />
       </div>
       <ul class="position-legend" aria-label="Chart key">
-        <li><svg width="22" height="10" aria-hidden="true"><circle class="position-target-ring" cx="11" cy="5" r="4" style={`--family:${color}`}></circle></svg>This record: <span class="mono">{position.index.toFixed(1)}</span> points at <span class="mono">{money(position.cost)}</span> {position.unit}</li>
-        {position.familyCount > 1 ? <li><svg width="22" height="10" aria-hidden="true"><line x1="1" x2="21" y1="5" y2="5" stroke={color} stroke-width="2"></line></svg>{position.family} at each reasoning level ({position.familyCount})</li> : null}
-        <li title="Records that no other record matches or beats on both measures"><svg width="22" height="10" aria-hidden="true"><line class="frontier-key" x1="1" x2="21" y1="5" y2="5"></line></svg><abbr title="Records that no other record matches or beats on both measures">Pareto line</abbr></li>
-        <li><svg width="22" height="10" aria-hidden="true"><circle class="position-dot" cx="11" cy="5" r="3"></circle></svg>Other current records ({others})</li>
+        {position.familyCount > 1 ? <li><svg width="22" height="10" aria-hidden="true"><line x1="1" x2="21" y1="5" y2="5" stroke={color} stroke-width="2"></line></svg>{position.family}, {position.familyCount} levels</li> : null}
+        <li><svg width="22" height="10" aria-hidden="true"><line class="frontier-key" x1="1" x2="21" y1="5" y2="5"></line></svg>Best score at each cost</li>
+        <li><svg width="22" height="10" aria-hidden="true"><circle class="position-dot" cx="11" cy="5" r="3"></circle></svg>{others} other current models</li>
       </ul>
       <figcaption>
-        Source: <a href="https://artificialanalysis.ai/" rel="noopener noreferrer">Artificial Analysis</a>, Intelligence Index version {position.indexVersion ?? "not recorded"}{dataDate ? <>, observed through <time datetime={position.dataDate ?? undefined}>{dataDate}</time></> : null}.
+        Source: <a href="https://artificialanalysis.ai/" rel="noopener noreferrer">Artificial Analysis</a>, Index {position.indexVersion ? `v${position.indexVersion}` : "version not recorded"}{dataDate ? <>, <time datetime={position.dataDate ?? undefined}>{dataDate}</time></> : null}
       </figcaption>
       {/* The charts' text alternative. On screen the plot and the list beside it already say this. */}
       <p class="sr-only" id="position-summary">{position.summary}</p>
@@ -49,10 +41,7 @@ const others = position.cohortSize - 1;
       <h2 id="beats-heading">What beats this</h2>
       {position.dominators.total ? (
         <>
-          <p title={`At least as high on the Index for no more ${isTask ? "cost per task" : "blended price"}, and better on at least one.`}>
-            {position.dominators.total === 1 ? "One record matches or beats" : `${position.dominators.total} records match or beat`} it on both score and cost.
-            {position.dominators.total > position.dominators.items.length ? ` Nearest ${position.dominators.items.length}:` : ""}
-          </p>
+          <p>{position.dominators.total === 1 ? "One model scores" : `${position.dominators.total} models score`} at least as high for no more{position.dominators.total > position.dominators.items.length ? `, nearest ${position.dominators.items.length}` : ""}</p>
           <ol class="position-list">{position.dominators.items.slice(0, 3).map((item) => <PositionRow item={item} href={position.pathById.get(item.point.id)} />)}</ol>
           {position.dominators.items.length > 3 ? (
             <details class="position-more" open data-fold>
@@ -62,7 +51,7 @@ const others = position.cohortSize - 1;
           ) : null}
         </>
       ) : (
-        <p class="position-none">Nothing beats it on both measures.</p>
+        <p class="position-none">Nothing scores as high for less.</p>
       )}
     </section>
   </div>

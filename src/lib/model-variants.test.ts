@@ -49,3 +49,10 @@ test("a zero, missing or unmapped cost stays missing", () => {
   expect(rows?.map((row) => [row.slug, row.taskCost, row.evaluationCost])).toEqual([["a-low", null, null], ["a-high", null, null]]);
   expect(buildModelVariantRows([low, high]).get("a-low")?.every((row) => row.taskCost === null)).toBe(true);
 });
+
+test("time and output tokens per task come from the record, and a missing one stays missing", () => {
+  const low = record("a-low", "Alpha (Low)", "Lab", 40), high = record("a-high", "Alpha (High)", "Lab", 55);
+  high.speed = [...high.speed, { ...high.speed[0], key: "aa_task_seconds", value: 1566 }, { ...high.speed[0], key: "aa_task_output_tokens", value: 199718 }];
+  const rows = buildModelVariantRows([low, high]).get("a-low");
+  expect(rows?.map((row) => [row.taskSeconds, row.taskOutputTokens])).toEqual([[null, null], [1566, 199718]]);
+});

@@ -12,23 +12,22 @@ const lists: { id: string; title: string; rule: string; empty: string; items: Co
   {
     id: "alternatives-cheaper",
     title: "Similar score for less",
-    rule: `Index ${indexWindowText()}, lower ${costName}. Cheapest first.`,
-    empty: "No other current record in this window costs less.",
+    rule: `Index ${indexWindowText()}`,
+    empty: "None",
     items: position.cheaperSimilar,
   },
   {
     id: "alternatives-higher",
     title: "Higher score at a similar price",
-    rule: `${costName.charAt(0).toUpperCase()}${costName.slice(1)} ${costWindowText()}, higher Index. Highest first.`,
-    empty: "No other current record in this window scores higher.",
+    rule: `${costName.charAt(0).toUpperCase()}${costName.slice(1)} ${costWindowText()}`,
+    empty: "None",
     items: position.higherSimilar,
   },
 ];
 ---
 <details class="model-alternatives" open data-fold>
-  <summary class="model-section-head" title={position.familyCount > 1 ? `Other reasoning levels of ${position.family} are in the table above.` : undefined}>
+  <summary class="model-section-head">
     <h2 id="alternatives-heading">Closest alternatives</h2>
-    <p>{position.cheaperSimilar.length} for less, {position.higherSimilar.length} scoring higher</p>
   </summary>
   <div class="alternatives-grid">
     {lists.map((list) => (

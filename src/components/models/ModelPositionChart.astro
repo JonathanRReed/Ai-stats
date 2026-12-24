@@ -1,5 +1,7 @@
 ---
 import { formatPoints } from '../../lib/format-utils';
+import { taskCost } from '../../lib/task-format';
+import { shortModelName } from '../../lib/model-name-parts';
 import type { ModelPosition, ChartSize } from "../../lib/model-position-data";
 
 type Props = { position: ModelPosition; size: ChartSize; color: string; labelId: string };
@@ -10,7 +12,8 @@ const narrow = size === "narrow";
 
 const tickMoney = (label: string) => `$${label}`;
 const maxLabel = narrow ? 30 : 48;
-const label = position.name.length > maxLabel ? `${position.name.slice(0, maxLabel - 1).trimEnd()}…` : position.name;
+const name = shortModelName(position.name);
+const label = name.length > maxLabel ? `${name.slice(0, maxLabel - 1).trimEnd()}…` : name;
 const labelRight = target.cx > (left + right) / 2;
 const labelX = labelRight ? target.cx - 12 : target.cx + 12;
 const labelY = target.cy - 12 < top + 10 ? target.cy + 22 : target.cy - 12;
@@ -42,7 +45,7 @@ const labelY = target.cy - 12 < top + 10 ? target.cy + 22 : target.cy - 12;
   <text class="plot-label" transform={`translate(${narrow ? 11 : 14} ${(top + bottom) / 2}) rotate(-90)`} text-anchor="middle">AA Intelligence Index (points)</text>
 
   <g class="position-dots" aria-hidden="true">
-    {chart.dots.map((dot) => <circle class="position-dot" data-reading={`${dot.name}\nIndex ${formatPoints(dot.score)} · $${dot.cost} ${position.unit}`} cx={dot.cx.toFixed(1)} cy={dot.cy.toFixed(1)} r={narrow ? 2.5 : 3}></circle>)}
+    {chart.dots.map((dot) => <circle class="position-dot" data-reading={`${shortModelName(dot.name)}\nIndex ${formatPoints(dot.score)} · ${taskCost(dot.cost)} ${position.unit}`} cx={dot.cx.toFixed(1)} cy={dot.cy.toFixed(1)} r={narrow ? 2.5 : 3}></circle>)}
   </g>
   {chart.frontierPath ? <polyline class="frontier-line position-frontier" points={chart.frontierPath}></polyline> : null}
   {chart.familyPath ? (

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { modelNameParts, shortModelName } from './model-name-parts';
+import { levelName, modelNameParts, shortModelName } from './model-name-parts';
 
 const parts = (name: string) => { const { model, effort, qualifiers } = modelNameParts(name); return [model, effort, qualifiers]; };
 
@@ -38,4 +38,9 @@ test('the wording Epoch AI and publishers use for a level reads the same way', (
 test('an effort level nobody recorded is missing, not a qualifier', () => {
   expect(parts('GPT-5.5 (unknown thinking)')).toEqual(['GPT-5.5', null, []]);
   expect(parts('Claude Fable 5.2 (unknown)')).toEqual(['Claude Fable 5.2', null, []]);
+});
+
+test('a row in its own model\'s table is named by its level', () => {
+  const name = (text: string) => levelName(modelNameParts(text));
+  expect([name('Claude Opus 5.6 (Low, Default Fallback)'), name('Beam 2.0 (Pre-RL Checkpoint)'), name('Grok 4')]).toEqual(['Low', 'Pre-RL Checkpoint', 'Grok 4']);
 });

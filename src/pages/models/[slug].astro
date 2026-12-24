@@ -22,6 +22,7 @@ import { benchmarkPath, labPath } from "../../lib/site-routes";
 import { getModelPosition } from "../../lib/model-position-data";
 import ModelPosition from "../../components/models/ModelPosition.astro";
 import ModelAlternatives from "../../components/models/ModelAlternatives.astro";
+import "../../styles/data-table.css";
 import "../../styles/model-page.css";
 import {
   buildModelJsonLd,
@@ -36,6 +37,11 @@ import {
   type ModelPageRecord,
 } from "../../lib/model-pages";
 import LabKey from "../../components/LabKey.astro";
+import ModelLabel from "../../components/models/ModelLabel.astro";
+import TaskTimeNote from "../../components/models/TaskTimeNote.astro";
+import { labFamilyColor } from "../../lib/family-color";
+import { levelName, modelNameParts, modelTitle } from "../../lib/model-name-parts";
+import { taskCost, taskTime, taskTokens } from "../../lib/task-format";
 
 export const prerender = true;
 
@@ -50,6 +56,8 @@ export const getStaticPaths = (async () => {
       .map((model) => [model.id, { taskCost: model.aaTaskCost ?? null, evaluationCost: model.aaEvaluationCost ?? null }]),
   );
   const variantRows = buildModelVariantRows(records, variantCosts);
+  // A recorded cost of zero sits beside real token use, so it is unreported and not free.
+  const catalogCost = new Map([...variantCosts].map(([id, { taskCost }]) => [id, taskCost && taskCost > 0 ? taskCost : null]));
   const releaseDates = new Map(catalog.records.filter((model) => model.source === "aa").map((model) => [model.id, model.releaseDate ?? null]));
   // Head-to-head pages exist for a bounded set of family pairs; link only to the ones that were built.
   const matchups = await getMatchups();
@@ -71,13 +79,23 @@ export const getStaticPaths = (async () => {
     const title = modelPageTitle(record.name);
     titleCounts.set(title, (titleCounts.get(title) ?? 0) + 1);
   }
+  // Places count only scores from the same Index version.
+  const scored = catalog.records.filter((model) => model.source === "aa" && model.indexVersion).map((model) => ({ id: model.id, version: model.indexVersion }));
+  const versionOf = new Map(scored.map(({ id, version }) => [id, version]));
+  const indexOf = (record: ModelPageRecord) => record.indexes.find((metric) => metric.key === "aa_intelligence_index")?.value ?? null;
+  const placeOf = (record: ModelPageRecord) => {
+    const index = indexOf(record), version = versionOf.get(record.id);
+    if (index === null || !version) return null;
+    const field = records.flatMap((other) => versionOf.get(other.id) === version ? indexOf(other) ?? [] : []);
+    return { place: 1 + field.filter((value) => value > index).length, of: field.length };
+  };
   return records.map((record) => {
     const siblings = siblingLinks.get(record.slug) ?? [];
     const defaultTitle = modelPageTitle(record.name);
     const pageTitle = (titleCounts.get(defaultTitle) ?? 0) > 1
       ? modelPageTitle(record.name, record.slug)
       : defaultTitle;
-    return { params: { slug: record.slug }, props: { record, siblings, pageTitle, releaseDate: releaseDates.get(record.id) ?? null, variants: variantRows.get(record.slug) ?? [], headToHead: matchupLinks.get(record.slug) ?? [] } };
+    return { params: { slug: record.slug }, props: { record, siblings, pageTitle, releaseDate: releaseDates.get(record.id) ?? null, taskCostUsd: catalogCost.get(record.id) ?? null, place: placeOf(record), aaPagesReadAt: catalog.aaPagesReadAt, variants: variantRows.get(record.slug) ?? [], headToHead: matchupLinks.get(record.slug) ?? [] } };
   });
 }) satisfies GetStaticPaths;
 
@@ -88,9 +106,12 @@ type Props = {
   variants: ModelVariantRow[];
   headToHead: { name: string; path: string }[];
   releaseDate: string | null;
+  taskCostUsd: number | null;
+  place: { place: number; of: number } | null;
+  aaPagesReadAt: string | null;
 };
 
-const { record, siblings, variants, headToHead, releaseDate, pageTitle: title } = Astro.props;
+const { taskCostUsd, place, aaPagesReadAt, record, siblings, variants, headToHead, releaseDate, pageTitle: title } = Astro.props;
 const description = modelPageDescription(record);
 const graph = buildModelJsonLd(record);
 const jsonLd = JSON.stringify({ "@context": "https://schema.org", "@graph": graph });
@@ -117,8 +138,10 @@ const formatMetric = (m: ModelPageMetric): string => {
     case "tokens per second":
       return `${formatPoints(m.value)} tokens/s`;
     case "seconds":
+      if (m.key === "aa_task_seconds" || m.value >= 100) return taskTime(m.value)!;
       return m.value < 1 ? `${(m.value * 1000).toFixed(0)} ms` : `${m.value.toFixed(2)} s`;
     case "tokens":
+      if (m.key.startsWith("aa_task_")) return `${taskTokens(m.value)} tokens`;
       return `${m.value.toLocaleString("en-US")} tokens`;
     case "fraction correct":
       return m.value <= 1 ? `${(m.value * 100).toFixed(1)}%` : formatPoints(m.value);
@@ -155,7 +178,10 @@ const metricValue = (group: ModelPageMetric[], key: string): number | null => gr
 const contextLength = metricValue(record.context, "openrouter_context_length") ?? metricValue(record.context, "litellm_max_input_tokens");
 // What people come to look up. A reading that was not measured is left out, never shown as zero.
 const readouts = [
-  { label: "AA Index", hint: "Artificial Analysis Intelligence Index, in points", value: pointsOrNull(metricValue(record.indexes, "aa_intelligence_index")), unit: "" },
+  { label: "AA Index", hint: "Artificial Analysis Intelligence Index, in points", value: pointsOrNull(metricValue(record.indexes, "aa_intelligence_index")), unit: place ? `#${place.place} of ${place.of}` : "" },
+  { label: "Cost per task", hint: "Artificial Analysis's average cost across its Index tasks", value: taskCost(taskCostUsd), unit: "" },
+  { label: "Time per task", hint: "Output tokens divided by output speed, as Artificial Analysis works it out", value: taskTime(metricValue(record.speed, "aa_task_seconds")), unit: "" },
+  { label: "Output per task", hint: "Output tokens for one Index task", value: taskTokens(metricValue(record.speed, "aa_task_output_tokens")), unit: "tokens" },
   { label: "Input", hint: "US dollars per million input tokens", value: aaPrice("price_1m_input_tokens") === null ? null : money(aaPrice("price_1m_input_tokens")), unit: "/1M" },
   { label: "Output", hint: "US dollars per million output tokens", value: aaPrice("price_1m_output_tokens") === null ? null : money(aaPrice("price_1m_output_tokens")), unit: "/1M" },
   { label: "Speed", hint: "Output tokens per second, as Artificial Analysis reports it", value: pointsOrNull(metricValue(record.speed, "median_output_tokens_per_second")), unit: "tokens/s" },
@@ -164,16 +190,22 @@ const readouts = [
 ].filter((item): item is { label: string; hint: string; value: string; unit: string } => item.value !== null);
 const modelId = record.aaSlug ?? record.slug;
 const family = modelDisplayFacets(record.name).family;
-const variantTop = Math.max(0, ...variants.map((row) => row.index ?? 0));
 const costTop = Math.max(0, ...variants.map((row) => row.taskCost ?? 0));
+const hasIndex = variants.some((row) => row.index !== null);
+const hasSpeed = variants.some((row) => row.outputSpeed !== null);
 const hasTaskCost = variants.some((row) => row.taskCost !== null);
 const hasEvaluationCost = variants.some((row) => row.evaluationCost !== null);
-const usd = (value: number | null): string =>
+const usd = (value: number | null): string | null =>
   value === null
-    ? "Not available"
+    ? null
     : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: value < 0.01 ? 4 : 2 }).format(value);
-// "Claude Opus 5.5 (Max, Default Fallback)" reads as "Max, Default Fallback" inside its own family table.
-const variantLabel = (row: ModelVariantRow): string => row.name.match(/\(([^)]*)\)\s*$/)?.[1] ?? row.name;
+const parts = modelNameParts(record.name);
+/** The Models list draws every Index on 0 to 70, so these rows do too. */
+const INDEX_TOP = 70;
+const hasSeconds = variants.some((row) => row.taskSeconds !== null);
+const hasTokens = variants.some((row) => row.taskOutputTokens !== null);
+const familySlugs = new Set(variants.map((row) => row.path));
+const others = siblings.filter((sibling) => !familySlugs.has(sibling.path));
 
 const position = await getModelPosition(record.id);
 
@@ -213,8 +245,8 @@ const missingGroups = [
 const speedValue = (m: ModelPageMetric) => formatMetric(m);
 const specs = [
   { id: "pricing-heading", title: "Price", note: "USD per 1M tokens", hint: undefined as string | undefined, rows: [...aaPricing, ...routePricing], value: formatMetric },
-  { id: "speed-heading", title: "Speed", note: "Your route will differ", hint: record.aaEvidenceNote, rows: receiptSpeed, value: speedValue },
-  { id: "indexes-heading", title: "AA indexes", note: "Points", hint: undefined, rows: receiptIndexes, value: formatMetric },
+  { id: "speed-heading", title: "Speed", note: "", hint: record.aaEvidenceNote, rows: receiptSpeed, value: speedValue },
+  { id: "indexes-heading", title: "AA indexes", note: "", hint: undefined, rows: receiptIndexes, value: formatMetric },
 ].filter((spec) => spec.rows.length);
 const definition = (key: string): string | undefined => (isAaAdditionalMetric(key) ? AA_ADDITIONAL_METRICS[key].description : undefined);
 const hasContext = receiptContext.length > 0 || record.catalog.capabilities.length > 0 || record.catalog.inputModalities.length > 0;
@@ -223,7 +255,7 @@ const showCatalog = record.aliases.length > 1 || Boolean(record.catalog.usageRan
 
 // Only sections this page actually renders get a link, so every jump lands on a heading.
 const jumpLinks = [
-  variants.length ? { id: "variants-heading", label: "Reasoning levels" } : null,
+  variants.length ? { id: "variants-heading", label: "Effort levels" } : null,
   aaPricing.length || routePricing.length ? { id: "pricing-heading", label: "Price" } : null,
   receiptSpeed.length ? { id: "speed-heading", label: "Speed" } : null,
   position ? { id: "position-heading", label: "Position" } : null,
@@ -271,7 +303,7 @@ const sourceLinks = [
           <li><a href="/models">Models</a></li>
         </ol>
       </nav>
-      <h1>{record.name}</h1>
+      <h1>{modelTitle(parts)}{parts.effort ? <> <i class:list={["model-level", "fx", parts.effortStep === null ? null : `f${parts.effortStep}`]}>{parts.effort}</i></> : null}</h1>
       <div class="model-ident">
         <p class="model-provider">
           <LabMark class="model-provider-mark" provider={record.provider} family={record.name} size={16}>
@@ -289,6 +321,21 @@ const sourceLinks = [
         <dl class="model-readouts">
           {readouts.map((item) => <div><dt title={item.hint}>{item.label}</dt><dd>{item.value}{item.unit ? <span> {item.unit}</span> : null}</dd></div>)}
         </dl>
+      ) : null}
+      {position ? (
+        <div class="model-beaten">
+          <h2 id="beaten-heading">Scores as high for less</h2>
+          {position.cheapest.length ? (
+            <ul aria-labelledby="beaten-heading">
+              {position.cheapest.map((point) => {
+                const label = <><LabKey provider={point.record.provider} /><span><ModelLabel parts={modelNameParts(point.record.name)} /></span> <span class="mono">{formatPoints(point.y)}, {taskCost(point.x)}</span></>;
+                const href = position.pathById.get(point.id);
+                return <li>{href ? <a href={href}>{label}</a> : <span>{label}</span>}</li>;
+              })}
+              {position.dominators.total > position.cheapest.length ? <li><a href="#beats-heading">{position.dominators.total - position.cheapest.length} more</a></li> : null}
+            </ul>
+          ) : <p>Nothing</p>}
+        </div>
       ) : null}
       <div class="model-actions">
         {unmeasured
@@ -317,36 +364,38 @@ const sourceLinks = [
     {variants.length ? (
       <section class="model-variants" aria-labelledby="variants-heading">
         <header>
-          <h2 id="variants-heading">{family} at each reasoning level</h2>
+          <h2 id="variants-heading">{family} at each effort level</h2>
         </header>
-        <div class="receipt-wrap"><table class:list={["variants-table", { "has-cost": hasTaskCost || hasEvaluationCost }]}>
+        <table class="dt vt" style={`--lab:${labFamilyColor(family, record.provider)}`}>
           <thead>
             <tr>
-              <th scope="col">Reasoning level</th>
-              <th scope="col" class="num">AA Index</th>
-              <th scope="col" class="variant-bar-cell"><span class="sr-only">AA Index bar</span></th>
-              <th scope="col" class="num" title="US dollars per million tokens, input and output weighted 3:1">Blended $/1M</th>
-              {hasTaskCost ? <th scope="col" class="num" title="Artificial Analysis's average cost across its Index tasks">Cost per task</th> : null}
-              {hasTaskCost ? <th scope="col" class="variant-bar-cell"><span class="sr-only">Cost per task bar</span></th> : null}
-              {hasEvaluationCost ? <th scope="col" class="num variant-eval" title="What Artificial Analysis recorded for the full evaluation">Evaluation cost</th> : null}
-              <th scope="col" class="num">Tokens/s</th>
+              <th scope="col">Level</th>
+              {hasIndex ? <th scope="col" class="n vt-index"><span class="strip-head"><span class="strip-scale" aria-hidden="true">{[0, 20, 40, 60].map((value) => <i style={`--x:${(value / INDEX_TOP * 100).toFixed(1)}`}>{value}</i>)}</span><span>Index</span></span></th> : null}
+              {hasTaskCost ? <th scope="col" class="n vt-cost">Cost per task</th> : null}
+              {hasSeconds ? <th scope="col" class="n">Time per task</th> : null}
+              {hasTokens ? <th scope="col" class="n">Output per task</th> : null}
+              {hasSpeed ? <th scope="col" class="n">Tokens/s</th> : null}
+              {hasEvaluationCost ? <th scope="col" class="n vt-eval" title="What Artificial Analysis recorded for the full evaluation">Whole evaluation</th> : null}
             </tr>
           </thead>
           <tbody>
-            {variants.map((row) => (
-              <tr aria-current={row.slug === record.slug ? "true" : undefined}>
-                <th scope="row">{row.slug === record.slug ? <span>{variantLabel(row)} <small>This page</small></span> : <a href={row.path}>{variantLabel(row)}</a>}</th>
-                <td class="num" data-label="AA Index">{row.index === null ? "n/a" : formatPoints(row.index)}</td>
-                <td class="variant-bar-cell" aria-hidden="true">{row.index !== null && variantTop > 0 ? <span class="variant-bar" style={`width:${Math.max(0, (row.index / variantTop) * 100).toFixed(1)}%`}></span> : null}</td>
-                <td class="num" data-label="$/1M">{row.blendedPrice === null ? "n/a" : money(row.blendedPrice)}</td>
-                {hasTaskCost ? <td class="num" data-label="Per task">{row.taskCost === null ? "n/a" : usd(row.taskCost)}</td> : null}
-                {hasTaskCost ? <td class="variant-bar-cell" aria-hidden="true">{row.taskCost !== null && costTop > 0 ? <span class="variant-bar variant-cost-bar" style={`width:${Math.max(0, (row.taskCost / costTop) * 100).toFixed(1)}%`}></span> : null}</td> : null}
-                {hasEvaluationCost ? <td class="num variant-eval">{row.evaluationCost === null ? "n/a" : usd(row.evaluationCost)}</td> : null}
-                <td class="num" data-label="Tokens/s">{row.outputSpeed === null ? "n/a" : formatPoints(row.outputSpeed)}</td>
-              </tr>
-            ))}
+            {variants.map((row) => {
+              const level = modelNameParts(row.name), own = row.slug === record.slug;
+              const name = <span class:list={["fx", level.effortStep === null ? null : `f${level.effortStep}`]}>{levelName(level)}</span>;
+              return (
+                <tr aria-current={own ? "true" : undefined}>
+                  <th scope="row">{own ? name : <a href={row.path}>{name}</a>}</th>
+                  {hasIndex ? <td class="n strip vt-index" data-label="Index">{row.index === null ? null : <><span class="strip-plot" style={`--x:${(row.index / INDEX_TOP * 100).toFixed(1)}`} aria-hidden="true"></span>{formatPoints(row.index)}</>}</td> : null}
+                  {hasTaskCost ? <td class="n vt-cost" data-label="Per task">{row.taskCost === null ? null : <><span class="vt-bar" style={`width:${(row.taskCost / costTop * 100).toFixed(1)}%`} aria-hidden="true"></span>{taskCost(row.taskCost)}</>}</td> : null}
+                  {hasSeconds ? <td class="n" data-label="Time">{taskTime(row.taskSeconds)}</td> : null}
+                  {hasTokens ? <td class="n" data-label="Output">{taskTokens(row.taskOutputTokens)}</td> : null}
+                  {hasSpeed ? <td class="n" data-label="Tokens/s">{pointsOrNull(row.outputSpeed)}</td> : null}
+                  {hasEvaluationCost ? <td class="n vt-eval" data-label="Evaluation">{usd(row.evaluationCost)}</td> : null}
+                </tr>
+              );
+            })}
           </tbody>
-        </table></div>
+        </table>
       </section>
     ) : null}
 
@@ -357,7 +406,7 @@ const sourceLinks = [
           <section aria-labelledby={spec.id}>
             <header>
               <h2 id={spec.id} title={spec.hint}>{spec.title}</h2>
-              <p title={spec.hint}>{[source, spec.note].filter(Boolean).join(". ")}</p>
+              {source || spec.note ? <p>{[source, spec.note].filter(Boolean).join(", ")}</p> : null}
             </header>
             <table>
               <tbody>
@@ -369,6 +418,7 @@ const sourceLinks = [
                 ))}
               </tbody>
             </table>
+            {spec.id === "speed-heading" && metricValue(record.speed, "aa_task_seconds") !== null ? <p class="list-foot"><TaskTimeNote readAt={aaPagesReadAt} /></p> : null}
           </section>
         );
       })}
@@ -376,7 +426,6 @@ const sourceLinks = [
         <section aria-labelledby="context-heading">
           <header>
             <h2 id="context-heading">Context</h2>
-            <p>As listed by public catalogs</p>
           </header>
           <table>
             <tbody>
@@ -390,7 +439,7 @@ const sourceLinks = [
     </div> : null}
 
     {position ? <ModelPosition position={position} /> : null}
-    {position ? <ModelAlternatives position={position} /> : null}
+    {position && position.cheaperSimilar.length + position.higherSimilar.length > 0 ? <ModelAlternatives position={position} /> : null}
 
     <div class="model-receipts">
       {receiptBenchmarks.length ? (
@@ -439,7 +488,7 @@ const sourceLinks = [
         <details class="receipt-row receipt-fold" open data-fold>
           <summary>
             <h2 id="experimental-heading">Experimental scores</h2>
-            <p>Separate scales. Don’t compare across rows.</p>
+            <p>Each on its own scale</p>
           </summary>
           <div class="receipt-wrap" role="region" aria-label="Experimental scores, scrolls sideways" tabindex="0"><table class="receipt receipt-epoch receipt-experimental">
             <thead><tr><th scope="col">Benchmark</th><th scope="col">Setting</th><th scope="col" class="num">Score</th>{experimentalHas.spread ? <th scope="col" class="num" title="Spread the source publishes. Each cell names its kind: 95% CI, standard error (SE) or standard deviation (SD).">Uncertainty</th> : null}{experimentalHas.samples ? <th scope="col" class="num" title="What the score rests on, in the source's own unit">Sample</th> : null}{experimentalHas.cost ? <th scope="col" class="num" title="Cost in US dollars, as the source publishes it">Cost</th> : null}</tr></thead>
@@ -484,7 +533,6 @@ const sourceLinks = [
         <details class="receipt-row receipt-fold" open data-fold>
           <summary>
             <h2 id="catalog-heading">Catalog identity</h2>
-            <p>Names other catalogs use</p>
           </summary>
           <div class="receipt-wrap"><table class="receipt">
             <thead>
@@ -516,7 +564,7 @@ const sourceLinks = [
         <details class="receipt-row receipt-fold">
           <summary>
             <h2 id="empty-heading">Not measured</h2>
-            <p>{missingMeasurements.length} of {allMeasures.length} measures. A gap is not a zero.</p>
+            <p>{missingMeasurements.length} of {allMeasures.length} measures</p>
           </summary>
           <div class="missing-groups">
             {missingGroups.map((group) => (
@@ -543,6 +591,7 @@ const sourceLinks = [
               </li>
             ))}
           </ul>
+          {record.name === [modelTitle(parts), parts.effort && `(${parts.effort})`].filter(Boolean).join(" ") ? null : <p class="panel-foot">Artificial Analysis lists it as {record.name}</p>}
           <p class="panel-foot">Contents belong to the named sources. <a href="/about#data-use">Use of the data</a> · <a href="/about">How the data is gathered</a>.</p>
         </div>
       </details>
@@ -562,13 +611,13 @@ const sourceLinks = [
       </nav>
     ) : null}
 
-    {siblings.length ? (
+    {others.length ? (
       <nav class="model-siblings" aria-labelledby="siblings-heading">
         <details open data-fold>
           <summary><h2 id="siblings-heading">More from {record.provider}</h2></summary>
           <ul>
-            {siblings.map((sibling) => (
-              <li><a href={sibling.path}>{sibling.name}</a></li>
+            {others.map((sibling) => (
+              <li><a href={sibling.path}><ModelLabel parts={modelNameParts(sibling.name)} /></a></li>
             ))}
             <li class="model-siblings-all"><a href="/models">Every model with a page</a></li>
           </ul>
@@ -586,7 +635,7 @@ const sourceLinks = [
     if (path) rememberModel(path);
 
     // The whole row is the target, not only the level's name.
-    document.querySelector(".variants-table tbody")?.addEventListener("click", (event) => {
+    document.querySelector(".vt tbody")?.addEventListener("click", (event) => {
       const target = event.target as HTMLElement;
       if (target.closest("a") || window.getSelection()?.toString()) return;
       const link = target.closest("tr")?.querySelector<HTMLAnchorElement>("th a");

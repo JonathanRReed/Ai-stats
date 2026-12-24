@@ -56,3 +56,5 @@ export const shortModelName = (name: string): string => {
   const parts = modelNameParts(name);
   return [modelTitle(parts), parts.effort].filter(Boolean).join(' ');
 };
+/** What sets this record apart from the others of its model: "Max", "Non-reasoning, high", "Preview". The model's name when nothing does. */
+export const levelName = (parts: ModelNameParts): string => [parts.effort, ...parts.qualifiers].filter(Boolean).join(', ') || parts.model;
