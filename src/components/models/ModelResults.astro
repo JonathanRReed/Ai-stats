@@ -1,0 +1,52 @@
+---
+/** Every benchmark this model has a result on. Each row's line is that benchmark's own, worst entry to best, so no two scores share a scale. */
+import { CATEGORY_LABELS } from "../../lib/benchmark-category";
+import { formatIsoDay } from "../../lib/data-freshness";
+import { levelName } from "../../lib/model-name-parts";
+import { rivalName, ticksId, type ModelResult } from "../../lib/model-results";
+import ModelLabel from "./ModelLabel.astro";
+
+type Props = { results: ModelResult[]; color: string };
+const { results, color } = Astro.props;
+const aa = results.filter((row) => row.fromAa), others = results.filter((row) => !row.fromAa);
+const groups = [{ name: null, rows: others }, { name: others.length ? "Artificial Analysis" : null, rows: aa }].filter(({ rows }) => rows.length);
+/** A long list shows this many rows, then "Show the other". */
+const FOLD = 12;
+const long = results.length >= 20;
+const folded = new Set(long ? [...others, ...aa].slice(FOLD) : []);
+---
+<section class="model-results" aria-labelledby="benchmarks-heading">
+  <h2 id="benchmarks-heading">Benchmarks</h2>
+  <table class="dt mr" style={`--lab:${color}`}>
+    <thead>
+      <tr>
+        <th scope="col" class="mr-name">Benchmark</th>
+        <th scope="col" class="mr-level">Tested at</th>
+        <th scope="col" class="mr-field" aria-hidden="true"><span class="mr-scale"><i>Worst</i><i>Best</i></span></th>
+        <th scope="col" class="n mr-score">Score</th>
+        <th scope="col" class="mr-rank" title="Among every model and effort level the benchmark lists, Max included">Rank, all levels</th>
+      </tr>
+    </thead>
+    {groups.map(({ name, rows }) => (
+      <tbody>
+        {name ? <tr class:list={["mr-group", { u: rows.every((row) => folded.has(row)) }]}><th scope="rowgroup" colspan="5">{name}</th></tr> : null}
+        {rows.map((row) => (
+          <tr class:list={{ u: folded.has(row) }}>
+            <th scope="row" class="mr-name">
+              <a href={row.path} title={row.fullName ?? undefined}>{row.name}</a>
+              {row.category ? <span class="cat-chip" data-cat={row.category}>{CATEGORY_LABELS[row.category]}</span> : null}
+              {row.experimental ? <span class="mr-note">Experimental</span> : null}
+              {row.lowerIsBetter ? <span class="mr-note">Lower is better</span> : null}
+              {row.source ? <small><a href={row.source.url} rel="noopener noreferrer">{row.source.host}</a>{row.source.date ? `, ${row.source.date.verb} ${formatIsoDay(row.source.date.day)}` : null}</small> : null}
+            </th>
+            <td class="mr-level">{row.level ? <span class:list={["fx", row.level.effortStep === null ? null : `f${row.level.effortStep}`]}>{levelName(row.level)}</span> : <span class="mr-none">Level not stated</span>}{row.agent ? <span class="mr-agent">{row.agent}</span> : null}{row.cost ? <small>{row.cost}</small> : null}</td>
+            <td class="mr-field" aria-hidden="true">{row.position === null ? null : <span class="strip-plot" style={`--x:${row.position.toFixed(1)}`}><svg viewBox="0 0 100 10" preserveAspectRatio="none"><path id={ticksId(row)} d={row.ticks} vector-effect="non-scaling-stroke" /></svg></span>}</td>
+            <td class="n mr-score">{row.score}</td>
+            <td class="mr-rank">{row.place === null ? null : <span><b>{row.place}</b> of {row.of}</span>}{row.gap ? <small title={rivalName(row.gap.rival)}>{row.gap.kind === "tied" ? "Tied with " : <>{row.gap.text} {row.gap.kind === "ahead" ? "ahead of " : "behind "}</>}{row.gap.rivalPath ? <a href={row.gap.rivalPath}><ModelLabel parts={row.gap.rival} /></a> : <ModelLabel parts={row.gap.rival} />}</small> : null}</td>
+          </tr>
+        ))}
+      </tbody>
+    ))}
+  </table>
+  {long ? <label class="show-rest"><input type="checkbox" /><span class="if-off">Show the other {folded.size}</span><span class="if-on">Show fewer</span></label> : null}
+</section>

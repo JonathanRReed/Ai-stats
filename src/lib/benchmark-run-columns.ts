@@ -133,7 +133,7 @@ const RUN_DATES = [
 const day = (value: string | null | undefined) => (value ? value.slice(0, 10) : null);
 
 /** The one date that says when a run was measured, with the others kept for the hover text. */
-function runDate(run: BenchmarkRun): { value: string; basis: (typeof RUN_DATES)[number]; others: string[] } | null {
+export function runDate(run: BenchmarkRun): { value: string; basis: (typeof RUN_DATES)[number]; others: string[] } | null {
   const dates = RUN_DATES.flatMap((basis) => {
     const value = day(run[basis.field]);
     return value ? [{ value, basis }] : [];

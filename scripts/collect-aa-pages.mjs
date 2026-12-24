@@ -22,7 +22,7 @@ if (!AA_PAGES_ENABLED) {
     const next = acceptAaPages(previous, normalizeAaPages({ leaderboard, models, fetchedAt: new Date().toISOString() }));
     await writeFile(FILE, JSON.stringify(next) + '\n');
     const count = key => next.records.filter(record => record[key] !== null).length;
-    console.log(`Artificial Analysis pages: ${next.records.length} models, ${count('secondsPerTask')} with time, ${count('outputTokensPerTask')} with tokens.`);
+    console.log(`Artificial Analysis pages: ${next.records.length} models, ${count('secondsPerTask')} with time, ${count('outputTokensPerTask')} with tokens, ${count('contextWindowTokens')} with a context window.`);
   } catch (error) {
     if (!previous) throw error;
     console.log('::warning::Artificial Analysis pages were not refreshed, so the snapshot from ' + previous.fetchedAt + ' stays. ' + error.message);

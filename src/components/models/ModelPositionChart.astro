@@ -11,12 +11,6 @@ const { width, height, left, right, top, bottom, target } = chart;
 const narrow = size === "narrow";
 
 const tickMoney = (label: string) => `$${label}`;
-const maxLabel = narrow ? 30 : 48;
-const name = shortModelName(position.name);
-const label = name.length > maxLabel ? `${name.slice(0, maxLabel - 1).trimEnd()}…` : name;
-const labelRight = target.cx > (left + right) / 2;
-const labelX = labelRight ? target.cx - 12 : target.cx + 12;
-const labelY = target.cy - 12 < top + 10 ? target.cy + 22 : target.cy - 12;
 ---
 <svg
   class:list={["position-svg", `position-svg-${size}`]}
@@ -48,6 +42,7 @@ const labelY = target.cy - 12 < top + 10 ? target.cy + 22 : target.cy - 12;
     {chart.dots.map((dot) => <circle class="position-dot" data-reading={`${shortModelName(dot.name)}\nIndex ${formatPoints(dot.score)} · ${taskCost(dot.cost)} ${position.unit}`} cx={dot.cx.toFixed(1)} cy={dot.cy.toFixed(1)} r={narrow ? 2.5 : 3}></circle>)}
   </g>
   {chart.frontierPath ? <polyline class="frontier-line position-frontier" points={chart.frontierPath}></polyline> : null}
+  {chart.names.map((item) => <text class="position-rival" x={item.x.toFixed(1)} y={item.y.toFixed(1)} text-anchor={item.anchor}>{item.name}</text>)}
   {chart.familyPath ? (
     <g class="position-family" style={`--family:${color}`}>
       <polyline class="variant-link" points={chart.familyPath} stroke="var(--family)"></polyline>
@@ -57,10 +52,11 @@ const labelY = target.cy - 12 < top + 10 ? target.cy + 22 : target.cy - 12;
       })}
     </g>
   ) : null}
+  {chart.label?.leader ? <line class="position-leader" x1={chart.label.leader.x.toFixed(1)} y1={chart.label.leader.y.toFixed(1)} x2={(chart.label.x + (chart.label.anchor === "start" ? -3 : 3)).toFixed(1)} y2={(chart.label.y - 4).toFixed(1)}></line> : null}
   <g class="position-target" style={`--family:${color}`}>
     <circle class="position-target-ring" cx={target.cx.toFixed(1)} cy={target.cy.toFixed(1)} r="8"></circle>
     <circle class="position-target-core" cx={target.cx.toFixed(1)} cy={target.cy.toFixed(1)} r="4"></circle>
-    <text class="point-label" x={labelX.toFixed(1)} y={labelY.toFixed(1)} text-anchor={labelRight ? "end" : "start"}>{label}</text>
+    {chart.label ? <text class="point-label" x={chart.label.x.toFixed(1)} y={chart.label.y.toFixed(1)} text-anchor={chart.label.anchor}>{chart.label.name}</text> : null}
   </g>
 </svg>
 

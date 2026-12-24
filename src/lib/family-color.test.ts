@@ -1,6 +1,7 @@
 import {expect,test} from 'bun:test';
 import {readFileSync} from 'node:fs';
 import {labFamilyColor,modelLine} from './family-color';
+import {modelNameParts} from './model-name-parts';
 
 const css=readFileSync('src/styles/ecosystem.css','utf8');
 const split=css.lastIndexOf('/*',css.indexOf('--compare-family-0: #2d7159'));
@@ -55,4 +56,11 @@ test('a shade depends on the name alone, and a lab with no model named keeps its
  expect(labFamilyColor('','Anthropic')).toBe('var(--compare-family-1)');
  expect(modelLine('Kimi K3.1 Pro')).toBe(modelLine('Kimi K3.2 Pro'));
  expect(modelLine('GPT-6.3 Astra')).not.toBe(modelLine('GPT-6.2 Sol'));
+});
+
+test('a publisher\'s short or bracketed name has the color of the model it names',()=>{
+ const color=(name:string,lab?:string)=>labFamilyColor(modelNameParts(name).model,lab);
+ expect(color('GPT 6.3 (Astra)')).toBe(color('GPT-6.3 Astra (Max)','OpenAI'));
+ expect(color('GPT 6.1 (Sol)')).toBe(color('GPT-6.1 Sol','OpenAI'));
+ for(const name of ['Opus 5.5','Sonnet 5.6','Haiku 5.5','Fable 5.2'])expect(color(name)).toBe(color('Claude '+name,'Anthropic'));
 });

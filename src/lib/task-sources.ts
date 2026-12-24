@@ -52,12 +52,17 @@ export function splitAaName(full: string): { name: string; level: string | null 
   return level ? { name: match![1], level } : { name: full.trim(), level: null };
 }
 
-const FIELD: Record<TaskSourceKey, keyof Omit<TaskIdentity, 'name'>> = {
+/** The column of task-identities.ts each source's names are reviewed in. */
+export const IDENTITY_FIELD: Record<TaskSourceKey, keyof Omit<TaskIdentity, 'name'>> = {
   'artificial-analysis': 'aa', 'terminal-bench': 'terminalBench', deepswe: 'deepswe', 'vals-finance-agent': 'vals', 'vals-vibe-code': 'vals',
 };
 const usable = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0;
 const keep = (values: Record<TaskMetric, unknown>): TaskValues =>
   Object.fromEntries(Object.entries(values).filter(([, value]) => usable(value))) as TaskValues;
+
+/** The name a publisher's row is reviewed under. */
+export const publisherIdentity = (source: string, row: { modelId?: string; label: string }): string =>
+  source.startsWith('vals-') ? row.modelId ?? row.label : row.label;
 
 type SourceRow = { source: TaskSourceKey; id: string; label: string; level: string | null; values: TaskValues };
 function sourceRows(aa: AaTaskRow[], publishers: PublisherTaskRows): SourceRow[] {
@@ -70,7 +75,7 @@ function sourceRows(aa: AaTaskRow[], publishers: PublisherTaskRows): SourceRow[]
       const runs = row.conditions.trials;
       const perRun = (total: number | null | undefined) => usable(total) && usable(runs) ? total / runs : null;
       rows.push({
-        source: key, id: key.startsWith('vals-') ? row.modelId ?? row.label : row.label, label: row.label,
+        source: key, id: publisherIdentity(key, row), label: row.label,
         level: row.conditions.reasoningEffort?.toLowerCase() ?? null,
         values: keep({
           cost: row.costUsdPerTask ?? perRun(row.totalCostUsd),
@@ -91,7 +96,7 @@ export function buildTaskEntries(aa: AaTaskRow[], publishers: PublisherTaskRows,
     if (identity[field]) known.set(field + ':' + identity[field], identity.name);
   const entries = new Map<string, TaskEntry>();
   for (const row of sourceRows(aa, publishers)) {
-    const field = FIELD[row.source];
+    const field = IDENTITY_FIELD[row.source];
     const name = known.get(field + ':' + row.id);
     const key = (name ?? field + ':' + row.id) + '|' + (row.level ?? '');
     const entry = entries.get(key) ?? { key, name: name ?? row.label, level: row.level, values: {} };
@@ -107,7 +112,7 @@ export function unreviewedLookalikes(aa: AaTaskRow[], publishers: PublisherTaskR
   const known = new Set(identities.flatMap((identity) => (['aa', 'terminalBench', 'deepswe', 'vals'] as const).map((field) => field + ':' + identity[field])));
   const groups = new Map<string, Map<string, { label: string; known: boolean }>>();
   for (const row of sourceRows(aa, publishers)) {
-    const field = FIELD[row.source];
+    const field = IDENTITY_FIELD[row.source];
     const plain = row.label.toLowerCase().replace(/^(claude|amazon|tencent)[ -]/, '').replace(/[^a-z0-9]/g, '');
     const group = groups.get(plain) ?? new Map();
     group.set(field, { label: row.label, known: known.has(field + ':' + row.id) });

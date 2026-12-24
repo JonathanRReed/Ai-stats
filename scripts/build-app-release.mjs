@@ -1,4 +1,4 @@
-import {mkdir,writeFile} from 'node:fs/promises';
+import {appendFile,mkdir,writeFile} from 'node:fs/promises';
 import {resolve,dirname} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {prepareAppRelease} from './app-release.mjs';
@@ -26,6 +26,15 @@ export async function writeAppReleaseArtifacts(release,directory){
  for(const [path,value] of files){const target=resolve(directory,path);await mkdir(dirname(target),{recursive:true});await writeFile(target,JSON.stringify(value)+'\n');}
  return {revision:verified.revision,models:verified.manifest.delivery.catalog.rows.length,assets:Object.keys(verified.assets).length};
 }
+/** Names that look like a current model and reach no page, for somebody to read. A note, never a failure. */
+async function reportNameGaps(){
+ const [{getModelCatalogData},{getModelPageRecords},{epochNamedRuns,reviewedRunPaths},{unmatchedRunNames}]=await Promise.all([
+  import('../src/lib/model-catalog-data.ts'),import('../src/lib/model-pages-data.ts'),import('../src/lib/model-results.ts'),import('../src/lib/run-name-gaps.ts')]);
+ const [data,records]=await Promise.all([getModelCatalogData(),getModelPageRecords()]);
+ const sources=[...data.publishers.snapshots,epochNamedRuns(data.benchmarks.epochRuns.map(run=>run.model_version))];
+ const gaps=unmatchedRunNames(records,sources,reviewedRunPaths(records,sources,data.bindings));
+ await appendFile(process.env.GITHUB_STEP_SUMMARY,`## Benchmark names to review\n\n${gaps.map(gap=>'- '+gap).join('\n')||'None'}\n`);
+}
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  const args=process.argv.slice(2);let directory='.tmp/app-release';
  if(args.length){if(args.length!==2||args[0]!=='--directory')throw new Error('Usage: build-app-release [--directory output]');directory=args[1];}
@@ -34,6 +43,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  const {getCompareDelivery}=await import('../src/lib/compare-delivery-server.ts');
  const manifest=await getCompareReleaseManifest(),data=await getCompareDelivery();
  console.log(JSON.stringify(await writeAppReleaseArtifacts(assembleAppRelease(manifest,data),directory)));
+ if(process.env.GITHUB_STEP_SUMMARY)await reportNameGaps().catch(error=>console.warn('Benchmark names were not checked:',error));
  };
  run().catch(error=>{console.error(error instanceof Error?error.message:'App data compilation failed');process.exitCode=1;});
 }

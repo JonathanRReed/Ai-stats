@@ -84,6 +84,8 @@ export type BenchmarkPage = {
   name: string;
   source: BenchmarkSource;
   experimental: boolean;
+  /** Epoch AI's copy of a benchmark whose publisher the site now reads, or one a newer version replaced. */
+  archived: boolean;
   sourceLabel: string;
   attribution: BenchmarkAttribution;
   description: string | null;
@@ -246,7 +248,7 @@ export function makeRun(input: Omit<BenchmarkRun, 'conditionKey' | 'conditionLab
 export function assembleBenchmarkPage(input: {
   slug: string; name: string; source: BenchmarkSource; attribution: BenchmarkAttribution; description: string | null;
   facts: BenchmarkFact[]; runs: BenchmarkRun[]; higherIsBetter: (run: BenchmarkRun) => boolean; fetchedAt: string | null;
-  experimental?: boolean;
+  experimental?: boolean; archived?: boolean;
 }): BenchmarkPage {
   const path = benchmarkPath(input.slug);
   const cohorts = buildCohorts(input.runs, input.higherIsBetter);
@@ -259,6 +261,7 @@ export function assembleBenchmarkPage(input: {
     name: input.name,
     source: input.source,
     experimental: input.experimental === true,
+    archived: input.archived === true,
     sourceLabel: BENCHMARK_SOURCE_LABELS[input.source],
     attribution: input.attribution,
     description: input.description,

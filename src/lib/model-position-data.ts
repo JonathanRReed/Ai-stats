@@ -8,6 +8,8 @@
 import { getModelCatalogData } from "./model-catalog-data";
 import { getModelPageRecords } from "./model-pages-data";
 import { plotGeometry } from "./compare-geometry";
+import { frontierBoundary } from "./frontier-boundary";
+import { lineLabels, type LineLabel } from "./line-labels";
 import { modelPagePath } from "./model-pages";
 import {
   chooseCostMeasure,
@@ -28,10 +30,11 @@ import {
 import { shortModelName } from "./model-name-parts";
 import { cheapestDominators, higherScoreAtSimilarCost, similarScoreForLess } from "./model-alternatives";
 
-export type ChartSize = "wide" | "narrow";
+export type ChartSize = "full" | "wide" | "narrow";
 
-/** Wide fits beside the lists on desktop; narrow is drawn at phone width so text stays 11px. */
+/** Full takes the whole desktop row when nothing stands beside it, wide leaves room for a list, and narrow is drawn at phone width so text stays 11px. */
 export const CHART_SIZES: Record<ChartSize, { width: number; height: number; top: number; right: number; left: number }> = {
+  full: { width: 1200, height: 460, top: 16, right: 20, left: 52 },
   wide: { width: 720, height: 400, top: 16, right: 20, left: 52 },
   narrow: { width: 358, height: 320, top: 16, right: 12, left: 40 },
 };
@@ -50,7 +53,7 @@ export type SharedChart = {
   yTicks: Tick[];
   dots: (Plotted & { name: string; score: number; cost: number })[];
   positions: Map<string, Plotted>;
-  /** "x,y x,y" for the dashed Pareto polyline. */
+  /** "x,y x,y" corners of the Pareto line, drawn as a step like every other chart's. */
   frontierPath: string;
 };
 
@@ -79,7 +82,7 @@ export type ModelPosition = {
   family: string;
   provider: string;
   familyCount: number;
-  charts: Record<ChartSize, SharedChart & { familyPath: string | null; target: Plotted }>;
+  charts: Record<ChartSize, SharedChart & { familyPath: string | null; target: Plotted; label: LineLabel | null; names: LineLabel[] }>;
   dominators: { total: number; items: Comparison[] };
   /** The cheapest models that score at least as high for no more, one level of each. */
   cheapest: PositionPoint[];
@@ -126,8 +129,27 @@ function buildChart(population: PositionPoint[], frontierIds: string[], size: Ch
     yTicks: geometry.yTicks,
     dots,
     positions,
-    frontierPath: path(frontier),
+    frontierPath: frontierBoundary(frontier.map(({ cx, cy }) => ({ x: cx, y: -cy })), {
+      higherXIsBetter: false, xPixel: (x) => x, yPixel: (y) => -y, left: geometry.left, right: geometry.right, floor: geometry.bottom,
+    }).map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" "),
   };
+}
+
+/** The ringed model's name, then the other models on the Pareto line, each once at its best point, wherever there is room. */
+function chartNames(chart: SharedChart, target: PositionPoint, line: Plotted[], group: Group): { label: LineLabel | null; names: LineLabel[] } {
+  const own = shortModelName(target.record.name), best = new Map<string, PositionPoint>();
+  // A phone's plot has room for the model the page is about and no other.
+  if (chart.width >= 700) for (const point of group.population) {
+    if (!group.frontier.has(point.id) || point.record.family === target.record.family) continue;
+    const held = best.get(point.record.family);
+    if (!held || point.y > held.y) best.set(point.record.family, point);
+  }
+  const corners = chart.frontierPath.split(" ").filter(Boolean).map((pair) => { const [cx, cy] = pair.split(",").map(Number); return { cx, cy }; });
+  const placed = lineLabels([
+    { name: own, end: chart.positions.get(target.id)! },
+    ...[...best].sort(([, a], [, b]) => b.y - a.y).map(([name, point]) => ({ name, end: chart.positions.get(point.id)! })),
+  ], chart.dots, chart.right, 7, chart.bottom, [corners, line]);
+  return { label: placed.find(({ name }) => name === own) ?? null, names: placed.filter(({ name, leader }) => best.has(name) && !leader) };
 }
 
 type Context = {
@@ -167,7 +189,7 @@ function groupFor(ctx: Context, measure: CostMeasure, cohortKey: string): Group 
     measure,
     population,
     frontier: new Set(frontierIds),
-    charts: { wide: buildChart(population, frontierIds, "wide"), narrow: buildChart(population, frontierIds, "narrow") },
+    charts: { full: buildChart(population, frontierIds, "full"), wide: buildChart(population, frontierIds, "wide"), narrow: buildChart(population, frontierIds, "narrow") },
     dataDate: dates.at(-1) ?? null,
   };
   ctx.groups.set(key, group);
@@ -187,7 +209,7 @@ export async function getModelPosition(recordId: string): Promise<ModelPosition 
   const dominators = findDominators(target, group.population, 6);
   const withFamily = (chart: SharedChart) => {
     const members = line.map((p) => chart.positions.get(p.id)).filter((p): p is Plotted => p !== undefined);
-    return { ...chart, familyPath: members.length > 1 ? path(members) : null, target: chart.positions.get(target.id)! };
+    return { ...chart, familyPath: members.length > 1 ? path(members) : null, target: chart.positions.get(target.id)!, ...chartNames(chart, target, members, group) };
   };
   return {
     measure,
@@ -205,7 +227,7 @@ export async function getModelPosition(recordId: string): Promise<ModelPosition 
     family: record.family,
     provider: record.provider,
     familyCount: line.length,
-    charts: { wide: withFamily(group.charts.wide), narrow: withFamily(group.charts.narrow) },
+    charts: { full: withFamily(group.charts.full), wide: withFamily(group.charts.wide), narrow: withFamily(group.charts.narrow) },
     dominators: { total: dominators.total, items: dominators.nearest },
     cheapest: cheapestDominators(target, group.population, 3),
     cheaperSimilar: similarScoreForLess(target, group.population),

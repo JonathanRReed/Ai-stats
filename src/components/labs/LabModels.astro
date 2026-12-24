@@ -1,0 +1,45 @@
+---
+/** A lab's models, one row each. The row shows the level with the best Index, and opens to every level. */
+import type { ModelRow } from "../../lib/model-list";
+import { MODEL_COLUMNS, packValues } from "../../lib/model-list";
+import type { LabModelGroup } from "../../lib/lab-models";
+import { formatPoints } from "../../lib/format-utils";
+import { formatIsoDay } from "../../lib/data-freshness";
+import { labFamilyColor } from "../../lib/family-color";
+import { levelName } from "../../lib/model-name-parts";
+import { taskCost, taskTime, tokenPrice } from "../../lib/task-format";
+import ModelLabel from "../models/ModelLabel.astro";
+
+interface Props { groups: LabModelGroup[]; provider: string; top: number; caption: string; fold: boolean }
+const { groups, provider, top, caption, fold } = Astro.props;
+const LABELS = { index: "Index", cost: "Cost per task", seconds: "Time per task", input: "In $/1M", output: "Out $/1M", speed: "Tokens/s", released: "Released" };
+const scale = Array.from({ length: Math.floor(top / 20) + 1 }, (_, step) => step * 20).filter((value) => value < top);
+const at = (row: ModelRow) => row.index === null ? undefined : `--x:${Number((row.index / top * 100).toFixed(1))}`;
+const cells = (row: ModelRow) => [
+  ["c-cost", taskCost(row.cost)], ["c-time", taskTime(row.seconds)], ["c-in", tokenPrice(row.input)], ["c-out", tokenPrice(row.output)],
+  ["c-speed", row.speed === null ? null : formatPoints(row.speed)], ["c-day", formatIsoDay(row.released)],
+];
+---
+<table class="dt ml-table lab-table">
+  <caption class="sr-only">{caption}</caption>
+  <thead><tr><th class="c0" scope="col">Model</th>{MODEL_COLUMNS.map(({ key }, index) => <th class={`n c${index + 1}`} scope="col" data-sort={key} aria-sort={key === "index" ? "descending" : undefined}>{key === "index" ? scale.map((value) => <span class="ml-tick" style={`--x:${(value / top * 100).toFixed(1)}`} aria-hidden="true">{value}</span>) : null}<span data-label>{LABELS[key]}</span></th>)}</tr></thead>
+  {groups.map(({ name, lead, levels }) => (
+    <tbody class={fold && lead.index === null ? "u" : undefined} data-v={packValues(lead)} style={`--lab:${labFamilyColor(name, provider)}`}>
+      <tr class="lm-lead">
+        <th scope="row">
+          <a href={lead.path}><ModelLabel parts={lead.parts} /></a>
+          {levels.length > 1 ? <label class="lm-open"><input type="checkbox" aria-label={`Show all ${levels.length} levels of ${name}`} /><span aria-hidden="true">{levels.length} levels</span></label> : null}
+        </th>
+        <td class="n track" style={at(lead)}>{lead.index === null ? null : formatPoints(lead.index)}</td>
+        {cells(lead).map(([name, value]) => <td class={`n ${name}`}>{value}</td>)}
+      </tr>
+      {levels.length > 1 ? levels.map((row) => (
+        <tr class="lm-level">
+          <th scope="row"><a href={row.path}><span class:list={["fx", row.parts.effortStep === null ? null : `f${row.parts.effortStep}`]}>{levelName(row.parts)}</span></a></th>
+          <td class="n track" style={at(row)}>{row.index === null ? null : formatPoints(row.index)}</td>
+          {cells(row).map(([name, value]) => <td class={`n ${name}`}>{value}</td>)}
+        </tr>
+      )) : null}
+    </tbody>
+  ))}
+</table>
