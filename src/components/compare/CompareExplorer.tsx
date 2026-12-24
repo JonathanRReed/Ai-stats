@@ -29,6 +29,7 @@ import type {PlotZoom} from '../../lib/compare-geometry';
 import type {CompareCustomAxis} from '../../lib/compare-series';
 import {benchmarkPath} from '../../lib/site-routes';
 import {useFamilyLink} from '../../lib/use-family-link';
+import {fetchPageJson} from '../../lib/page-fetch';
 import MaxReasoningButton from '../MaxReasoningButton';
 import ChartLayers,{type ScoreFileState} from './ChartLayers';
 import CompareTable from './CompareTable';
@@ -109,8 +110,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
     if(cached){setLoadState('');selectPending(cached);return;}
     if(!benchmarks.some(benchmark=>benchmark.slug===epochSlug)){setLoadState('Unknown benchmark in this link.');return;}
     const controller=new AbortController();setLoadState('Loading benchmark observations…');
-    fetch((delivery?.benchmarkBase??'/api/compare-benchmarks')+'/'+encodeURIComponent(epochSlug)+'.json',{signal:controller.signal})
-      .then(response=>{if(!response.ok)throw new Error('unavailable');return response.json();})
+    fetchPageJson((delivery?.benchmarkBase??'/api/compare-benchmarks')+'/'+encodeURIComponent(epochSlug)+'.json',controller.signal)
       .then(payload=>{const verified=validateBenchmarkAsset(payload,epochSlug);
         setBenchmarkCache(previous=>({...previous,[epochSlug]:verified}));setLoadState('');
         selectPending(verified);})
