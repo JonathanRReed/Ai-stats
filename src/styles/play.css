@@ -5,7 +5,7 @@
   /* The reveal: matches REVEAL_MS in use-play.ts. */
   --play-reveal-ms: 400ms;
   /* One accent per daily, then the streak and the freeze. */
-  --play-game-pairs: #7aa7f0; --play-game-name: #b79bdf; --play-game-place: #e08fbd; --play-game-month: #b9c86b; --play-game-budget: #5ec4c9;
+  --play-game-pairs: #7aa7f0; --play-game-dots: #b79bdf; --play-game-name: #b79bdf; --play-game-place: #e08fbd; --play-game-month: #b9c86b; --play-game-budget: #5ec4c9;
   --play-streak: #f0a05a; --play-freeze: #8fd0f0;
   /* The lab hues of compare-explorer.css, so a lab keeps its colour here. */
   --compare-family-0: #8ccab8; --compare-family-1: #e39775; --compare-family-2: #82aee0; --compare-family-3: #b79bdf; --compare-family-4: #dfbf73;
@@ -13,7 +13,7 @@
   display: grid; gap: var(--space-4); align-content: start;
 }
 :root[data-theme="light"] .play-page, html.light .play-page {
-  --play-game-pairs: #2d5aa8; --play-game-name: #6b46a8; --play-game-place: #99406f; --play-game-month: #56661f; --play-game-budget: #12686d;
+  --play-game-pairs: #2d5aa8; --play-game-dots: #6b46a8; --play-game-name: #6b46a8; --play-game-place: #99406f; --play-game-month: #56661f; --play-game-budget: #12686d;
   --play-streak: #94480c; --play-freeze: #1b6488;
   --compare-family-0: #2d7159; --compare-family-1: #a25032; --compare-family-2: #3e6598; --compare-family-3: #7653a7; --compare-family-4: #7d5e17;
   --compare-family-5: #246a7b; --compare-family-6: #9b466f; --compare-family-7: #59662a; --compare-family-8: #4e5b61;
@@ -34,14 +34,14 @@ html[data-play-saved] .play-root:not([data-loaded]) :is(.play-streak p, .play-mo
 /* Until the island runs, the HTML holds a blank frame for each game. The one the link names (or the one played
    last) stands in the first paint. The frames leave the page the moment the real game is dealt. */
 .play-panel[data-frame]:not([data-frame="pairs"]) { display: none; }
-html[data-play-hash="name"] .play-panel[data-frame="name"], html[data-play-hash="place"] .play-panel[data-frame="place"],
-html[data-play-hash="month"] .play-panel[data-frame="month"], html[data-play-hash="budget"] .play-panel[data-frame="budget"], html[data-play-hash="endless"] .play-panel[data-frame="endless"] { display: block; }
-html[data-play-hash="name"] .play-root:has(> [data-frame="name"]) > [data-frame="pairs"], html[data-play-hash="place"] .play-root:has(> [data-frame="place"]) > [data-frame="pairs"],
-html[data-play-hash="month"] .play-root:has(> [data-frame="month"]) > [data-frame="pairs"], html[data-play-hash="budget"] .play-root:has(> [data-frame="budget"]) > [data-frame="pairs"], html[data-play-hash="endless"] .play-root:has(> [data-frame="endless"]) > [data-frame="pairs"] { display: none; }
+html[data-play-hash="dots"] .play-panel[data-frame="dots"], html[data-play-hash="name"] .play-panel[data-frame="name"], html[data-play-hash="place"] .play-panel[data-frame="place"],
+html[data-play-hash="budget"] .play-panel[data-frame="budget"], html[data-play-hash="endless"] .play-panel[data-frame="endless"] { display: block; }
+html[data-play-hash="dots"] .play-root:has(> [data-frame="dots"]) > [data-frame="pairs"], html[data-play-hash="name"] .play-root:has(> [data-frame="name"]) > [data-frame="pairs"], html[data-play-hash="place"] .play-root:has(> [data-frame="place"]) > [data-frame="pairs"],
+html[data-play-hash="budget"] .play-root:has(> [data-frame="budget"]) > [data-frame="pairs"], html[data-play-hash="endless"] .play-root:has(> [data-frame="endless"]) > [data-frame="pairs"] { display: none; }
 /* The browser paints while the HTML is still arriving. Until the last frame is in, show nothing rather than the first daily. */
 html[data-play-hash] .play-root:not([data-ready]):not(:has(> .play-frames-end)) { visibility: hidden; }
 /* A game already under way today: its place is held, empty, until the browser has read it. */
-html[data-play-started] .play-panel[data-frame]:not([data-frame="pairs"]) :is(.play-side, .play-month-main, .bud) { visibility: hidden; }
+html[data-play-started] .play-panel[data-frame]:not([data-frame="pairs"]) :is(.play-side, .bud) { visibility: hidden; }
 
 /* Today set --------------------------------------------------------------- */
 /* One joined unit: where today stands, then a cell per game. The squares in each cell are the share row. */
@@ -72,8 +72,17 @@ html[data-play-started] .play-panel[data-frame]:not([data-frame="pairs"]) :is(.p
 .play-today-act .eco-btn { width: 100%; padding-inline: var(--space-2); white-space: nowrap; }
 .play-today-act .play-result-text { position: absolute; right: var(--gutter); z-index: 30; width: min(20rem, 90vw); margin-top: 3rem; }
 
-/* One row, however many games: a finished one fills with its score, the rest show their steps. */
-.play-modes { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--space-1); }
+/* The day's three carry its squares and colors. The other games follow as plain words: open, and never owed. */
+.play-modes { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-1) var(--space-4); }
+.play-set { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-1); min-width: 0; }
+.play-more { display: flex; gap: var(--space-1); }
+/* The server HTML cannot know the day, so each game that could be the third stands in both rows. The page's first script names the right one. */
+.play-root:not([data-ready]) .play-set .is-turn { display: none; }
+html[data-play-third="dots"] .play-root:not([data-ready]) .play-set [data-game="dots"], html[data-play-third="name"] .play-root:not([data-ready]) .play-set [data-game="name"], html[data-play-third="place"] .play-root:not([data-ready]) .play-set [data-game="place"],
+html[data-play-third="budget"] .play-root:not([data-ready]) .play-set [data-game="budget"] { display: grid; }
+html[data-play-absent="dots"] .play-root:not([data-ready]) .play-more [data-game="dots"], html[data-play-absent="name"] .play-root:not([data-ready]) .play-more [data-game="name"],
+html[data-play-third="dots"] .play-root:not([data-ready]) .play-more [data-game="dots"], html[data-play-third="name"] .play-root:not([data-ready]) .play-more [data-game="name"], html[data-play-third="place"] .play-root:not([data-ready]) .play-more [data-game="place"],
+html[data-play-third="budget"] .play-root:not([data-ready]) .play-more [data-game="budget"] { display: none; }
 .play-modes button {
   position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name name" "blocks state"; align-content: center; align-items: center; gap: 4px var(--space-2);
   min-height: 3.5rem; min-width: 0; margin: 0; padding: var(--space-2) var(--space-3); overflow: hidden; background: transparent; border: 1px solid var(--line-0); border-radius: var(--radius-md);
@@ -85,30 +94,28 @@ html[data-play-started] .play-panel[data-frame]:not([data-frame="pairs"]) :is(.p
 .play-modes button.is-done[aria-pressed="true"] { background: color-mix(in srgb, var(--game) 22%, var(--surface-2)); }
 /* The server HTML marks the first daily as chosen; before the island runs, the chosen look moves to the tab the link names. */
 html[data-play-hash] .play-root:not([data-ready]) .play-modes button[aria-pressed="true"] { background: transparent; border-color: var(--line-0); color: var(--ink-1); }
-html[data-play-hash="name"] .play-root:not([data-ready]) .play-modes button[data-game="name"], html[data-play-hash="place"] .play-root:not([data-ready]) .play-modes button[data-game="place"],
-html[data-play-hash="month"] .play-root:not([data-ready]) .play-modes button[data-game="month"], html[data-play-hash="lineup"] .play-root:not([data-ready]) .play-modes button[data-game="lineup"],
+html[data-play-hash="dots"] .play-root:not([data-ready]) .play-modes button[data-game="dots"], html[data-play-hash="name"] .play-root:not([data-ready]) .play-modes button[data-game="name"], html[data-play-hash="place"] .play-root:not([data-ready]) .play-modes button[data-game="place"],
+html[data-play-hash="lineup"] .play-root:not([data-ready]) .play-modes button[data-game="lineup"],
 html[data-play-hash="budget"] .play-root:not([data-ready]) .play-modes button[data-game="budget"],
 html[data-play-hash="endless"] .play-root:not([data-ready]) .play-modes button.is-endless { background: var(--surface-3); border-color: var(--ink-1); color: var(--ink-0); }
-/* Endless belongs to no day, so it stands apart from the set. */
-.play-modes button.is-endless { margin-left: var(--space-2); }
+/* An extra is its name, and its score once there is one. */
+.play-more button { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 4px; min-height: 0; padding: var(--space-2) var(--space-3); border-color: transparent; color: var(--ink-2); }
+.play-more button.is-done { background: transparent; border-color: transparent; color: var(--ink-1); }
 .play-modes button:active { transform: scale(0.97); }
 .play-mode-name { grid-area: name; font-size: var(--text-sm); font-weight: 600; line-height: 1.25; white-space: nowrap; color: inherit; }
-.play-mode-name .is-short { display: none; }
 .play-mode-state { grid-area: state; justify-self: end; font-size: var(--text-xs); line-height: 1.25; color: var(--ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .play-modes button.is-done .play-mode-state { color: var(--ink-0); font-size: var(--text-sm); font-weight: 600; }
 .play-modes button.is-done .play-mode-state > span:first-child { color: var(--ok); }
 .play-modes button.is-playing .play-mode-state { color: var(--ink-0); }
 .play-modes .play-blocks { grid-area: blocks; }
-.play-modes .is-endless .play-mode-state { grid-area: blocks; justify-self: start; }
-.play-mode-state b { font-weight: 600; color: var(--ink-0); }
-.play-mode-state .is-glyph { display: none; }
 /* Both lines hold their height, so names sit level across the row. */
-.play-mode-state, .play-modes .play-blocks { min-height: 1.125rem; }
-.play-today.is-archive .play-modes button:not(.is-endless) { border-style: dashed; }
+.play-set .play-mode-state, .play-set .play-blocks { min-height: 1.125rem; }
+.play-today.is-archive .play-set button { border-style: dashed; }
 @media (hover: hover) and (pointer: fine) { .play-modes button:not([aria-pressed="true"]):hover { background: var(--surface-1); color: var(--ink-0); } }
 @media (max-width: 1080px) {
-  .play-mode-name .is-full { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-  .play-mode-name .is-short { display: inline; }
+  .play-modes { grid-template-columns: minmax(0, 1fr); }
+  .play-more { flex-wrap: wrap; }
+  .play-more button { min-height: 2.75rem; }
 }
 
 /* The share row, drawn. Shape differs as well as colour. */
@@ -482,6 +489,58 @@ html[data-play-hash="endless"] .play-root:not([data-ready]) .play-modes button.i
 .play-rounds small { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: var(--text-xs); color: var(--ink-2); white-space: nowrap; }
 .play-rounds b { justify-self: end; font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-weight: 600; }
 
+/* Six names, six dots ------------------------------------------------------ */
+.play-chart.has-slots { cursor: pointer; }
+.play-slot-dot { fill: var(--signal); stroke: var(--surface-0); stroke-width: 1.5; transition: fill 200ms var(--play-ease-out); }
+.play-slot-number { fill: var(--signal-ink); font: 700 12px var(--font-mono); }
+.play-slot-ring { fill: none; stroke: var(--ink-0); stroke-width: 2; opacity: 0; }
+.play-mark.is-slot.is-picked .play-slot-ring { opacity: 1; }
+.play-mark.is-slot.is-known-lab .play-slot-dot { fill: var(--lab); }
+.play-mark.is-slot.is-known-lab .play-slot-number { fill: var(--surface-0); }
+.play-mark-label.is-slot { fill: var(--ink-0); font-weight: 600; }
+/* One line that says what to do next, or what the last check found. It keeps two lines so nothing under it moves. */
+.dots-line { margin: 0; min-height: 2.6em; display: flex; flex-wrap: wrap; align-content: center; align-items: baseline; column-gap: var(--space-2); font-size: var(--text-sm); line-height: 1.3; color: var(--ink-1); }
+.dots-line strong { display: inline-block; font-size: var(--text-xl); font-weight: 700; line-height: 1.3; color: var(--ink-0); }
+.dots-slots, .dots-names { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+/* Down, then across, so the cheap half is on the left as it is on the chart. */
+.dots-slots { grid-template-rows: repeat(3, 1fr); grid-auto-flow: column; }
+.dots-slots li { display: grid; }
+.dots-slots button, .dots-names button {
+  display: flex; align-items: center; gap: var(--space-2); min-height: 3rem; min-width: 0; padding: var(--space-1) var(--space-2); border: 1px solid var(--line-1); border-radius: var(--radius-md);
+  background: var(--surface-1); color: var(--ink-0); font: inherit; font-size: var(--text-sm); line-height: 1.2; text-align: left; cursor: pointer; transition: transform 120ms var(--play-ease-out), background-color var(--dur-fast) var(--ease-standard);
+}
+.dots-slots button:not(.is-named) { border-style: dashed; background: none; }
+.dots-slots button > span { display: grid; gap: 1px; min-width: 0; }
+.dots-slots b { font-weight: 600; overflow-wrap: anywhere; }
+.dots-slots button:not(.is-named) b { color: var(--ink-2); }
+.dots-slots small { font-size: var(--text-xs); color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dots-slots.is-open button { border-color: var(--signal); }
+.dots-number { flex: none; display: grid; place-items: center; width: 1.375rem; height: 1.375rem; border-radius: 50%; background: var(--signal); color: var(--signal-ink); font: 700 0.75rem/1 var(--font-mono); }
+.dots-names button { justify-content: center; text-align: center; font-weight: 600; background: var(--surface-2); }
+.dots-names button.is-gone { visibility: hidden; }
+:is(.dots-slots, .dots-names) button[aria-pressed="true"] { border: 1px solid var(--ink-0); box-shadow: inset 0 0 0 1px var(--ink-0); background: var(--surface-3); }
+:is(.dots-slots, .dots-names, .dots-check) button:active { transform: scale(0.98); }
+/* The names and, once they are all placed, the check share one place. */
+.dots-hand { min-height: calc(9rem + var(--space-1) * 2); }
+.dots-check { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-2) var(--space-3); }
+.dots-check > button { min-height: 3rem; }
+.dots-check > .eco-btn[aria-disabled="true"] { opacity: 1; background: var(--surface-2); border-color: var(--line-1); color: var(--ink-2); cursor: default; }
+.dots-check p { margin: 0; font-size: var(--text-sm); color: var(--ink-1); }
+.dots-check ul { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+.dots-check li button { display: grid; align-content: center; justify-items: center; line-height: 1.25; width: 100%; min-height: 2.75rem; padding: 0 var(--space-1); border: 1px solid var(--line-0); border-radius: var(--radius-sm); background: none; color: var(--ink-2); font: inherit; font-size: var(--text-sm); cursor: pointer; }
+.dots-check li span { font-size: var(--text-xs); }
+.dots-check li b { font-weight: 600; color: var(--ink-0); }
+.dots-check li button[aria-pressed="true"] { border-color: var(--ink-1); background: var(--surface-2); }
+.play-rounds.dots-answers button { grid-template-columns: auto minmax(0, 1fr) auto auto; min-height: 2.75rem; }
+.dots-answers button > span:not(.sr-only) { display: grid; }
+.dots-answers .dots-number { background: var(--lab); color: var(--surface-0); }
+.play-rounds.dots-answers small { grid-area: auto; }
+.dots-answers span > small { font-family: inherit; white-space: normal; }
+@media (prefers-reduced-motion: no-preference) {
+  .is-dots.is-fresh .play-mark.is-known-lab { animation: dots-settle 260ms var(--play-ease-out) backwards; animation-delay: calc(var(--turn) * 60ms); }
+}
+@keyframes dots-settle { from { transform: scale(0.5); opacity: 0; } }
+
 /* Guess the month ---------------------------------------------------------- */
 .play-month-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); align-content: start; min-width: 0; }
 /* The release as a print: who it is, two of its numbers, and the date to fill in. Fixed heights, so nothing moves between rounds. */
@@ -558,12 +617,13 @@ html[data-play-hash="endless"] .play-root:not([data-ready]) .play-modes button.i
 
 /* Colour that carries meaning ----------------------------------------------- */
 [data-game="pairs"] { --game: var(--play-game-pairs); }
+[data-game="dots"] { --game: var(--play-game-dots); }
 [data-game="name"] { --game: var(--play-game-name); }
 [data-game="place"] { --game: var(--play-game-place); }
 [data-game="month"] { --game: var(--play-game-month); }
 [data-game="budget"] { --game: var(--play-game-budget); }
 /* A daily's accent: a bar on its tab, the same bar by its end screen's title, a square on the way to it. */
-.play-modes button[data-game] { box-shadow: inset 0 3px 0 var(--game); }
+.play-set button[data-game] { box-shadow: inset 0 3px 0 var(--game); }
 .play-game-name::before { content: ""; display: inline-block; width: 4px; height: 0.9em; margin-right: var(--space-2); vertical-align: -0.08em; border-radius: var(--radius-sm); background: var(--game); }
 .play-key { flex: none; display: inline-block; width: 10px; height: 10px; margin-right: var(--space-2); border: 1px solid var(--signal-ink); border-radius: var(--radius-sm); background: var(--game); }
 .play-lab-name { color: color-mix(in srgb, var(--lab) 85%, var(--ink-0)); font-weight: 600; }
@@ -616,6 +676,14 @@ html[data-play-hash="endless"] .play-root:not([data-ready]) .play-modes button.i
   .play-game.is-place .play-side, .play-game.is-place .play-stage { display: contents; }
   .play-game.is-place .play-round-head, .play-game.is-place .play-brief { order: -1; }
   .play-game.is-place .play-chart { --chart-h: clamp(13rem, 27svh, 20rem); }
+  .play-game.is-dots:not(.is-total) .play-chart { --chart-h: clamp(11rem, 23svh, 17rem); }
+  .play-game.is-dots:not(.is-place) { gap: var(--space-2); }
+  .play-game.is-dots:not(.is-total):not(.is-place) .play-side { gap: var(--space-2); }
+  .play-game.is-dots:not(.is-total) .play-chart-note { display: none; }
+  .play-game.is-dots.is-total .play-result-actions { order: 0; }
+  .dots-line { min-height: 2rem; }
+  .dots-slots button, .dots-names button { min-height: 2.75rem; }
+  .dots-hand { min-height: calc(8.25rem + var(--space-1) * 2); }
   /* Chart, score, button and fact share one phone screen. */
   .play-game.is-place:not(.is-total) .play-chart-note { display: none; }
   .play-game.is-place .play-reveal { gap: var(--space-2); padding-top: var(--space-2); }
@@ -636,23 +704,26 @@ html[data-play-hash="endless"] .play-root:not([data-ready]) .play-modes button.i
   .play-streak p:first-child { gap: var(--space-1); }
   .play-share-row { display: none; }
   .play-today-act .eco-btn { font-size: var(--text-xs); }
-  /* Seven to a row at 390px: a word, then the score or a bar of steps. */
-  .play-modes { gap: 3px; }
-  .play-modes button { grid-template-columns: minmax(0, 1fr); grid-template-areas: "name" "blocks"; justify-items: center; gap: 3px; min-height: 2.875rem; padding: 7px 3px 5px; }
-  .play-mode-name { font-size: 0.6875rem; letter-spacing: -0.01em; }
-  .play-modes .play-mode-state { grid-area: blocks; justify-self: center; }
-  .play-modes button.is-done .play-mode-state { font-size: var(--text-xs); }
-  .play-modes button.is-done .play-mode-state > span:first-child:not(.sr-only) { display: none; }
-  .play-modes button:not(.is-done):not(.is-endless) .play-mode-state { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-  .play-modes button.is-done .play-blocks { display: none; }
-  .play-modes .play-blocks { width: 100%; gap: 1px; }
-  .play-modes .is-endless .play-mode-state { justify-self: center; }
-  .play-mode-state .is-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-  .play-mode-state .is-glyph { display: inline; font-size: var(--text-base); line-height: 1.125rem; }
-  .play-modes .play-blocks i { flex: 1; width: auto; min-width: 0; max-width: 0.75rem; height: 6px; }
-  .play-modes .play-blocks { justify-content: center; }
-  .play-modes .play-blocks i.is-bull { transform: none; }
-  .play-modes button.is-endless { margin-left: 3px; }
+  /* Three to a row, whole names: a word, then the score or a bar of steps. The extras take one quiet row under them. */
+  .play-modes { gap: 0; }
+  .play-set, .play-more { gap: 3px; }
+  .play-modes button { padding: 7px 3px 5px; }
+  .play-set { grid-template-columns: repeat(3, minmax(max-content, 1fr)); }
+  .play-set button { grid-template-columns: minmax(0, 1fr); grid-template-areas: "name" "blocks"; justify-items: center; gap: 3px; min-height: 2.875rem; }
+  .play-mode-name { font-size: var(--text-xs); letter-spacing: -0.01em; }
+  .play-set .play-mode-state { grid-area: blocks; justify-self: center; }
+  .play-set button.is-done .play-mode-state { font-size: var(--text-xs); }
+  .play-set button:not(.is-done) .play-mode-state { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .play-set button.is-done .play-blocks { display: none; }
+  .play-set .play-blocks { justify-content: center; width: 100%; gap: 1px; }
+  .play-set .play-blocks i { flex: 1; width: auto; min-width: 0; max-width: 0.75rem; height: 6px; }
+  .play-set .play-blocks i.is-bull { transform: none; }
+  .play-more { justify-content: space-between; }
+  /* Four of them, while Guess the month is still being finished, stand two by two. */
+  .play-more:has(> :nth-child(4)) { display: grid; grid-template-columns: 1fr 1fr; }
+  .play-more button { flex: 1 0 auto; align-items: center; gap: 1px; min-height: 2.75rem; padding: 0 var(--space-1); }
+  .play-more .play-mode-state, .play-more button.is-done .play-mode-state { justify-self: auto; font-size: 0.6875rem; font-weight: 400; line-height: 1.15; }
+  .play-more button.is-done .play-mode-state > span:first-child { display: none; }
 
   /* One column, answers under the chart where the thumb is. Chart, question and both buttons fit one screen. */
   .play-hl {
@@ -692,26 +763,18 @@ html[data-play-hash="endless"] .play-root:not([data-ready]) .play-modes button.i
 @media (max-width: 380px) {
   .play-hl.is-daily .play-hl-hud .play-tag { min-width: 3.25rem; }
 }
-/* Seven cells stay 44px wide down to 360px by giving up the space between them and the step before Endless. */
-@media (max-width: 400px) {
-  .play-modes { gap: 2px; }
-  .play-modes button { padding-inline: 1px; }
-  .play-modes button.is-endless { margin-left: 0; }
-}
 @media (max-width: 370px) {
   .play-mode-name { letter-spacing: -0.03em; }
   .play-streak-best { display: none; }
 }
-/* The narrowest phones: a seventh cell would be under a finger's width, so the games take two full rows. */
 @media (max-width: 350px) {
-  .play-modes:has(> :nth-child(7)) { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .play-modes:has(> :nth-child(7)) > .is-endless { grid-column: span 2; }
   .play-today-top { grid-template-columns: minmax(0, 1fr) auto 5rem; }
   .play-today-act .eco-btn { padding-inline: 0; }
   .play-progress { gap: var(--space-2); }
   .play-progress p { min-width: 0; }
   .play-hl.is-daily.is-over .play-hl-controls { grid-template-columns: minmax(0, 1fr); }
-  .play-modes button { padding-inline: 2px; }
+  .play-modes button { padding-inline: 1px; }
+  .play-set .play-mode-name { font-size: 0.6875rem; letter-spacing: -0.03em; }
 }
 /* Short phones: trim the chart so both answers stay on screen. */
 @media (max-width: 860px) and (max-height: 740px) {

@@ -3,15 +3,16 @@ import { budgetDeck, dollars, MIN_DECK } from '../../lib/budget-game';
 import savedDeals from '../../data/daily-deals.json';
 import { candidatesByKey, dataForDay, dealFor, emptyDeals, releasePool, type DealsFile } from '../../lib/daily-deals';
 import { addDay } from '../../lib/daily-deals-writer';
-import type { GameCandidate, GameData } from '../../lib/daily-game';
+import { utcDayIndex, type GameCandidate, type GameData } from '../../lib/daily-game';
+import { DOT_COUNT } from '../../lib/daily-dots';
 import { LINEUP_CARDS, lineupFact } from '../../lib/daily-lineup';
 import { monthContext } from '../../lib/daily-month';
 import { friendHash, dealTag, type FriendPicks } from '../../lib/friend-picks';
-import { DAILY_IDS, DAILY_NAMES, DAILY_SHORT, DAILY_SLOT, todayShareText, type DailyId } from '../../lib/daily-set';
+import { DAILY_IDS, DAILY_NAMES, DAILY_SLOT, SET_FIRST, SET_THIRD, todayShareText, type DailyId } from '../../lib/daily-set';
 import { LINEUP_RELEASES } from '../../lib/lineup-releases.fixture';
 import { factFor } from '../../lib/play-facts';
 import { realCandidates, realPoints } from '../../lib/play-pool.fixture';
-import { askedNames, availableDailies, countDay, endlessReleases, loadBudget, loadGuesses, loadLineup, loadMonth, loadPairs, loadPlace, loadStreak, nameAnswer, openFriendLink, readStatuses } from './day-state';
+import { askedNames, availableDailies, countDay, endlessReleases, gameOn, gamesOn, loadBudget, loadDots, loadGuesses, loadLineup, loadMonth, loadPairs, loadPlace, loadStreak, nameAnswer, openFriendLink, readStatuses } from './day-state';
 import { LIVE_DAY, LIVE_STORAGE } from './live-storage.fixture';
 import { STORE_PREFIX } from './play-utils';
 import { todayPicture } from './share-picture';
@@ -44,8 +45,9 @@ function expectNoLeaks(data: GameData, days: number[]) {
     const view = dataForDay(data, day);
     const pool = releasePool(view), byKey = candidatesByKey(view), dated = new Map(pool.map((item) => [item.key, item]));
     const model = (key: string) => byKey.get(key)!;
-    const dot = model(dealFor(data, day).name!);
-    const answers: GameCandidate[] = [dot, ...loadPlace(data, day, false).keys.map(model)];
+    const deal = dealFor(data, day), dots = deal.dots!.map(model);
+    expect(dots).toHaveLength(DOT_COUNT);
+    const answers: GameCandidate[] = [...dots, ...loadPlace(data, day, false).keys.map(model)];
     const { pairs } = loadPairs(data, day, false);
     const months = loadMonth(data, day, false).keys.map((key) => dated.get(key)!);
     const line = loadLineup(data, day, false).keys.map((key) => dated.get(key)!);
@@ -62,9 +64,14 @@ function expectNoLeaks(data: GameData, days: number[]) {
       expect(answers.map((item) => item.key)).not.toContain(card.key);
       expect(pairs.flatMap((pair) => [model(pair.left).pointId, model(pair.right).pointId])).not.toContain(card.id);
     }
+    // No pair shows one of the six dots, no fact names one, and neither does the release to place.
+    const others = [...loadPlace(data, day, false).keys, ...pairs.flatMap((pair) => [pair.left, pair.right])];
+    for (const item of dots) expect(others).not.toContain(item.key);
+    const told = view.dealt ? view : { ...view, dealt: deal };
+    for (const key of others) for (const item of dots) expect(factFor(told, model(key))).not.toContain(`${item.family} scores `);
     // The fact under a reveal in the other games never prints a cost Under budget hides.
     for (const item of [...answers, ...pairs.map((pair) => model(pair.right))]) {
-      const fact = factFor(view, item);
+      const fact = factFor(told, item);
       expect(cards.filter((card) => fact.startsWith(`${card.family} scores `) && fact.includes(` for ${dollars(card.cents)} `))).toEqual([]);
     }
     // Guess the month names its neighbours with their dates, so none of them is a card.
@@ -124,7 +131,7 @@ test('a game the live site stored keeps its own deal and its score', () => {
   expect(loadGuesses(nowPage, LIVE_DAY, false)).toEqual(stored('guess:53'));
   expect(nameAnswer(nowPage, LIVE_DAY, false)?.key).toBe(LIVE_STORAGE[STORE_PREFIX + 'answer:guess:53']);
   const now = readStatuses(nowPage, LIVE_DAY, false);
-  expect(Object.values(now).map((status) => [status.state, status.score])).toEqual([['done', '4/10'], ['playing', '1 of 6'], ['playing', '2 of 5'], ['playing', '3 of 5'], ['new', ''], ['new', '']]);
+  expect(['pairs', 'name', 'place', 'month', 'lineup', 'budget'].map((id) => now[id as DailyId]).map((status) => [status.state, status.score])).toEqual([['done', '4/10'], ['playing', '1 of 6'], ['playing', '2 of 5'], ['playing', '3 of 5'], ['new', ''], ['new', '']]);
   expect(loadStreak(LIVE_DAY)).toMatchObject({ current: 1, best: 1, lastDay: LIVE_DAY });
   // Opening the page wrote over none of it.
   for (const [key, value] of Object.entries(LIVE_STORAGE)) expect(store.get(key)).toBe(value);
@@ -188,9 +195,11 @@ test('anything that is not a whole link opens the page as usual', () => {
 
 /* The streak ---------------------------------------------------------------- */
 
+const SIX = ['a', 'b', 'c', 'd', 'e', 'f'];
 /** A day finished with one game of the set as it was before Line up and Under budget. */
 const finish = (game: DailyId, day: number) => {
   if (game === 'pairs') put(`pairs:${day}`, { pairs: [{ question: 'index', left: 'a', right: 'b' }], marks: ['hit'], picks: ['higher'] });
+  else if (game === 'dots') put(`dots:${day}`, { keys: SIX, placed: SIX, checks: [SIX] });
   else if (game === 'name') { put(`guess:${day}`, [realCandidates[0].key]); put(`answer:guess:${day}`, realCandidates[0].key); }
   else if (game === 'place') put(`place5:${day}`, { keys: [realCandidates[0].key], picks: [50], scores: [900], hinted: [] });
   else if (game === 'month') put(`month:${day}`, { keys: ['a'], picks: [24300], scores: [1000] });
@@ -206,7 +215,7 @@ test('a streak kept under the four-game set carries on, whichever game is finish
     const streak = loadStreak(53);
     expect(streak).toMatchObject({ current: 12, best: 15, freezes: 1 });
     finish(game, 53);
-    expect(readStatuses(data, 53, false)[game].state).toBe('done');
+    expect(readStatuses(nowPage, 53, false)[game].state).toBe('done');
     expect(countDay(streak, 53)).toMatchObject({ current: 13, lastDay: 53, freezes: 1 });
     expect(loadStreak(54).current).toBe(13);
   }
@@ -218,23 +227,93 @@ test('one finished game still makes a day, so two more games never shorten a str
   expect(loadStreak(53)).toMatchObject({ current: 4, best: 4, lastDay: 52 });
 });
 
-test('days finished with a game that is later taken off the page still count', () => {
-  const at = DAILY_IDS.indexOf('month');
+test('days finished with Guess the month still count, though no new day has it', () => {
   finish('month', 51); finish('month', 52);
-  DAILY_IDS.splice(at, 1);
-  try {
-    expect(availableDailies(data)).toEqual(['pairs', 'name', 'place', 'lineup', 'budget']);
-    expect(loadStreak(53)).toMatchObject({ current: 2, lastDay: 52 });
-    const statuses = readStatuses(data, 52, false);
-    expect(statuses.month.state).toBe('done');
-    // What is shared and drawn holds only the games on offer.
-    expect(todayShareText(52, statuses, 'x')).toBeNull();
-    expect(todayPicture(52, statuses)).toBeNull();
-  } finally { DAILY_IDS.splice(at, 0, 'month'); }
-  expect(availableDailies(data)).toEqual(DAILY_IDS);
+  expect(availableDailies(data)).toEqual(['pairs', 'lineup', 'dots', 'place', 'budget']);
+  expect(loadStreak(53)).toMatchObject({ current: 2, lastDay: 52 });
 });
 
-test('every daily has a name, a short name and a place of its own in storage', () => {
-  for (const names of [DAILY_NAMES, DAILY_SHORT, DAILY_SLOT]) expect(new Set(DAILY_IDS.map((id) => names[id])).size).toBe(DAILY_IDS.length);
-  for (const id of DAILY_IDS) expect(DAILY_SHORT[id].length).toBeLessThanOrEqual(7);
+/* The day's three ------------------------------------------------------------- */
+
+/** The first day the live file does not hold: nothing on it was dealt by the old rules. */
+const FIRST_NEW = utcDayIndex(new Date(Object.keys(savedDeals.days).at(-1)!)) + 1;
+const everyGame = (day: number, archive = false) => { const { set, more } = gamesOn(nowPage, day, archive); return [...set, ...more]; };
+
+test('a day is Higher or lower, Line up and a third that takes turns', () => {
+  const thirds = Array.from({ length: 9 }, (_, index) => {
+    const { set, more } = gamesOn(nowPage, 53 + index, false);
+    expect(set.slice(0, 2)).toEqual(SET_FIRST);
+    expect(set).toHaveLength(3);
+    // Everything else stays open, and nothing is in both.
+    const absent = 53 + index < FIRST_NEW ? 'dots' : 'name';
+    expect([...set, ...more].sort()).toEqual(availableDailies(nowPage).filter((id) => id !== absent).sort());
+    return set[2] === 'name' ? 'dots' : set[2];
+  });
+  expect(new Set(thirds.slice(0, 3))).toEqual(new Set(SET_THIRD.filter((id) => id !== 'name')));
+  expect(thirds.slice(3)).toEqual(thirds.slice(0, 6));
+});
+
+test('a past day keeps the Guess the month it was saved with; today shows it only to a player who had begun it', () => {
+  expect(gamesOn(nowPage, 50, true).more).toContain('month');
+  // Today's saved deal still holds one. A new player never sees it, and opening the page does not count as beginning.
+  expect(dealFor(nowPage, LIVE_DAY).month).toHaveLength(5);
+  expect(everyGame(LIVE_DAY)).not.toContain('month');
+  put(`month:${LIVE_DAY}`, { keys: dealFor(nowPage, LIVE_DAY).month, picks: [], scores: [] });
+  expect(everyGame(LIVE_DAY)).not.toContain('month');
+  // The live site left three rounds of it played.
+  store.clear(); openLive();
+  expect(gamesOn(nowPage, LIVE_DAY, false).more).toContain('month');
+  // The first day that was not saved yet has none, in the archive either.
+  expect(everyGame(FIRST_NEW)).not.toContain('month');
+  expect(everyGame(FIRST_NEW, true)).not.toContain('month');
+});
+
+test('a link to a game the day does not hold opens the one that took its place', () => {
+  const today = gamesOn(nowPage, LIVE_DAY, false), past = gamesOn(nowPage, 50, true);
+  expect(gameOn(today, 'month')).toBe('lineup');
+  expect(gameOn(past, 'month')).toBe('month');
+  for (const id of availableDailies(nowPage)) if (id !== 'dots') expect(gameOn(today, id)).toBe(id);
+  // Name the dot and Six names, six dots each lead to the other.
+  const after = gamesOn(nowPage, FIRST_NEW, false);
+  expect([gameOn(today, 'dots'), gameOn(after, 'name'), gameOn(after, 'dots'), gameOn(past, 'name')]).toEqual(['name', 'dots', 'dots', 'name']);
+  openLive();
+  expect(gameOn(gamesOn(nowPage, LIVE_DAY, false), 'month')).toBe('month');
+});
+
+test('a page left open over the change keeps Name the dot on its day and opens six dots on the next', () => {
+  openLive();
+  put(`guess:${FIRST_NEW - 1}`, [realCandidates[0].key]);
+  expect(everyGame(FIRST_NEW - 1)).toContain('name');
+  expect(everyGame(FIRST_NEW - 1, true)).toContain('name');
+  expect(everyGame(FIRST_NEW)).not.toContain('name');
+  expect(loadDots(nowPage, FIRST_NEW, false).keys).toHaveLength(DOT_COUNT);
+  // The old day's guesses are still read from where they were written.
+  expect(readStatuses(nowPage, FIRST_NEW - 1, true).name.state).not.toBe('new');
+  expect(readStatuses(nowPage, FIRST_NEW, false).name.state).toBe('new');
+});
+
+test('six dots come back as they were left, and a stored play that makes no sense is dealt again', () => {
+  const { keys } = loadDots(nowPage, FIRST_NEW, false), turned = [...keys.slice(1), keys[0]];
+  const left = { keys, placed: turned, checks: [turned] };
+  put(`dots:${FIRST_NEW}`, left);
+  expect(loadDots(nowPage, FIRST_NEW, false)).toEqual(left);
+  expect(readStatuses(nowPage, FIRST_NEW, false).dots).toMatchObject({ state: 'playing', score: '1 of 4' });
+  for (const broken of ['{', { ...left, placed: ['nobody', ...turned.slice(1)] }, { ...left, checks: [turned, turned, turned, turned, turned] }, { ...left, keys: keys.map((key) => `${key}-gone`), placed: keys.map(() => null), checks: [] }]) {
+    put(`dots:${FIRST_NEW}`, broken);
+    expect(loadDots(nowPage, FIRST_NEW, false)).toEqual({ keys, placed: keys.map(() => null), checks: [] });
+  }
+});
+
+test('the shared day opens with its three, adds the extras that were finished, and skips what the day no longer has', () => {
+  for (const game of DAILY_IDS) finish(game, LIVE_DAY);
+  store.delete(`${STORE_PREFIX}month:${LIVE_DAY}`);
+  const statuses = readStatuses(nowPage, LIVE_DAY, false), games = everyGame(LIVE_DAY);
+  const names = todayShareText(LIVE_DAY, statuses, 'x', games)!.split('\n').slice(1, -1);
+  expect(names).toHaveLength(5);
+  names.forEach((line, row) => expect(line).toContain(` ${DAILY_NAMES[games[row]]} `));
+  expect(todayPicture(LIVE_DAY, statuses, games)!.rows.map((row) => row.name)).toEqual(games.map((id) => DAILY_NAMES[id]));
+});
+
+test('every daily has a name and a place of its own in storage', () => {
+  for (const names of [DAILY_NAMES, DAILY_SLOT]) expect(new Set(DAILY_IDS.map((id) => names[id])).size).toBe(DAILY_IDS.length);
 });

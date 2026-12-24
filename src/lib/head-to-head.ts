@@ -4,8 +4,7 @@
  * index, the palette data and the tests share one definition. Loading lives in
  * head-to-head-data.ts.
  *
- * Nothing here ranks one family over the other. Differences are stated in plain terms
- * ("4.2 points higher", "62% of the price") and only when both sides have a value.
+ * Nothing here ranks one family over the other. compare-measures.ts states the differences.
  */
 import {compareFamilyKey} from './compare-families';
 import {reasoningRank} from './compare-family-lines';
@@ -164,47 +163,19 @@ export function matchupsFor(slug:string,matchups:readonly Matchup[],families:rea
   .sort((x,y)=>(rank.get(x.opponent.slug)??Infinity)-(rank.get(y.opponent.slug)??Infinity)||x.opponent.name.localeCompare(y.opponent.name));
 }
 
-export type LevelRow={level:string;a:ExplorerModel;b:ExplorerModel};
-export type UnmatchedRecord={record:ExplorerModel;why:'level-not-recorded'|'level-only-here'|'extra-variant'};
-export type LevelMatch={shared:LevelRow[];onlyA:UnmatchedRecord[];onlyB:UnmatchedRecord[]};
-
-/** One record per level: prefer a scored record, then the plainest name, then id. */
-const primaryOrder=(a:ExplorerModel,b:ExplorerModel)=>
- Number(finite(b.intelligence))-Number(finite(a.intelligence))||a.name.length-b.name.length||a.id.localeCompare(b.id);
-
-function byLevel(records:readonly ExplorerModel[]){
- const levels=new Map<string,ExplorerModel[]>();const unknown:ExplorerModel[]=[];
- for(const record of records){
-  const level=record.reasoning??'unknown';
-  if(level==='unknown'){unknown.push(record);continue;}
-  (levels.get(level)??levels.set(level,[]).get(level)!).push(record);
- }
- return {levels:new Map([...levels].map(([level,group])=>[level,[...group].sort(primaryOrder)])),unknown};
-}
-
+export type LevelRows={level:string;rows:{side:'a'|'b';record:ExplorerModel}[]};
 /**
- * Pairs records that share a recorded reasoning level. A record with no recorded level is
- * never matched (an unrecorded level is not evidence of equal settings). Nothing is dropped:
- * every record that is not in a shared row is returned with the reason.
+ * Every record of both families by reasoning level, lowest effort first, each family's records together.
+ * A record with no recorded level never shares a group with the other family: an unrecorded level is not
+ * evidence of equal settings.
  */
-export function matchLevels(a:readonly ExplorerModel[],b:readonly ExplorerModel[]):LevelMatch{
- const left=byLevel(a),right=byLevel(b);
- const shared:LevelRow[]=[];const onlyA:UnmatchedRecord[]=[];const onlyB:UnmatchedRecord[]=[];
- const levels=[...new Set([...left.levels.keys(),...right.levels.keys()])].sort((x,y)=>reasoningRank(x)-reasoningRank(y)||x.localeCompare(y));
- for(const level of levels){
-  const l=left.levels.get(level)??[],r=right.levels.get(level)??[];
-  if(l.length&&r.length){
-   shared.push({level,a:l[0],b:r[0]});
-   onlyA.push(...l.slice(1).map(record=>({record,why:'extra-variant' as const})));
-   onlyB.push(...r.slice(1).map(record=>({record,why:'extra-variant' as const})));
-  }else{
-   onlyA.push(...l.map(record=>({record,why:'level-only-here' as const})));
-   onlyB.push(...r.map(record=>({record,why:'level-only-here' as const})));
-  }
+export function levelRows(a:readonly ExplorerModel[],b:readonly ExplorerModel[]):LevelRows[]{
+ const groups=new Map<string,LevelRows>();
+ for(const [side,records] of [['a',a],['b',b]] as const)for(const record of records){
+  const level=record.reasoning??'unknown',key=level==='unknown'?`unknown-${side}`:level;
+  (groups.get(key)??groups.set(key,{level,rows:[]}).get(key)!).rows.push({side,record});
  }
- onlyA.push(...left.unknown.map(record=>({record,why:'level-not-recorded' as const})));
- onlyB.push(...right.unknown.map(record=>({record,why:'level-not-recorded' as const})));
- return {shared,onlyA,onlyB};
+ return [...groups.values()].sort((x,y)=>reasoningRank(x.level)-reasoningRank(y.level));
 }
 
 export const levelLabel=(level:string|undefined)=>{
@@ -223,108 +194,53 @@ export function strongestRecord(records:readonly ExplorerModel[]):ExplorerModel|
   reasoningRank(x.reasoning)-reasoningRank(y.reasoning)||x.id.localeCompare(y.id))[0];
 }
 
-export type Difference={
- /** Which side the sentence is about; null when the values are equal. */
- subject:'a'|'b'|null;
- /** Signed a minus b for gaps, a divided by b for ratios. */
- value:number;
- text:string;
-};
-
-const trim=(value:number,digits:number)=>Number(value.toFixed(digits)).toString();
-
-/**
- * Gap on an additive scale (Index points, percentage points). Null unless both are numbers.
- * The sentence names the higher side so no number is negative.
- */
-export function gapDifference(a:number|null|undefined,b:number|null|undefined,names:{a:string;b:string},unit='points',digits=1):Difference|null{
- if(!finite(a)||!finite(b))return null;
- const gap=a-b;
- if(Number(Math.abs(gap).toFixed(digits))===0)return {subject:null,value:gap,text:'Same, to the precision shown'};
- const subject=gap>0?'a':'b';
- const amount=trim(Math.abs(gap),digits);
- return {subject,value:gap,text:`${names[subject]} ${amount} ${amount==='1'&&unit==='points'?'point':unit} higher`};
-}
-
-/** Percent formatting that never rounds a real difference to "100%" or a nonzero to "0%". */
-export function percentOf(ratio:number):string{
- const pct=ratio*100;
- if(pct>0&&pct<1)return pct<0.1?'under 0.1%':`${trim(pct,1)}%`;
- if(pct<100&&pct>=99.5)return `${trim(pct,1)}%`;
- return `${trim(pct,pct<10?1:0)}%`;
-}
-
-export type RatioKind='price'|'cost'|'speed'|'latency'|'context';
-const RATIO_NOUNS:Record<RatioKind,string>={
- price:'the price',cost:'the cost per task',speed:'the output speed',latency:'the time to first token',context:'the context window',
-};
-
-/**
- * Ratio on a multiplicative scale (prices, costs, speed, latency, context). Null unless both
- * sides are numbers and the comparison is defined. The sentence names the smaller side as a
- * percentage of the larger ("62% of the price"); this states a measurement, not a preference.
- */
-export function ratioDifference(a:number|null|undefined,b:number|null|undefined,names:{a:string;b:string},kind:RatioKind):Difference|null{
- if(!finite(a)||!finite(b)||a<0||b<0)return null;
- if(a===b)return {subject:null,value:1,text:'Same'};
- if(a===0||b===0){
-  const subject=a===0?'a':'b';
-  return {subject,value:b===0?Infinity:0,text:`${names[subject]} is recorded at zero`};
- }
- const subject=a<b?'a':'b';
- const ratio=Math.min(a,b)/Math.max(a,b);
- return {subject,value:a/b,text:`${names[subject]}: ${percentOf(ratio)} of ${RATIO_NOUNS[kind]}`};
-}
-
 export type H2HAxis='task-cost'|'blended-price';
 export type H2HChartPoint={id:string;side:'a'|'b';family:string;level:string;name:string;x:number;y:number};
 export type H2HChart={
- axis:H2HAxis;xLabel:string;yLabel:string;
+ axis:H2HAxis;
  points:H2HChartPoint[];
- /** Records with an Index that cannot sit on the log x-axis, with the reason. */
- unplotted:Array<{side:'a'|'b';name:string;reason:string}>;
+ /** Families with an Index and nothing to place it by on the x-axis. */
+ levels:Array<{side:'a'|'b';y:number}>;
 };
 
 const hasTaskPoint=(records:readonly ExplorerModel[])=>records.some(record=>finite(record.intelligence)&&finite(record.aaTaskCost)&&record.aaTaskCost>0);
+const hasPricePoint=(records:readonly ExplorerModel[])=>records.some(record=>finite(record.intelligence)&&finite(record.priceBlended)&&record.priceBlended>0);
 
 /**
- * Index against cost per task when BOTH families have at least one record with both values,
- * otherwise against blended token price, so the two lines always share one x-axis.
+ * Index against cost per task, unless a family has only a token price, when both use the blended price so
+ * the two lines always share one x-axis. A family with neither keeps the other on cost per task, and is
+ * drawn at its highest Index as a level line, because where it sits on cost is not known.
  */
 export function buildH2HChart(a:Pick<H2HFamily,'name'|'records'>,b:Pick<H2HFamily,'name'|'records'>):H2HChart{
- const axis:H2HAxis=hasTaskPoint(a.records)&&hasTaskPoint(b.records)?'task-cost':'blended-price';
+ const sits=(family:typeof a)=>hasTaskPoint(family.records)||!hasPricePoint(family.records);
+ const axis:H2HAxis=sits(a)&&sits(b)&&(hasTaskPoint(a.records)||hasTaskPoint(b.records))?'task-cost':'blended-price';
  const xOf=(record:ExplorerModel)=>axis==='task-cost'?record.aaTaskCost:record.priceBlended;
- const points:H2HChartPoint[]=[];const unplotted:H2HChart['unplotted']=[];
- for(const [sideKey,family] of [['a',a],['b',b]] as const){
-  for(const record of family.records){
-   if(!finite(record.intelligence))continue;
-   const x=xOf(record);
-   if(!finite(x)){unplotted.push({side:sideKey,name:record.name,reason:axis==='task-cost'?'no cost per task recorded':'no blended price recorded'});continue;}
-   if(x<=0){unplotted.push({side:sideKey,name:record.name,reason:`${axis==='task-cost'?'cost per task':'blended price'} recorded as $0, which a log axis cannot show`});continue;}
-   points.push({id:record.id,side:sideKey,family:family.name,level:record.reasoning??'unknown',name:record.name,x,y:record.intelligence!});
-  }
+ const points:H2HChartPoint[]=[];const levels:H2HChart['levels']=[];
+ for(const [side,family] of [['a',a],['b',b]] as const){
+  const scored=family.records.filter(record=>finite(record.intelligence));
+  // A log axis has no place for a recorded $0, which is unreported in any case.
+  const placed=scored.flatMap(record=>{const x=xOf(record);return finite(x)&&x>0?[{id:record.id,side,family:family.name,level:record.reasoning??'unknown',name:record.name,x,y:record.intelligence!}]:[];});
+  points.push(...placed);
+  if(!placed.length&&scored.length)levels.push({side,y:Math.max(...scored.map(record=>record.intelligence!))});
  }
- return {axis,points,unplotted,
-  xLabel:axis==='task-cost'?'Cost per AA Index task (USD, log scale)':'Blended price per 1M tokens, 3:1 input to output (USD, log scale)',
-  yLabel:'AA Intelligence Index (points)'};
+ return {axis,points,levels};
 }
 
-export type BenchmarkRow={key:string;label:string;scale:'points'|'percent';a:number;b:number;difference:Difference};
+export type FamilyBenchmark={key:string;label:string;scale:'points'|'percent'};
 const INDEX_KEYS=new Set(['aa_intelligence_index','aa_coding_index','aa_agentic_index','aa_math_index']);
+const scaleOf=(key:string):FamilyBenchmark['scale']=>INDEX_KEYS.has(key)||(isAaAdditionalMetric(key)&&AA_ADDITIONAL_METRICS[key].unit==='points')?'points':'percent';
 
-/** Benchmarks (other than the Intelligence Index itself) where both records have a score. */
-export function sharedBenchmarks(a:ExplorerModel,b:ExplorerModel,names:{a:string;b:string}):BenchmarkRow[]{
- const rows:BenchmarkRow[]=[];
- for(const [key,label] of Object.entries(AA_METRIC_LABELS)){
-  if(key==='aa_intelligence_index')continue;
-  const x=a.metrics?.[key],y=b.metrics?.[key];
-  if(!finite(x)||!finite(y))continue;
-  const scale=INDEX_KEYS.has(key)||(isAaAdditionalMetric(key)&&AA_ADDITIONAL_METRICS[key].unit==='points')?'points':'percent';
-  const difference=scale==='points'?gapDifference(x,y,names):gapDifference(x*100,y*100,names,'percentage points');
-  rows.push({key,label,scale,a:x,b:y,difference:difference!});
- }
- return rows;
+/** Benchmarks (other than the Intelligence Index itself) that both families have a score on, at any level. */
+export function sharedBenchmarks(a:readonly ExplorerModel[],b:readonly ExplorerModel[]):FamilyBenchmark[]{
+ const scored=(records:readonly ExplorerModel[],key:string)=>records.some(record=>finite(record.metrics?.[key]));
+ return Object.entries(AA_METRIC_LABELS).filter(([key])=>key!=='aa_intelligence_index'&&scored(a,key)&&scored(b,key))
+  .map(([key,label])=>({key,label,scale:scaleOf(key)}));
 }
+/** One record's score on that benchmark's own scale: points, or percent correct. */
+export const benchmarkScore=(record:ExplorerModel,{key,scale}:FamilyBenchmark):number|null=>{
+ const value=record.metrics?.[key];
+ return finite(value)?(scale==='points'?value:value*100):null;
+};
 
 /** The /explore link with every record of both families selected. */
 export function compareHrefFor(ids:readonly string[],chart:CompareChart='task-cost'):string{
@@ -347,3 +263,7 @@ export function matchupTitle(a:string,b:string):string{
  const branded=`${a} vs ${b} | AI Stats`;
  return branded.length<=70?branded:`${a} vs ${b}`;
 }
+
+/** The record a family is shown by: its highest Index on the newest version. Null for a family with none. */
+export const topRecord=(family:Pick<H2HFamily,'records'|'topIndex'>):ExplorerModel|null=>
+ strongestRecord(family.records.filter(record=>record.intelligence===family.topIndex));
