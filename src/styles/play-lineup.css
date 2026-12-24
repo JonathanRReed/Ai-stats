@@ -178,7 +178,7 @@ html[data-play-started] .play-panel[data-frame] .lu { visibility: hidden; }
   .lu-slot { left: calc((var(--places) - var(--cards) - 1) / 2 * var(--place) + var(--g) * var(--place)); right: auto; top: 0; width: var(--place); height: var(--tall); padding: 0 3px; transition: left var(--slide); }
   .lu-slot span { align-items: flex-start; padding: 2.75rem var(--space-2) 0 var(--space-3); overflow-wrap: anywhere; }
   .lu-friend { left: var(--at); right: auto; top: 0; place-items: end start; width: 0; height: var(--tall); border-top: 0; border-left: 1.5px dashed var(--ink-1); }
-  .lu-friend span { transform: translateX(-50%); margin: 0 0 var(--space-6); }
+  .lu-friend span { transform: translate(-50%, 55%); margin: 0; }
   .lu-hint { right: auto; top: 0; width: calc(var(--place) - 6px); height: var(--tall); }
   .lu-hint.is-before { top: 0; left: calc(50% - 1.5 * var(--place) + 3px); }
   .lu-hint.is-after { top: 0; left: calc(50% + var(--half) + 3px); }
