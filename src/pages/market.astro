@@ -11,7 +11,8 @@ import ModelLabel from "../components/models/ModelLabel.astro";
 import { bestSettings, type MarketPoint } from "../lib/market-chart";
 import { modelNameParts, modelTitle, shortModelName } from "../lib/model-name-parts";
 import RouteDumbbells from "../components/market/RouteDumbbells.astro";
-import { gapText, routeMoney } from "../components/market/route-gap";
+import { gapText } from "../components/market/route-gap";
+import { tokenPrice } from "../lib/task-format";
 import { ANSWER_WAIT_LABEL, ANSWER_WAIT_NOTE } from "../lib/compare-measures";
 import { countModels } from "../lib/lab-models";
 import { getMarketData } from "../lib/market-load";
@@ -166,8 +167,8 @@ const jsonLd = JSON.stringify({
             <tbody>{routes.rows.map((row) => <tr>
               <th scope="row">{row.path ? <a href={row.path}>{shortModelName(row.name)}</a> : <a href={row.openRouterUrl} rel="noopener noreferrer">{row.name}</a>}<small>{row.openRouterId}</small></th>
               <td>{row.provider}{row.quantization ? <small>{row.quantization}</small> : null}</td>
-              <td class="n">{routeMoney(row.input.lab)}</td><td class="n">{routeMoney(row.input.cheapest)}</td><td class="n">{gapText(row.input.gap)}</td>
-              <td class="n">{routeMoney(row.output.lab)}</td><td class="n">{routeMoney(row.output.cheapest)}</td><td class="n">{gapText(row.output.gap)}</td>
+              <td class="n">{tokenPrice(row.input.lab)}</td><td class="n">{tokenPrice(row.input.cheapest)}</td><td class="n">{gapText(row.input.gap)}</td>
+              <td class="n">{tokenPrice(row.output.lab)}</td><td class="n">{tokenPrice(row.output.cheapest)}</td><td class="n">{gapText(row.output.gap)}</td>
               <td class="n">{row.providerCount}</td>
             </tr>)}</tbody>
           </table></div>

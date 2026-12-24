@@ -4,7 +4,8 @@
  * one row per model, input and output on separate log axes. Static HTML so it reflows on phones.
  */
 import { familyColor } from "../../lib/family-color";
-import { gapText, routeMoney } from "./route-gap";
+import { gapText } from "./route-gap";
+import { tokenPrice } from "../../lib/task-format";
 import { logAxis, type RoutePriceRow } from "../../lib/market-data";
 
 type Props = { rows: RoutePriceRow[] };
@@ -47,14 +48,14 @@ const panels = [
           const cheapest = panel.axis?.position(pair.cheapest) ?? null;
           const low = lab !== null && cheapest !== null ? Math.min(lab, cheapest) : null;
           const high = lab !== null && cheapest !== null ? Math.max(lab, cheapest) : null;
-          const label = `${panel.title}: lab ${routeMoney(pair.lab)}, cheapest route ${routeMoney(pair.cheapest)}, ${gapText(pair.gap)}`;
+          const label = `${panel.title}: lab ${tokenPrice(pair.lab)}, cheapest route ${tokenPrice(pair.cheapest)}, ${gapText(pair.gap)}`;
           return (
             <div class="route-track" aria-label={label} role="img" style={`--route-color:${familyColor(row.family)}`}>
               {panel.axis?.ticks.map((item) => <span class="route-gridline" style={`left:${item.position.toFixed(2)}%`}></span>)}
               {low !== null && high !== null && high > low ? <span class="route-bar" style={`left:${low.toFixed(2)}%;width:${(high - low).toFixed(2)}%`}></span> : null}
               {lab !== null ? <span class="route-ring route-mark" style={`left:${lab.toFixed(2)}%`}></span> : null}
               {cheapest !== null ? <span class="route-dot route-mark" style={`left:${cheapest.toFixed(2)}%`}></span> : null}
-              <span class="route-values"><span class="route-mobile-title">{panel.title}</span>{routeMoney(pair.lab)} → {routeMoney(pair.cheapest)} <b>{gapText(pair.gap)}</b></span>
+              <span class="route-values"><span class="route-mobile-title">{panel.title}</span>{tokenPrice(pair.lab)} → {tokenPrice(pair.cheapest)} <b>{gapText(pair.gap)}</b></span>
             </div>
           );
         })}

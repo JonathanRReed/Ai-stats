@@ -1,5 +1,6 @@
 ---
 import { formatPoints } from '../lib/format-utils';
+import { tokenPrice } from '../lib/task-format';
 import { displayName } from '../lib/model-name-parts';
 import {
   DEFAULT_TASK_PRESETS,
@@ -44,10 +45,7 @@ const metricLabels: Record<string, string> = {
 };
 
 const percent = (weight: number): string => `${Math.round(weight * 100)}%`;
-const formatPrice = (value: number | null | undefined): string =>
-  typeof value === "number" && Number.isFinite(value)
-    ? `$${value.toFixed(value < 1 ? 2 : 2)}`
-    : "Missing";
+const formatPrice = (value: number | null | undefined): string => tokenPrice(value ?? null) ?? "Missing";
 const formatMetric = (value: number | null | undefined): string =>
   typeof value === "number" && Number.isFinite(value)
     ? formatPoints(value)
@@ -261,6 +259,7 @@ const primaryBenchmark = (
     type TaskPreset,
   } from "../lib/model-intelligence";
   import { formatPoints } from "../lib/format-utils";
+  import { tokenPrice } from "../lib/task-format";
   import { keepOverReload, loadOrReload, readJson, withinLimit } from "../lib/lost-files";
   import { maxShown, onMaxChange } from "../lib/max-reasoning-setting";
 
@@ -293,7 +292,7 @@ const primaryBenchmark = (
     if (node) node.textContent = value;
   };
   const money = (value: unknown): string =>
-    typeof value === "number" && Number.isFinite(value) ? `$${value.toFixed(2)}` : "Missing";
+    typeof value === "number" && Number.isFinite(value) ? tokenPrice(value)! : "Missing";
   const metric = (value: unknown): string =>
     typeof value === "number" && Number.isFinite(value) ? formatPoints(value) : "Missing";
   const getPreset = (): TaskPreset =>

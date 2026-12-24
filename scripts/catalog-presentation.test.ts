@@ -10,21 +10,21 @@ const card=readFileSync('src/components/ModelCard.astro','utf8');
 const clientFormat=readDashboardSource('clientFormat');
 const clientMarkup=readDashboardSource('clientModelMarkup');
 const values=[null,undefined,0,1.25,Number.NaN,Infinity,-1];
-const expected=['-','-','$0.000','$1.250','-','-','-'];
+const expected=['-','-','$0.00','$1.25','-','-','-'];
 
 test('server catalog price expressions preserve missing values and explicit zero',()=>{
- const expressions=[...card.matchAll(/\{formatPrice\((.+), 3\)\}/g)].map(match=>match[1]).filter(expression=>expression.includes('model.price_1m_'));
+ const expressions=[...card.matchAll(/\{formatPrice\((.+)\)\}/g)].map(match=>match[1]).filter(expression=>expression.includes('model.price_1m_'));
  expect(expressions).toHaveLength(3);
  for(const expression of expressions){
   const argument=new Function('model','return '+expression);
-  values.forEach((value,index)=>expect(formatPrice(argument({price_1m_input_tokens:value,price_1m_output_tokens:value,price_1m_blended_3_to_1:value}),3)).toBe(expected[index]));
+  values.forEach((value,index)=>expect(formatPrice(argument({price_1m_input_tokens:value,price_1m_output_tokens:value,price_1m_blended_3_to_1:value}))).toBe(expected[index]));
  }
 });
 
 test('browser catalog price formatter agrees with server formatting',()=>{
  const source=clientFormat.slice(clientFormat.indexOf('const formatPrice ='),clientFormat.indexOf('export const formatCompactNumber ='));
  const format=new Function('formatCatalogPrice',source+';return formatPrice;')(formatPrice);
- values.forEach((value,index)=>expect(format(value,3)).toBe(expected[index]));
+ values.forEach((value,index)=>expect(format(value)).toBe(expected[index]));
 });
 
 function recordedEntries(variable:string,model:Record<string,unknown>,source=card):unknown{
