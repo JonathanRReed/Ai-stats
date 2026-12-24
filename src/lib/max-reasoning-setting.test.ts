@@ -96,6 +96,13 @@ test('a press saves only the part it changes', () => {
   other.max();
   expect(other.saved()).toEqual(['1', 'low']);
 });
+test('a press on a page opened from a link saves that level alone, and leaves the other saved ones', () => {
+  const page = boot('?max=0&off=none', { max: '1', off: 'low' });
+  page.tick('medium');
+  expect([page.shown()[1], page.saved()]).toEqual(['none medium', ['1', 'low medium']]);
+  page.tick('none');
+  expect(page.saved()).toEqual(['1', 'low medium']);
+});
 test('a level goes off, into the link and into the next visit, and one press brings the default back', () => {
   const page = boot('');
   page.tick('low'); page.tick('none');
@@ -141,6 +148,34 @@ test('an old Explore link that names the levels that stay opens on those alone',
   page.tick('low');
   expect(page.address()).toBe('?chart=task-cost&max=0&off=none+minimal+low+medium+xhigh+unknown');
   expect(boot('?reason=nope', { max: '1' }).shown()).toEqual(['1', undefined]);
+});
+test('the address says what a press did at once, and an entry left behind keeps the levels it showed', async () => {
+  const { setMaxShown, markEntry, levelsKey, levelsOff } = await import('./max-reasoning-setting');
+  const store = new Map<string, string>(), location = { href: 'https://example.com/explore?m=a&off=low&reason=high', search: '' };
+  const dataset: { max?: string; off?: string } = { off: 'low' }, before = { window: globalThis.window, document: globalThis.document, location: globalThis.location, localStorage: globalThis.localStorage, history: globalThis.history };
+  Object.assign(globalThis, { window: new EventTarget(), document: { documentElement: { dataset } }, location,
+    localStorage: { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => { store.set(key, value); }, removeItem: (key: string) => { store.delete(key); } },
+    history: { state: null, replaceState: (_: unknown, __: string, url: URL) => { location.href = url.href; } } });
+  try {
+    const shown = levelsOff();
+    // The page is not asked whether it adds an entry: a selection with no Max record adds none.
+    (setMaxShown as (...given: unknown[]) => void)(true, true);
+    expect([location.href, dataset, store.get('ai-stats:max-reasoning')]).toEqual(['https://example.com/explore?m=a&off=low&max=1', { max: '1', off: 'low' }, '1']);
+    markEntry(shown);
+    expect([location.href, levelsKey()]).toEqual(['https://example.com/explore?m=a&off=low&max=0', 'low']);
+    dataset.off = 'low persistent';
+    setMaxShown(true);
+    expect([location.href, dataset]).toEqual(['https://example.com/explore?m=a&off=low&max=1', { max: '1', off: 'low' }]);
+  } finally { Object.assign(globalThis, before); }
+});
+test('Escape closes an open menu and is used up, so a chart keeps its pinned point', () => {
+  const heard: Record<string, (event: unknown) => void> = {}, menu = { open: true, querySelector: () => ({ focus() {} }) }, listen = (name: string, run: (event: unknown) => void) => { heard[name] = run; };
+  new Function('window', 'location', 'document', 'localStorage', 'dispatchEvent', 'addEventListener', MAX_BOOT)({}, { search: '' },
+    { documentElement: { dataset: {} }, addEventListener: listen, querySelectorAll: (selector: string) => selector === 'details.levels-menu[open]' && menu.open ? [menu] : [] }, { getItem: () => null }, () => {}, () => {});
+  let used = 0;
+  const escape = () => heard.keydown({ key: 'Escape', preventDefault: () => { used += 1; } });
+  escape(); escape();
+  expect([menu.open, used]).toEqual([false, 1]);
 });
 test('a page turns a level on for a selection that holds it, and saves nothing', async () => {
   const { showLevels, levelsKey, writeLevels, keepMax, onLevelPress, onMaxChange } = await import('./max-reasoning-setting');
