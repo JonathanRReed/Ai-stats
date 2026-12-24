@@ -33,7 +33,7 @@ export function chartExportCaption(points:CsvPoint[],metricName:string,context:{
 export function canvasPngBlob(canvas:Pick<HTMLCanvasElement,'toBlob'>):Promise<Blob>{
  return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('Image encoding failed')),'image/png'));
 }
-const EXPORT_STYLE_PROPERTIES=['fill','fill-opacity','stroke','stroke-width','stroke-opacity','stroke-dasharray','stroke-dashoffset','stroke-linecap','stroke-linejoin','paint-order','font-family','font-size','font-weight','font-style','font-variant-numeric','letter-spacing','text-anchor','dominant-baseline','opacity','filter','visibility'];
+const EXPORT_STYLE_PROPERTIES=['fill','fill-opacity','stroke','stroke-width','stroke-opacity','stroke-dasharray','stroke-dashoffset','stroke-linecap','stroke-linejoin','paint-order','font-family','font-size','font-weight','font-style','font-variant-numeric','letter-spacing','text-anchor','dominant-baseline','opacity','flood-color','filter','visibility'];
 // The three faces the chart sets text in. Embedding them keeps an exported chart looking like the page.
 const EXPORT_FONTS:Array<[family:string,url:string,weight:string]>=[
   ['Nebula Sans','/fonts/nebula-sans/NebulaSans-Medium.woff2','500'],
@@ -76,7 +76,9 @@ function inlineSvg(original:SVGElement):SVGElement{
     const copy=copies[index],styles=getComputedStyle(node);
     if(styles.display==='none'){hidden.push(copy);return;}
     copy.removeAttribute('style');
-    EXPORT_STYLE_PROPERTIES.forEach(property=>{const value=styles.getPropertyValue(property);if(value)copy.style.setProperty(property,value);});
+    EXPORT_STYLE_PROPERTIES.forEach(property=>{const value=styles.getPropertyValue(property);
+      // A filter element is named by the attribute, which the copy keeps.
+      if(value&&!(property==='filter'&&value.startsWith('url(')))copy.style.setProperty(property,value);});
     if(node!==original&&/^(rect|circle|ellipse|image)$/.test(node.localName))GEOMETRY_PROPERTIES.forEach(property=>{
       const value=styles.getPropertyValue(property);
       if(/^-?[\d.]+(px|%)$/.test(value))copy.setAttribute(property,value.endsWith('px')?value.slice(0,-2):value);
@@ -127,6 +129,17 @@ function htmlText(node:Text,element:HTMLElement,origin:DOMRect):SVGTextElement[]
     return out;
   });
 }
+const INVERT_ID='ai-stats-invert';
+/** Turns a black mark white. WebKit draws CSS filter functions on HTML images only, so in an SVG the same change is a filter element. */
+function invertFilter(root:SVGSVGElement):string{
+  if(!root.querySelector('#'+INVERT_ID)){
+    const make=(name:string,attributes:Record<string,string>,...children:Element[])=>{const node=document.createElementNS(SVG_NS,name);
+      for(const [key,value] of Object.entries(attributes))node.setAttribute(key,value);node.append(...children);return node;};
+    root.prepend(make('defs',{},make('filter',{id:INVERT_ID,'color-interpolation-filters':'sRGB'},
+      make('feComponentTransfer',{},...['R','G','B'].map(channel=>make('feFunc'+channel,{type:'table',tableValues:'1 0'}))))));
+  }
+  return INVERT_ID;
+}
 /**
  * One SVG for a chart whose frame is HTML: each layer's SVG nested at the place the browser laid it out,
  * and HTML names and lab marks drawn as SVG text and images, so the file shows the whole chart.
@@ -156,7 +169,8 @@ function composeCanvas(canvas:HTMLElement):{root:SVGSVGElement;width:number;heig
         const box=child.getBoundingClientRect(),image=document.createElementNS(SVG_NS,'image');
         image.setAttribute('href',child.getAttribute('src')??'');
         [['x',box.left-origin.left],['y',box.top-origin.top],['width',box.width],['height',box.height]].forEach(([name,value])=>image.setAttribute(String(name),String(Math.round(Number(value)*100)/100)));
-        if(styles.filter&&styles.filter!=='none')image.style.setProperty('filter',styles.filter);
+        if(styles.filter==='invert(1)')image.setAttribute('filter',`url(#${invertFilter(root)})`);
+        else if(styles.filter&&styles.filter!=='none')image.style.setProperty('filter',styles.filter);
         root.appendChild(place(child,image));
         continue;
       }

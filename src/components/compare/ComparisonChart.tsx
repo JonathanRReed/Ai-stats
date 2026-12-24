@@ -80,7 +80,7 @@ function LevelBars({level,...place}:{level:string|undefined;className:string;x?:
 }
 
 function ComparisonChart({series,referenceFrontier,scale,labels,endpointLane=false,compact=false,activeId,linkedFamily=null,onPreview,onPin,svgRef,onShowLinear,overlays=EMPTY_OVERLAYS}:Props){
-  const id=useId(),scope=scopeClass(id),clipId=id+'clip';
+  const id=useId(),scope=scopeClass(id),clipId=id+'clip',inkId=id+'ink';
   const [brush,setBrush]=useState<{x0:number;y0:number;x1:number;y1:number}|null>(null);
   const draggingBudget=useRef(false),drewZoom=useRef(false),hoveredId=useRef<string|null>(null);
   const [keyPoint,setKeyPoint]=useState<string|null>(null);
@@ -357,6 +357,8 @@ function ComparisonChart({series,referenceFrontier,scale,labels,endpointLane=fal
         </svg>
 
         {laneSets.length?<svg className="plot-lane plot-lane-part" aria-label="Families">
+          {/* A one-color lab mark takes the color of the text. WebKit ignores CSS filter functions on an SVG image, so this is a filter element. */}
+          <defs><filter id={inkId} colorInterpolationFilters="sRGB"><feFlood className="lab-mark-ink"/><feComposite in2="SourceAlpha" operator="in"/></filter></defs>
           <g className="family-endpoint-heads" aria-hidden="true"><text className="plot-legend" x={laneWideWidth!-64} y="-17" textAnchor="end">{yWords.short}</text>
             <text className="plot-legend" x={laneWideWidth!-2} y="-17" textAnchor="end">{xWords.short}</text></g>
           {laneSets.map(set=><g key={'lane:'+set.index} data-lane-set={laneSets.length>1?set.index:undefined}>
@@ -371,7 +373,7 @@ function ComparisonChart({series,referenceFrontier,scale,labels,endpointLane=fal
                 onKeyDown={event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();activate();}}}>
                 <rect className="family-endpoint-hit" x="-12" y="-9.5" height="19" fill="transparent"/>
                 <circle cx="0" cy="0" r="3.5" fill={color}/>
-                {mark?<image className={'lab-mark'+(mark.mono?' is-mono':'')} href={mark.src} x="11" y="-7" width="14" height="14"/>:null}
+                {mark?<image className="lab-mark" filter={mark.mono?`url(#${inkId})`:undefined} href={mark.src} x="11" y="-7" width="14" height="14"/>:null}
                 <text className="family-endpoint-label" x={mark?31:11} y="4"><title>{`${name}${levelStep(point.reasoning)===null?'':' '+reasoningLabel(point.reasoning)} · ${point.provider??''} · ${EXPLORER_SOURCE_LABELS[point.source]}`}</title>{clip(name,26)}</text>
                 <LevelBars className="family-endpoint-level level-bars" level={point.reasoning} x={laneWideWidth!-129} y={-4.5}/>
                 <text className="family-endpoint-value is-score" x={laneWideWidth!-80} y="4" textAnchor="end">{axisValue(point.y,series.yLabel)}</text>
