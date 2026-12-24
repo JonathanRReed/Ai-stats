@@ -1,4 +1,7 @@
 import { expect, test } from 'bun:test';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { createSharedReads, createSteadyFetch, localFiles } from './steady-reads';
 
 const base = 'https://example.test/rest/v1/';
@@ -93,4 +96,23 @@ test('another process uses the saved copy until it is an hour old, and the key i
 test('published builds and tests never use copies saved on a computer', () => {
   for (const env of [{ CI: 'true' }, { CF_PAGES: '1' }, { NODE_ENV: 'test' }, { AI_STATS_LIVE_READS: '1' }]) expect(localFiles(env)).toBeNull();
   expect(localFiles({})).not.toBeNull();
+});
+
+test('a command reads the live database every time, while the site build shares its copy', async () => {
+  let reads = 0;
+  const database = Bun.serve({ port: 0, fetch: () => { reads++; return Response.json([{ id: reads }]); } });
+  const folder = await mkdtemp(join(tmpdir(), 'live-reads-'));
+  const command = async (site: boolean) => {
+    // The environment of a person's own computer: no CI, no test mode.
+    const env = { PATH: process.env.PATH!, TMPDIR: folder, PUBLIC_SUPABASE_URL: `http://127.0.0.1:${database.port}`, PUBLIC_SUPABASE_ANON_KEY: 'public', ...(site ? { SSR: '1' } : {}) };
+    const run = Bun.spawn(['bun', '-e', `const { supabase } = await import(${JSON.stringify(resolve('src/lib/supabase.ts'))}); console.log((await supabase.from('aa_models').select('id')).data[0].id)`], { env, cwd: folder, stdout: 'pipe', stderr: 'pipe' });
+    return Number((await new Response(run.stdout).text()).trim());
+  };
+  try {
+    expect([await command(true), await command(true)]).toEqual([1, 1]);
+    expect([await command(false), await command(false)]).toEqual([2, 3]);
+  } finally {
+    database.stop(true);
+    await rm(folder, { recursive: true });
+  }
 });

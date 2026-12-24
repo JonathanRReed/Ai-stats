@@ -109,9 +109,9 @@ export function createSharedReads({ fetchImpl, files, maxAgeMs = 3_600_000, now 
 }
 
 /**
- * Copies on this computer, shared by every checkout, so several local servers and builds do not each
+ * Copies on this computer, shared by every checkout, so several local servers and site builds do not each
  * read the whole database. Published builds and tests never use them: CI always reads the database,
- * and a test's made-up rows must not reach a page.
+ * and a test's made-up rows must not reach a page. Nor do scripts, because some save what they read for good.
  */
 export function localFiles(env: Record<string, string | undefined>): Files | null {
   if (env.CI || env.CF_PAGES || env.NODE_ENV === 'test' || env.AI_STATS_LIVE_READS) return null;

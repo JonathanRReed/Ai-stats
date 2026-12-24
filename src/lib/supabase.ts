@@ -31,7 +31,8 @@ if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
 const shared = globalThis as typeof globalThis & { aiStatsReads?: Parameters<typeof createSharedReads>[0]['reads'] };
 const readDatabase = createSharedReads({
   fetchImpl: createSteadyFetch({ waits: [1_000, 4_000, 15_000], timeoutMs: 30_000 }),
-  files: localFiles(process.env),
+  // Only Astro sets SSR. A command that saves a deal or a release must always read the live database.
+  files: import.meta.env.SSR ? localFiles(process.env) : null,
   reads: shared.aiStatsReads ??= new Map(),
 });
 
