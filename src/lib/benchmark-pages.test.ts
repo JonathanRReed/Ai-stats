@@ -138,6 +138,16 @@ test("Epoch runs keep their scale, name and missing standard error", () => {
   expect(runs[1].modelName).toBe("m b");
 });
 
+test("a run matched to one of our models shows its name in place of the publisher's id, and an unmatched one stays as written", () => {
+  const ids = { "m-a": "anthropic/claude-fable-5-2", "m-b": "gpt-6-astra", "m-c": "GPT 6.3 Astra (Max reasoning)" };
+  const paths = new Map([["m-a", "/models/fable"], ["m-c", "/models/astra"]]);
+  const known = new Map([["/models/fable", "Claude Fable 5.2 (High, Default Fallback)"], ["/models/astra", "GPT-6.3 Astra (Max)"]]);
+  const runs = epochPageRuns(benchmark, ["a", "b", "c"].map((id) => epochRun(id, 0.5, { conditions: { reasoningEffort: "max" } })), ids, {}, paths, known);
+  // The level is the run's own, never the matched page's.
+  expect(runs.map((row) => row.modelName)).toEqual(["Claude Fable 5.2", "gpt-6-astra", "GPT 6.3 Astra (Max reasoning)"]);
+  expect(modelNameParts("Claude Fable 5.2").effort).toBeNull();
+});
+
 test("Epoch page runs replace retired VPCT links and drop dead Inflection-1 links while keeping citation text", () => {
   const vpct: EpochBenchmark = { ...benchmark, id: "vpct_external", slug: "vpct_external", name: "VPCT" };
   const vpctRuns = epochPageRuns(
