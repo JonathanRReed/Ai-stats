@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { releasePool } from '../../lib/daily-deals';
 import { puzzleNumber, type BlockMark, type GameData } from '../../lib/daily-game';
 import {
-  currentStreak, elapsed, endlessCard, gapSentence, isLineupBest, isLineupRun, judge, lineOf, LINEUP_LIVES, lineupFact, livesLeft, longestStreak, newLineupRun,
+  currentStreak, elapsed, endlessCard, gapSentence, isLineupBest, isLineupRun, judge, lastOff, lineOf, LINEUP_LIVES, lineupFact, livesLeft, longestStreak, newLineupRun,
   placedRight, tieSentence, tightestCall, verdict, type LineupBest, type LineupRun,
 } from '../../lib/daily-lineup';
 import { challengeText, friendLine, friendOnCard, versusLine } from '../../lib/friend-picks';
@@ -19,6 +19,8 @@ import { dailyPicture, PLAY_ADDRESS } from './share-picture';
 import { announceStore, daySlot, formatIndex, formatMoney, labStyle, readDay, readJson, readStore, writeStore } from './play-utils';
 import { prefersReducedMotion } from './use-play';
 
+/** Further apart than this and a right answer was no close call. */
+const TIGHT_DAYS = 31;
 /** The last card lands, and slides home if it must, before the score takes the hand's place. */
 const END_MS = { hit: 700, missed: 1150 };
 const STATS_KEY = 'stats:lineup', BEST_KEY = 'stats:lineup-endless', RUN_KEY = 'lineup:run', VIEW_KEY = 'lineup:view';
@@ -49,13 +51,6 @@ function Note({ pool, line, last, off, card, asked, friend }: { pool: Release[];
     {friend && friend.off !== null && off !== null ? <strong>{friendOnCard(off, friend.off)}</strong> : <span>{lineupFact(pool, last, FORMAT, asked)}</span>}
   </p>;
 }
-
-/** How far out the last pick was, worked out again from what was stored. */
-const lastOff = (byKey: ReadonlyMap<string, Release>, keys: string[], pick: number | undefined): number | null => {
-  const cards = keys.map((key) => byKey.get(key));
-  const card = cards.pop();
-  return pick === undefined || !card || cards.some((item) => !item) ? null : judge(lineOf(cards as Release[]), card, pick).off;
-};
 
 type Props = { data: GameData; day: number; archive: boolean; url: string; active: boolean;
   /** A friend's gap for each card. Each shows only once this player has placed the same card. */
@@ -137,15 +132,15 @@ function Daily({ data, day, archive, url, active, friend, next, end, onEndless }
   const latestOff = theirs?.at(-1)?.off ?? null;
   const challenge = ended ? challengeText({ game: 'lineup', day, cards: play.keys, picks: play.picks, dealt: data.dealt?.lineup }, url) : null;
   const tight = ended ? tightestCall(play.keys.flatMap((key) => byKey.get(key) ?? []), play.keys.every((key) => byKey.has(key)) ? play.marks : []) : null;
-  const off = done && ended && !finishedHere ? null : lastOff(byKey, play.keys.slice(0, play.marks.length + 1), play.picks.at(-1));
+  const off = lastOff(byKey, play);
   const later = play.keys.slice(play.marks.length + 1).flatMap((key) => byKey.get(key)?.name ?? []);
   const note = <Note pool={pool} line={line} last={last} off={off} card={card} asked={[...asked, ...later]} friend={friend && { off: latestOff }} />;
   return <>
     <Live line={line} last={last} off={off} fresh={play.marks.length > dealt.marks.length} friend={latestOff} />
     <LineupBoard span={span} line={line} marks={markOf} card={card}
-      friend={friendMarks && { marks: new Map(friendMarks.map((mark, step) => [play.keys[step + 1], mark])), last: last && latestOff ? { key: last.key, gap: friend![play.marks.length - 1] } : null }} onPlace={place} active={active} finished={finishedHere} note={done && ended && !finishedHere ? null : note}
+      friend={friendMarks && { marks: new Map(friendMarks.map((mark, step) => [play.keys[step + 1], mark])), last: last && latestOff ? { key: last.key, gap: friend![play.marks.length - 1] } : null }} onPlace={place} active={active} finished={finishedHere} note={ended && off === null ? null : note}
       head={<>
-        <h2 tabIndex={-1} className={ended ? 'play-game-name' : undefined} data-game="lineup">{ended ? (archive ? `Archive line #${puzzleNumber(day)}` : `Line #${puzzleNumber(day)}`) : `${archive ? 'Archive card' : 'Card'} ${Math.min(play.marks.length + (card ? 1 : 0), total)} of ${total}`}</h2>
+        <h2 tabIndex={-1} className={ended ? 'play-game-name' : undefined} data-game="lineup">{ended ? `Line up #${puzzleNumber(day)}` : `${archive ? 'Archive card' : 'Card'} ${Math.min(play.marks.length + (card ? 1 : 0), total)} of ${total}`}</h2>
         {friendMarks ? <Versus mine={status.marks} theirs={friendMarks} current={ended ? undefined : play.marks.length}>You{play.marks.length ? <> <b>{right}</b><span className="sr-only"> right</span></> : null}</Versus>
           : <Blocks marks={status.marks} current={ended ? undefined : play.marks.length} size="lg" />}
         {ended || archive || friend ? null : <button type="button" className="play-text-button" onClick={onEndless}>Endless line</button>}
@@ -155,7 +150,7 @@ function Daily({ data, day, archive, url, active, friend, next, end, onEndless }
           <h3 ref={score} tabIndex={-1} className={`play-total${right >= total ? ' is-perfect' : ''}`}><span className="play-num">{right}</span> <small>of {total}</small></h3>
           {!archive && bestBefore > 0 && right > bestBefore ? <p className="play-new-best">New best day</p> : null}
           {friendMarks ? <p className={`play-set-line${right > placedRight(friendMarks) ? '' : ' is-behind'}`}>{versusLine(right, placedRight(friendMarks))}</p> : end ? <p className="play-set-line">{end.line}</p> : null}
-          {tight ? <p className="lu-tight">Tightest call: <b style={labStyle(tight.card.name, tight.card.lab)}>{tight.card.name}</b>, {elapsed(tight.days)} from {tight.neighbour.name}.</p> : null}
+          {tight && tight.days <= TIGHT_DAYS ? <p className="lu-tight">Tightest call: <b style={labStyle(tight.card.name, tight.card.lab)}>{tight.card.name}</b>, {elapsed(tight.days)} from {tight.neighbour.name}.</p> : null}
         </section>
         <ResultActions result={archive ? null : dailyResultText('lineup', day, status, url)} picture={archive ? null : dailyPicture('lineup', day, status)} next={next} end={end}>
           {challenge ? <CopyResult result={challenge} label={friend ? 'Send yours back' : 'Challenge a friend'} /> : null}
@@ -226,7 +221,7 @@ function Endless({ data, day, archive, url, active, onDaily }: Props & { onDaily
   if (!run) return <p className="play-empty">No line to build: too few releases have a recorded date.</p>;
   const placed = placedRight(run.marks), lives = livesLeft(run.marks);
   const words = [`AI Stats Line up · endless · ${placed} placed`, url].join('\n');
-  const off = pick === null ? null : lastOff(byKey, run.keys.slice(0, run.marks.length + 1), pick);
+  const off = pick === null ? null : lastOff(byKey, { keys: run.keys, picks: [pick], marks: run.marks });
   return <>
     <Live line={line} last={last} off={off} fresh={pick !== null} />
     <LineupBoard key={run.seed} span={span} line={line} marks={markOf} card={card} onPlace={place} active={active} finished={ended}

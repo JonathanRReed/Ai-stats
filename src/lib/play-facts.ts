@@ -48,7 +48,10 @@ export function factFor(data: FactData, model: GameCandidate): string {
   if (!cheaper.length) return `Nothing here scores as high as ${model.family} for less.`;
   const rival = rivalIn(data, cheaper, model);
   if (rival) {
-    return `${named.get(rival.family)!.family} scores ${formatPoints(rival.y)}${atEffort(rival.effort)} for ${shownCost(rival.x)} ${unit}.`;
+    const times = model.cost / rival.x, more = `${times >= 9.95 ? Math.round(times) : Number(times.toFixed(1))} times as much`;
+    const same = formatPoints(rival.y) === formatPoints(model.index), own = rival.family === model.key;
+    return `${named.get(rival.family)!.family} scores ${formatPoints(rival.y)}${atEffort(rival.effort)} for ${shownCost(rival.x)} ${unit}. `
+      + `${own ? 'Its best run' : model.family} costs ${more}${same ? ' for the same score' : ` and scores ${formatPoints(model.index)}`}.`;
   }
 
   const timed = others.filter((item) => item.speed !== null);
