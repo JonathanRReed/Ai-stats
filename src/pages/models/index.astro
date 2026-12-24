@@ -15,7 +15,8 @@ import { AUTHOR_REF } from "../../lib/author";
 import { SITE_ORIGIN } from "../../lib/model-pages";
 import { getModelRows } from "../../lib/model-rows-data";
 import TaskTimeNote from "../../components/models/TaskTimeNote.astro";
-import { groupByLab, indexCeiling, MODEL_COLUMNS } from "../../lib/model-list";
+import { MODEL_COLUMNS } from "../../lib/model-columns";
+import { groupByLab, indexCeiling } from "../../lib/model-list";
 import { DAYS_FILTERS, EFFORT_FILTERS } from "../../lib/model-list-state";
 import { taskCost, taskTime, tokenPrice } from "../../lib/task-format";
 import ModelLabel from "../../components/models/ModelLabel.astro";
@@ -85,6 +86,8 @@ import { labFamilyColor } from "../../lib/family-color";
 <Layout title={title} description={description} dateModified={dateModified}>
   <script is:inline slot="head" set:html={FILTERING} />
   <Fragment slot="head">
+    <!-- Up here so a slow phone asks for it before the long list arrives. It still runs once the page is parsed. -->
+    <script>import "../../components/models/models-list";</script>
     <script type="application/ld+json" is:inline set:html={scriptSafeJson(jsonLd)} />
   </Fragment>
   <Header currentPage="models" />
@@ -182,8 +185,6 @@ import { labFamilyColor } from "../../lib/family-color";
     {hasRecords ? <p class="list-foot"><TaskTimeNote readAt={aaPagesReadAt} /></p> : null}
     <CatalogCoverage />
   </main>
-
-  <script>import "../../components/models/models-list";</script>
 
   <Footer />
   <ScrollToTop />

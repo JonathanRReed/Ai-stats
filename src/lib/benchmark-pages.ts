@@ -97,6 +97,8 @@ export type BenchmarkPage = {
   firstDate: string | null;
   lastDate: string | null;
   fetchedAt: string | null;
+  /** Set only when the source has failed for over 48 hours: the day these runs were last read. */
+  lastRead: string | null;
 };
 
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
@@ -248,7 +250,7 @@ export function makeRun(input: Omit<BenchmarkRun, 'conditionKey' | 'conditionLab
 export function assembleBenchmarkPage(input: {
   slug: string; name: string; source: BenchmarkSource; attribution: BenchmarkAttribution; description: string | null;
   facts: BenchmarkFact[]; runs: BenchmarkRun[]; higherIsBetter: (run: BenchmarkRun) => boolean; fetchedAt: string | null;
-  experimental?: boolean; archived?: boolean;
+  experimental?: boolean; archived?: boolean; lastRead?: string | null;
 }): BenchmarkPage {
   const path = benchmarkPath(input.slug);
   const cohorts = buildCohorts(input.runs, input.higherIsBetter);
@@ -273,6 +275,7 @@ export function assembleBenchmarkPage(input: {
     firstDate: range.first,
     lastDate: range.last,
     fetchedAt: input.fetchedAt,
+    lastRead: input.lastRead ?? null,
   };
 }
 
@@ -341,7 +344,7 @@ export function benchmarkPageDescription(page: BenchmarkPage): string {
   return fitDescription(
     `${page.name}: ${page.runCount} recorded ${page.runCount === 1 ? 'run' : 'runs'} across ${page.modelCount} ${page.modelCount === 1 ? 'model' : 'models'}.`,
     [`From ${page.attribution.sourceName}${via}.`, `From ${page.attribution.sourceName}.`],
-    ['Best run per model and every run with its conditions.', 'Every run with its conditions.'],
+    ['Best runs and every run with its conditions.', 'Every run with its conditions.'],
   );
 }
 

@@ -6,7 +6,7 @@
 import { publisherRunDates, runMeasurements } from './epoch-observations';
 import { getModelCatalogData } from './model-catalog-data';
 import { getModelPageRecords } from './model-pages-data';
-import { publisherSourceFreshness } from './data-freshness';
+import { formatIsoDay, publisherSourceFreshness } from './data-freshness';
 import type { PublisherSnapshot } from './publisher-evidence';
 import {
   AA_BENCHMARK_ATTRIBUTION,
@@ -20,7 +20,7 @@ import {
 import { AA_METRIC_LABELS } from './compare-state';
 import { AA_ADDITIONAL_METRIC_IDS, AA_ADDITIONAL_METRICS, isAaAdditionalMetric } from './aa-metrics';
 import { epochNamedRuns, indexTaskCosts, reviewedRunPaths } from './model-results';
-import { resolveEpochModelDisplayName } from './epoch-model-display-name';
+import { resolveEpochModelDisplayName, withRecordedLevel } from './epoch-model-display-name';
 import type { ExplorerModel } from './compare-series';
 import type { EpochBenchmark, EpochBenchmarkRun } from './supabase';
 import {
@@ -52,6 +52,13 @@ const EPOCH_FACTS: Array<[string, string]> = [
   ['collection_method', 'Collection method'],
 ];
 
+const HELD_AFTER_MS = 48 * 60 * 60 * 1000;
+/** The day of our last read of a publisher that has refused every read for over 48 hours since; null for one that answers. */
+export function lastReadBeforeFailing(snapshot?: PublisherSnapshot): string | null {
+  if (snapshot?.refreshStatus !== 'failed' || !snapshot.lastAttemptAt) return null;
+  return Date.parse(snapshot.lastAttemptAt) - Date.parse(snapshot.fetchedAt) > HELD_AFTER_MS ? snapshot.fetchedAt.slice(0, 10) : null;
+}
+
 export function epochBenchmarkFacts(benchmark: EpochBenchmark, snapshot?: PublisherSnapshot): BenchmarkFact[] {
   const metadata = benchmark.metadata ?? {};
   const facts = EPOCH_FACTS.flatMap(([key, label]) => {
@@ -62,7 +69,7 @@ export function epochBenchmarkFacts(benchmark: EpochBenchmark, snapshot?: Publis
     if (snapshot.publisherUpdatedDate) facts.push({ label: 'Publisher updated', value: snapshot.publisherUpdatedDate });
     const freshness = publisherSourceFreshness(snapshot, snapshot.sourceKey);
     if (snapshot.refreshStatus === 'failed') {
-      facts.push({ label: 'Source status', value: `Refresh is failing. Last successful fetch was ${snapshot.fetchedAt.slice(0, 10)}.` });
+      facts.push({ label: 'Source status', value: `Not refreshed since ${formatIsoDay(snapshot.fetchedAt)}. Later reads failed.` });
     } else if (freshness.status !== 'healthy') {
       facts.push({ label: 'Source status', value: freshness.message });
     }
@@ -180,7 +187,7 @@ async function load(): Promise<BenchmarkPage[]> {
   const labs: Record<string, string> = {};
   for (const model of data.epoch.epochModels) {
     const name = text(model.display_name) ?? text(model.model_name);
-    if (name) names[model.model_version] = name;
+    if (name) names[model.model_version] = withRecordedLevel(name, model.model_version);
     const lab = text(model.organization);
     if (lab) labs[model.model_version] = lab;
   }
@@ -222,6 +229,7 @@ async function load(): Promise<BenchmarkPage[]> {
       facts,
       runs,
       higherIsBetter: (run) => direction.get(run.id) ?? true,
+      lastRead: source === 'publisher' ? lastReadBeforeFailing(snapshot) : null,
       fetchedAt: source === 'publisher' ? latest(raw.map((run) => run.source_fetched_at)) : data.epoch.fetchedAt,
     }));
   }
