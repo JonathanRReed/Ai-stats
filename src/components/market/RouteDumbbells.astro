@@ -50,12 +50,11 @@ const panels = [
           const label = `${panel.title}: lab ${routeMoney(pair.lab)}, cheapest route ${routeMoney(pair.cheapest)}, ${gapText(pair.gap)}`;
           return (
             <div class="route-track" aria-label={label} role="img" style={`--route-color:${familyColor(row.family)}`}>
-              <span class="route-mobile-title" aria-hidden="true">{panel.title}</span>
               {panel.axis?.ticks.map((item) => <span class="route-gridline" style={`left:${item.position.toFixed(2)}%`}></span>)}
               {low !== null && high !== null && high > low ? <span class="route-bar" style={`left:${low.toFixed(2)}%;width:${(high - low).toFixed(2)}%`}></span> : null}
               {lab !== null ? <span class="route-ring route-mark" style={`left:${lab.toFixed(2)}%`}></span> : null}
               {cheapest !== null ? <span class="route-dot route-mark" style={`left:${cheapest.toFixed(2)}%`}></span> : null}
-              <span class="route-values">{routeMoney(pair.lab)} → {routeMoney(pair.cheapest)} <b>{gapText(pair.gap)}</b></span>
+              <span class="route-values"><span class="route-mobile-title">{panel.title}</span>{routeMoney(pair.lab)} → {routeMoney(pair.cheapest)} <b>{gapText(pair.gap)}</b></span>
             </div>
           );
         })}

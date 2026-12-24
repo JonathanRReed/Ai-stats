@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
 import { axisScale } from '../../lib/market-axis';
-import { bestScores, fastestAtEachWait, LABEL_LINE, labKey, placeLabels, type MarketKind, type MarketPoint, type PlacedLabel } from '../../lib/market-chart';
+import { bestScores, fastestAtEachWait, LABEL_LINE, labKey, placeLabels, plotSizes, type MarketKind, type MarketPoint, type PlacedLabel } from '../../lib/market-chart';
 import { formatPoints } from '../../lib/format-utils';
 import { cq, pct, round3, stepLength } from '../../lib/chart-responsive';
 
@@ -24,13 +24,13 @@ const AXES: Record<MarketKind, { label: string; x: Axis; y: Axis }> = {
     y: { title: 'AA Intelligence Index', log: false, fact: 'AA Index', format: formatPoints },
   },
 };
-/** Plot boxes the names are placed on: the desktop column, and a phone. In between, CSS shows the phone's shorter set. */
-const WIDE = [800, 460] as const, NARROW = [324, 300] as const;
+/** Every plot size each set of names is shown at. Keep in step with the container widths in market.css. */
+const WIDE = plotSizes(702, 1000, 460), MID = plotSizes(522, 702, 340), NARROW = plotSizes(254, 534, 300);
 
 type Entry = { point: MarketPoint; fx: number; fy: number; cx: string; cy: string; color: string | undefined };
 
 /** Every model by two measures. Hover reads one, click or Enter pins it, a second click compares, and the key picks out a lab. */
-export default function MarketScatter({ points, kind }: { points: MarketPoint[]; kind: MarketKind }) {
+export default function MarketScatter({ points: records, kind }: { points: MarketPoint[]; kind: MarketKind }) {
   const { label, x: xAxis, y: yAxis } = AXES[kind];
   const [hovered, setHovered] = useState<string | null>(null);
   const [pinned, setPinned] = useState<string | null>(null);
@@ -38,6 +38,11 @@ export default function MarketScatter({ points, kind }: { points: MarketPoint[];
   const [focusId, setFocusId] = useState<string | null>(null);
   const [lab, setLab] = useState<string | null>(null);
   const plot = useRef<SVGSVGElement>(null);
+  // Hundreds of records are too many to read, so the chart opens on one for each current model.
+  const models = useMemo(() => records.filter((point) => point.model), [records]);
+  const [every, setEvery] = useState(false);
+  const single = models.length > 0 && !every;
+  const points = single ? models : records;
 
   const pin = useCallback((id: string | null) => { setPinned(id); setComparison(null); setHovered(null); }, []);
   const choose = (id: string) => {
@@ -45,7 +50,7 @@ export default function MarketScatter({ points, kind }: { points: MarketPoint[];
     else { setHovered(null); setComparison(comparison === id ? null : id); }
   };
 
-  const key = useMemo(() => labKey(points, kind === 'usage' ? 1 : undefined), [points, kind]);
+  const key = useMemo(() => labKey(points, kind === 'usage' || single ? 1 : undefined), [points, kind, single]);
   const xScale = useMemo(() => axisScale(points.map((point) => point.x), xAxis.log), [points, xAxis]);
   const yScale = useMemo(() => axisScale(points.map((point) => point.y), yAxis.log), [points, yAxis]);
   const plotted = useMemo(() => {
@@ -62,8 +67,16 @@ export default function MarketScatter({ points, kind }: { points: MarketPoint[];
   // The address holds the lab, so a picked-out lab can be shared. An unknown lab is ignored.
   useEffect(() => {
     const asked = new URLSearchParams(location.search).get('lab');
-    if (asked && points.some((point) => point.provider === asked)) setLab(asked);
-  }, [points]);
+    if (!asked || !records.some((point) => point.provider === asked)) return;
+    setLab(asked);
+    if (!models.some((point) => point.provider === asked)) setEvery(true);
+  }, [records, models]);
+  const pickScope = (next: boolean) => {
+    setEvery(next);
+    setFocusId(null);
+    if (!next && pinned && !models.some(({ id }) => id === pinned)) pin(null);
+    if (!next && lab && !models.some(({ provider }) => provider === lab)) pickLab(null);
+  };
   const pickLab = (next: string | null) => {
     setLab(next);
     setFocusId(null);
@@ -89,14 +102,19 @@ export default function MarketScatter({ points, kind }: { points: MarketPoint[];
     // Usage has few enough models to name nearly all: first those no model beats on both use and score, then the most used.
     let top = -Infinity;
     const byUse = kind === 'usage' ? [...shown].sort((a, b) => b.point.x - a.point.x || b.point.y - a.point.y) : null;
-    const all = byUse && [...byUse.filter(({ point }) => point.y > top && ((top = point.y), true)), ...byUse];
+    // Current models are few enough too: the fastest at each wait, then the highest scores.
+    const byScore = single ? [...front, ...[...shown].sort((a, b) => b.point.index! - a.point.index!)] : null;
+    const all = byUse ? [...byUse.filter(({ point }) => point.y > top && ((top = point.y), true)), ...byUse] : byScore;
     const best = all ? [] : at(bestScores(inView, lab ? [lab] : key.labs.map((item) => item.lab)));
-    const names = (list: Entry[], box: readonly [number, number], most?: number) => placeLabels([...new Set(list)].map(({ point, fx, fy }) => ({ id: point.id, label: point.label, fx, fy })), ...box, shown, most);
+    const line = front.flatMap((entry, i) => i ? [{ fx: entry.fx, fy: front[i - 1].fy }, entry] : [entry]);
+    if (line.length) line.push({ fx: 1, fy: line[line.length - 1].fy });
+    const names = (list: Entry[], sizes: typeof WIDE, most?: number) => placeLabels([...new Set(list)].map(({ point, fx, fy }) => ({ id: point.id, label: (single && point.model) || point.label, fx, fy })), sizes, { all: shown, line, most });
     // On a phone the best scores of a full chart sit deep among the others, so they are named once a lab is picked out.
     const narrowBest = lab ? best.slice(0, 4) : [];
-    return { front, best, wide: names(all ?? [...front, ...best], WIDE), narrow: names(all ?? [...front.slice(-3), ...narrowBest], NARROW, 12), narrowBest };
-  }, [shown, byId, key, lab, kind]);
-  const frontPath = marks.front.map(({ fx, fy }, i) => `${i ? `H${round3(fx * 100)}V` : `M${round3(fx * 100)} `}${round3(fy * 100)}`).join('') + (marks.front.length ? 'H100' : '');
+    const few = all ?? [...front.slice(-3), ...narrowBest];
+    return { front, best, line, wide: names(all ?? [...front, ...best], WIDE), mid: names(few, MID), narrow: names(few, NARROW, 12), narrowBest };
+  }, [shown, byId, key, lab, kind, single]);
+  const frontPath = marks.line.map(({ fx, fy }, i) => `${i ? 'L' : 'M'}${round3(fx * 100)} ${round3(fy * 100)}`).join('');
 
   const gridNodes = useMemo(() => {
     const decade = (value: number) => Math.abs(Math.log10(value) - Math.round(Math.log10(value))) < 1e-9;
@@ -167,6 +185,7 @@ export default function MarketScatter({ points, kind }: { points: MarketPoint[];
                 onFocus={() => { setFocusId(point.id); setHovered(point.id); }} onBlur={() => setHovered(null)} onKeyDown={move} />)}
             <g aria-hidden="true">{marks.best.map(({ point, cx, cy }) => <circle key={point.id} className={marks.narrow.some(({ id }) => id === point.id) && marks.narrowBest.length ? 'market-best' : 'market-best market-wide'} cx={cx} cy={cy} r="7" />)}</g>
             {names(marks.wide, 'market-wide')}
+            {names(marks.mid, 'market-mid')}
             {names(marks.narrow, 'market-narrow')}
             {active ? <g className="market-read" aria-hidden="true">
               <g className="point-guide">
@@ -183,6 +202,10 @@ export default function MarketScatter({ points, kind }: { points: MarketPoint[];
       </div>
     </div>
     <aside className="market-panel">
+      {models.length ? <div className="scale-buttons" role="group" aria-label="Records shown">
+        <button type="button" aria-pressed={single} onClick={() => pickScope(false)}>Current models <small>{models.length}</small></button>
+        <button type="button" aria-pressed={every} onClick={() => pickScope(true)}>All records <small>{records.length}</small></button>
+      </div> : null}
       <div className="market-key" role="group" aria-label="Labs">
         {key.labs.map((item) => <button key={item.lab} type="button" aria-pressed={lab === item.lab} onClick={() => pickLab(lab === item.lab ? null : item.lab)}>
           <i style={{ background: item.color }} aria-hidden="true" />{item.lab}<span>{item.count}</span></button>)}
@@ -193,6 +216,7 @@ export default function MarketScatter({ points, kind }: { points: MarketPoint[];
           </select><span>{others}</span></label> : null}
       </div>
       <ul className="market-legend">
+        {single ? <li>Each at its best-scoring setting</li> : null}
         {marks.front.length ? <li><svg aria-hidden="true"><path className="market-front" d="M0 11H8V5H22" /></svg>Fastest at each wait</li> : null}
         {marks.best.length ? <li className={marks.narrowBest.length ? undefined : 'market-wide'}><svg aria-hidden="true"><circle className="market-best" cx="11" cy="8" r="6" /></svg>{lab ? 'Best' : 'Lab’s best'} AA Index plotted</li> : null}
       </ul>

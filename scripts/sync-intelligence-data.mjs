@@ -5,13 +5,14 @@ import { normalizeEpochConditions, normalizeEpochEvaluationDate, normalizeEpochS
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { createSteadyFetch } from '../src/lib/steady-reads.ts';
 
 const DEFAULT_BATCH_SIZE = 250;
 const MAX_BATCH_SIZE = 500;
 const PRODUCTION_SUPABASE_HOST = "bgbqdzmgxkwstjihgeef.supabase.co";
 /** @typedef {(input: string | URL | Request, init?: RequestInit) => Promise<Response>} FetchLike */
 /** @type {FetchLike} */
-const defaultFetch = (input, init) => globalThis.fetch(input, init);
+const defaultFetch = createSteadyFetch();
 
 const POLIBENCH_METHODS = "https://polibench.jonathanrreed.com/v1/methodology/";
 

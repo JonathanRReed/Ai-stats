@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { createSteadyFetch } from '../src/lib/steady-reads.ts';
 
 const SOURCES = new Set(['artificial-analysis', 'epoch-ai', 'openrouter', 'openrouter-usage', 'huggingface', 'litellm', 'polibench']);
 const PRIVATE_KEYS = /^(raw|api[_-]?key|service[_-]?role[_-]?key|access[_-]?token|refresh[_-]?token|authorization|password|secret)$/i;
@@ -50,7 +51,7 @@ export function prepareSourceSnapshot({ sourceKey, observedAt, fetchedAt, record
 
 /** Publish only to this application's existing production project, using its server identity. */
 export async function publishSourceSnapshot({
-  input, baseUrl, serviceKey, fetchImpl = (url, init) => globalThis.fetch(url, init),
+  input, baseUrl, serviceKey, fetchImpl = /** @type {(url: any, init?: any) => Promise<Response>} */ (createSteadyFetch()),
 }) {
   const snapshot = prepareSourceSnapshot(input);
   let origin;
