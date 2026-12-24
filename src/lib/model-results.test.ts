@@ -80,14 +80,14 @@ test('each page shows the run at its own level, and otherwise the model\'s best 
   const results = buildModelResults(opus, [page(runs)]);
   const [max] = results.get(opus[1].slug)!, [low] = results.get(opus[0].slug)!;
   expect([max.level?.effort, max.sameLevel, max.agent, max.place, max.of, max.score]).toEqual(['Max', true, 'Claude Code', 2, 4, '70.0%']);
-  expect(max.gap).toMatchObject({ kind: 'behind', text: '10 pp' });
+  expect(max.gap).toMatchObject({ kind: 'behind', text: '10 points' });
   expect(rivalName(max.gap!.rival)).toBe('Rival Extra high');
   expect([low.level?.effort, low.sameLevel]).toEqual(['Max', false]);
 });
 test('first place is measured against the next model, never against another level of the same one', () => {
   const runs = [run('max', 70, { modelPath: opus[1].path }), run('low', 69, { modelPath: opus[0].path }), run('rival', 64, { modelName: 'Rival' })];
   const [max] = buildModelResults(opus, [page(runs)]).get(opus[1].slug)!;
-  expect([max.place, max.standing, max.gap?.kind, max.gap?.text, max.gap?.rival.model]).toEqual([1, 100, 'ahead', '6 pp', 'Rival']);
+  expect([max.place, max.standing, max.gap?.kind, max.gap?.text, max.gap?.rival.model]).toEqual([1, 100, 'ahead', '6 points', 'Rival']);
 });
 test('equal scores share a place, and a tie for first says so', () => {
   const runs = [run('a', 70, { modelPath: opus[1].path }), run('b', 70, { modelName: 'Rival' }), run('c', 10)];

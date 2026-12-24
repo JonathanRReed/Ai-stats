@@ -33,7 +33,7 @@ const statedLevel = (conditions: Conditions): ModelNameParts | null => {
 };
 const indexOf = (record: ResultRecord) => record.indexes.find(({ key }) => key === 'aa_intelligence_index')?.value ?? -1;
 
-type NamedRuns = { sourceKey: string; records: Pick<PublisherSnapshot['records'][number], 'systemId' | 'modelId' | 'label' | 'conditions'>[] };
+export type NamedRuns = { sourceKey: string; records: Pick<PublisherSnapshot['records'][number], 'systemId' | 'modelId' | 'label' | 'conditions'>[] };
 const EPOCH_LEVEL = /_(none|minimal|low|medium|high|xhigh|max|unknown)$/;
 /** Epoch AI writes the level at the end of the name: "claude-opus-5-6_high". */
 export const epochNamedRuns = (names: Iterable<string>): NamedRuns => ({
@@ -42,7 +42,7 @@ export const epochNamedRuns = (names: Iterable<string>): NamedRuns => ({
 });
 
 /** LMArena and GDP.pdf put the level in brackets after the name, and it changes with the run. */
-const nameOf = ({ modelId, conditions }: NamedRuns['records'][number]): string => {
+export const nameOf = ({ modelId, conditions }: NamedRuns['records'][number]): string => {
   const level = conditions.reasoningEffort ?? conditions.configuration, end = ` (${String(level).toLowerCase()})`;
   return modelId.toLowerCase().endsWith(end) ? modelId.slice(0, -end.length) : modelId;
 };
@@ -126,9 +126,10 @@ function gapOf(cohort: BenchmarkCohort, run: LeaderRow, place: number, family: S
   const rival = place > 1 ? cohort.leaderboard[0] : cohort.leaderboard.find((row) => row.id !== run.id && !(row.modelPath && family.has(row.modelPath)));
   if (!rival) return null;
   const gap = Math.abs(run.value - rival.value);
-  const text = formatGap({ leader: rival, second: run, gap, parts: modelNameParts(rival.modelName), lab: null, released: null });
+  const text = formatGap({ leader: rival, second: run, gap, parts: modelNameParts(rival.modelName), lab: null, released: null })
+    ?.replace(/^\+/, '').replace(/^1 pp$/, '1 point').replace(' pp', ' points') ?? null;
   return {
-    kind: gap === 0 ? 'tied' : place > 1 ? 'behind' : 'ahead', text: gap === 0 ? null : text?.replace(/^\+/, '') ?? null,
+    kind: gap === 0 ? 'tied' : place > 1 ? 'behind' : 'ahead', text: gap === 0 ? null : text,
     rival: rivalParts(rival, names), rivalPath: rival.modelPath,
   };
 }
