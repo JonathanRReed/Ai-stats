@@ -1,0 +1,29 @@
+import { expect, test } from 'bun:test';
+import { modelNameParts, shortModelName } from './model-name-parts';
+
+const parts = (name: string) => { const { model, effort, qualifiers } = modelNameParts(name); return [model, effort, qualifiers]; };
+
+test('the effort level leaves the name and router noise is dropped', () => {
+  expect(parts('Claude Opus 5.6 (Max, Default Fallback)')).toEqual(['Claude Opus 5.6', 'Max', []]);
+  expect(parts('GPT-6 Sol (Daybreak Blue, max)')).toEqual(['GPT-6 Sol', 'Max', ['Daybreak Blue']]);
+  expect(parts('GPT-6.3 Astra (Persistent)')).toEqual(['GPT-6.3 Astra', 'Persistent', []]);
+});
+
+test('a qualifier that changes what was measured stays', () => {
+  expect(parts('Beam 2.0 (Pre-RL Checkpoint)')).toEqual(['Beam 2.0', null, ['Pre-RL Checkpoint']]);
+  expect(parts('Claude Fable 5 (Max, Opus 4.8 Fallback)')).toEqual(['Claude Fable 5', 'Max', ['Opus 4.8 Fallback']]);
+  expect(parts('Solar Pro 2 (Preview) (Non-reasoning)')).toEqual(['Solar Pro 2', 'Non-reasoning', ['Preview']]);
+  expect(parts('Nemotron 3.5 Bolt E4B (Q4_K_M) (64K Context)')[2]).toEqual(['Q4_K_M', '64K Context']);
+});
+
+test('a level set without reasoning keeps both, and reasoning adds nothing to a level', () => {
+  expect(parts('Claude Opus 4.7 (Non-reasoning, High)')[1]).toBe('Non-reasoning, high');
+  expect(modelNameParts('Claude Opus 4.7 (Non-reasoning, High)').effortStep).toBe(0);
+  expect(parts('Sarvam M (Reasoning, Based on Mistral Small 3.1)')).toEqual(['Sarvam M', 'Reasoning', ['Based on Mistral Small 3.1']]);
+});
+
+test('names with nothing to split come back whole', () => {
+  expect(parts('Grok Beta')).toEqual(['Grok Beta', null, []]);
+  expect(parts('(Max)')).toEqual(['(Max)', null, []]);
+  expect(shortModelName("Gemini 2.5 Flash Preview (Sep '25) (Reasoning)")).toBe("Gemini 2.5 Flash Preview Sep '25 Reasoning");
+});

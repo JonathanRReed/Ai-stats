@@ -1,0 +1,50 @@
+/**
+ * A recorded name such as "Claude Opus 5.6 (Max, Default Fallback)" split for display into the model, its
+ * effort level and any qualifier that changes what was measured. The recorded name stays on the record:
+ * these parts never join one source to another.
+ */
+export type ModelNameParts = {
+  model: string;
+  /** "Max", "Xhigh", "Non-reasoning, high". Null when the name records none. */
+  effort: string | null;
+  /** 0 for no reasoning up to 6 for Max and Persistent. Null when there is no level to draw. */
+  effortStep: number | null;
+  /** "Preview", "Sep '25", "Pre-RL Checkpoint", in recorded order. */
+  qualifiers: string[];
+};
+
+const STEPS: Record<string, number> = { minimal: 1, low: 2, medium: 3, high: 4, xhigh: 5, max: 6, persistent: 6 };
+/** How the lab's own router behaved, on every current Claude record. It tells no two records apart. */
+const NOISE = /^default fallback$/i;
+const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1).toLowerCase();
+
+export function modelNameParts(name: string): ModelNameParts {
+  let model = name.trim();
+  const groups: string[] = [];
+  for (let match; (match = model.match(/\s*\(([^()]*)\)$/)); ) {
+    groups.unshift(match[1]);
+    model = model.slice(0, match.index).trim();
+  }
+  if (!model) return { model: name.trim(), effort: null, effortStep: null, qualifiers: [] };
+  let level: string | null = null, mode: 'Reasoning' | 'Non-reasoning' | null = null;
+  const qualifiers: string[] = [];
+  for (const part of groups.flatMap((group) => group.split(',')).map((text) => text.trim()).filter(Boolean)) {
+    const key = part.toLowerCase();
+    if (!level && Object.hasOwn(STEPS, key)) level = sentence(part);
+    else if (!mode && key === 'non-reasoning') mode = 'Non-reasoning';
+    else if (!mode && key === 'reasoning') mode = 'Reasoning';
+    else if (!NOISE.test(part)) qualifiers.push(part);
+  }
+  // A level already says the model reasons. Without reasoning, the level is a separate setting and both stay.
+  const effort = mode === 'Non-reasoning' ? (level ? `Non-reasoning, ${level.toLowerCase()}` : mode) : level ?? mode;
+  const effortStep = mode === 'Non-reasoning' ? 0 : level ? STEPS[level.toLowerCase()] : null;
+  return { model, effort, effortStep, qualifiers };
+}
+
+/** The model with what changes the measurement, and no effort level: "Gemini 2.5 Flash Preview Sep '25". */
+export const modelTitle = (parts: ModelNameParts): string => [parts.model, ...parts.qualifiers].join(' ');
+/** One line of plain text for a chart label or a title attribute: "Claude Opus 5.6 Max". */
+export const shortModelName = (name: string): string => {
+  const parts = modelNameParts(name);
+  return [modelTitle(parts), parts.effort].filter(Boolean).join(' ');
+};

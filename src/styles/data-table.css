@@ -1,0 +1,185 @@
+/*
+  One table style for Models, Benchmarks, Labs, Market and their detail pages: a header that stays in view,
+  hairlines, right-aligned figures in one column grid, and a score drawn on the same scale in every row.
+*/
+
+/* Toolbar --------------------------------------------------------------- */
+.list-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-5); }
+.list-count { margin: 0; color: var(--ink-2); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
+.list-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.list-search { flex: 1 1 16rem; min-width: 0; }
+.list-tools :where(input, select) {
+  width: 100%; min-height: 40px; padding: 0 var(--space-3); border: 1px solid var(--line-1); border-radius: var(--radius-sm);
+  background-color: var(--surface-1); color: var(--ink-0); font-family: var(--font-sans); font-size: var(--text-sm);
+}
+.list-tools select { width: auto; max-width: 100%; padding-right: 1.9rem; appearance: none; cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, var(--ink-2) 50%), linear-gradient(-45deg, transparent 50%, var(--ink-2) 50%);
+  background-position: right 14px center, right 10px center; background-size: 4px 4px; background-repeat: no-repeat; }
+.list-tools select[data-on] { border-color: var(--ink-2); }
+.list-tools input::placeholder { color: var(--ink-2); }
+.list-tools :is(input, select):hover { border-color: var(--ink-3); }
+.list-tools :is(input, select, button):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.list-switch { display: inline-flex; border: 1px solid var(--line-1); border-radius: var(--radius-sm); overflow: clip; }
+.list-switch button { min-height: 38px; padding: 0 var(--space-3); border: 0; background: none; color: var(--ink-2); font: 500 var(--text-sm) var(--font-sans); cursor: pointer; }
+.list-switch button:hover { color: var(--ink-0); }
+.list-switch button[aria-pressed="true"] { background: var(--surface-2); color: var(--ink-0); box-shadow: inset 0 -2px 0 var(--signal); }
+.list-switch button:focus-visible { outline-offset: -2px; }
+.list-status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); margin: 0; color: var(--ink-1); font-size: var(--text-sm); }
+.list-status:empty { display: none; }
+.text-button { display: inline-flex; align-items: center; min-height: 32px; padding: 0 var(--space-1); border: 0; background: none; color: var(--ink-0); font: inherit; cursor: pointer; text-decoration: underline; text-decoration-color: var(--line-1); text-underline-offset: 4px; }
+.text-button:hover { text-decoration-color: currentColor; }
+.text-button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 2px; }
+@media (scripting: none) { .list-tools, .needs-js { display: none !important; } }
+
+/* Table ------------------------------------------------------------------ */
+.dt { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--text-sm); }
+.dt :is(th, td) { padding: 0 var(--space-2); text-align: left; vertical-align: middle; font-weight: 400; border-bottom: 1px solid var(--line-0); }
+.dt tbody :is(th, td) { height: 34px; color: var(--ink-1); }
+.dt :is(th, td):first-child { padding-left: 0; }
+.dt tbody th { color: var(--ink-0); overflow-wrap: anywhere; }
+.dt .n, .dt-n { font-family: var(--font-mono); font-size: 0.8125rem; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.dt td:empty::before { content: "–"; content: "–" / "not recorded"; color: var(--ink-3); }
+.dt a { color: var(--ink-0); text-decoration: none; }
+.dt a:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.dt a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 2px; }
+.dt thead th, .dt-head { color: var(--ink-2); font-size: var(--text-xs); white-space: nowrap; }
+.dt thead th { position: sticky; top: var(--dt-top, var(--header-h)); z-index: 2; height: 36px; background: var(--surface-0); border-bottom-color: var(--line-1); }
+.dt thead th[aria-sort] { color: var(--ink-0); }
+.dt tbody tr:hover > * { background: var(--surface-1); }
+.dt [hidden] { display: none; }
+
+/* A sort control is the header's own words, with a mark that says which way it runs. */
+.dt-sort { position: relative; display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; white-space: nowrap; }
+.dt-sort::before { content: ""; width: 7px; height: 9px; flex: none; opacity: 0; background: currentColor; clip-path: polygon(50% 100%, 0 45%, 38% 45%, 38% 0, 62% 0, 62% 45%, 100% 45%); }
+.dt-n .dt-sort::before, .n .dt-sort::before, .ml-head .dt-sort::before { position: absolute; right: calc(100% + 4px); }
+.dt-sort:hover { color: var(--ink-0); }
+.dt-sort:hover::before { opacity: .45; }
+.dt-sort[data-dir]::before { opacity: 1; background: var(--signal); }
+.dt-sort[data-dir="asc"]::before { transform: rotate(180deg); }
+.dt-sort[data-dir] { color: var(--ink-0); }
+.dt-sort:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; border-radius: 2px; }
+
+/* A score on the scale its header shows: the same track in every row, so a column reads as a plot. */
+.track { --at: calc(var(--x) * 1%); }
+.track::before { content: ""; position: absolute; left: var(--space-2); right: var(--track-r, 3.25rem); top: 50%; height: 1px; background: var(--line-0); }
+.track::after { content: ""; position: absolute; top: 50%; left: calc(var(--space-2) + (100% - var(--space-2) - var(--track-r, 3.25rem)) * var(--x) / 100); width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 50%; background: var(--lab, var(--ink-2)); }
+.dt .track, .track { position: relative; }
+.dt td.track:empty::after, .track:not([style])::after { content: none; }
+
+/* The effort level: a rising scale, then its name. */
+.fx { font-style: normal; color: var(--ink-2); white-space: nowrap; margin-left: 0.45em; }
+.fx::before { content: ""; display: inline-block; width: 17px; height: 9px; margin-right: 0.35em;
+  background: linear-gradient(90deg, var(--ink-1) calc(var(--l) * 100% / 6), var(--line-1) 0);
+  -webkit-mask: repeating-linear-gradient(90deg, #000 0 2px, transparent 2px 3px); mask: repeating-linear-gradient(90deg, #000 0 2px, transparent 2px 3px);
+  clip-path: polygon(0 70%, 100% 0, 100% 100%, 0 100%); }
+.fx:not([class*=" f"])::before { content: none; }
+.f0 { --l: 0; } .f1 { --l: 1; } .f2 { --l: 2; } .f3 { --l: 3; } .f4 { --l: 4; } .f5 { --l: 5; } .f6 { --l: 6; }
+.fq { color: var(--ink-2); }
+
+/* The rest of a long list, one press away. A checkbox, so it works without script. */
+.show-rest { display: block; min-height: 40px; line-height: 40px; color: var(--ink-1); font-size: var(--text-sm); cursor: pointer; width: fit-content; }
+.show-rest input { position: absolute; opacity: 0; pointer-events: none; }
+.show-rest span { text-decoration: underline; text-decoration-color: var(--line-1); text-underline-offset: 4px; }
+.show-rest:hover span { color: var(--ink-0); text-decoration-color: currentColor; }
+.show-rest:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 2px; }
+.show-rest:has(:checked) .if-off, .show-rest:not(:has(:checked)) .if-on { display: none; }
+.show-rest[hidden] { display: none; }
+@media (max-width: 860px) { .list-tools :is(input[type="search"], select), .list-switch button, .text-button { min-height: 44px; } .show-rest { min-height: 44px; line-height: 44px; } }
+
+/* Models list ------------------------------------------------------------ */
+.ml { --w-index: 196px; --w-cost: 100px; --w-time: 98px; --w-in: 72px; --w-out: 76px; --w-speed: 76px; --w-day: 112px; --w-end: 28px; --w-lab: 188px; min-width: 0; }
+.ml-grid { display: grid; grid-template-columns: minmax(0, 1fr) var(--w-index) var(--w-cost) var(--w-time) var(--w-in) var(--w-out) var(--w-speed) var(--w-day) var(--w-end); align-items: center; }
+.ml-head { position: sticky; top: var(--header-h); z-index: 3; background: var(--surface-0); border-bottom: 1px solid var(--line-1); }
+.ml-head > * { justify-self: end; margin-right: var(--space-2); }
+.ml-head > :first-child { justify-self: start; }
+.ml-scale { position: relative; justify-self: stretch; display: flex; justify-content: flex-end; }
+.ml-head > .ml-scale { margin-right: 0; padding-right: var(--space-2); }
+.ml-tick { position: absolute; top: 50%; translate: -50% -50%; left: calc(var(--space-2) + (100% - var(--space-2) - 3.25rem) * var(--x) / 100); font: 10px var(--font-mono); color: var(--ink-3); }
+.ml-toggle { justify-self: end; display: grid; place-items: center; width: 28px; height: 36px; padding: 0; border: 0; background: none; color: var(--ink-2); cursor: pointer; }
+.ml-head > .ml-toggle { margin-right: 0; }
+.ml-toggle:hover { color: var(--ink-0); }
+.ml-toggle:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.ml-toggle::before, .ml-chevron::before { content: ""; width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); transition: transform var(--dur-fast) var(--ease-standard); }
+.ml-toggle[aria-expanded="true"]::before, .ml-lab[open] > summary .ml-chevron::before { transform: translateY(1px) rotate(225deg); }
+.ml-lab { border-bottom: 1px solid var(--line-0); scroll-margin-top: calc(var(--header-h) + 40px); }
+.ml-lab[hidden] { display: none; }
+.ml-lab > summary { min-height: 44px; list-style: none; cursor: pointer; }
+.ml-lab > summary::-webkit-details-marker { display: none; }
+.ml-lab > summary:hover { background: var(--surface-1); }
+.ml-lab > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.ml-lab > summary .dt-n { padding: 0 var(--space-2); color: var(--ink-1); }
+.ml-lab > summary .dt-n b { font-weight: 400; }
+.ml-lab > summary .dt-n b:empty::before { content: "–"; color: var(--ink-3); }
+.ml-lab > summary .track b { color: var(--ink-0); font-weight: 600; }
+.ml-chevron { display: grid; place-items: center; width: 28px; color: var(--ink-2); }
+.ml-who { display: flex; align-items: center; min-width: 0; }
+.ml-who h2 { flex: 0 0 calc(var(--w-lab) - 26px); display: flex; align-items: baseline; gap: var(--space-2); margin: 0; padding-right: var(--space-2); color: var(--ink-0); font-size: var(--text-sm); font-weight: 600; letter-spacing: 0; line-height: 1.25; }
+.ml-who h2 small { color: var(--ink-3); font: 400 11px var(--font-mono); }
+.ml-mark { flex: none; width: 16px; height: 16px; margin-right: 10px; object-fit: contain; }
+.ml-mark-empty { display: grid; place-items: center; border: 1px solid var(--lab); border-radius: 3px; color: var(--lab); font: 10px/1 var(--font-mono); }
+.ml-lead { min-width: 0; color: var(--ink-1); font-size: var(--text-sm); line-height: 1.3; overflow-wrap: anywhere; }
+.ml-table { table-layout: fixed; }
+.ml-table .c0 { width: auto; } .ml-table .c1 { width: var(--w-index); } .ml-table .c2 { width: var(--w-cost); } .ml-table .c3 { width: var(--w-time); }
+.ml-table .c4 { width: var(--w-in); } .ml-table .c5 { width: var(--w-out); } .ml-table .c6 { width: var(--w-speed); } .ml-table .c7 { width: calc(var(--w-day) + var(--w-end)); }
+.ml-table :is(.c7, .c-day) { padding-right: calc(var(--w-end) + var(--space-2)); }
+.ml-lab .ml-table tbody th { padding-left: var(--w-lab); }
+.ml-lab[open] { padding-bottom: var(--space-2); }
+.ml-lab[open] > summary { border-bottom: 1px solid var(--line-1); }
+/* The sticky header above already names the columns; these names stay for screen readers. */
+.ml-lab .ml-table thead th { position: static; height: 0; border: 0; color: transparent; font-size: 1px; line-height: 0; }
+.ml-lab[open] > summary :is(.ml-lead, .dt-n) { visibility: hidden; }
+.ml-lab .show-rest { margin-left: var(--w-lab); }
+.ml-lab:not(:has(.show-rest :checked)) .ml-table tr.u, .ml-flat:not(:has(.show-rest :checked)) .ml-table tr.u, .ml-labs:not(:has(> .show-rest :checked)) > .ml-lab.u { display: none; }
+.ml-flat .ml-table thead .c1 { text-align: right; }
+.ml-flat .ml-table thead .n .dt-sort { font-family: var(--font-sans); font-size: var(--text-xs); }
+.ml-from { display: inline-block; width: var(--w-lab); padding-right: 8px; color: var(--ink-2); vertical-align: top; overflow-wrap: anywhere; }
+.ml[data-view="table"] :is(.ml-labs, .ml-head), .ml:not([data-view="table"]) .ml-flat { display: none; }
+.list-tools .ml-phone { display: none; }
+
+@media (min-width: 861px) and (max-width: 1080px) {
+  .ml { --w-index: 60px; --w-lab: 150px; --w-cost: 84px; --w-time: 78px; --w-day: 102px; }
+  .ml :is(.track::before, .track::after), .ml-tick { content: none; display: none; }
+}
+/* Phones: a name line with its score, then the other numbers, each carrying its own unit. */
+@media (max-width: 860px) {
+  .ml { --w-lab: 0px; }
+  .ml .ml-table :is(.c7, .c-day) { padding-right: 0; }
+  .list-tools .ml-phone { display: block; }
+  .ml-head { display: none; }
+  .ml-lab > summary, .ml-table tbody tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 8px; position: relative; padding: 8px 0 9px; line-height: 1.35; }
+  .ml-lab[open] > summary { min-height: 44px; }
+  .ml-lab[open] > summary :is(.ml-lead, .dt-n) { display: none; }
+  .ml-who { flex: 0 0 100%; flex-wrap: wrap; padding-right: 64px; }
+  .ml-who h2 { flex: 1 1 calc(100% - 26px); }
+  .ml-lead { flex: 0 0 100%; }
+  .ml-lab > summary .dt-n, .ml .ml-table tbody td { padding: 0; font-size: 11px; letter-spacing: -0.03em; }
+  .ml-lab > summary .dt-n:not(.track):has(b:empty), .ml-table tbody td:not(.track):empty { display: none; }
+  .ml-lab > summary .track, .ml .ml-table tbody td.track { position: absolute; right: 26px; top: 7px; font-size: var(--text-base); font-weight: 600; letter-spacing: 0; color: var(--ink-0); }
+  .ml .track::after, .ml .track:not(:empty)::before { content: none; }
+  .ml-chevron { position: absolute; right: 0; top: 9px; height: 20px; width: 20px; }
+  .ml .c-cost::after { content: "/task"; } .ml .c-in::after { content: " in"; } .ml .c-out::after { content: " out"; } .ml .c-speed::after { content: " tok/s"; }
+  .ml :is(.c-cost, .c-in, .c-out, .c-speed)::after { font-family: var(--font-sans); color: var(--ink-2); letter-spacing: 0; }
+  .ml-table, .ml-table tbody { display: block; }
+  .ml .ml-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .ml-table tbody tr { border-bottom: 1px solid var(--line-0); }
+  .ml-table tbody tr:is([hidden], .u) { display: none; }
+  .ml :has(.show-rest :checked) > .ml-table tr.u:not([hidden]) { display: flex; }
+  .ml-table tbody tr:last-child { border-bottom: 0; }
+  .ml-table tbody :is(th, td) { height: auto; border: 0; }
+  .ml .ml-table tbody th { flex: 0 0 100%; padding: 0 142px 0 0; }
+  /* The release date sits at the right of the name line, under or beside the score. */
+  .ml .c-day { position: absolute; right: 64px; top: 10px; color: var(--ink-2); }
+  .ml .ml-lab > summary .c-day, .ml .ml-flat .c-day { right: 26px; top: 29px; color: var(--ink-2); }
+  .ml .ml-flat tbody th { padding-right: 84px; }
+  .ml .ml-flat .ml-table tbody :is(td.c-day, td.track) { right: 0; }
+  .ml-lead { padding-right: 24px; }
+  .ml-table tbody th a::after { content: ""; position: absolute; inset: 0; }
+  .ml-table tbody tr:hover > * { background: none; }
+  .ml-from { display: block; width: auto; font-size: var(--text-xs); }
+  .list-tools select { flex: 1 1 calc(50% - var(--space-2)); width: 0; }
+  .list-search { flex-basis: 100%; }
+  .list-switch { flex: 1 1 calc(50% - var(--space-2)); }
+  .list-switch button { flex: 1; padding: 0 var(--space-1); white-space: nowrap; }
+}
+@media (prefers-reduced-motion: reduce) { .ml-toggle::before, .ml-chevron::before { transition: none; } }
+@media (forced-colors: active) { .track::after, .fx::before, .dt-sort::before { forced-color-adjust: none; } }
