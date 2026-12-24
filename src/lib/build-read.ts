@@ -1,4 +1,4 @@
-/** Share a successful read across prerender callers. Leave development reads live. */
+/** Share a prepared result across prerender callers. Development prepares it again; steady-reads.ts shares the read itself. */
 export function memoizeBuildRead<T>(
   load: () => Promise<T>,
   isUsable: (value: T) => boolean = value => value !== null,

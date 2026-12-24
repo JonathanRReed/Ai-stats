@@ -7,13 +7,14 @@ import { selectAaCurrentMembership } from './aa-membership.mjs';
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { createSteadyFetch } from '../src/lib/steady-reads.ts';
 
 const PRODUCTION_SUPABASE_HOST = "bgbqdzmgxkwstjihgeef.supabase.co";
 const DEFAULT_OUTPUT = path.join(process.cwd(), ".tmp", "intelligence-input.json");
 const REST_PAGE_SIZE = 1000;
 /** @typedef {(input: string | URL | Request, init?: RequestInit) => Promise<Response>} FetchLike */
 /** @type {FetchLike} */
-const defaultFetch = (input, init) => globalThis.fetch(input, init);
+const defaultFetch = createSteadyFetch();
 
 const readArgument = (name, argv) => {
   const index = argv.indexOf(name);
