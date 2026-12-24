@@ -3,6 +3,7 @@
 import { formatIsoDay } from "../../lib/data-freshness";
 import { levelName } from "../../lib/model-name-parts";
 import { comparesLevels, ticksId, type LevelPanel } from "../../lib/model-results";
+import { KEPT } from "../../lib/kept-choice";
 
 type Props = { panels: LevelPanel[]; first: string; family: string; path: string; color: string };
 const { panels, first, family, path, color } = Astro.props;
@@ -13,6 +14,10 @@ const groups = [
   { label: "Several levels", options: options.filter(({ panel }) => comparesLevels(panel)) },
   { label: "One level", options: options.filter(({ panel }) => !comparesLevels(panel)) },
 ].filter((group) => group.options.length);
+/** A benchmark with two score groups has two panels, so the second is told apart. */
+const ids = panels.map(({ slug }, index) => { const before = panels.slice(0, index).filter((panel) => panel.slug === slug).length; return before ? `${slug}:${before + 1}` : slug; });
+/** Presses the tab kept from before a reload or Back, before the first paint. */
+const PRESS = `(function(t,v){var r=Array.from(t.querySelectorAll("input[type=radio]")),at=r.findIndex(function(x){return x.value===v});if(at<1)return;r[at].checked=true;t.querySelector("select").value=at})(document.currentScript.previousElementSibling,${KEPT}["level-benchmark"])`;
 const step = (value: number | null) => value === null ? null : `f${value}`;
 ---
 <div class:list={["vt-tabs", { "is-crowded": crowded }]} role="radiogroup" aria-label="Benchmark" style={`--lab:${color}`}>
@@ -27,12 +32,12 @@ const step = (value: number | null) => value === null ? null : `f${value}`;
       </select>
     </label>
   ) : null}
-  <input type="radio" name="level-benchmark" id="lv-0" class="sr-only" checked />
+  <input type="radio" name="level-benchmark" id="lv-0" value="" class="sr-only" checked />
   <label for="lv-0">{first}</label>
   <div class="vt-panel"><slot /></div>
   {panels.map((panel, index) => (
     <>
-      <input type="radio" name="level-benchmark" id={`lv-${index + 1}`} class="sr-only" />
+      <input type="radio" name="level-benchmark" id={`lv-${index + 1}`} value={ids[index]} class="sr-only" />
       <label for={`lv-${index + 1}`} title={panel.fullName ?? panel.name}>{panel.tab}</label>
       <div class="vt-panel">
         <table class="dt vt vt-other">
@@ -67,18 +72,20 @@ const step = (value: number | null) => value === null ? null : `f${value}`;
     </>
   ))}
 </div>
+{panels.length ? <script is:inline set:html={PRESS} /> : null}
 
 <script>
+  import { keepChoice } from "../../lib/kept-choice";
   // The select and the tabs are two ways to press the same radios.
   for (const tabs of document.querySelectorAll<HTMLElement>(".vt-tabs")) {
     const select = tabs.querySelector("select"), radios = [...tabs.querySelectorAll<HTMLInputElement>('input[type="radio"]')];
     if (!select) continue;
     const show = () => { select.value = String(radios.findIndex((radio) => radio.checked)); };
+    const keep = () => keepChoice("level-benchmark", radios.find((radio) => radio.checked)?.value ?? "", "");
     const pick = () => { radios[Number(select.value)].checked = true; };
-    select.addEventListener("change", pick);
     // On a slow phone somebody can choose before this script arrives.
-    if (select.selectedIndex > 0) pick();
-    tabs.addEventListener("change", (event) => { if (event.target !== select) show(); });
+    if (select.selectedIndex > 0) { pick(); keep(); }
+    tabs.addEventListener("change", (event) => { if (event.target === select) pick(); else show(); keep(); });
     // Coming back to the page, the browser restores the radio.
     window.addEventListener("pageshow", show);
   }

@@ -1,0 +1,146 @@
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { barFilterParam, barFilterScript } from './bar-filter';
+import { holdBlock, KEPT } from './kept-choice';
+import { parse, type TinyElement } from './tiny-dom';
+
+/** A page's history entry, as the browser keeps it. The module is loaded anew for each visit. */
+const globals = ['history', 'addEventListener'] as const, before = globals.map((name) => Object.getOwnPropertyDescriptor(globalThis, name));
+let state: unknown = null, entries = 0, hashchange: () => void = () => {}, visits = 0;
+beforeEach(() => {
+  state = null; entries = 0;
+  Object.defineProperty(globalThis, 'history', { configurable: true, value: { get state() { return state; }, replaceState: (next: unknown) => { state = structuredClone(next); }, pushState: () => { entries += 1; } } });
+  Object.defineProperty(globalThis, 'addEventListener', { configurable: true, value: (type: string, run: () => void) => { if (type === 'hashchange') hashchange = run; } });
+});
+afterEach(() => { globals.forEach((name, index) => { if (before[index]) Object.defineProperty(globalThis, name, before[index]); else delete (globalThis as Record<string, unknown>)[name]; }); });
+const visit = (): Promise<typeof import('./kept-choice')> => import(`./kept-choice.ts?visit=${++visits}`);
+
+describe('a choice kept in the history entry', () => {
+  test('is there after a reload, and a new visit has none', async () => {
+    state = { other: 'stays' };
+    (await visit()).keepChoice('usage-days', '7', '30');
+    const again = await visit();
+    expect(again.keptChoice('usage-days', ['7', '90'])).toBe('7');
+    expect(state).toEqual({ other: 'stays', kept: { 'usage-days': '7' } });
+    expect(entries).toBe(0);
+    state = null;
+    expect((await visit()).keptChoice('usage-days', ['7', '90'])).toBeNull();
+  });
+  test('the default leaves nothing behind, and the other choices stay', async () => {
+    const page = await visit();
+    page.keepChoice('usage-days', '7', '30'); page.keepChoice('usage-measure', 'volume', 'share'); page.keepChoice('usage-days', '30', '30');
+    expect(state).toEqual({ kept: { 'usage-measure': 'volume' } });
+  });
+  test('follows a link to a place on the same page, which makes a new entry', async () => {
+    (await visit()).keepChoice('board', 'gpqa', 'aa_intelligence_index');
+    state = null; hashchange();
+    expect((await visit()).keptChoice('board', ['gpqa'])).toBe('gpqa');
+  });
+  test('takes only what the page offers', async () => {
+    for (const bad of [{ kept: { board: 'made-up' } }, { kept: { board: 7 } }, { kept: null }, { kept: 'gpqa' }, 'gpqa', { kept: ['gpqa'] }]) {
+      state = bad;
+      expect((await visit()).keptChoice('board', ['gpqa', 'hle'])).toBeNull();
+    }
+    state = {};
+    expect((await visit()).keptChoice('constructor', ['gpqa'])).toBeNull();
+  });
+});
+
+describe('a block that waits for a kept choice', () => {
+  /** A block with two buttons, the first one pressed, after an inline script that asks for `pending`. `read` is the browser reading on. */
+  const open = (pending: string, { type = 'back_forward', saved = '640', search = '', kept = {} as unknown, when = 'true', after = undefined as string | undefined } = {}) => {
+    const section = parse('<section></section>').children[0], timers: (() => void)[] = [], undone: string[] = [];
+    const block = parse('<div data-hold="latency"><p><button aria-pressed="true">Some</button><button aria-pressed="false">All</button></p></div>').children[0];
+    const style = { minHeight: '' };
+    Object.assign(block, { style });
+    let seen: (isIntersecting: boolean) => void = () => {}, changed: (() => void) | null = null;
+    class Observer { constructor(run: (entries: { isIntersecting: boolean }[], observer: Observer) => void) { seen = (isIntersecting) => run([{ isIntersecting }], this); } observe() {} disconnect() {} }
+    class Reading { constructor(private run: () => void) {} observe() { changed = this.run; } disconnect() { changed = null; } }
+    new Function('document', 'history', 'location', 'performance', 'sessionStorage', 'IntersectionObserver', 'MutationObserver', 'setTimeout', 'undone', holdBlock(when, pending, after))(
+      { currentScript: { parentNode: section } }, { state: { kept } }, { search, pathname: '/market' }, { getEntriesByType: () => [{ type }] },
+      { getItem: (key: string) => key.endsWith('/market:latency') ? saved : null }, Observer, Reading, (run: () => void) => { timers.push(run); }, undone);
+    const read = (element: TinyElement, into = section) => { into.append(element); changed?.(); };
+    read(parse('<p>Before</p>').children[0]);
+    read(block);
+    return { block, read, reading: () => changed !== null, timers, undone, scroll: (isIntersecting: boolean) => seen(isIntersecting),
+      now: () => [block.dataset.keeping, style.minHeight, block.querySelectorAll('button').map((button) => button.getAttribute('aria-pressed')).join()] };
+  };
+  const ALL = 'search.get("records")==="all"?["chart key",[block.querySelectorAll("button")[1]],function(){undone.push("menu")}]:null';
+  const DEFAULT = [undefined, '', 'true,false'], HELD = ['chart key', '640px', 'false,true'];
+  test('names the parts that wait, presses the button and has the height it had', () => {
+    expect(open(ALL, { search: '?records=all' }).now()).toEqual(HELD);
+    expect(open('kept.board?["rows",[]]:null', { kept: { board: 'gpqa' } }).now()).toEqual(['rows', '640px', 'true,false']);
+  });
+  test('is left alone when the default is what the visitor wants', () => {
+    for (const search of ['', '?records=junk', '?lab=Google']) expect(open(ALL, { search }).now()).toEqual(DEFAULT);
+  });
+  test('gets no height on a new visit or from a bad value', () => {
+    expect(open(ALL, { search: '?records=all', type: 'navigate' }).now()[1]).toBe('');
+    for (const saved of ['-5', '1e9', 'red;}', 'NaN', '']) expect(open(ALL, { search: '?records=all', saved }).now()[1], saved).toBe('');
+  });
+  test('goes back to the default, controls included, if its script never comes once it is on the screen', () => {
+    const page = open(ALL, { search: '?records=all' });
+    page.scroll(false);
+    expect(page.timers).toHaveLength(0);
+    page.scroll(true); page.timers[0]();
+    expect([page.now(), page.undone]).toEqual([DEFAULT, ['menu']]);
+  });
+  test('keeps what its script drew when the wait runs out after that', () => {
+    const page = open(ALL, { search: '?records=all' });
+    page.scroll(true);
+    delete page.block.dataset.keeping;
+    page.timers[0]();
+    expect([page.now()[2], page.undone]).toEqual(['false,true', []]);
+  });
+  test('looks no further when nothing was asked for', () => {
+    const when = 'kept.board||search.get("records")==="all"';
+    for (const [search, kept] of [['', null], ['?records=junk', {}], ['?utm=x', 'gpqa']] as const) {
+      const page = open(ALL, { when, search, kept });
+      expect([page.reading(), page.now()]).toEqual([false, DEFAULT]);
+    }
+    expect(open(ALL, { when, search: '?records=all' }).now()).toEqual(HELD);
+  });
+  test('waits while its controls are still being read, then sets them and stops looking', () => {
+    for (const [search, end] of [['?records=all', HELD], ['?records=junk', DEFAULT]] as const) {
+      const page = open(ALL, { search, after: '.legend' });
+      expect([page.now()[0], page.reading()]).toEqual(['soon', true]);
+      page.read(parse('<ul class="legend"></ul>').children[0], page.block);
+      expect([page.now(), page.reading()]).toEqual([[...end], false]);
+    }
+  });
+  test('reads an entry with no state', () => {
+    expect(new Function('history', `return ${KEPT}`)({ state: null })).toEqual({});
+  });
+});
+
+describe('the filter over a benchmark’s bars', () => {
+  const NAMES = ['Claude Opus 5.6 Anthropic', 'GPT-6.3 Astra OpenAI', 'Gemini 4 Neon Google', 'Gemini Helium Google'];
+  const row = (name: string) => `<li class="bench-bar-row"><span class="bench-bar-name">${name}</span></li>`;
+  const open = (search: string, index = 0) => {
+    const frame = parse(`<div class="bench-bars-frame"><div class="bench-filter"><input type="search" value="" /><span role="status"></span></div><ol>${NAMES.slice(0, 2).map(row).join('')}</ol><details class="bench-bars-more"><summary>More</summary><ol>${NAMES.slice(2).map(row).join('')}</ol></details></div>`).children[0];
+    const input = frame.querySelector('input')!;
+    Object.defineProperty(input, 'value', { value: '', writable: true });
+    Object.assign(frame, { hasAttribute: (name: string) => frame.attributes.has(name) });
+    Object.assign(frame.querySelector('details')!, { open: false });
+    new Function('document', 'location', barFilterScript(index))({ currentScript: { previousElementSibling: frame } }, { search });
+    return { frame, input: input as TinyElement & { value: string }, shown: () => frame.querySelectorAll('.bench-bar-row').filter((item) => !item.hidden).map((item) => item.textContent), status: () => frame.querySelector('.bench-filter span')!.textContent };
+  };
+  test('is on at once for a filter in the address, folded rows included', () => {
+    const page = open('?q=+gemini+&off=low');
+    expect([page.input.value, page.status(), page.shown()]).toEqual(['gemini', '2 of 4', NAMES.slice(2)]);
+  });
+  test('leaves a page without one alone', () => {
+    for (const search of ['', '?q=', '?q=%20%20', '?q2=gemini']) expect(open(search).shown()).toEqual(NAMES);
+  });
+  test('treats the address as words, never as markup', () => {
+    const page = open(`?q=${encodeURIComponent('<img src=x onerror=1>')}`);
+    expect([page.status(), page.shown(), page.frame.querySelectorAll('img')]).toEqual(['No matches', [], []]);
+  });
+  test('keeps two score groups apart, and filters again when the levels change the rows', () => {
+    expect([0, 1, 2].map(barFilterParam)).toEqual(['q', 'q2', 'q3']);
+    const page = open('?q=gemini&q2=openai', 1);
+    expect(page.shown()).toEqual([NAMES[1]]);
+    page.frame.querySelector('ol')!.append(parse(row('GPT-6 Luna OpenAI')).children[0]);
+    page.frame.dispatchEvent({ type: 'levels-drawn' });
+    expect(page.status()).toBe('2 of 5');
+  });
+});

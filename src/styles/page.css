@@ -129,6 +129,27 @@ html[data-filtering] :is(.ml, .rv, .pg-scroll, .bl, .lb, .cl-days) {
 @keyframes filtering-reveal {
   to { visibility: visible; }
 }
+/* The parts of a block that wait for its script to draw what the visitor chose (kept-choice.ts, which also ends the wait).
+   Headings and buttons stay in sight and already say the choice; "soon" is a block still being read, up to its buttons.
+   The words come only when it takes long. */
+#leaderboard-panels[data-keeping], #leaderboard-panels[data-keeping] ~ #leaderboard-attribution,
+[data-keeping~="soon"] :is(.usage-controls, .market-canvas, .market-panel),
+[data-keeping~="chart"] :is(.market-canvas, .market-legend, .usage-plot, .usage-inspector),
+[data-keeping~="key"] .market-key,
+[data-keeping~="figures"] :is(.usage-settings > p, .usage-movers, .usage-ranked) { visibility: hidden; }
+[data-keeping] [data-wait]::after { content: none; }
+#leaderboard-panels[data-keeping], [data-keeping] .market-canvas { position: relative; }
+#leaderboard-panels[data-keeping]::after, [data-keeping] :is(.market-canvas, .usage-canvas)::after {
+  content: "Loading this view";
+  visibility: visible;
+  position: absolute;
+  left: 0;
+  top: 0.75rem;
+  color: var(--ink-1);
+  font: 400 var(--text-sm)/1.4 var(--font-sans);
+  animation: keeping-late 1ms 0.6s both;
+}
+@keyframes keeping-late { from { opacity: 0; } }
 
 /* Touch only: small links in tables and fine print take taps 44px tall. Nothing moves. */
 @media (pointer: coarse) {
