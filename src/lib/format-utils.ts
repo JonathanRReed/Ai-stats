@@ -80,6 +80,10 @@ export function truncateTo(num: number, decimals = 3): number {
   return Math.trunc(n * factor) / factor;
 }
 
+const DAY = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+/** A recorded date for reading: "Dec 24, 2026". The UTC day, whatever the reader's own zone. */
+export const formatDay = (value: string): string => DAY.format(new Date(value));
+
 export const log = import.meta.env.DEV ? console.log.bind(console) : (() => {}) as typeof console.log;
 export const warn = import.meta.env.DEV ? console.warn.bind(console) : (() => {}) as typeof console.warn;
 export const error = console.error.bind(console); // Always log errors

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { bestScores, fastestAtEachWait, labKey, placeLabels } from './market-chart';
+import { bestScores, bestSettings, fastestAtEachWait, labKey, placeLabels, plotSizes, type PlacedLabel } from './market-chart';
 
 const many = (provider: string, count: number) => Array.from({ length: count }, () => ({ provider }));
 
@@ -24,34 +24,67 @@ test('each lab gives its best recorded score, and a lab with none gives nothing'
 });
 
 test('labels are offsets from their own points, and earlier names win the room', () => {
-  const marks = [{ id: 'a', label: 'Same name', fx: 0.5, fy: 0.5 }, { id: 'b', label: 'Same name', fx: 0.5, fy: 0.51 }];
-  const [first, second] = placeLabels(marks, 400, 300);
+  const marks = [{ id: 'a', label: 'Same name', fx: 0.5, fy: 0.5 }, { id: 'b', label: 'Same name', fx: 0.5, fy: 0.56 }];
+  const [first, second] = placeLabels(marks, [[400, 300]]);
   expect(first).toEqual({ id: 'a', lines: ['Same name'], dx: 12, dy: 4, anchor: 'start' });
-  expect(second.id).toBe('b');
-  expect([second.dx, second.dy]).not.toEqual([12, 4]);
-  expect(placeLabels([{ id: 'c', label: 'Anamefartoolongforthisplot', fx: 0.5, fy: 0.5 }], 120, 90)).toEqual([]);
+  expect(second).toMatchObject({ id: 'b', dx: 12, dy: 4 });
+  expect(placeLabels(marks, [[400, 300]], { most: 1 })).toHaveLength(1);
+  expect(placeLabels([{ id: 'c', label: 'Anamefartoolongforthisplot', fx: 0.5, fy: 0.5 }], [[120, 90]])).toEqual([]);
 });
 
-test('a name never starts beside another dot, where it would look like that dot’s own', () => {
-  // The room right of `a` ends at `b`, so its name goes left instead of running up to `b`.
-  const [first] = placeLabels([{ id: 'a', label: 'Ten chars!', fx: 0.5, fy: 0.5 }, { id: 'b', label: 'B', fx: 0.71, fy: 0.5 }], 400, 300);
-  expect(first).toMatchObject({ id: 'a', dx: -12, anchor: 'end' });
+test('a name moves off another dot or the line, and is left out when no place is clean', () => {
+  const marks = [{ id: 'a', label: 'Model', fx: 0.5, fy: 0.5 }];
+  expect(placeLabels(marks, [[400, 400]], { all: [{ fx: 0.55, fy: 0.5 }] })[0]).toMatchObject({ dx: -12, dy: 4 });
+  expect(placeLabels(marks, [[400, 400]], { line: [{ fx: 0.5, fy: 0.5 }, { fx: 1, fy: 0.5 }] })[0]).toMatchObject({ dx: -12, dy: 4 });
+  const ring = Array.from({ length: 12 }, (_, i) => ({ fx: 0.5 + 0.04 * Math.cos(i * Math.PI / 6), fy: 0.5 + 0.04 * Math.sin(i * Math.PI / 6) }));
+  expect(placeLabels(marks, [[400, 400]], { all: ring })).toEqual([]);
 });
 
 test('a long name at the edge slides along above its dot instead of being dropped', () => {
-  const marks = [{ id: 'a', label: 'A fairly long model name', fx: 0.95, fy: 0.5 }, { id: 'b', label: 'B', fx: 0.5, fy: 0.5 }];
-  const [first] = placeLabels(marks, 324, 300);
+  const [first] = placeLabels([{ id: 'a', label: 'A fairly long model name', fx: 0.95, fy: 0.5 }], [[324, 300]], { all: [{ fx: 0.5, fy: 0.5 }] });
   const start = 0.95 * 324 + first.dx;
   expect(first).toMatchObject({ id: 'a', dy: -12, anchor: 'start' });
   expect(start).toBeLessThan(0.95 * 324);
   expect(start + first.lines[0].length * 6.5).toBeLessThanOrEqual(324 + 20);
 });
 
-test('a name with no room on one line breaks into two, and takes the spot over the fewest points', () => {
-  // Three points to its left, one level with it and one either side, leave no single line free.
-  const marks = [{ id: 'a', label: 'DeepSeek V4.1 Flash 1214', fx: 0.93, fy: 0.5 }, ...[0.43, 0.5, 0.57].map((fy) => ({ id: `${fy}`, label: 'B', fx: 0.65, fy }))];
-  expect(placeLabels(marks, 324, 300)[0].lines).toEqual(['DeepSeek V4.1', 'Flash 1214']);
-  expect(placeLabels(marks, 324, 300, [], 1)).toHaveLength(1);
-  const alone = [{ id: 'a', label: 'Model', fx: 0.5, fy: 0.5 }];
-  expect(placeLabels(alone, 400, 400, [{ fx: 0.55, fy: 0.5 }])[0]).toMatchObject({ dx: -12, dy: 4 });
+test('a name with no room on one line breaks into two', () => {
+  const all = [0.43, 0.5, 0.57].map((fy) => ({ fx: 0.6, fy }));
+  expect(placeLabels([{ id: 'a', label: 'DeepSeek V4.1 Flash 1214', fx: 0.93, fy: 0.5 }], [[324, 300]], { all })[0].lines).toEqual(['DeepSeek V4.1', 'Flash 1214']);
+});
+
+test('on a crowded chart every name is nearest its own dot, off every other dot and off the line, at any width', () => {
+  let seed = 7;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (const count of [30, 45, 436]) {
+    const marks = Array.from({ length: count }, (_, i) => ({ id: `${i}`, label: ['GLM-5.4', 'Claude Opus 5.6', 'DeepSeek V4.1 Flash 1214'][i % 3], fx: random(), fy: random() }));
+    const line = [{ fx: 0.1, fy: 0.4 }, { fx: 0.5, fy: 0.4 }, { fx: 0.5, fy: 0.1 }, { fx: 1, fy: 0.1 }];
+    const labels: PlacedLabel[] = placeLabels(marks, plotSizes(254, 534, 300), { line });
+    if (count < 100) expect(labels.length).toBeGreaterThan(5);
+    for (const width of [254, 271, 312, 390, 450, 534]) {
+      const drawn = labels.map((label) => {
+        const own = marks.find(({ id }) => id === label.id)!, size = Math.max(...label.lines.map((text) => text.length)) * 6.5;
+        const x1 = own.fx * width + label.dx - (label.anchor === 'end' ? size : 0), top = own.fy * 300 + label.dy - 11;
+        return { id: label.id, x1, x2: x1 + size, y1: top, y2: top + label.lines.length * 14 };
+      });
+      for (const name of drawn) {
+        const away = (x: number, y: number) => Math.hypot(Math.max(name.x1 - x, 0, x - name.x2), Math.max(name.y1 - y, 0, y - name.y2));
+        const nearest = marks.reduce((best, mark) => away(mark.fx * width, mark.fy * 300) < away(best.fx * width, best.fy * 300) ? mark : best);
+        expect(nearest.id).toBe(name.id);
+        const [own, next] = marks.map((mark) => away(mark.fx * width, mark.fy * 300)).sort((a, b) => a - b);
+        expect(next - own).toBeGreaterThan(2);
+        expect(drawn.filter((other) => name.x1 < other.x2 && name.x2 > other.x1 && name.y1 < other.y2 && name.y2 > other.y1)).toHaveLength(1);
+        for (const [i, to] of line.slice(1).entries()) {
+          const crosses = name.x1 < Math.max(to.fx, line[i].fx) * width && name.x2 > Math.min(to.fx, line[i].fx) * width && name.y1 < Math.max(to.fy, line[i].fy) * 300 + 1 && name.y2 > Math.min(to.fy, line[i].fy) * 300 - 1;
+          expect(crosses).toBe(false);
+        }
+      }
+    }
+  }
+});
+
+test('each current model is shown once, at its best-scoring setting', () => {
+  const at = (family: string, index: number | null, speed: number, provider = 'Lab') => ({ family, provider, index, speed });
+  const low = at('A', 40, 90), high = at('A', 60, 50), tieSlow = at('B', 30, 10), tieFast = at('B', 30, 80), old = at('C', null, 500), same = at('A', 20, 5, 'Other lab');
+  expect(bestSettings([low, high, tieSlow, tieFast, old, same])).toEqual(new Set([high, tieFast, same]));
 });

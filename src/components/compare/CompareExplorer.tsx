@@ -1,4 +1,5 @@
 import {benchmarkConditionOptions} from '../../lib/benchmark-condition-options';
+import {formatDay} from '../../lib/format-utils';
 import {comparisonParams} from '../../lib/compare-navigation';
 import {displayedComparisonPoints} from '../../lib/compare-displayed-points';
 import {validateBenchmarkAsset} from '../../lib/compare-benchmark-asset';
@@ -349,7 +350,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   const sourceLinks=useMemo(()=>{const bySource=new Map<string,{url:string|null;date:string}>();
     for(const {receipt} of series.points){const held=bySource.get(receipt.source),date=(receipt.observedAt??receipt.fetchedAt??'').slice(0,10);
       if(!held)bySource.set(receipt.source,{url:receipt.sourceUrl,date});else if(date>held.date)held.date=date;}
-    return [...bySource].map(([source,{url,date}],index)=><span key={source}>{index?', ':''}{url?<a href={url} target="_blank" rel="noreferrer">{source}</a>:source}{date?' '+date:''}</span>);},[series.points]);
+    return [...bySource].map(([source,{url,date}],index)=><span key={source}>{index?', ':''}{url?<a href={url} target="_blank" rel="noreferrer">{source}</a>:source}{date?' '+formatDay(date):''}</span>);},[series.points]);
   const exactTableRows=useMemo(()=>displayed.points.map(point=><tr key={point.id} data-active={pinned===point.id}><th scope="row"><button type="button" onClick={()=>setPinned(point.id)}>{point.label}</button></th>
     <td>{displayed.referenceIds.has(point.id)?'Pareto reference':'Selected'}</td><td>{reasoningLabel(point.reasoning)}</td><td>{series.kind==='scatter'?formatChartNumber(point.x):point.series}</td><td>{formatChartNumber(point.y)} {point.unit}</td>
     {epochSlug?<td>{point.receipt.conditions?Object.entries(point.receipt.conditions).map(([key,value])=>key+': '+value).join(' · '):'Not recorded'}</td>:null}

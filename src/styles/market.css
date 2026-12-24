@@ -30,6 +30,9 @@
 .market-scatter { display: grid; grid-template-columns: minmax(0, 1fr) 16rem; gap: var(--space-5); align-items: start; }
 .market-scatter-plot { min-width: 0; container: chart / inline-size; }
 .market-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); min-width: 0; font-size: var(--text-sm); }
+.market-panel .scale-buttons { display: grid; grid-template-columns: 1.2fr 1fr; }
+.compare-explorer .market-panel .scale-buttons button { padding-inline: 6px; white-space: nowrap; }
+.market-panel .scale-buttons small { margin-left: 4px; color: var(--ink-2); font: 400 11px var(--font-mono); }
 .market-panel > select { width: 100%; min-width: 0; min-height: 40px; }
 
 /* The key is the filter: one line for each lab with a hue of its own, one choice for the rest. */
@@ -92,11 +95,12 @@
   .market-table .dt tbody .n { font-size: var(--text-xs); }
   .market-table td.market-lab, .market-table th:nth-child(2):not([data-sort]) { display: none; }
   .market-jump a { display: inline-flex; align-items: center; }
-  .route-row { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); padding-block: var(--space-3); }
+  .route-row { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); padding-block: var(--space-3) var(--space-2); }
+  .market-jump { row-gap: 0; }
   .route-axis-row { display: none; }
   /* A 44px target without moving the names. */
   .route-name a { padding-block: 0.7rem; margin-block: -0.7rem; }
-  .route-mobile-title { display: block; font-size: 11px; color: var(--ink-2); }
+  .route-mobile-title { display: inline; min-width: 5.5rem; font-family: var(--font-sans); color: var(--ink-1); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -117,9 +121,7 @@
 .market-ground { fill: none; stroke: var(--surface-0); stroke-width: 5px; stroke-linejoin: round; }
 .market-plot-box[data-reading] .market-name { opacity: .25; }
 .market-best, .market-name, .market-read { pointer-events: none; }
-.market-narrow { display: none; }
-/* A phone's names lie over many points, so each clears its own ground. */
-.market-narrow .market-ground { stroke-width: 9px; }
+.market-mid, .market-narrow { display: none; }
 .market-scatter .market-grid-x { opacity: 0.6; }
 .market-scatter .point-label { font-size: 12px; }
 .market-section > *, .market-hero > * { min-width: 0; }
@@ -134,10 +136,12 @@
 @container chart (max-width: 779.98px) {
   .market-canvas { height: 420px; }
   .market-wide { display: none; }
-  .market-narrow { display: block; }
+  .market-mid { display: block; }
 }
 @container chart (max-width: 599.98px) {
   .market-canvas { height: 380px; --ml: 46px; }
+  .market-mid { display: none; }
+  .market-narrow { display: block; }
   .market-tick-dense { display: none; }
 }
 
