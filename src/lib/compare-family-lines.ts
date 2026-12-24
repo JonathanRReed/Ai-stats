@@ -5,7 +5,7 @@ export {reasoningRank};
 
 type CatalogRecord=Pick<ExplorerModel,'id'|'source'|'provider'|'family'|'current'|'reasoning'|'detailAvailable'>;
 
-const REASONING_LABELS:Record<string,string>={none:'None',minimal:'Minimal',low:'Low',medium:'Medium',high:'High',xhigh:'Extra high',max:'Max',unknown:'Not recorded'};
+const REASONING_LABELS:Record<string,string>={none:'None',minimal:'Minimal',low:'Low',medium:'Medium',high:'High',xhigh:'Extra high',max:'Max',persistent:'Persistent',unknown:'Not recorded'};
 /** One spelling of each reasoning level for every page: sources write it "xhigh", "Xhigh" and "X-High". */
 export const reasoningLabel=(reasoning:string|undefined):string=>REASONING_LABELS[reasoning??'unknown']??(reasoning??'Not recorded');
 

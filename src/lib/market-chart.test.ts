@@ -88,3 +88,9 @@ test('each current model is shown once, at its best-scoring setting', () => {
   const low = at('A', 40, 90), high = at('A', 60, 50), tieSlow = at('B', 30, 10), tieFast = at('B', 30, 80), old = at('C', null, 500), same = at('A', 20, 5, 'Other lab');
   expect(bestSettings([low, high, tieSlow, tieFast, old, same])).toEqual(new Set([high, tieFast, same]));
 });
+
+test('two levels with the same Index are shown at the lower one', () => {
+  const at = (reasoning: string, speed: number) => ({ family: 'GPT-6.3 Astra', provider: 'OpenAI', index: 61, speed, reasoning });
+  const max = at('max', 50), persistent = at('persistent', 51);
+  expect(bestSettings([persistent, max])).toEqual(new Set([max]));
+});

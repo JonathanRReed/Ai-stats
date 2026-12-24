@@ -117,7 +117,7 @@ const ownParts = (record: ExplorerModel) => qualifierParts(record.name).filter((
 const variantName = (record: ExplorerModel) =>
   displayLevel(ownParts(record).join(", ")) || (record.reasoning && record.reasoning !== "unknown" ? levelLabel(record.reasoning) : "level not recorded");
 // Inside a level's rows the heading already names the level, so only the rest is repeated.
-const beyondLevel = (record: ExplorerModel) => ownParts(record).filter((part) => !/^(non-reasoning|reasoning|xhigh|high|medium|low|minimal|max)$/i.test(part)).join(", ");
+const beyondLevel = (record: ExplorerModel) => ownParts(record).filter((part) => !/^(non-reasoning|reasoning|xhigh|high|medium|low|minimal|max|persistent)$/i.test(part)).join(", ");
 const whyText: Record<UnmatchedRecord["why"], string> = {
   "level-only-here": "Only this family has this level",
   "extra-variant": "A second variant at a level already compared above",
