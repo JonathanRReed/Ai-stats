@@ -217,7 +217,7 @@ test('Arena drops a name the publisher lists twice and keeps the rest of the boa
  const row=(model_name:string,rating:number)=>({model_name,category:'overall',organization:'lab',rating,
   rating_lower:rating-5,rating_upper:rating+5,vote_count:100,leaderboard_publish_date:'2026-12-20'});
  const result=normalizeArena([row('Twice',1435),row('Once',1500),row('Twice',1430)],'lmarena-text',experimentalFetchedAt);
- expect(result.records.map(record=>record.modelId)).toEqual(['Once']);
+ expect(result.records.map((record:{modelId:string})=>record.modelId)).toEqual(['Once']);
  const doubled=Array.from({length:6},(_,index)=>[row('M'+index,1400),row('M'+index,1401)]).flat();
  expect(()=>normalizeArena(doubled,'lmarena-text',experimentalFetchedAt)).toThrow('more than once');
 });
