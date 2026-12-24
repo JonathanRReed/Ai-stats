@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { packValues, unpackValues } from './model-columns';
 import { buildModelRows, groupByLab, indexCeiling } from './model-list';
-import { DEFAULT_STATE, passes, pressColumn, readState, writeState, HOLD_STATUS } from './model-list-state';
+import { DEFAULT_STATE, passes, pressColumn, readState, writeState, HOLD_HEIGHT, HOLD_STATUS } from './model-list-state';
 import { taskTime, taskTokens, tokenPrice } from './task-format';
 
 const record = (id: string, name: string, provider: string, index: number | null, speed: number | null = null) => ({
@@ -87,4 +87,16 @@ test('the held line sits right after the status line, which the list script then
   const page = await Bun.file('src/pages/models/index.astro').text();
   expect(page).toMatch(/id="models-search-status" role="status"><\/p>\s*<script is:inline set:html=\{HOLD_STATUS\}/);
   expect(await Bun.file('src/components/models/models-list.ts').text()).toContain("status.textContent = '';");
+});
+test('Back gives the list its old height before it is filtered, and a plain visit or a bad value does not', () => {
+  const held = (type: string, saved: string | null) => {
+    let height = '';
+    const run = new Function('location', 'sessionStorage', 'performance', 'document', HOLD_HEIGHT);
+    run({ search: '?q=claude' }, { getItem: (key: string) => (key.endsWith('?q=claude') ? saved : null) },
+      { getEntriesByType: () => [{ type }] }, { documentElement: { style: { setProperty: (_: string, value: string) => { height = value; } } } });
+    return height;
+  };
+  expect(held('back_forward', '5353')).toBe('5353px');
+  expect(held('navigate', '5353')).toBe('');
+  for (const bad of [null, '', '-5', '1e9', 'red;}', 'NaN']) expect(held('back_forward', bad), String(bad)).toBe('');
 });
