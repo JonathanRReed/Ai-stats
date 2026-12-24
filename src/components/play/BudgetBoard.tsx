@@ -5,10 +5,10 @@ import {
   budgetLabel, bustOdds, dollars, effortLabel, handPercent, handPoints, hiddenPrices, isBust, isOver, leftCents, spentCents, takenCards,
   type BudgetCard, type BudgetHand, type BudgetMove,
 } from '../../lib/budget-game';
-import { providerIcon } from '../../lib/provider-icons';
 import Blocks from './Blocks';
 import BudgetRecap from './BudgetRecap';
 import { feel } from './juice';
+import LabMark from './LabMark';
 import { enterIsFree, followFocus, useGameKeys } from './PairBoard';
 import { announceStore, formatIndex, labStyle } from './play-utils';
 import { prefersReducedMotion } from './use-play';
@@ -28,11 +28,6 @@ const NEAR_SHARE = 0.1;
 /** A place on the meter, in percent. Past the limit the scale tightens, so any price stays on the bar. */
 export const meterAt = (cents: number, budget: number): number =>
   cents <= budget ? (cents / budget) * LIMIT : LIMIT + (100 - LIMIT) * (1 - Math.exp(-1.4 * (cents / budget - 1)));
-
-export function LabMark({ card }: { card: Pick<BudgetCard, 'lab' | 'family'> }) {
-  const icon = providerIcon(card.lab, card.family);
-  return icon ? <img className={`bud-mark${icon.mono ? ' is-mono' : ''}`} src={icon.src} alt="" width={20} height={20} /> : <i className="bud-mark is-plain" aria-hidden="true" />;
-}
 
 /** Runs a number to its new value alongside the meter. */
 function useRun(to: number): number {
@@ -100,6 +95,8 @@ function Prices({ hand }: { hand: BudgetHand }) {
 }
 
 const cardName = (card: BudgetCard) => `${card.family}${card.effort ? `, ${effortLabel(card.effort).toLowerCase()}` : ''}`;
+/** A card as it is read out when it comes up. The eye gets this from the card itself. */
+const cardSaid = (card: BudgetCard) => `${cardName(card)}, ${card.lab}, Index ${formatIndex(card.index)}.`;
 
 /** The cards in the order they come: face down, on offer, taken or passed. */
 function Tray({ hand, current }: { hand: BudgetHand; current: number }) {
@@ -109,7 +106,7 @@ function Tray({ hand, current }: { hand: BudgetHand; current: number }) {
       if (!move) return <li key={card.id} className={`bud-slot ${index === current ? 'is-current' : 'is-down'}`}><span className="sr-only">{index === current ? `${card.family}, on offer` : 'Face down'}</span></li>;
       return <li key={card.id} className={`bud-slot is-${move}`} style={labStyle(card.family, card.lab)} title={`${cardName(card)}, ${move === 'take' ? 'taken' : 'passed'}`}>
         <span className="sr-only">{cardName(card)}, {move === 'take' ? 'taken' : 'passed'}, Index </span>
-        <LabMark card={card} />
+        <LabMark lab={card.lab} name={card.family} className="bud-mark" />
         <span className="bud-slot-name" aria-hidden="true">{card.family}{card.effort ? <em>{effortLabel(card.effort)}</em> : null}</span>
         <b>{formatIndex(card.index)}</b>
         <small>{dollars(card.cents)}</small>
@@ -196,7 +193,7 @@ export default function BudgetBoard({ hand, title, marks, current, active, intro
         setReveal({ ...reveal, phase: 'up' });
         const paid = hand.cards[reveal.index], left = leftCents(hand);
         const close = made === 'take' && !broke && left <= hand.budget * NEAR_SHARE;
-        setMessage(`${cardName(paid)} costs ${dollars(paid.cents)} per task. ${made === 'pass' ? 'Passed.' : broke ? `Bust, ${dollars(-left)} over.` : `Taken. ${dollars(left)} left, ${handPoints(takenCards(hand))} points in hand.`}`);
+        setMessage(`${cardName(paid)} costs ${dollars(paid.cents)} per task. ${made === 'pass' ? 'Passed.' : broke ? `Bust, ${dollars(-left)} over.` : `Taken. ${dollars(left)} left, ${handPoints(takenCards(hand))} points in hand.`}${isOver(hand) ? '' : ` Next card: ${cardSaid(hand.cards[reveal.index + 1])}`}`);
         feel(broke && made === 'take' ? 'miss' : close ? 'medium' : 'small', made === 'take' ? root.current?.querySelector('.bud-left strong') : null);
         announceStore();
       }, still || made === 'pass' ? (still ? 0 : 220) : RUN_MS);
@@ -222,7 +219,14 @@ export default function BudgetBoard({ hand, title, marks, current, active, intro
   }, [reveal]);
 
   const [arrived] = useState(takeFocus);
-  useEffect(() => { if (arrived) followFocus(root.current, controls.current); }, [arrived]);
+  const [opening] = useState(() => `${title}. The budget is ${budgetLabel(hand.budget)}. First card: ${cardSaid(hand.cards[0])}`);
+  useEffect(() => {
+    if (!arrived) return;
+    followFocus(root.current, controls.current);
+    // Set after the region is on the page, or it is not read out.
+    const timer = window.setTimeout(() => setMessage(opening), 100);
+    return () => window.clearTimeout(timer);
+  }, [arrived, opening]);
 
   const wasOver = useRef(over);
   useEffect(() => {
@@ -231,7 +235,7 @@ export default function BudgetBoard({ hand, title, marks, current, active, intro
     settledAt.current = performance.now();
     const percent = handPercent(hand);
     if (!bust) feel(percent === 100 ? 'large' : percent >= 75 ? 'medium' : 'small', root.current?.querySelector('.bud-score strong'));
-    setMessage(bust ? `Bust. This hand scores 0.` : `${percent}% of the best hand.`);
+    setMessage(bust ? 'This hand scores 0.' : `${percent}% of the best hand.`);
     followFocus(root.current, controls.current);
   }, [over, bust, hand]);
 
@@ -283,7 +287,7 @@ export default function BudgetBoard({ hand, title, marks, current, active, intro
         <div className="bud-deck" data-left={Math.min(3, cardsLeft)}>
           <article ref={card} key={model.id} style={labStyle(model.family, model.lab)}
             className={`bud-card${reveal?.phase === 'hold' && move === 'take' ? ' is-held' : ''}${turned ? ` is-turned is-${move}` : ''}${turned && bust ? ' is-bust' : ''}${fresh ? ' is-dealt' : ''}`}>
-            <p className="bud-lab"><LabMark card={model} />{model.lab}</p>
+            <p className="bud-lab"><LabMark lab={model.lab} name={model.family} className="bud-mark" />{model.lab}</p>
             <h3 className="bud-name">{model.family}</h3>
             <p className="bud-effort">{model.effort ? effortLabel(model.effort) : '\u00a0'}</p>
             <p className="bud-index"><b>{formatIndex(model.index)}</b>AA Index</p>

@@ -49,6 +49,7 @@ export const DISPUTED_RELEASES: Array<{ lab: string; name: string; why: string }
   { lab: 'Google', name: 'Gemini 3 Deep Think', why: 'launched 2025-12-04, upgraded 2026-02-12' },
   { lab: 'Google', name: 'Gemini 2.5 Flash', why: 'first preview 2025-04-17, stable 2025-06-17' },
   { lab: 'Google', name: 'Gemini 1.5 Pro', why: 'announced 2024-02-15, preview 2024-04-09' },
+  { lab: 'OpenAI', name: 'o1-pro', why: 'in ChatGPT as o1 pro mode 2024-12-05, in the API 2025-03-19' },
   { lab: 'SpaceXAI', name: 'Grok Beta', why: 'API beta in November 2024, no day published; the record says 2024-08-13' },
   { lab: 'SpaceXAI', name: 'Grok 2', why: 'beta 2024-08-13; the record is the December update' },
   { lab: 'SpaceXAI', name: 'Grok Build 0.1', why: 'on OpenRouter 2026-05-20; the record is the June 16 update' },

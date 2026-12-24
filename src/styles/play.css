@@ -86,7 +86,8 @@ html[data-play-started] .play-panel[data-frame]:not([data-frame="pairs"]) :is(.p
 /* The server HTML marks the first daily as chosen; before the island runs, the chosen look moves to the tab the link names. */
 html[data-play-hash] .play-root:not([data-ready]) .play-modes button[aria-pressed="true"] { background: transparent; border-color: var(--line-0); color: var(--ink-1); }
 html[data-play-hash="name"] .play-root:not([data-ready]) .play-modes button[data-game="name"], html[data-play-hash="place"] .play-root:not([data-ready]) .play-modes button[data-game="place"],
-html[data-play-hash="month"] .play-root:not([data-ready]) .play-modes button[data-game="month"], html[data-play-hash="budget"] .play-root:not([data-ready]) .play-modes button[data-game="budget"],
+html[data-play-hash="month"] .play-root:not([data-ready]) .play-modes button[data-game="month"], html[data-play-hash="lineup"] .play-root:not([data-ready]) .play-modes button[data-game="lineup"],
+html[data-play-hash="budget"] .play-root:not([data-ready]) .play-modes button[data-game="budget"],
 html[data-play-hash="endless"] .play-root:not([data-ready]) .play-modes button.is-endless { background: var(--surface-3); border-color: var(--ink-1); color: var(--ink-0); }
 /* Endless belongs to no day, so it stands apart from the set. */
 .play-modes button.is-endless { margin-left: var(--space-2); }
@@ -689,11 +690,20 @@ html[data-play-hash="endless"] .play-root:not([data-ready]) .play-modes button.i
 @media (max-width: 380px) {
   .play-hl.is-daily .play-hl-hud .play-tag { min-width: 3.25rem; }
 }
+/* Seven cells stay 44px wide down to 360px by giving up the space between them and the step before Endless. */
+@media (max-width: 400px) {
+  .play-modes { gap: 2px; }
+  .play-modes button { padding-inline: 1px; }
+  .play-modes button.is-endless { margin-left: 0; }
+}
+@media (max-width: 370px) {
+  .play-mode-name { letter-spacing: -0.03em; }
+  .play-streak-best { display: none; }
+}
 /* The narrowest phones: a seventh cell would be under a finger's width, so the games take two full rows. */
 @media (max-width: 350px) {
   .play-modes:has(> :nth-child(7)) { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .play-modes:has(> :nth-child(7)) > .is-endless { grid-column: span 2; margin-left: 0; }
-  .play-streak-best { display: none; }
+  .play-modes:has(> :nth-child(7)) > .is-endless { grid-column: span 2; }
   .play-today-top { grid-template-columns: minmax(0, 1fr) auto 5rem; }
   .play-today-act .eco-btn { padding-inline: 0; }
   .play-progress { gap: var(--space-2); }

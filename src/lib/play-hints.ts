@@ -4,6 +4,7 @@
  */
 import { formatPoints } from './format-utils';
 import { hashString, type GameCandidate } from './daily-game';
+import { elapsed } from './daily-lineup';
 import { shownCost, type Question } from './higher-lower';
 import { dotDistance } from './practice-game';
 
@@ -21,9 +22,7 @@ function releaseGap(hidden: GameCandidate, shown: GameCandidate): string | null 
   if (!Number.isFinite(a) || !Number.isFinite(b)) return null;
   const days = Math.round((a - b) / DAY_MS);
   if (!days) return `It came out the same day as ${shown.family}.`;
-  const size = Math.abs(days);
-  const [count, unit] = size < 14 ? [size, 'day'] : size < 60 ? [Math.round(size / 7), 'week'] : [Math.round(size / 30.4), 'month'];
-  return `It came out ${count} ${unit}${count === 1 ? '' : 's'} ${days > 0 ? 'after' : 'before'} ${shown.family}.`;
+  return `It came out ${elapsed(days)} ${days > 0 ? 'after' : 'before'} ${shown.family}.`;
 }
 
 /** What a hint says about the hidden model: where its lab's other models sit, and when it came out. */

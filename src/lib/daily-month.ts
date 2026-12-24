@@ -106,15 +106,18 @@ export function buildReleases(records: ExplorerModel[], releases: Map<string, st
     model.current === true && model.indexVersion === indexVersion && typeof model.intelligence === 'number' && Number.isFinite(model.intelligence) ? model.intelligence : null;
   return [...groups.values()].flatMap((rows) => {
     rows.sort((a, b) => a.date.localeCompare(b.date) || a.model.name.localeCompare(b.model.name));
-    const first = rows[0], final = rows.find((row) => !PREVIEW.test(row.model.name));
-    if (final && final.date.slice(0, 7) !== first.date.slice(0, 7) && PREVIEW.test(first.model.name)) return [];
+    const final = rows.find((row) => !PREVIEW.test(row.model.name)), previewed = Boolean(final) && PREVIEW.test(rows[0].model.name);
+    if (previewed && final!.date.slice(0, 7) !== rows[0].date.slice(0, 7)) return [];
+    // The final version keeps its own day, not its preview's.
+    const first = previewed ? final! : rows[0];
     // A lone size keeps its full name: calling it by the whole line would claim more than the record says.
     const base = new Set(rows.map((row) => row.name)).size > 1 ? lineName(first.name) : first.name;
     if (disputed.has(releaseKey(first.model.provider!, base))) return [];
     const other = earliest.get(base.toLowerCase());
     if (other && other.slice(0, 7) !== first.date.slice(0, 7) && daysBetween(other, first.date) > DISPUTE_DAYS) return [];
-    // Only ever recorded as a preview: say so, because the final version may have another date.
-    const name = final || !/preview/i.test(first.model.name) ? base : `${base} Preview`;
+    // Only ever recorded as a preview, an experiment or a beta: say so, because a final version may have another date.
+    const stage = final ? null : PREVIEW.exec(first.model.name)?.[0].toLowerCase();
+    const name = !stage || base.toLowerCase().includes(stage) ? base : `${base} ${stage[0].toUpperCase()}${stage.slice(1)}`;
     // Numbers come from the best measured record of the first release, so they describe that model.
     const same = rows.filter((row) => row.date === first.date).map((row) => row.model)
       .sort((a, b) => (indexOf(b) ?? -1) - (indexOf(a) ?? -1) || Number(positive(b.priceBlended) !== null) - Number(positive(a.priceBlended) !== null));
@@ -193,7 +196,7 @@ export function monthTargets(pool: Release[], day: number, avoid: Iterable<strin
 /* What the reveal teaches ------------------------------------------------- */
 const ago = (months: number): string => (months === 1 ? 'a month' : `${months} months`);
 /** The lab's releases either side of this one, and what else arrived the same month. */
-export function monthContext(pool: Release[], target: Release): { before: string | null; after: string | null; same: Release[] } {
+export function monthContext(pool: Release[], target: Release): { before: string | null; after: string | null; same: Release[]; named: Release[] } {
   const lab = pool.filter((item) => item.lab === target.lab && item.key !== target.key);
   const previous = lab.filter((item) => item.date < target.date).at(-1);
   const next = lab.find((item) => item.date > target.date);
@@ -208,5 +211,6 @@ export function monthContext(pool: Release[], target: Release): { before: string
     before: previous ? `${previous.name} came ${gap(previous) ? `${ago(gap(previous))} before` : 'out the same month'}` : null,
     after: next ? `${next.name} came ${gap(next) ? `${ago(gap(next))} after` : 'out the same month'}` : null,
     same,
+    named: [previous, next, ...same].filter((item) => item !== undefined),
   };
 }

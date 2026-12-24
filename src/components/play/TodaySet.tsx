@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { dayDate, formatCountdown, MAX_GUESSES, msUntilNextUtcDay, puzzleNumber } from '../../lib/daily-game';
+import { LINEUP_CARDS } from '../../lib/daily-lineup';
 import { MONTH_ROUNDS } from '../../lib/daily-month';
 import { HAND_COUNT } from '../../lib/budget-game';
 import { archiveDays, DAILY_IDS, DAILY_NAMES, DAILY_SHORT, PAIR_COUNT, PLACE_ROUNDS, type DailyId, type DailyStatus } from '../../lib/daily-set';
@@ -17,6 +18,7 @@ const LENGTH: Record<DailyId, { text: string; steps: number }> = {
   name: { text: `${MAX_GUESSES} guesses`, steps: MAX_GUESSES },
   place: { text: `${PLACE_ROUNDS} releases`, steps: PLACE_ROUNDS },
   month: { text: `${MONTH_ROUNDS} dates`, steps: MONTH_ROUNDS },
+  lineup: { text: `${LINEUP_CARDS} cards`, steps: LINEUP_CARDS },
   budget: { text: `${HAND_COUNT} hands`, steps: HAND_COUNT },
 };
 

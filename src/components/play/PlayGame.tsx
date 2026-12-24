@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { utcDayIndex, type GameData } from '../../lib/daily-game';
-import { MONTH_ROUNDS } from '../../lib/daily-month';
+import { MONTH_ROUNDS, timelineFor } from '../../lib/daily-month';
 import { DAILY_IDS, DAILY_NAMES, PLACE_ROUNDS, todayShareText, type DailyId } from '../../lib/daily-set';
 import { streakLine, type SetStreak } from '../../lib/daily-streak';
 import { parseBest } from '../../lib/higher-lower';
@@ -8,13 +8,15 @@ import BudgetGame, { BudgetFrame } from './BudgetGame';
 import DailyPairsGame from './DailyPairsGame';
 import GuessGame, { GuessFrame } from './GuessGame';
 import HigherLowerGame from './HigherLowerGame';
+import { LineupFrame } from './LineupBoard';
+import LineupGame from './LineupGame';
 import MonthGame from './MonthGame';
 import MonthRound from './MonthRound';
 import PlaceGame from './PlaceGame';
 import PlaceRound from './PlaceRound';
 import TodaySet, { type Mode } from './TodaySet';
 import type { NextDaily, SetEnd } from './ResultActions';
-import { budgetAvailable, countDay, loadStreak, readStatuses, releasePool, type DayStatuses } from './day-state';
+import { availableDailies, countDay, loadStreak, readStatuses, releasePool, type DayStatuses } from './day-state';
 import { readStore, STORE_EVENT, writeStore } from './play-utils';
 import { todayPicture } from './share-picture';
 
@@ -25,11 +27,11 @@ type Props = { data: GameData; url: string };
 
 /** Stored as `mode`. "higher" is what the endless game was called when it was the only Higher or lower. */
 const modeFrom = (value: string | null): Mode | null =>
-  value === 'higher' || value === 'endless' || value?.startsWith('endless-') ? 'endless' : value === 'name' || value === 'place' || value === 'month' || value === 'budget' || value === 'pairs' ? value : null;
+  value === 'higher' || value === 'endless' || value?.startsWith('endless-') ? 'endless' : DAILY_IDS.find((id) => id === value) ?? null;
 /** What a round in a blank frame can be asked to do: nothing. */
 const nothing = () => {};
 const INERT = { locked: null, fresh: false, takeFocus: false, onLock: nothing, onward: { label: '', go: nothing } };
-const HASH: Record<Mode, string> = { pairs: '', name: '#name', place: '#place', month: '#month', budget: '#budget', endless: '#endless' };
+const hashOf = (mode: Mode): string => (mode === 'pairs' ? '' : `#${mode}`);
 
 /** The /play island. Everything random or dated renders only after mount, so server HTML never disagrees with the client. */
 export default function PlayGame({ data, url }: Props) {
@@ -45,19 +47,16 @@ export default function PlayGame({ data, url }: Props) {
   const [statuses, setStatuses] = useState<DayStatuses | null>(null);
   const [streak, setStreak] = useState<SetStreak | null>(null);
   const [endlessBest, setEndlessBest] = useState(0);
-  const placeAvailable = data.placeable.length > 0;
-  const monthAvailable = releasePool(data).length >= MONTH_ROUNDS;
-  const budgetOpen = useMemo(() => budgetAvailable(data), [data]);
-  const open: Record<Mode, boolean> = { pairs: true, name: true, place: placeAvailable, month: monthAvailable, budget: budgetOpen, endless: true };
-  const modes: Mode[] = [...DAILY_IDS, 'endless' as const].filter((id) => open[id]);
+  const dailies = useMemo(() => availableDailies(data), [data]);
+  const modes: Mode[] = [...dailies, 'endless'];
   const day = past ?? today;
   const archive = past !== null;
 
   const show = useCallback((next: Mode) => {
-    const usable = (next === 'place' && !placeAvailable) || (next === 'month' && !monthAvailable) || (next === 'budget' && !budgetOpen) ? 'pairs' : next;
+    const usable = next === 'endless' || dailies.includes(next) ? next : 'pairs';
     setMode(usable);
     setOpened((current) => (current.includes(usable) ? current : [...current, usable]));
-  }, [placeAvailable, monthAvailable, budgetOpen]);
+  }, [dailies]);
 
   useEffect(() => {
     setToday(utcDayIndex(new Date()));
@@ -76,13 +75,13 @@ export default function PlayGame({ data, url }: Props) {
       setStatuses(next);
       setEndlessBest(parseBest(readStore('stats:streak')));
       // Only a daily finished on today's page counts; an archive play never does.
-      if (!archive && DAILY_IDS.some((id) => next[id].state === 'done')) current = countDay(current, today);
+      if (!archive && dailies.some((id) => next[id].state === 'done')) current = countDay(current, today);
       setStreak(current);
     };
     check();
     window.addEventListener(STORE_EVENT, check);
     return () => window.removeEventListener(STORE_EVENT, check);
-  }, [data, today, day, archive]);
+  }, [data, dailies, today, day, archive]);
 
   // A page left open past midnight offers the new set; it never swaps a game out from under the player.
   useEffect(() => {
@@ -96,10 +95,10 @@ export default function PlayGame({ data, url }: Props) {
   const choose = (next: Mode) => {
     show(next);
     writeStore('mode', next === 'endless' ? 'higher' : next);
-    try { window.history.replaceState(null, '', HASH[next] || window.location.pathname + window.location.search); } catch { /* history unavailable */ }
+    try { window.history.replaceState(null, '', hashOf(next) || window.location.pathname + window.location.search); } catch { /* history unavailable */ }
   };
   const nextAfter = (id: DailyId): NextDaily => {
-    const next = DAILY_IDS.find((other) => other !== id && modes.includes(other) && statuses?.[other].state !== 'done');
+    const next = dailies.find((other) => other !== id && statuses?.[other].state !== 'done');
     return next ? { id: next, label: DAILY_NAMES[next], go: () => { choose(next); window.scrollTo({ top: 0 }); } } : null;
   };
   const showDay = (value: number) => {
@@ -119,7 +118,6 @@ export default function PlayGame({ data, url }: Props) {
 
   const daily = (id: DailyId) => day !== null && opened.includes(id);
   const share = today !== null && !archive && statuses ? todayShareText(today, statuses, url) : null;
-  const dailies = DAILY_IDS.filter((id) => modes.includes(id));
   const setDone = Boolean(statuses) && dailies.every((id) => statuses![id].state === 'done');
   const end: SetEnd = streak?.current && !archive && share ? { line: streakLine(streak, setDone), share: setDone ? share : null, picture: setDone ? todayPicture(today!, statuses!) : null } : null;
 
@@ -135,21 +133,23 @@ export default function PlayGame({ data, url }: Props) {
         pre-paint script's data-play-hash says which one shows, so a link opens in its final shape. */}
     {today === null ? <>
       <div className="play-panel" data-frame="name"><div className="play-anchor"><GuessFrame data={data} /></div></div>
-      {placeAvailable ? <div className="play-panel" data-frame="place"><div className="play-anchor">
+      {dailies.includes('place') ? <div className="play-panel" data-frame="place"><div className="play-anchor">
         <PlaceRound {...INERT} data={data} target={null} hinted={false} onHint={nothing} title={`Release 1 of ${PLACE_ROUNDS}`}
           progress={{ marks: Array.from({ length: PLACE_ROUNDS }, () => null), current: 0 }} />
       </div></div> : null}
-      {monthAvailable ? <div className="play-panel" data-frame="month"><div className="play-anchor">
+      {dailies.includes('month') ? <div className="play-panel" data-frame="month"><div className="play-anchor">
         <MonthRound {...INERT} pool={releasePool(data)} target={null} title={`Date 1 of ${MONTH_ROUNDS}`}
           progress={{ marks: Array.from({ length: MONTH_ROUNDS }, () => null), current: 0 }} />
       </div></div> : null}
-      {budgetOpen ? <div className="play-panel" data-frame="budget"><BudgetFrame /></div> : null}
+      {dailies.includes('lineup') ? <div className="play-panel" data-frame="lineup"><div className="play-anchor"><LineupFrame span={timelineFor(releasePool(data))} /></div></div> : null}
+      {dailies.includes('budget') ? <div className="play-panel" data-frame="budget"><BudgetFrame /></div> : null}
       <div className="play-panel" data-frame="endless"><HigherLowerGame data={data} url={url} active={false} frame /></div>
       <div className="play-frames-end" hidden />
     </> : null}
     {daily('name') ? <div className="play-panel" hidden={mode !== 'name'}><GuessGame key={day} data={data} day={day!} archive={archive} url={url} next={nextAfter('name')} end={end} /></div> : null}
     {daily('place') ? <div className="play-panel" hidden={mode !== 'place'}><PlaceGame key={day} data={data} day={day!} archive={archive} url={url} next={nextAfter('place')} end={end} /></div> : null}
     {daily('month') ? <div className="play-panel" hidden={mode !== 'month'}><MonthGame key={day} data={data} day={day!} archive={archive} url={url} next={nextAfter('month')} end={end} /></div> : null}
+    {daily('lineup') ? <div className="play-panel" hidden={mode !== 'lineup'}><LineupGame key={day} data={data} day={day!} archive={archive} url={url} active={mode === 'lineup'} next={nextAfter('lineup')} end={end} /></div> : null}
     {daily('budget') ? <div className="play-panel" hidden={mode !== 'budget'}><BudgetGame key={day} data={data} day={day!} archive={archive} url={url} active={mode === 'budget'} next={nextAfter('budget')} end={end} /></div> : null}
     {opened.includes('endless') ? <div className="play-panel" hidden={mode !== 'endless'}><HigherLowerGame data={data} url={url} active={mode === 'endless'} /></div> : null}
   </div>;

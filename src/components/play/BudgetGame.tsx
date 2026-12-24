@@ -154,7 +154,7 @@ export default function BudgetGame({ data, day, archive, url, active, next, end 
       </div>
       <div className="bud-day-main">
         <div className="play-segment bud-hands" role="group" aria-label="Hand">
-          {play.hands.map((hand, index) => <button key={index} type="button" aria-pressed={index === chosen} onClick={() => setChosen(index)}>
+          {play.hands.map((_, index) => <button key={index} type="button" aria-pressed={index === chosen} onClick={() => setChosen(index)}>
             <Blocks marks={[status.marks[index]]} />Hand {index + 1}
           </button>)}
         </div>

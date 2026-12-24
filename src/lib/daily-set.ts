@@ -3,6 +3,7 @@
  * the one share text for the day. Pure and seeded, like the rest of the game rules.
  */
 import { blockRow, dailyPick, hashString, placementError, placementScore, PLACE_MAX, puzzleNumber, scoreMark, scoreTier, type BlockMark } from './daily-game';
+import { LINEUP_CARDS } from './daily-lineup';
 import { MONTH_ROUNDS } from './daily-month';
 import { gapBand, lowestHash, pickRight, questionFor, type Answer, type PairModel, type Question } from './higher-lower';
 
@@ -126,16 +127,30 @@ export function isMonthPlay(value: unknown): value is MonthPlay {
     numbers(picks) && numbers(scores) && picks.length === scores.length && picks.length <= keys.length;
 }
 
+/** `keys` starts with the card already on the table; `picks` are the gaps chosen, one per card after it. */
+export type LineupPlay = { keys: string[]; picks: number[]; marks: BlockMark[] };
+export function isLineupPlay(value: unknown): value is LineupPlay {
+  if (!isRecord(value)) return false;
+  const { keys, picks, marks } = value as Partial<LineupPlay>;
+  return Array.isArray(keys) && keys.length > 1 && keys.length <= LINEUP_CARDS + 1 && keys.every((key) => typeof key === 'string') &&
+    Array.isArray(picks) && Array.isArray(marks) && picks.length === marks.length && marks.length < keys.length &&
+    picks.every((pick, step) => Number.isInteger(pick) && pick >= 0 && pick <= step + 1) && marks.every((mark) => mark === 'hit' || mark === 'near' || mark === 'miss');
+}
+
 export const totalScore = (scores: number[]): number => scores.reduce((sum, score) => sum + score, 0);
 export const formatScore = (score: number): string => score.toLocaleString('en-US');
 
-export type DailyId = 'pairs' | 'name' | 'place' | 'month' | 'budget';
-export const DAILY_IDS: DailyId[] = ['pairs', 'name', 'place', 'month', 'budget'];
+/** Every daily there has been. A game that is no longer offered stays here, so its saved days still count for a streak. */
+export type DailyId = 'pairs' | 'name' | 'place' | 'month' | 'lineup' | 'budget';
+/** The games on offer, in order. Taking one out here takes it off the page: its tab, link, help line, share text and picture. */
+export const DAILY_IDS: DailyId[] = ['pairs', 'name', 'place', 'month', 'lineup', 'budget'];
 export const DAILY_NAMES: Record<DailyId, string> = {
-  pairs: 'Higher or lower', name: 'Name the dot', place: 'Place the release', month: 'Guess the month', budget: 'Under budget',
+  pairs: 'Higher or lower', name: 'Name the dot', place: 'Place the release', month: 'Guess the month', lineup: 'Line up', budget: 'Under budget',
 };
 /** What fits a tab on a phone, seven to a row. */
-export const DAILY_SHORT: Record<DailyId, string> = { pairs: 'Hi-lo', name: 'Dot', place: 'Place', month: 'Month', budget: 'Budget' };
+export const DAILY_SHORT: Record<DailyId, string> = { pairs: 'Hi-lo', name: 'Dot', place: 'Place', month: 'Month', lineup: 'Line up', budget: 'Budget' };
+/** Where each game keeps a day in this browser. */
+export const DAILY_SLOT: Record<DailyId, string> = { pairs: 'pairs', name: 'guess', place: 'place5', month: 'month', lineup: 'lineup', budget: 'budget' };
 
 export type DailyStatus = {
   state: 'new' | 'playing' | 'done';
@@ -176,6 +191,15 @@ export function monthStatus(play: MonthPlay | null): DailyStatus {
   return {
     state, score: state === 'done' ? formatScore(totalScore(scores)) : state === 'playing' ? `${scores.length} of ${total}` : '',
     marks: padded(scores.map(scoreMark), total), hints: 0,
+  };
+}
+
+export function lineupStatus(play: LineupPlay | null): DailyStatus {
+  const marks = play?.marks ?? [], total = play ? play.keys.length - 1 : LINEUP_CARDS;
+  const state = !marks.length ? 'new' : marks.length >= total ? 'done' : 'playing';
+  return {
+    state, score: state === 'done' ? `${marks.filter((mark) => mark === 'hit').length}/${total}` : state === 'playing' ? `${marks.length} of ${total}` : '',
+    marks: padded(marks, total), hints: 0,
   };
 }
 

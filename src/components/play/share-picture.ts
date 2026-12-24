@@ -60,7 +60,7 @@ export function todayPicture(day: number, statuses: Partial<Record<DailyId, Dail
 /* Drawing -------------------------------------------------------------------- */
 const INK = { ground: '#090b0d', raised: '#171d20', line: 'rgba(242, 241, 234, 0.2)', ink: '#f2f1ea', soft: '#c5cbc8', quiet: '#8f979b', signal: '#d86d4a', ok: '#89c8b6', warn: '#d0a85a', bad: '#e0705e', best: '#f0a05a' };
 /** The dark accents of play.css, since the picture stays dark on a light page. */
-const ACCENTS: Record<string, string> = { '--play-game-pairs': '#7aa7f0', '--play-game-name': '#b79bdf', '--play-game-place': '#e08fbd', '--play-game-month': '#b9c86b', '--play-game-budget': '#5ec4c9' };
+const ACCENTS: Record<string, string> = { '--play-game-pairs': '#7aa7f0', '--play-game-name': '#b79bdf', '--play-game-place': '#e08fbd', '--play-game-month': '#b9c86b', '--play-game-lineup': '#7fc79a', '--play-game-budget': '#5ec4c9' };
 const accentOf = (name: string): string =>
   ACCENTS[name] ?? (getComputedStyle(document.querySelector('.play-page') ?? document.documentElement).getPropertyValue(name).trim() || INK.signal);
 const SANS = '"Nebula Sans", "Helvetica Neue", Arial, sans-serif';
