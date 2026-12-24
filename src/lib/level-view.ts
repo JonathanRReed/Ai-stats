@@ -74,6 +74,13 @@ export function levelView(release:CompareDelivery|undefined,off:LevelsOff,record
   presets:release.presets.flatMap(preset=>preset.chart==='price'?[preset]:sets.filter(({id})=>id===preset.id))}};
 }
 
+/**
+ * What a benchmark opens on. One that the levels leave nothing of opens on nothing, never on another chart's models.
+ * Undefined when the release has no list for it.
+ */
+export const benchmarkOpening=(view:CompareDelivery|undefined,release:CompareDelivery|undefined,metric:string,history:boolean):string[]|undefined=>
+ view?.aaBenchmarkSelections?.[metric]?.[history?'historical':'current']??(release?.aaBenchmarkSelections?.[metric]?[]:undefined);
+
 /** The menu's rows for each chart and benchmark: how many current records it can draw at each level. */
 export type MeasureLevels=Record<Measure,LevelCount[]>;
 export const levelsOf=(records:readonly ExplorerModel[],measure:Measure):LevelCount[]=>
@@ -100,6 +107,9 @@ export function editSelection({selected,models,was,out,taken,rowOf,includeHistor
  for(const id of back)if(fitted.has(id))left.delete(id);
  return {modelIds,taken:left as ReadonlySet<string>,unfit:wanted.length-modelIds.length,changed:modelIds.length!==selected.length||modelIds.some((id,index)=>id!==selected[index])};
 }
+/** A cleared selection as "Undo clear" brings it back: at the levels that are on now, and still owed the rest. */
+export const restoreSelection=(cleared:{modelIds:readonly string[];taken:ReadonlySet<string>},now:Pick<Selecting,'models'|'out'|'rowOf'|'includeHistory'>)=>
+ editSelection({...now,selected:cleared.modelIds,taken:cleared.taken,was:NOTHING});
 /** What a level still owes a selection the visitor has edited: nothing once it was replaced, nor for a model they took out. */
 export function stillTaken(taken:ReadonlySet<string>,before:readonly string[],after:readonly string[],byId:ReadonlyMap<string,ExplorerModel>):ReadonlySet<string>{
  if(!taken.size)return taken;
