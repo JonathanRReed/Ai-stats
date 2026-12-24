@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { makeRun, type BenchmarkRun } from "./benchmark-pages";
-import { buildDateColumns, buildRunColumns, conditionParts, conditionText, runInterval, splitConditions, spreadSummary } from "./benchmark-run-columns";
+import { buildDateColumns, buildRunColumns, conditionParts, conditionsBesideName, conditionText, runInterval, splitConditions, spreadSummary } from "./benchmark-run-columns";
 import { runNameParts } from "./model-name-parts";
 import { formatDuration, formatTokens, formatUsd, reportedCost } from "./measure-format";
 
@@ -76,6 +76,14 @@ test("conditions read as plain labels and long values stay out of the cell", () 
   expect(shown).toEqual([{ label: "agent", value: "Claude Code" }]);
   expect(long.map((part) => part.label)).toEqual(["benchmark weights"]);
   expect(conditionText(null)).toBe("Not recorded");
+});
+
+test("the table's conditions leave out a level that stands beside the name", () => {
+  expect(conditionsBesideName(run("a", { modelName: "gpt-6-astra", conditions: { reasoningEffort: "xhigh" } }))).toEqual({});
+  expect(conditionsBesideName(run("b", { modelName: "gpt-6-astra", conditions: { reasoningEffort: "xhigh", harness: "Codex" } }))).toEqual({ harness: "Codex" });
+  // A level that disagrees with the name stays, and so does "Not recorded".
+  expect(conditionsBesideName(run("c", { modelName: "Claude Opus 5.6 (High)", conditions: { reasoningEffort: "max" } }))).toEqual({ reasoningEffort: "max" });
+  expect(conditionsBesideName(run("d", { conditions: null }))).toBeNull();
 });
 
 test("bar whiskers come from the recorded interval, or the score plus and minus the half-width", () => {

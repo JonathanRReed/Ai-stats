@@ -5,25 +5,25 @@
  */
 import Missing from "./BenchmarkMissing.astro";
 import type { BenchmarkCohort } from "../../lib/benchmark-pages";
-import { buildDateColumns, buildRunColumns, conditionParts, conditionText } from "../../lib/benchmark-run-columns";
+import { buildDateColumns, buildRunColumns, conditionParts, conditionsBesideName, conditionText } from "../../lib/benchmark-run-columns";
 import { formatResult, leadingLab } from "../../lib/benchmark-leaders";
-import { modelNameParts } from "../../lib/model-name-parts";
+import { runNameParts } from "../../lib/model-name-parts";
 import ModelLabel from "../models/ModelLabel.astro";
 import LabKey from "../LabKey.astro";
 
 interface Props {
   cohort: BenchmarkCohort;
   caption: string;
-  showConditions?: boolean;
 }
 
-const { cohort, caption, showConditions = true } = Astro.props;
+const { cohort, caption } = Astro.props;
 const { runs } = cohort;
 const measured = buildRunColumns(runs);
 const dated = buildDateColumns(runs);
 const lead = measured.filter((column) => !column.more);
 const more = measured.filter((column) => column.more);
 const showLab = runs.some((run) => run.lab);
+const showConditions = runs.some((run) => Object.keys(conditionsBesideName(run) ?? {}).length);
 // When every row cites the same page, the header already says so.
 const showSource = new Set(runs.map((run) => `${run.sourceName ?? ""}|${run.sourceUrl ?? ""}`)).size > 1;
 const host = (url: string) => {
@@ -58,7 +58,8 @@ const cells = (columns: typeof measured, run: (typeof runs)[number]) => columns.
     </thead>
     <tbody>
       {runs.map((run) => {
-        const { shown, long } = conditionParts(run.conditions);
+        const conditions = conditionsBesideName(run), { shown, long } = conditionParts(conditions);
+        const levelOnly = conditions !== run.conditions && !shown.length && !long.length;
         const source = sourceLabel(run.sourceName, run.sourceUrl);
         const cell = ({ column, cell }: { column: (typeof measured)[number]; cell: ReturnType<(typeof measured)[number]["cell"]> }) => (
           <td class:list={{ num: column.numeric, "bench-date": column.key === "released" || column.key === "measured", "bench-more": column.more }} data-sort-value={cell?.sort ?? ""} title={cell?.title}>
@@ -67,15 +68,15 @@ const cells = (columns: typeof measured, run: (typeof runs)[number]) => columns.
         );
         return (
           <tr>
-            <th scope="row" data-sort-value={run.modelName.toLowerCase()}>{run.modelPath ? <a href={run.modelPath}><ModelLabel parts={modelNameParts(run.modelName)} /></a> : <ModelLabel parts={modelNameParts(run.modelName)} />}</th>
+            <th scope="row" data-sort-value={run.modelName.toLowerCase()}>{run.modelPath ? <a href={run.modelPath}><ModelLabel parts={runNameParts(run)} /></a> : <ModelLabel parts={runNameParts(run)} />}</th>
             {showLab ? <td data-sort-value={(run.lab ?? "").toLowerCase()}>{run.lab ? <><LabKey provider={run.lab} />{leadingLab(run.lab, run.modelName)}</> : <Missing />}</td> : null}
             <td class="num" data-sort-value={run.value}>{formatResult(run.value, run.unit)}</td>
             {cells(lead, run).map(cell)}
             {showConditions ? (
-              <td class="bench-small" data-sort-value={conditionText(run.conditions).toLowerCase()} title={long.map((part) => `${part.label}: ${part.value}`).join("\n") || undefined}>
+              <td class="bench-small" data-sort-value={levelOnly ? "" : conditionText(conditions).toLowerCase()} title={long.map((part) => `${part.label}: ${part.value}`).join("\n") || undefined}>
                 {run.conditions === null ? <Missing /> : shown.length ? (
                   <span class="bench-cond">{shown.map((part) => <span><span class="bench-cond-label">{part.label}</span> {part.value}</span>)}</span>
-                ) : long.length ? <span class="bench-missing">Long settings on hover</span> : <Missing text="None recorded" />}
+                ) : long.length ? <span class="bench-missing">Long settings on hover</span> : <Missing text={levelOnly ? "Only the level" : "None recorded"} />}
               </td>
             ) : null}
             {cells(dated, run).map(cell)}

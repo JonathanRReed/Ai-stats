@@ -88,17 +88,23 @@ export function spreadSummary(runs: BenchmarkRun[]): { kinds: Kind[]; label: str
 
 // Test conditions -----------------------------------------------------------------------------
 
+/** A run's settings, without the level when it already stands beside the model's name. */
+export function conditionsBesideName(run: BenchmarkRun): BenchmarkRun['conditions'] {
+  if (!run.conditions || !levelIsNamed(run)) return run.conditions;
+  return Object.fromEntries(Object.entries(run.conditions).filter(([key]) => !LEVEL_KEYS.includes(key)));
+}
+
 /** The settings every run in a list shares, said once, and what is left to say on each row. */
 export function splitConditions(runs: BenchmarkRun[]): { shared: string | null; own: (run: BenchmarkRun) => string | null } {
   const first = runs[0]?.conditions ?? {};
   const same = new Set(runs.length > 1 ? Object.keys(first).filter((key) => runs.every((run) => run.conditions?.[key] === first[key])) : []);
-  const text = (run: BenchmarkRun, keep: (key: string) => boolean) => {
-    const { shown } = conditionParts(Object.fromEntries(Object.entries(run.conditions ?? {}).filter(([key]) => keep(key))));
+  const text = (conditions: BenchmarkRun['conditions'], keep: (key: string) => boolean) => {
+    const { shown } = conditionParts(Object.fromEntries(Object.entries(conditions ?? {}).filter(([key]) => keep(key))));
     return shown.map(({ label, value }) => `${label} ${value}`).join(', ') || null;
   };
   return {
-    shared: same.size ? text(runs[0], (key) => same.has(key)) : null,
-    own: (run) => { const named = levelIsNamed(run); return text(run, (key) => !same.has(key) && !(named && LEVEL_KEYS.includes(key))); },
+    shared: same.size ? text(runs[0].conditions, (key) => same.has(key)) : null,
+    own: (run) => text(conditionsBesideName(run), (key) => !same.has(key)),
   };
 }
 
