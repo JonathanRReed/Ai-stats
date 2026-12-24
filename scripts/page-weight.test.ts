@@ -2,7 +2,7 @@ import { afterAll, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { checkPageWeights, importedFiles, pageWeights, weightStops } from './page-weight.mjs';
+import { askForChartScripts, checkPageWeights, importedFiles, pageWeights, siteReader, weightStops } from './page-weight.mjs';
 
 const root = mkdtempSync(join(tmpdir(), 'page-weight-'));
 afterAll(() => rmSync(root, { recursive: true }));
@@ -95,4 +95,16 @@ const scripts: Record<string, string> = {
 };
 test('follows static imports only, through a circle, once each', () => {
   expect(importedFiles(['/_astro/Chart.a.js'], (url) => scripts[url]).sort()).toEqual(['/_astro/Chart.a.js', '/_astro/react.b.js', '/_astro/shared.c.js', '/_astro/site.e.js']);
+});
+
+// A chart was drawn a second or more before its buttons worked: it found its scripts in steps, the largest last.
+test('a page with a chart asks for all of its scripts once the fonts are in, and no other page asks for any', () => {
+  const faces = '<link id="faces" rel="stylesheet" href="/_astro/faces.css">', read = siteReader(root);
+  const chart = askForChartScripts(faces + island('load'), read), ask = chart.match(/<link id="faces"[^>]* onload="([^"]+)">/)?.[1] ?? '';
+  const added: Array<{ rel: string; href: string }> = [];
+  new Function('document', ask)({ createElement: () => ({}), head: { append: (link: { rel: string; href: string }) => added.push(link) } });
+  expect(added.map(({ rel }) => rel)).toEqual(['modulepreload', 'modulepreload']);
+  expect(added.map(({ href }) => href).sort()).toEqual(['/_astro/chart.js', '/_astro/react.js']);
+  expect(chart.replace(` onload="${ask}"`, '')).toBe(faces + island('load'));
+  for (const page of [faces, faces + island('visible')]) expect(askForChartScripts(page, read)).toBe(page);
 });
