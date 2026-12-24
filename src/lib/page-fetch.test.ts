@@ -27,6 +27,17 @@ test('a connection that never answers ends as a failure, not as an endless wait'
   // A body that stops halfway is the same thing to a visitor.
   expect(await nameOf(fetchPageJson('/x.json', undefined, { limitMs: 20, fetchImpl: drip(['{"a":', null]) }))).toBe('TimeoutError');
 });
+test('a download cut short keeps its reason, whatever the browser calls it', async () => {
+  // Chromium reports a plain TypeError here, and leaving a view then showed "could not load".
+  const vague = async (_url: string, init: RequestInit) => new Response(new ReadableStream<Uint8Array>({
+    start(body) { body.enqueue(new Uint8Array([123])); init.signal!.addEventListener('abort', () => body.error(new TypeError('network error'))); },
+  }));
+  expect(await nameOf(fetchPageJson('/x.json', undefined, { limitMs: 20, fetchImpl: vague }))).toBe('TimeoutError');
+  const leaving = new AbortController(), request = nameOf(fetchPageJson('/x.json', leaving.signal, { fetchImpl: vague }));
+  await Bun.sleep(10);
+  leaving.abort();
+  expect(await request).toBe('AbortError');
+});
 test('a slow download that keeps arriving is never cut off, however long it takes', async () => {
   const pieces = ['{"a":', ...'123456789012', '}'], started = performance.now();
   expect(await fetchPageJson<{ a: number }>('/x.json', undefined, { limitMs: 200, fetchImpl: drip(pieces) })).toEqual({ a: 123456789012 });
