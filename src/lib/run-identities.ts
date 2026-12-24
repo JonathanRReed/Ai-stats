@@ -65,6 +65,7 @@ export const RUN_IDENTITIES: Readonly<Record<string, Readonly<Record<string, rea
     'gdp-pdf': ['Claude Opus 5.6'],
     'gobench': ['claude-opus-5-6'],
     'livebench-v2': ['claude-opus-5.6'],
+    'posttrainbench': ['opus-5.6-max'],
   },
   'Claude Sonnet 5.5': {
     'apex-agents': ['claude-sonnet-5-5', 'claude-sonnet-5-5-medium'],
