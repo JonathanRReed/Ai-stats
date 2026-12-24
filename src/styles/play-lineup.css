@@ -40,7 +40,7 @@ html[data-play-started] .play-panel[data-frame] .lu { visibility: hidden; }
 .lu-table.is-open { cursor: pointer; }
 .lu-line { grid-column: 2; position: relative; margin: 0; padding: var(--half) 0; list-style: none; }
 .lu.is-over .lu-line { padding: 0; }
-.lu-card, .lu-slot { scroll-margin: calc(var(--header-h) + var(--space-2)) var(--space-3) 11.5rem; }
+.lu-slot { scroll-margin: calc(var(--header-h) + var(--space-2)) var(--space-3) 11.5rem; }
 .lu-card { height: var(--place); padding: 2px 0; transform: translateY(calc(var(--shift) * var(--place))); }
 .lu-line.is-parted .lu-card { transition: transform var(--slide); }
 .lu-face {
@@ -153,15 +153,18 @@ html[data-play-started] .play-panel[data-frame] .lu { visibility: hidden; }
 .lu-card.is-fresh .lu-face .play-blocks { animation: play-stamp 180ms var(--play-ease-out) 420ms backwards; }
 
 /* A landed card's thread is drawn once the card is where it belongs, and the others wait for the wrong one to leave. */
-.lu-threads path.is-fresh { stroke-dasharray: 1; animation: lu-thread 420ms var(--play-ease-out) 80ms backwards; }
+.lu-threads path.is-fresh { animation: lu-thread 420ms var(--play-ease-out) 80ms backwards; }
 .lu.is-correcting .lu-threads path { transition: d 460ms cubic-bezier(0.45, 0, 0.15, 1) 260ms; }
 .lu.is-correcting .lu-threads path.is-fresh { animation-delay: 700ms; }
 
 /* The finished line answers from its oldest card to its newest. */
 .lu.is-finished .lu-face { animation: lu-bow 420ms var(--play-ease-out) calc(min(var(--i), 14) * 55ms) backwards; }
-.lu.is-finished .lu-threads path { stroke-dasharray: 1; animation: lu-thread 520ms var(--play-ease-out) calc(min(var(--i), 14) * 55ms) backwards; }
+.lu.is-finished .lu-threads path { animation: lu-thread 520ms var(--play-ease-out) calc(min(var(--i), 14) * 55ms) backwards; }
 @keyframes lu-bow { 35% { transform: translateY(-5px); border-color: var(--lab); background-color: color-mix(in srgb, var(--lab) 30%, var(--surface-1)); } }
-@keyframes lu-thread { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+/* A clip, not a dash: the drawing is stretched and its line is not, so a dash would come out the wrong length. */
+@keyframes lu-thread { from { clip-path: var(--undrawn); } to { clip-path: inset(-9px); } }
+.lu-threads { --undrawn: inset(-9px -9px -9px 100%); }
+.lu-threads.is-across { --undrawn: inset(-9px -9px 100% -9px); }
 
 @media (min-width: 1024px) {
   .lu { gap: var(--space-3); --place: max(6.5rem, 100cqw / var(--places)); --tall: 11rem; container-type: inline-size; }

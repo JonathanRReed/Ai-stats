@@ -91,7 +91,7 @@ function Ruler({ span, line, places, gap, fresh }: { span: Timeline; line: Relea
   const threads = (down: boolean) => <svg className={down ? 'lu-threads is-down' : 'lu-threads is-across'} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
     {line.map((item, index) => {
       const a = cardAt(index).toFixed(2), b = dateAt(item.date).toFixed(2);
-      return <path key={item.key} className={item.key === fresh ? 'is-fresh' : undefined} style={{ ...labStyle(item.name, item.lab), '--i': index } as CSSProperties} pathLength={1} d={down ? `M100 ${a}C45 ${a} 55 ${b} 0 ${b}` : `M${a} 0C${a} 55 ${b} 45 ${b} 100`} />;
+      return <path key={item.key} className={item.key === fresh ? 'is-fresh' : undefined} style={{ ...labStyle(item.name, item.lab), '--i': index } as CSSProperties} d={down ? `M100 ${a}C45 ${a} 55 ${b} 0 ${b}` : `M${a} 0C${a} 55 ${b} 45 ${b} 100`} />;
     })}
   </svg>;
   return <div className="lu-ruler" aria-hidden="true">
@@ -108,6 +108,9 @@ function Ruler({ span, line, places, gap, fresh }: { span: Timeline; line: Relea
     </div>
   </div>;
 }
+
+/** How far a card runs past the part of the line on screen. */
+const beyond = (start: number, end: number, low: number, high: number) => start < low ? start - low - 12 : end > high ? end - high + 12 : 0;
 
 export default function LineupBoard({ span, line, marks, card, onPlace, head, note, result, finished, active }: Props) {
   const [gap, setGap] = useState<number | null>(null);
@@ -181,6 +184,8 @@ export default function LineupBoard({ span, line, marks, card, onPlace, head, no
     if (!landing || !list.current) return;
     const item = [...list.current.children].find((child) => (child as HTMLElement).dataset.key === landing.key) as HTMLElement | undefined;
     const hit = landing.mark === 'hit';
+    // Where it will rest, read before it is moved back to where it was dropped.
+    const rest = item?.getBoundingClientRect();
     if (was) for (const child of list.current.children) {
       const element = child as HTMLElement, now = element.getBoundingClientRect();
       const old = element === item ? was.slot : was.cards.get(element.dataset.key!);
@@ -194,9 +199,15 @@ export default function LineupBoard({ span, line, marks, card, onPlace, head, no
           : { duration: HOME_MS, delay: REST_MS, fill: 'backwards', easing: 'cubic-bezier(0.45, 0, 0.15, 1)' });
       }
     }
-    if (item) {
+    if (item && rest) {
       feel(hit ? 'medium' : 'miss', hit ? item.querySelector('.lu-face') : null);
-      item.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+      const follow = () => {
+        const behavior = prefersReducedMotion() ? 'auto' : 'smooth', box = root.current!.querySelector('.lu-scroll')!, edge = box.getBoundingClientRect();
+        if (across()) box.scrollBy({ left: beyond(rest.left, rest.right, edge.left, edge.right), behavior });
+        else window.scrollBy({ top: beyond(rest.top, rest.bottom, 72, Math.min(innerHeight, tray.current!.getBoundingClientRect().top)), behavior });
+      };
+      // A wrong card rests first, so the line follows it when it leaves.
+      if (was && !hit) wait(follow, REST_MS); else follow();
     }
   }, [landing]);
 

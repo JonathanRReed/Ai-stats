@@ -178,7 +178,7 @@ export function elapsed(days: number): string {
 const after = (days: number, name: string): string => (days === 0 ? `the same day as ${name}` : `${elapsed(days)} after ${name}`);
 
 /** "Right.", or how far out it was and which way. */
-export function verdict({ off }: Placed): string {
+export function verdict({ off }: Pick<Placed, 'off'>): string {
   const places = Math.abs(off);
   return off === 0 ? 'Right.' : `${places === 1 ? 'One place' : `${places} places`} too ${off < 0 ? 'early' : 'late'}.`;
 }
