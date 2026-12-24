@@ -14,8 +14,16 @@ export type ModelNameParts = {
 };
 
 const STEPS: Record<string, number> = { minimal: 1, low: 2, medium: 3, high: 4, xhigh: 5, max: 6, persistent: 6 };
-/** How the lab's own router behaved, on every current Claude record. It tells no two records apart. */
-const NOISE = /^default fallback$/i;
+/**
+ * "Default Fallback" is how the lab's own router behaved, on every current Claude record, so it tells no two
+ * records apart. Epoch AI writes "unknown" where the level was not recorded, which is a missing value.
+ */
+const NOISE = /^(default fallback|unknown( thinking)?)$/i;
+/** Epoch AI and some publishers word the same levels differently: "High reasoning", "no thinking", "none". */
+const NO_REASONING = /^(non-reasoning|no thinking|none)$/i;
+const REASONING = /^(reasoning|thinking)$/i;
+/** A thinking budget sets the effort without naming a level, so there is no step to draw. */
+const BUDGET = /^\d+k thinking$/i;
 const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1).toLowerCase();
 
 export function modelNameParts(name: string): ModelNameParts {
@@ -29,15 +37,15 @@ export function modelNameParts(name: string): ModelNameParts {
   let level: string | null = null, mode: 'Reasoning' | 'Non-reasoning' | null = null;
   const qualifiers: string[] = [];
   for (const part of groups.flatMap((group) => group.split(',')).map((text) => text.trim()).filter(Boolean)) {
-    const key = part.toLowerCase();
-    if (!level && Object.hasOwn(STEPS, key)) level = sentence(part);
-    else if (!mode && key === 'non-reasoning') mode = 'Non-reasoning';
-    else if (!mode && key === 'reasoning') mode = 'Reasoning';
+    const key = part.toLowerCase().replace(/ (reasoning|thinking)$/, '');
+    if (!level && (Object.hasOwn(STEPS, key) || BUDGET.test(part))) level = BUDGET.test(part) ? part : sentence(key);
+    else if (!mode && NO_REASONING.test(part)) mode = 'Non-reasoning';
+    else if (!mode && REASONING.test(part)) mode = 'Reasoning';
     else if (!NOISE.test(part)) qualifiers.push(part);
   }
   // A level already says the model reasons. Without reasoning, the level is a separate setting and both stay.
   const effort = mode === 'Non-reasoning' ? (level ? `Non-reasoning, ${level.toLowerCase()}` : mode) : level ?? mode;
-  const effortStep = mode === 'Non-reasoning' ? 0 : level ? STEPS[level.toLowerCase()] : null;
+  const effortStep = mode === 'Non-reasoning' ? 0 : level ? STEPS[level.toLowerCase()] ?? null : null;
   return { model, effort, effortStep, qualifiers };
 }
 

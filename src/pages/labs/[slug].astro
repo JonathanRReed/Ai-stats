@@ -11,55 +11,56 @@ import ScrollToTop from "../../components/ScrollToTop.astro";
 import LabCostChart from "../../components/labs/LabCostChart.astro";
 import PhoneFold from "../../components/PhoneFold.astro";
 import { getLabPageData } from "../../lib/lab-pages-data";
-import { buildLabJsonLd, groupReleases, labPageDescription, labPageTitle, type LabModel, type LabPage } from "../../lib/lab-pages";
+import { buildLabJsonLd, groupReleases, labPageDescription, labPageTitle, type LabPage } from "../../lib/lab-pages";
 import LabMark from "../../components/LabMark.astro";
 import { LABS_INDEX_PATH } from "../../lib/site-routes";
 import "../../styles/compare-explorer.css";
+import "../../styles/data-table.css";
 import "../../styles/benchmark-pages.css";
 import "../../styles/lab-pages.css";
 import LabKey from "../../components/LabKey.astro";
+import ModelLabel from "../../components/models/ModelLabel.astro";
+import ModelTable from "../../components/models/ModelTable.astro";
+import TaskTimeNote from "../../components/models/TaskTimeNote.astro";
+import { labFamilyColor } from "../../lib/family-color";
+import { labRow } from "../../lib/lab-list";
+import { modelNameParts } from "../../lib/model-name-parts";
+import { indexCeiling, MODEL_COLUMNS, type ModelRow } from "../../lib/model-list";
+import { getModelRows } from "../../lib/model-rows-data";
+import { taskCost } from "../../lib/task-format";
 
 export const prerender = true;
 
 export const getStaticPaths = (async () => {
-  const pages = await getLabPageData();
-  return pages.map((page) => ({ params: { slug: page.slug }, props: { page } }));
+  const [pages, { rows, aaPagesReadAt }] = await Promise.all([getLabPageData(), getModelRows()]);
+  // One Index scale for every lab, so a lab's page reads against the others.
+  const top = indexCeiling(rows);
+  const today = pages.map((page) => page.lastSeenDate ?? "").sort().at(-1) || new Date().toISOString().slice(0, 10);
+  return pages.map((page) => ({ params: { slug: page.slug }, props: { page, top, today, aaPagesReadAt, rows: rows.filter((row) => row.provider === page.provider) } }));
 }) satisfies GetStaticPaths;
 
-type Props = { page: LabPage };
-const { page } = Astro.props;
+type Props = { page: LabPage; rows: ModelRow[]; top: number; today: string; aaPagesReadAt: string | null };
+const { page, rows, top, today, aaPagesReadAt } = Astro.props;
 const title = labPageTitle(page.provider);
 const description = labPageDescription(page);
 const jsonLd = JSON.stringify({ "@context": "https://schema.org", "@graph": buildLabJsonLd(page) });
 const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
-const money = (value: number | null) => (value === null ? null : `$${value.toFixed(value < 0.01 ? 4 : 2)}`);
-const ctx = (value: number | null) => {
-  if (value === null) return null;
-  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(value % 1_000_000 === 0 ? 0 : 1)}M`;
-  if (value >= 1_000) return `${Math.round(value / 1_000)}K`;
-  return String(value);
-};
 const version = page.indexVersions.length === 1 ? `v${page.indexVersions[0]}` : null;
-const readouts = [
-  { label: "Models", value: String(page.models.length), unit: "" },
-  { label: "Families", value: String(page.families.length), unit: "" },
-  page.indexRange ? { label: "AA Intelligence Index", value: page.indexRange.min === page.indexRange.max ? formatPoints(page.indexRange.min) : `${formatPoints(page.indexRange.min)} to ${formatPoints(page.indexRange.max)}`, unit: version ? `points, ${version}` : "points" } : null,
-  page.newestRelease ? { label: "Newest release", value: formatIsoDay(page.newestRelease), unit: "" } : null,
-].filter((item): item is { label: string; value: string; unit: string } => item !== null);
+const best = labRow(page, today);
 const indexed = page.models.filter((model) => model.index !== null);
 const compareHref = indexed.length
   ? `/explore?${new URLSearchParams([["chart", "cost-intelligence"], ...indexed.slice(0, 100).map((model) => ["m", model.id])]).toString()}`
   : null;
 const axisLabel = page.chart?.axis === "task" ? "USD per AA Index task" : "USD per 1M tokens, 3:1 blended";
 const indexTop = Math.max(0, ...indexed.map((model) => model.index ?? 0));
-const reasoningLabel = (model: LabModel) => (model.reasoning === "unknown" ? null : model.reasoning === "none" ? "No reasoning" : model.reasoning.charAt(0).toUpperCase() + model.reasoning.slice(1));
-// A column no model has a value for says nothing, so it is left out.
-const hasContext = page.models.some((model) => model.context !== null);
-const columns = hasContext ? 7 : 6;
-// Phones start with the families that have an Index and offer the rest.
-const unindexed = page.families.filter((family) => family.models.every((model) => model.index === null));
-const unindexedModels = indexed.length ? unindexed.reduce((sum, family) => sum + family.models.length, 0) : 0;
-const plotted = page.chart ? page.chart.lines.reduce((sum, line) => sum + line.points.length, 0) : 0;
+const held = indexed.length ? page.models.length - indexed.length : 0;
+/** The timeline opens on this many releases; the rest wait behind "Show". */
+const FOLD = 12;
+const years = page.timeline.map((year) => ({ ...year, releases: groupReleases(year.models) }));
+const releaseCount = years.reduce((sum, year) => sum + year.releases.length, 0) + page.undated.length;
+const folded = releaseCount > FOLD + 3;
+const before = years.map((_, index) => years.slice(0, index).reduce((sum, year) => sum + year.releases.length, 0));
+const monthDay = (date: string | null) => date ? formatIsoDay(date)?.replace(/, \d{4}$/, "") : null;
 ---
 
 <Layout title={title} description={description} dateModified={page.lastSeenDate ?? undefined}>
@@ -82,10 +83,18 @@ const plotted = page.chart ? page.chart.lines.reduce((sum, line) => sum + line.p
         </LabMark>
         <span>{page.provider}</span>
       </h1>
-      <dl class="data-readouts">
-        {readouts.map((item) => <div><dt>{item.label}</dt><dd>{item.value}{item.unit ? <span> {item.unit}</span> : null}</dd></div>)}
+      <dl class="data-readouts bench-lead">
+        {best.best && best.parts ? (
+          <>
+            <div class="is-text"><dt>Best model</dt><dd><a href={best.best.path}><ModelLabel parts={best.parts} /></a></dd></div>
+            <div><dt>AA Intelligence Index{version ? ` ${version}` : ""}</dt><dd>{formatPoints(best.best.index!)}{page.indexRange && page.indexRange.min < page.indexRange.max ? <span> lowest {formatPoints(page.indexRange.min)}</span> : null}</dd></div>
+            {best.cost === null ? null : <div><dt>Cost per task</dt><dd>{taskCost(best.cost)}</dd></div>}
+          </>
+        ) : null}
+        <div><dt>Releases in a year</dt><dd>{best.releases}</dd></div>
+        {page.newestRelease ? <div><dt>Newest release</dt><dd>{formatIsoDay(page.newestRelease)}</dd></div> : null}
+        <div><dt>Models</dt><dd>{page.models.length} <span>{indexed.length ? `${indexed.length} with an Index` : "none with an Index"}</span></dd></div>
       </dl>
-      {indexed.length < page.models.length ? <p class="data-summary">{page.models.length - indexed.length} of {page.models.length} models have no recorded Index.</p> : null}
       <div class="data-actions">
         {compareHref ? <a class="eco-btn eco-btn-primary" href={compareHref} rel="nofollow">Chart {plural(Math.min(indexed.length, 100), "indexed model")}</a> : null}
         <a class="eco-btn eco-btn-secondary" href={LABS_INDEX_PATH}>Every lab</a>
@@ -93,99 +102,49 @@ const plotted = page.chart ? page.chart.lines.reduce((sum, line) => sum + line.p
     </header>
     <CohortNotice />
 
+    {page.chart ? (
     <section class="data-section" aria-labelledby="chart-heading">
-      <header>
-        <h2 id="chart-heading">Index against {page.chart?.axis === "task" ? "cost per task" : "price"}, by family</h2>
-        {page.chart ? (
-          <p>
-            {plural(plotted, "model")} in {plural(page.chart.lines.length, "family", "families")}. Each line joins one family's reasoning levels.{page.chart.axis === "task" ? "" : " Fewer than half of the indexed models have a cost per task, so the axis is blended token price."}
-          </p>
-        ) : (
-          <p>Not drawn. No {page.provider} model has both a recorded AA Intelligence Index and a recorded cost.</p>
-        )}
-      </header>
-      {page.chart ? (
-        <figure class="lab-figure compare-explorer">
-          <LabCostChart chart={page.chart} width={960} height={420} class="bench-chart-wide" titleId="chart-t" descId="chart-d" axisLabel={axisLabel} />
-          <LabCostChart chart={page.chart} width={360} height={320} class="bench-chart-narrow" titleId="chart-tn" descId="chart-dn" axisLabel={axisLabel} />
+      <h2 id="chart-heading">Index against {page.chart.axis === "task" ? "cost per task" : "price"}</h2>
+      <figure class="lab-figure compare-explorer">
+        <LabCostChart chart={page.chart} width={960} height={420} class="bench-chart-wide" titleId="chart-t" descId="chart-d" axisLabel={axisLabel} />
+        <LabCostChart chart={page.chart} width={360} height={320} class="bench-chart-narrow" titleId="chart-tn" descId="chart-dn" axisLabel={axisLabel} />
+        {page.chart.omitted.length ? (
           <figcaption>
-            <ul class="lab-legend" aria-label="Families">
-              {page.chart.lines.map((line, index) => (
-                <li style={`color:var(--compare-family-${index % 9})`}>
-                  <svg width="22" height="10" aria-hidden="true"><line x1="1" x2="21" y1="5" y2="5" stroke="currentColor" stroke-width="2" /><circle cx="11" cy="5" r="3.5" fill="currentColor" /></svg>
-                  <span>{line.family}</span>
-                  <small>{line.points.length === 1 ? "1 point" : `${line.points.length} levels`}</small>
-                </li>
-              ))}
-            </ul>
-            {page.chart.omitted.length ? (
-              <details class="lab-omitted">
-                <summary>{plural(page.chart.omitted.length, "model")} not plotted</summary>
-                <ul>{page.chart.omitted.map((row) => <li><a href={row.model.path}>{row.model.name}</a><span>{row.reason}</span></li>)}</ul>
-              </details>
-            ) : null}
+            <details class="lab-omitted">
+              <summary>{plural(page.chart.omitted.length, "model")} not plotted</summary>
+              <ul>{page.chart.omitted.map((row) => <li><a href={row.model.path}><ModelLabel parts={modelNameParts(row.model.name)} /></a><span>{row.reason}</span></li>)}</ul>
+            </details>
           </figcaption>
-        </figure>
-      ) : null}
+        ) : null}
+      </figure>
     </section>
+    ) : null}
 
     <section class="data-section" aria-labelledby="models-heading">
-      <header>
-        <h2 id="models-heading">Models by family</h2>
-        <p>Ordered by highest Index.</p>
-      </header>
-      <div class="bench-table-wrap">
-        <table class="bench-table lab-table">
-          <thead>
-            <tr>
-              <th scope="col">Model</th>
-              <th scope="col" class="num">AA Index</th>
-              <th scope="col" class="num" title="US dollars per million input tokens">Input $/1M</th>
-              <th scope="col" class="num" title="US dollars per million output tokens">Output $/1M</th>
-              <th scope="col" class="num">Tokens/s</th>
-              {hasContext ? <th scope="col" class="num">Context</th> : null}
-              <th scope="col">Released</th>
-            </tr>
-          </thead>
-          {page.families.map((family) => (
-            <tbody class={unindexedModels && unindexed.includes(family) ? "is-unindexed" : undefined}>
-              {family.models.length > 1 ? (
-                <tr class="lab-family-row"><th scope="rowgroup" colspan={columns}>{family.family} <span>{plural(family.models.length, "model")}</span></th></tr>
-              ) : null}
-              {family.models.map((model) => (
-                <tr class:list={{ "is-member": family.models.length > 1 }}>
-                  <th scope="row"><a href={model.path}>{family.models.length > 1 && reasoningLabel(model) ? reasoningLabel(model) : model.name}</a></th>
-                  <td class="num">{model.index == null ? <span class="data-missing">n/a</span> : formatPoints(model.index)}</td>
-                  <td class="num">{money(model.inputPrice) ?? <span class="data-missing">n/a</span>}</td>
-                  <td class="num">{money(model.outputPrice) ?? <span class="data-missing">n/a</span>}</td>
-                  <td class="num">{model.speed?.toFixed(0) ?? <span class="data-missing">n/a</span>}</td>
-                  {hasContext ? <td class="num">{ctx(model.context) ?? <span class="data-missing">n/a</span>}</td> : null}
-                  <td class="bench-date">{model.releaseDate ?? <span class="data-missing">Not recorded</span>}</td>
-                </tr>
-              ))}
-            </tbody>
-          ))}
-        </table>
+      <h2 id="models-heading">Models</h2>
+      <div class="ml" data-view="table" style={`--lab:${labFamilyColor("", page.provider)}`}>
+        <div class="ml-flat lab-models">
+          <select id="lab-models-sort" class="ml-phone" aria-label="Sort models by">{MODEL_COLUMNS.map(({ key, label }) => <option value={key}>Sort: {label}</option>)}</select>
+          <ModelTable rows={rows} top={top} caption={`${page.provider} models`} fold={held > 0} sortable />
+          <label class="show-rest" hidden={held === 0}><input type="checkbox" /><span class="if-off">Show </span><span class="if-on">Hide </span><span data-rest>{held} with no Index</span></label>
+        </div>
       </div>
-      {unindexedModels ? (
-        <label class="lab-more"><input type="checkbox" /><span>Show {plural(unindexedModels, "model")} with no Index</span></label>
-      ) : null}
     </section>
 
     <details class="data-section page-fold" aria-labelledby="timeline-heading" open data-fold>
       <summary>
         <h2 id="timeline-heading">Release timeline</h2>
-        <p>Newest first</p>
       </summary>
+      <div class="lab-timeline-box">
       <div class="lab-timeline">
-        {page.timeline.map((year) => (
-          <section class="lab-year" aria-label={`Released in ${year.year}`}>
+        {years.map((year, index) => (
+          <section class:list={["lab-year", { u: folded && before[index] >= FOLD }]} aria-label={`Released in ${year.year}`}>
             <h3>{year.year} <span>{plural(year.models.length, "model")}</span></h3>
             <ol class="lab-release-list">
-              {groupReleases(year.models).map(({ date, name, settings, best }) => (
-                <li>
-                  <time datetime={date ?? undefined}>{date?.slice(5)}</time>
-                  <span class="lab-release-name"><a href={best.path}>{name}</a>{settings > 1 ? <small>{settings} settings</small> : null}</span>
+              {year.releases.map(({ date, name, settings, best }, place) => (
+                <li class={folded && before[index] + place >= FOLD ? "u" : undefined}>
+                  <time datetime={date ?? undefined}>{monthDay(date)}</time>
+                  <span class="lab-release-name"><a href={best.path}>{settings > 1 ? name : <ModelLabel parts={modelNameParts(name)} />}</a>{settings > 1 ? <small>{settings} levels</small> : null}</span>
                   <span class="lab-release-index">
                     {best.index === null ? <span class="data-missing">No Index</span> : <>
                       <span class="lab-index-bar" aria-hidden="true"><span style={`width:${indexTop > 0 ? ((best.index / indexTop) * 100).toFixed(1) : 0}%`}></span></span>
@@ -198,13 +157,13 @@ const plotted = page.chart ? page.chart.lines.reduce((sum, line) => sum + line.p
           </section>
         ))}
         {page.undated.length ? (
-          <section class="lab-year lab-undated" aria-label="Release date not recorded">
+          <section class:list={["lab-year", "lab-undated", { u: folded }]} aria-label="Release date not recorded">
             <h3>Date not recorded <span>{plural(page.undated.length, "model")}</span></h3>
             <ol class="lab-release-list">
               {page.undated.map((model) => (
                 <li>
                   <span class="data-missing">—</span>
-                  <a href={model.path}>{model.name}</a>
+                  <a href={model.path}><ModelLabel parts={modelNameParts(model.name)} /></a>
                   <span class="lab-release-index">{model.index === null ? <span class="data-missing">No Index</span> : <span class="lab-index-value">{formatPoints(model.index)}</span>}</span>
                 </li>
               ))}
@@ -212,18 +171,26 @@ const plotted = page.chart ? page.chart.lines.reduce((sum, line) => sum + line.p
           </section>
         ) : null}
       </div>
+      {folded ? <label class="show-rest"><input type="checkbox" /><span class="if-off">Show the other {releaseCount - FOLD}</span><span class="if-on">Show fewer</span></label> : null}
+      </div>
     </details>
 
     <section class="data-section data-sources" aria-labelledby="sources-heading">
       <header><h2 id="sources-heading">Sources</h2></header>
       <ul class="data-source-list">
-        <li><a href="https://artificialanalysis.ai/" rel="noopener noreferrer">Artificial Analysis</a><span>Intelligence Index, cost per task, token prices, output speed and release dates.</span></li>
-        <li><a href="https://openrouter.ai/" rel="noopener noreferrer">OpenRouter</a><span>Context length.</span></li>
+        <li><a href="https://artificialanalysis.ai/" rel="noopener noreferrer">Artificial Analysis</a><span>Intelligence Index, cost and time per task, token prices, output speed and release dates</span></li>
       </ul>
+      <p class="list-foot"><TaskTimeNote readAt={aaPagesReadAt} /></p>
       <p class="data-foot">Contents belong to the named sources. <a href="/about">How the data is gathered</a>.</p>
     </section>
   </main>
 
+  <script>
+    import { bindValueTable } from "../../components/labs/value-table";
+    import { MODEL_COLUMNS } from "../../lib/model-list";
+    const table = document.querySelector<HTMLTableElement>(".lab-models table");
+    if (table) bindValueTable({ table, columns: MODEL_COLUMNS, rest: document.querySelector<HTMLLabelElement>(".lab-models .show-rest"), sortBox: document.querySelector<HTMLSelectElement>("#lab-models-sort") });
+  </script>
   <PhoneFold />
   <Footer />
   <ScrollToTop />

@@ -5,6 +5,7 @@
  */
 import { formatPoints } from '../../lib/format-utils';
 import { plotGeometry, formatChartNumber } from "../../lib/compare-geometry";
+import { lineLabels } from "../../lib/line-labels";
 import type { LabChart } from "../../lib/lab-pages";
 
 interface Props {
@@ -27,18 +28,13 @@ const pointName = (name: string, reasoning: string) => {
   return reasoning === "unknown" || name.toLowerCase().includes(`(${level}`) ? name : `${name} · ${level}`;
 };
 const money = (value: number) => `$${formatChartNumber(value)}`;
-// Direct labels at each line's right end; a label that would collide is left to the legend.
-const placed: Array<{ x1: number; x2: number; y1: number; y2: number }> = [];
-const labels = narrow ? [] : chart.lines.flatMap((line) => {
-  const end = [...line.points].sort((a, b) => b.x - a.x)[0];
-  const at = position.get(end.id);
-  if (!at) return [];
-  const text = line.family.length > 22 ? `${line.family.slice(0, 20)}…` : line.family;
-  const box = { x1: at.cx + 8, x2: at.cx + 8 + text.length * 6.6, y1: at.cy - 9, y2: at.cy + 5 };
-  if (box.x2 > width - 2 || placed.some((other) => box.x1 < other.x2 && box.x2 > other.x1 && box.y1 < other.y2 && box.y2 > other.y1)) return [];
-  placed.push(box);
-  return [{ family: line.family, text, x: box.x1, y: at.cy + 4 }];
-});
+const labels = narrow ? [] : lineLabels(chart.lines.flatMap((line) => {
+  const end = position.get([...line.points].sort((a, b) => b.x - a.x)[0].id);
+  return end ? [{ name: line.family, end }] : [];
+}), geometry.points, width);
+// The wide chart names its own lines, so the key below it only needs the ones that found no room.
+const unnamed = chart.lines.filter((line) => !labels.some(({ name }) => name === line.family));
+const hollow = points.some((point) => point.reasoning === "none") && points.some((point) => point.reasoning !== "none");
 const total = points.length;
 // familyColor() keys on the brand prefix, so every family of one lab would share a colour; use line order instead.
 const colorOf = (family: string) => `var(--compare-family-${Math.max(0, chart.lines.findIndex((line) => line.family === family)) % 9})`;
@@ -62,23 +58,32 @@ const colorOf = (family: string) => `var(--compare-family-${Math.max(0, chart.li
   <line class="plot-axis" x1={geometry.left} x2={geometry.right} y1={geometry.bottom} y2={geometry.bottom} />
   <line class="plot-axis" x1={geometry.left} x2={geometry.left} y1={geometry.top} y2={geometry.bottom} />
   {chart.lines.map((line) => {
-    const at = line.points.map((point) => position.get(point.id)).filter((point) => point !== undefined);
+    // Reasoning off is a separate setting and not the bottom step of the effort scale, so its point stands apart.
+    const at = line.points.filter((point) => point.reasoning !== "none").map((point) => position.get(point.id)).filter((point) => point !== undefined);
     return (
       <g style={`color:${colorOf(line.family)}`}>
         {at.length > 1 ? <polyline class="variant-link" stroke="currentColor" points={at.map((point) => `${point.cx.toFixed(1)},${point.cy.toFixed(1)}`).join(" ")} /> : null}
         {line.points.map((point) => {
           const p = position.get(point.id);
           return p ? (
-            <circle class="point-mark" cx={p.cx} cy={p.cy} r="4.5" fill="currentColor"
+            <circle class:list={["point-mark", { "is-off": hollow && point.reasoning === "none" }]} cx={p.cx} cy={p.cy} r="4.5" fill="currentColor"
               data-reading={`${pointName(point.name, point.reasoning)}\nIndex ${formatPoints(point.y)} · ${money(point.x)} ${chart.axis === "task" ? "per task" : "per 1M tokens"}`} />
           ) : null;
         })}
       </g>
     );
   })}
-  {labels.map((label) => <text class="plot-label lab-chart-label" x={label.x} y={label.y} style={`fill:${colorOf(label.family)}`}>{label.text}</text>)}
+  {labels.map((label) => <text class="plot-label lab-chart-label" x={label.x} y={label.y} text-anchor={label.anchor} style={`fill:${colorOf(label.name)}`}>{label.name}</text>)}
   <text class="plot-tick lab-axis-title" x={(geometry.left + geometry.right) / 2} y={height - 8} text-anchor="middle">{axisLabel} (log scale)</text>
   <text class="plot-tick lab-axis-title" transform={`translate(12 ${(geometry.top + geometry.bottom) / 2}) rotate(-90)`} text-anchor="middle">AA Intelligence Index</text>
 </svg>
+{unnamed.length || hollow ? (
+  <ul class:list={["lab-legend", className]} aria-label="Chart key">
+    {unnamed.map((line) => (
+      <li style={`color:${colorOf(line.family)}`}><svg width="22" height="10" aria-hidden="true"><line x1="1" x2="21" y1="5" y2="5" stroke="currentColor" stroke-width="2" /><circle cx="11" cy="5" r="3.5" fill="currentColor" /></svg><span>{line.family}</span></li>
+    ))}
+    {hollow ? <li class="lab-legend-off"><svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="4" fill="none" stroke="currentColor" stroke-width="2" /></svg><span>Non-reasoning</span></li> : null}
+  </ul>
+) : null}
 
 <script>import "../../lib/inspect-plot";</script>

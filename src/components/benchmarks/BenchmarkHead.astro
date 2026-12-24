@@ -1,0 +1,16 @@
+---
+/** Column names of the Benchmarks list. The scale in the score column belongs to the percent benchmarks. */
+interface Props { percent: boolean }
+const { percent } = Astro.props;
+---
+<thead>
+  <tr>
+    <th class="b0" scope="col" data-key="name">Benchmark</th>
+    <th class="b1" scope="col">Leader</th>
+    <th class="b2 n" scope="col">Score</th>
+    <th class="b3" scope="col"><span class="sr-only">Every model's score</span>{percent ? <span class="bl-scale" aria-hidden="true"><i>0</i><i>50</i><i>100%</i></span> : null}</th>
+    <th class="b4" scope="col">Gap to second</th>
+    <th class="b5 n" scope="col" data-key="released">Leader released</th>
+    <th class="b6 n" scope="col" data-key="runs" aria-sort="descending">Runs</th>
+  </tr>
+</thead>

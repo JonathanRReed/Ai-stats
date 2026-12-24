@@ -13,8 +13,9 @@ import { getModelPageRecords } from "../../lib/model-pages-data";
 import { getDataFreshness, toIsoDate, formatDataDate, formatIsoDay } from "../../lib/data-freshness";
 import { AUTHOR_REF } from "../../lib/author";
 import { SITE_ORIGIN } from "../../lib/model-pages";
-import { getModelCatalogData } from "../../lib/model-catalog-data";
-import { buildModelRows, groupByLab, indexCeiling, MODEL_COLUMNS } from "../../lib/model-list";
+import { getModelRows } from "../../lib/model-rows-data";
+import TaskTimeNote from "../../components/models/TaskTimeNote.astro";
+import { groupByLab, indexCeiling, MODEL_COLUMNS } from "../../lib/model-list";
 import { DAYS_FILTERS, EFFORT_FILTERS } from "../../lib/model-list-state";
 import { taskCost, taskTime, tokenPrice } from "../../lib/task-format";
 import ModelLabel from "../../components/models/ModelLabel.astro";
@@ -27,9 +28,7 @@ const [records, freshness] = await Promise.all([getModelPageRecords(), getDataFr
 const dateModified = toIsoDate(freshness.updatedAt) ?? undefined;
 const refreshed = formatDataDate(freshness.updatedAt) ?? "unknown";
 
-const catalog = await getModelCatalogData();
-const extras = new Map(catalog.records.filter((model) => model.source === "aa").map((model) => [model.id, { taskCost: model.aaTaskCost ?? null, releaseDate: model.releaseDate ?? null }]));
-const rows = buildModelRows(records, extras);
+const { rows, aaPagesReadAt } = await getModelRows();
 const providers = groupByLab(rows);
 const top = indexCeiling(rows);
 const scale = Array.from({ length: Math.floor(top / 20) + 1 }, (_, step) => step * 20).filter((value) => value < top);
@@ -180,6 +179,7 @@ import { labFamilyColor } from "../../lib/family-color";
       </div>
     )}
 
+    {hasRecords ? <p class="list-foot"><TaskTimeNote readAt={aaPagesReadAt} /></p> : null}
     <CatalogCoverage />
   </main>
 

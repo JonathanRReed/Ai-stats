@@ -5,8 +5,10 @@
  */
 import Missing from "./BenchmarkMissing.astro";
 import type { BenchmarkCohort } from "../../lib/benchmark-pages";
-import { formatScore } from "../../lib/benchmark-pages";
 import { buildDateColumns, buildRunColumns, conditionParts, conditionText } from "../../lib/benchmark-run-columns";
+import { formatResult, leadingLab } from "../../lib/benchmark-leaders";
+import { modelNameParts } from "../../lib/model-name-parts";
+import ModelLabel from "../models/ModelLabel.astro";
 import LabKey from "../LabKey.astro";
 
 interface Props {
@@ -65,9 +67,9 @@ const cells = (columns: typeof measured, run: (typeof runs)[number]) => columns.
         );
         return (
           <tr>
-            <th scope="row" data-sort-value={run.modelName.toLowerCase()}>{run.modelPath ? <a href={run.modelPath}>{run.modelName}</a> : run.modelName}</th>
-            {showLab ? <td data-sort-value={(run.lab ?? "").toLowerCase()}>{run.lab ? <><LabKey provider={run.lab} />{run.lab}</> : <Missing />}</td> : null}
-            <td class="num" data-sort-value={run.value}>{formatScore(run.value, run.unit)}</td>
+            <th scope="row" data-sort-value={run.modelName.toLowerCase()}>{run.modelPath ? <a href={run.modelPath}><ModelLabel parts={modelNameParts(run.modelName)} /></a> : <ModelLabel parts={modelNameParts(run.modelName)} />}</th>
+            {showLab ? <td data-sort-value={(run.lab ?? "").toLowerCase()}>{run.lab ? <><LabKey provider={run.lab} />{leadingLab(run.lab, run.modelName)}</> : <Missing />}</td> : null}
+            <td class="num" data-sort-value={run.value}>{formatResult(run.value, run.unit)}</td>
             {cells(lead, run).map(cell)}
             {showConditions ? (
               <td class="bench-small" data-sort-value={conditionText(run.conditions).toLowerCase()} title={long.map((part) => `${part.label}: ${part.value}`).join("\n") || undefined}>

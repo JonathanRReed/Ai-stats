@@ -27,3 +27,15 @@ test('names with nothing to split come back whole', () => {
   expect(parts('(Max)')).toEqual(['(Max)', null, []]);
   expect(shortModelName("Gemini 2.5 Flash Preview (Sep '25) (Reasoning)")).toBe("Gemini 2.5 Flash Preview Sep '25 Reasoning");
 });
+
+test('the wording Epoch AI and publishers use for a level reads the same way', () => {
+  expect(parts('Gemini 4 Carbon (High reasoning)')).toEqual(['Gemini 4 Carbon', 'High', []]);
+  expect(parts('GPT-6 Astra (pro, max)')).toEqual(['GPT-6 Astra', 'Max', ['pro']]);
+  expect(parts('Claude Sonnet 4.6 (no thinking)')).toEqual(['Claude Sonnet 4.6', 'Non-reasoning', []]);
+  expect(modelNameParts('Claude Opus 4 (32k thinking)')).toEqual({ model: 'Claude Opus 4', effort: '32k thinking', effortStep: null, qualifiers: [] });
+});
+
+test('an effort level nobody recorded is missing, not a qualifier', () => {
+  expect(parts('GPT-5.5 (unknown thinking)')).toEqual(['GPT-5.5', null, []]);
+  expect(parts('Claude Fable 5.2 (unknown)')).toEqual(['Claude Fable 5.2', null, []]);
+});

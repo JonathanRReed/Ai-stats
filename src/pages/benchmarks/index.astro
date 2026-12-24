@@ -1,5 +1,5 @@
 ---
-import { FILTERING_FLAG, PREFILL_SEARCH } from "../../lib/search-field";
+import { PREFILL_SEARCH } from "../../lib/search-field";
 import { scriptSafeJson } from "../../lib/script-json";
 import { datasetMetadata } from "../../lib/dataset-metadata";
 import Layout from "../../components/Layout.astro";
@@ -8,11 +8,19 @@ import Footer from "../../components/Footer.astro";
 import ScrollToTop from "../../components/ScrollToTop.astro";
 import { getBenchmarkPageData } from "../../lib/benchmark-pages-data";
 import { EPOCH_BENCHMARK_ATTRIBUTION } from "../../lib/benchmark-catalog";
-import { benchmarkCategory, CATEGORY_LABELS } from "../../lib/benchmark-category";
-import { BENCHMARK_SOURCE_LABELS, type BenchmarkPage, type BenchmarkSource } from "../../lib/benchmark-pages";
+import { benchmarkCategory, CATEGORY_LABELS, type BenchmarkCategory } from "../../lib/benchmark-category";
+import { BENCHMARK_SOURCE_LABELS, formatTick, type BenchmarkPage, type BenchmarkSource } from "../../lib/benchmark-pages";
 import { SITE_ORIGIN } from "../../lib/model-pages";
 import { AUTHOR_REF } from "../../lib/author";
 import { BENCHMARKS_INDEX_PATH } from "../../lib/site-routes";
+import { benchmarkLead, formatGap, formatResult, scoreField } from "../../lib/benchmark-leaders";
+import { labFamilyColor } from "../../lib/family-color";
+import { modelNameParts, modelTitle } from "../../lib/model-name-parts";
+import { formatIsoDay } from "../../lib/data-freshness";
+import ModelLabel from "../../components/models/ModelLabel.astro";
+import BenchmarkHead from "../../components/benchmarks/BenchmarkHead.astro";
+import LabKey from "../../components/LabKey.astro";
+import "../../styles/data-table.css";
 import "../../styles/benchmark-pages.css";
 
 export const prerender = true;
@@ -21,12 +29,6 @@ const pages = await getBenchmarkPageData();
 type GroupKey = BenchmarkSource | "experimental";
 const ORDER: GroupKey[] = ["artificial-analysis", "epoch-ai", "publisher", "experimental"];
 const LABELS: Record<GroupKey, string> = { ...BENCHMARK_SOURCE_LABELS, experimental: "Experimental" };
-const NOTES: Record<GroupKey, string> = {
-  "artificial-analysis": "",
-  "epoch-ai": "Collected by Epoch AI and credited to each publisher.",
-  publisher: "Taken from the publisher, one version per page.",
-  experimental: "Independent studies and benchmarks.",
-};
 const groupOf = (page: BenchmarkPage): GroupKey => (page.experimental ? "experimental" : page.source);
 const groups = ORDER.map((key) => ({
   key,
@@ -36,18 +38,25 @@ const groups = ORDER.map((key) => ({
 const totalRuns = pages.reduce((sum, page) => sum + page.runCount, 0);
 const fetched = pages.map((page) => page.fetchedAt).filter((value): value is string => Boolean(value)).sort();
 const dateModified = fetched.length ? fetched[fetched.length - 1].slice(0, 10) : undefined;
-const month = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
-const monthOf = (value: string) => month.format(new Date(value));
-const range = (page: BenchmarkPage) => {
-  if (!page.firstDate || !page.lastDate) return "Dates not recorded";
-  const first = monthOf(page.firstDate), last = monthOf(page.lastDate);
-  return first === last ? first : `${first} to ${last}`;
-};
 const credit = (page: BenchmarkPage) =>
   page.source === "artificial-analysis" ? "Artificial Analysis" : page.attribution.sourceName;
-// "X source" only repeats the name, and the Artificial Analysis heading already names that source.
-// Search still matches the full credit.
-const shownCredit = (page: BenchmarkPage) => (page.source === "artificial-analysis" || / source$/i.test(credit(page)) ? "" : credit(page));
+/** The section heading already says "Artificial Analysis". */
+const shownName = (page: BenchmarkPage) => page.source === "artificial-analysis" ? page.name.replace(/^Artificial Analysis /, "") : page.name;
+const rows = new Map(pages.map((page) => {
+  const cohort = page.cohorts[0];
+  const lead = benchmarkLead(cohort);
+  return [page.path, { lead, field: cohort ? scoreField(cohort) : null, category: benchmarkCategory(page.name) }] as const;
+}));
+const tally = (values: (string | null | undefined)[]) => {
+  const counts = new Map<string, number>();
+  for (const value of values) if (value) counts.set(value, (counts.get(value) ?? 0) + 1);
+  return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+};
+const labCounts = tally([...rows.values()].map(({ lead }) => lead?.lab));
+const subjectCounts = tally([...rows.values()].map(({ category }) => category));
+/** A phone shows this many of a long group before "Show". */
+const FOLD = 12;
+const FILTERING = `try{if(/[?&](q|sort|dir|lab|subject)=/.test(location.search))document.documentElement.dataset.filtering="1"}catch{}`;
 
 const title = "AI benchmark results by model, with sources | AI Stats";
 const description = `${pages.length} AI benchmarks with ${totalRuns.toLocaleString("en-US")} recorded runs from Artificial Analysis, Epoch AI and original publishers, each on its own scale.`;
@@ -79,115 +88,75 @@ const jsonLd = JSON.stringify({
 ---
 
 <Layout title={title} description={description} dateModified={dateModified}>
-  <script is:inline slot="head" set:html={FILTERING_FLAG} />
+  <script is:inline slot="head" set:html={FILTERING} />
   <Fragment slot="head">
     <script type="application/ld+json" is:inline set:html={scriptSafeJson(jsonLd)} />
   </Fragment>
   <Header currentPage="benchmarks" />
 
   <main id="main-content" class="eco-container page-main data-page bench-index">
-    <header class="page-head data-hero">
-      <h1>Benchmarks</h1>
-      <p class="page-lede">{pages.length} scored benchmarks and two PoliBench studies. Each keeps its own scale.</p>
-      <div class="data-find" id="bench-find">
-        <label>
-          <span class="eco-label">Find a benchmark</span>
-          <input type="search" id="bench-search" placeholder="Benchmark or publisher name" autocomplete="off" spellcheck="false" aria-describedby="bench-search-status" />
-        </label>
-        <script is:inline set:html={PREFILL_SEARCH} />
-        <p id="bench-search-status" role="status"></p>
-        <button type="button" class="eco-btn eco-btn-secondary eco-btn-sm data-find-clear" id="bench-search-clear" hidden>Clear search</button>
+    <header class="page-head">
+      <div class="list-head">
+        <h1>Benchmarks</h1>
+        <p class="list-count">{pages.length + 2} benchmarks, {totalRuns.toLocaleString("en-US")} runs{dateModified ? `, ${formatIsoDay(dateModified)}` : ""}</p>
       </div>
+      {pages.length ? (
+        <div class="list-tools" id="bench-find">
+          <div class="list-search">
+            <input type="search" id="bench-search" aria-label="Find a benchmark" placeholder="Benchmark, publisher or leading model" autocomplete="off" spellcheck="false" aria-describedby="bench-search-status" />
+          </div>
+          <script is:inline set:html={PREFILL_SEARCH} />
+          <select id="bench-subject" aria-label="Subject"><option value="">Every subject</option>{subjectCounts.map(([key, count]) => <option value={key}>{CATEGORY_LABELS[key as BenchmarkCategory]} ({count})</option>)}</select>
+          <select id="bench-lab" aria-label="Leading lab"><option value="">Led by any lab</option>{labCounts.map(([lab, count]) => <option value={lab}>Led by {lab} ({count})</option>)}</select>
+          <select id="bench-sort" class="bl-phone" aria-label="Sort by"><option value="runs">Sort: Runs</option><option value="name">Sort: Name</option><option value="released">Sort: Leader released</option></select>
+        </div>
+        <p class="list-status" id="bench-search-status" role="status"></p>
+      ) : null}
     </header>
 
     {!pages.length ? <p class="data-summary">Benchmark data is temporarily unavailable.</p> : null}
 
     {groups.map((group) => (
-      <section class:list={["bench-index-group", { "is-unsourced": group.pages.every((page) => !shownCredit(page)) }]} aria-labelledby={`group-${group.key}`} data-group>
-        <header>
-          <h2 id={`group-${group.key}`}>{group.label} <span data-group-count>{group.pages.length + (group.key === "experimental" ? 2 : 0)}</span></h2>
-          {NOTES[group.key] ? <p>{NOTES[group.key]}</p> : null}
-        </header>
-        {group.key === "experimental" && (
-          <ul class="bench-index-list political-studies">
-            <li data-search="polibench 2.1 v2 experimental political questions forced choice order">
-              <a href="/benchmarks/polibench-2-1"><span class="bench-index-name">PoliBench 2.1</span><span>Forced choices · 81 models · 160 questions</span></a>
-            </li>
-            <li data-search="polibench v1 legacy political profiles nine axes">
-              <a href="/#stats-profiles"><span class="bench-index-name">PoliBench V1 (legacy)</span><span>Nine-axis profiles</span></a>
-            </li>
-          </ul>
-        )}
-        <div class="bench-index-head" aria-hidden="true"><span>Benchmark</span><span>Source</span><span>Runs</span><span>Model dates</span></div>
-        <ul class="bench-index-list">
-          {group.pages.map((page) => {
-            const category = benchmarkCategory(page.name);
-            return (
-            <li data-search={`${page.name} ${credit(page)} ${page.slug} ${category ? CATEGORY_LABELS[category] : ""}`.toLowerCase()}>
-              <a href={page.path}>
-                <span class="bench-index-name">{page.name}{category ? <span class="cat-chip" data-cat={category}>{CATEGORY_LABELS[category]}</span> : null}</span>
-                <span class="bench-index-source">{shownCredit(page)}</span>
-                <span class="bench-index-runs">{page.runCount.toLocaleString("en-US")}<span class="sr-only"> {page.runCount === 1 ? "run" : "runs"}</span></span>
-                <span class="bench-index-dates">{range(page)}</span>
-              </a>
-            </li>
-            );
-          })}
-        </ul>
+      <section class="bl" aria-labelledby={`group-${group.key}`} data-group>
+        <h2 id={`group-${group.key}`}>{group.label} <small data-group-count>{group.pages.length + (group.key === "experimental" ? 2 : 0)}</small></h2>
+        <table class="dt bl-table">
+          <caption class="sr-only">{group.label}: who leads each benchmark</caption>
+          <BenchmarkHead percent={group.pages.some((page) => page.cohorts[0]?.unit === "percent")} />
+          <tbody>
+            {group.key === "experimental" ? (
+              <>
+                <tr data-s="polibench 2.1 v2 experimental political questions forced choice order"><th scope="row"><a href="/benchmarks/polibench-2-1">PoliBench 2.1</a></th><td class="bl-study" colspan="6">Forced choices, 81 models, 160 questions</td></tr>
+                <tr data-s="polibench v1 legacy political profiles nine axes"><th scope="row"><a href="/#stats-profiles">PoliBench V1 (legacy)</a></th><td class="bl-study" colspan="6">Nine-axis profiles</td></tr>
+              </>
+            ) : null}
+            {group.pages.map((page, index) => {
+              const { lead, field, category } = rows.get(page.path)!;
+              const gap = lead && formatGap(lead);
+              return (
+                <tr class={group.pages.length > FOLD + 3 && index >= FOLD ? "u" : undefined} data-s={`${page.name} ${credit(page)} ${category ? CATEGORY_LABELS[category] : ""}`.toLowerCase()} data-c={category ?? undefined} data-l={lead?.lab ?? undefined} data-d={lead?.released?.replaceAll("-", "")} data-n={page.runCount}>
+                  <th scope="row"><a href={page.path}>{shownName(page)}</a>{category ? <span class="cat-chip" data-cat={category}>{CATEGORY_LABELS[category]}</span> : null}</th>
+                  <td class="bl-who">{lead ? <><LabKey provider={lead.lab ?? lead.leader.lab} family={lead.parts.model} /><span><ModelLabel parts={lead.parts} /></span></> : null}</td>
+                  <td class="n bl-score">{lead ? formatResult(lead.leader.value, lead.leader.unit) : null}</td>
+                  <td class="bl-field" style={field && lead ? `--x:${field.leader};--lab:${labFamilyColor(lead.parts.model, lead.lab)}` : undefined}>{field ? <>{field.low === null ? null : <i>{formatTick(field.low, page.cohorts[0].unit)}</i>}<span><svg viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true"><path d={field.ticks} /></svg></span></> : null}</td>
+                  <td class="bl-gap">{gap ? <><b>{gap}</b> <span>{gap === "Tie" ? "with " : "over "}{modelTitle(modelNameParts(lead!.second!.modelName))}</span></> : null}</td>
+                  <td class="n bl-day">{formatIsoDay(lead?.released ?? null)}</td>
+                  <td class="n bl-runs">{page.runCount.toLocaleString("en-US")}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        {group.pages.length > FOLD + 3 ? <label class="show-rest"><input type="checkbox" /><span class="if-off">Show the other {group.pages.length - FOLD}</span><span class="if-on">Show fewer</span></label> : null}
       </section>
     ))}
 
     <p class="data-foot">
-      Benchmark results belong to the named sources. Epoch AI Benchmarking Hub licence: {EPOCH_BENCHMARK_ATTRIBUTION.license}. <a href="/about">How the data is gathered</a>.
+      Results belong to the named sources. Epoch AI Benchmarking Hub licence: {EPOCH_BENCHMARK_ATTRIBUTION.license}. <a href="/about">How the data is gathered</a>
     </p>
   </main>
 
-  <style>
-    .political-studies a { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); font-size: var(--text-sm); }
-    .political-studies:not(:has(li:not([hidden]))) { display: none; }
-    .bench-index-group:not(:has(.bench-index-list:not(.political-studies) li:not([hidden]))) .bench-index-head { display: none; }
-    .bench-index-group[hidden] { display: none; }
-  </style>
   <script>
-    import { bindSearchField } from "../../lib/search-field";
-    const enhance = () => {
-      const find = document.getElementById("bench-find");
-      const input = document.getElementById("bench-search") as HTMLInputElement | null;
-      const status = document.getElementById("bench-search-status");
-      if (!find || !input || !status || find.dataset.ready) return;
-      find.dataset.ready = "1";
-      const groups = Array.from(document.querySelectorAll<HTMLElement>("[data-group]")).map((group) => ({
-        group,
-        count: group.querySelector<HTMLElement>("[data-group-count]"),
-        items: Array.from(group.querySelectorAll<HTMLLIElement>("li[data-search]")),
-      }));
-      const total = groups.reduce((sum, entry) => sum + entry.items.length, 0);
-      const clear = document.getElementById("bench-search-clear") as HTMLButtonElement | null;
-      const apply = () => {
-        const terms = input.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
-        let shown = 0;
-        for (const entry of groups) {
-          let visible = 0;
-          for (const item of entry.items) {
-            const hit = terms.every((term) => (item.dataset.search ?? "").includes(term));
-            item.hidden = !hit;
-            if (hit) visible += 1;
-          }
-          entry.group.hidden = visible === 0;
-          if (entry.count) entry.count.textContent = terms.length ? `${visible} of ${entry.items.length}` : String(entry.items.length);
-          shown += visible;
-        }
-        status.textContent = !terms.length ? "" : shown ? `${shown} of ${total} benchmarks match.` : `No benchmark matches “${input.value.trim()}”.`;
-        if (clear) clear.hidden = !terms.length || shown > 0;
-      };
-      clear?.addEventListener("click", () => { input.value = ""; input.dispatchEvent(new Event("input")); input.focus(); });
-      bindSearchField(input, document, "[data-group] li[data-search] a");
-      input.addEventListener("input", apply);
-      // Text typed, or restored by the browser, before this script ran.
-      if (input.value) apply();
-    };
-    enhance();
-    document.addEventListener("astro:page-load", enhance);
+    import "../../components/benchmarks/benchmark-list.ts";
   </script>
 
   <Footer />
