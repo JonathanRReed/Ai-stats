@@ -60,7 +60,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   const models=useMemo(()=>fullDelivery?expandCatalog(fullDelivery.catalog):initialModels,[fullDelivery,initialModels]);
   const modelById=useMemo(()=>new Map(models.map(model=>[model.id,model])),[models]);
   const [loaded,setLoaded]=useState(()=>new Map(initialModels.map(model=>[model.id,model])));
-  const loader=useMemo(()=>catalogReady&&fullDelivery?createMeasurementLoader(fullDelivery.revision,models,fetch,fullDelivery.assetBase):null,[catalogReady,fullDelivery,models]);
+  const loader=useMemo(()=>catalogReady&&fullDelivery?createMeasurementLoader(fullDelivery.revision,models,undefined,fullDelivery.assetBase):null,[catalogReady,fullDelivery,models]);
   const [failedMeasurementIds,setFailedMeasurementIds]=useState<string[]>([]);
   const charts=useMemo(()=>canonicalChartMenu([...(delivery?.charts.map(chart=>chart.id)??[...availableCompareCharts(models).map(chart=>chart.id),...(models.some(model=>recordedSeconds(model.aaTaskSeconds)!==null)?[TASK_TIME]:[])]),...(taskSourcesUrl?['task-sources']:[])]),[delivery,models,taskSourcesUrl]);
   const taskCsv=useRef<(()=>string)|null>(null);

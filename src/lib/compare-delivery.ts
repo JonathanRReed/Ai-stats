@@ -93,14 +93,18 @@ export function validateMeasurementChunk(payload:unknown,revision:string,bucket:
 export function createMeasurementLoader(revision:string,catalog:ExplorerModel[],fetchImpl:(url:string)=>Promise<Response>=url=>quietFetch(url),assetBase?:string){
  if(assetBase&&!/^\/api\/releases\/[a-f0-9]{64}\/measurements$/.test(assetBase))throw new Error('Invalid measurement base');
  const known=new Set(catalog.map(model=>model.id)),cache=new Map<string,Promise<ExplorerModel[]>>();
- let active=0;const waiting:Array<()=>void>=[];
+ let active=0;const waiting:Array<{go:()=>void;drop:(reason:unknown)=>void}>=[];
  const read=async(bucket:string)=>{
- if(active>=4)await new Promise<void>(resolve=>waiting.push(resolve));else active++;
+ if(active>=4)await new Promise<void>((go,drop)=>waiting.push({go,drop}));else active++;
  try{
  const response=await fetchImpl((assetBase??('/api/compare-measurements/'+encodeURIComponent(revision)))+'/'+bucket+'.json');
  if(!response.ok)throw new Error('Measurements unavailable');
  return validateMeasurementChunk(await response.json(),revision,bucket,catalog);
- }finally{const next=waiting.shift();if(next)next();else active--;}
+ }catch(error){
+ // The files in line share the connection that went silent. Left waiting, they would each take their own 20 seconds.
+ if((error as Error).name==='TimeoutError')for(const next of waiting.splice(0))next.drop(error);
+ throw error;
+ }finally{const next=waiting.shift();if(next)next.go();else active--;}
  };
  const chunk=(bucket:string)=>{
  let pending=cache.get(bucket);if(!pending){pending=read(bucket).catch(error=>{cache.delete(bucket);throw error;});cache.set(bucket,pending);}return pending;
