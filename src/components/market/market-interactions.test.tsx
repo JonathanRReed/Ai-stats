@@ -5,12 +5,11 @@ import OpenRouterUsage from '../OpenRouterUsage';
 import MarketScatter from './MarketScatter';
 import { gapText } from './route-gap';
 
-test('route gaps distinguish discounts, premiums, ties and missing prices', () => {
-  expect(gapText(0.125)).toBe('12.5% below list');
-  expect(gapText(-0.25)).toBe('25% above list');
-  expect(gapText(0.00001)).toBe('<0.1% below list');
-  expect(gapText(0)).toBe('At list price');
-  expect(gapText(null)).toBe('Gap unavailable');
+test('a route price reads as less, more or the same', () => {
+  expect(gapText(0.125)).toBe('12.5% less');
+  expect(gapText(-0.25)).toBe('25% more');
+  expect(gapText(0.00001)).toBe('<0.1% less');
+  expect(gapText(0)).toBe('Same');
 });
 
 test('the model picker includes overlapping points and excludes invalid log coordinates', () => {

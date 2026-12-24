@@ -747,4 +747,5 @@ html[data-embed] .compare-cohort-notice{display:none}
   .task-table.is-merged.has-rank>[role="row"]{grid-template-columns:18px minmax(0,1fr) auto 58px}
   .is-merged .task-lane,.is-merged>.task-head>:has(.task-axis){grid-row:2;grid-column:1/-1;min-height:18px}
   .is-merged>.task-head>:nth-last-child(-n+2){display:none}
+  .is-merged .task-axis span:first-child{transform:none}
 }

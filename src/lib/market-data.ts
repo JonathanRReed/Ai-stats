@@ -5,13 +5,14 @@
  *   (catalog.openRouterId) or the reviewed list in usage-identities.ts, then to the daily usage dataset
  *   through that OpenRouter model's own permaslug. OpenRouter does not split tokens by effort level, so
  *   a model has one point, at the best Index any of its levels scored.
- * - Route prices compare two OpenRouter observations of the same OpenRouter model id.
+ * - Route prices compare the lab's own OpenRouter route with the cheapest one for the same model id.
  * - Latency versus speed uses two Artificial Analysis measurements from the same record.
  */
 import type {ModelPageRecord} from './model-pages';
 import type {UsageSnapshot} from './openrouter-usage';
 import {modelDisplayFacets} from './compare-catalog';
 import {modelNameParts, modelTitle} from './model-name-parts';
+import {blendedPrice, type PricedRoute} from './openrouter-routes';
 import {CHANGES_PATH, MARKET_PATH} from './site-routes';
 import {datasetMetadata} from './dataset-metadata';
 
@@ -124,73 +125,55 @@ export function buildUsageScore(records: MarketRecord[], snapshot: UsageSnapshot
   };
 }
 
-export type RouteCatalogRow = OpenRouterCatalogRow & {
-  prompt_price_1m?: number | null; completion_price_1m?: number | null; fetched_at?: string | null; author_slug?: string | null;
-};
 export type RouteSummaryRow = {
-  openrouter_id: string; provider_count?: number | null; providers?: string[];
-  min_prompt_price_1m?: number | null; min_completion_price_1m?: number | null; fetched_at?: string | null;
+  openrouter_id: string; provider_count?: number | null;
+  cheapest_route?: PricedRoute | null; own_route?: PricedRoute | null; fetched_at?: string | null;
 };
 
-export type PricePair = {list: number | null; cheapest: number | null; gap: number | null};
+/** The lab's price, the cheapest single route's price, and the share saved: below zero when the route asks more. */
+export type PricePair = {lab: number; cheapest: number; gap: number};
 
 export type RoutePriceRow = {
-  openRouterId: string; name: string; lab: string; family: string;
+  openRouterId: string; name: string; family: string;
   input: PricePair; output: PricePair;
-  /** Larger of the two relative gaps; the sort key. */
-  sortGap: number;
-  providerCount: number | null; providers: string[];
-  listFetchedAt: string | null; routeFetchedAt: string | null;
+  /** Share saved on three input tokens for each output token; the sort key. Zero when nobody undercuts the lab. */
+  saving: number;
+  /** Who runs the cheapest route, and the precision it states. */
+  provider: string; quantization: string | null;
+  providerCount: number | null; routeFetchedAt: string | null;
   path: string | null; openRouterUrl: string;
 };
 
-export type RoutePriceResult = {rows: RoutePriceRow[]; summaries: number; withoutPair: number};
+export type RoutePriceResult = {rows: RoutePriceRow[]; withoutLabRoute: number};
 
-const price = (value: unknown): number | null => typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
-
-/** Relative saving of the cheapest route against the list price. Undefined for a missing or zero list price. */
-export const relativeGap = (list: number | null, cheapest: number | null): number | null =>
-  list === null || cheapest === null || list <= 0 ? null : (list - cheapest) / list;
-
-const pair = (list: unknown, cheapest: unknown): PricePair => {
-  const l = price(list), c = price(cheapest);
-  return {list: l, cheapest: c, gap: relativeGap(l, c)};
-};
+const pricePair = (lab: number, cheapest: number): PricePair => ({lab, cheapest, gap: (lab - cheapest) / lab});
 
 const openRouterDisplayName = (name: string | null | undefined, id: string): string => {
   const value = (name ?? '').trim();
   return value ? value.replace(/^[^:]{1,40}:\s+/, '') : id;
 };
 
-/** One row per OpenRouter model with a list price and a cheapest-route price for the same token direction. */
-export function buildRoutePrices(catalog: RouteCatalogRow[], summaries: RouteSummaryRow[], records: Pick<MarketRecord, 'path' | 'catalog'>[]): RoutePriceResult {
+/** One row per OpenRouter model that its own lab sells there, against the cheapest single route. */
+export function buildRoutePrices(catalog: OpenRouterCatalogRow[], summaries: RouteSummaryRow[], records: Pick<MarketRecord, 'path' | 'catalog'>[]): RoutePriceResult {
   const byId = new Map(catalog.map((row) => [row.openrouter_id, row]));
   const pages = new Map<string, string>();
   for (const record of records) if (record.catalog.openRouterId) pages.set(record.catalog.openRouterId, record.path);
-  const rows: RoutePriceRow[] = [];
-  let withoutPair = 0;
-  for (const summary of summaries) {
-    const listing = byId.get(summary.openrouter_id);
-    const input = pair(listing?.prompt_price_1m, summary.min_prompt_price_1m);
-    const output = pair(listing?.completion_price_1m, summary.min_completion_price_1m);
-    const complete = (value: PricePair) => value.list !== null && value.cheapest !== null;
-    if (!listing || (!complete(input) && !complete(output))) { withoutPair++; continue; }
+  const rows = summaries.flatMap((summary): RoutePriceRow[] => {
+    const {own_route: own, cheapest_route: cheapest} = summary, listing = byId.get(summary.openrouter_id);
+    if (!own || !cheapest || !listing) return [];
     const name = openRouterDisplayName(listing.name, summary.openrouter_id);
-    const gaps = [input.gap, output.gap].filter((gap): gap is number => gap !== null);
-    rows.push({
-      openRouterId: summary.openrouter_id, name,
-      lab: listing.author_slug ?? summary.openrouter_id.split('/')[0] ?? 'Unknown',
-      family: modelDisplayFacets(name).family,
-      input, output, sortGap: gaps.length ? Math.max(...gaps) : Number.NEGATIVE_INFINITY,
-      providerCount: typeof summary.provider_count === 'number' ? summary.provider_count : null,
-      providers: summary.providers ?? [],
-      listFetchedAt: listing.fetched_at ?? null, routeFetchedAt: summary.fetched_at ?? null,
+    return [{
+      openRouterId: summary.openrouter_id, name, family: modelDisplayFacets(name).family,
+      input: pricePair(own.input, cheapest.input), output: pricePair(own.output, cheapest.output),
+      saving: 1 - blendedPrice(cheapest) / blendedPrice(own),
+      provider: cheapest.provider, quantization: cheapest.quantization,
+      providerCount: summary.provider_count ?? null, routeFetchedAt: summary.fetched_at ?? null,
       path: pages.get(summary.openrouter_id) ?? null,
       openRouterUrl: `https://openrouter.ai/${summary.openrouter_id}`,
-    });
-  }
-  rows.sort((a, b) => b.sortGap - a.sortGap || a.name.localeCompare(b.name) || a.openRouterId.localeCompare(b.openRouterId));
-  return {rows, summaries: summaries.length, withoutPair};
+    }];
+  });
+  rows.sort((a, b) => b.saving - a.saving || a.name.localeCompare(b.name) || a.openRouterId.localeCompare(b.openRouterId));
+  return {rows, withoutLabRoute: summaries.length - rows.length};
 }
 
 /** Log-scale positions in percent for a shared price axis. Zero and missing prices have no position. */

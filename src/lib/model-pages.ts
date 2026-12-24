@@ -377,8 +377,8 @@ export const buildModelPageRecord = (
       metric('price_1m_blended_3_to_1', 'Blended price per 1M tokens, 3:1 input to output', nonnegative(model.price_1m_blended_3_to_1), 'USD', 'Artificial Analysis'),
       metric('openrouter_prompt_price_1m', 'OpenRouter prompt price per 1M tokens', nonnegative(model.openrouter_prompt_price_1m), 'USD', 'OpenRouter'),
       metric('openrouter_completion_price_1m', 'OpenRouter completion price per 1M tokens', nonnegative(model.openrouter_completion_price_1m), 'USD', 'OpenRouter'),
-      metric('openrouter_endpoint_min_prompt_price_1m', 'Cheapest OpenRouter route, prompt', nonnegative(model.openrouter_endpoint_min_prompt_price_1m), 'USD', 'OpenRouter'),
-      metric('openrouter_endpoint_min_completion_price_1m', 'Cheapest OpenRouter route, completion', nonnegative(model.openrouter_endpoint_min_completion_price_1m), 'USD', 'OpenRouter'),
+      metric('openrouter_endpoint_prompt_price_1m', 'Cheapest OpenRouter route, prompt', nonnegative(model.openrouter_endpoint_prompt_price_1m), 'USD', 'OpenRouter'),
+      metric('openrouter_endpoint_completion_price_1m', 'Cheapest OpenRouter route, completion', nonnegative(model.openrouter_endpoint_completion_price_1m), 'USD', 'OpenRouter'),
     ],
     speed: [
       metric('median_output_tokens_per_second', 'Output speed', positive(model.median_output_tokens_per_second), 'tokens per second', 'Artificial Analysis'),

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import {
-  axisScale, buildLatencySpeed, buildRoutePrices, buildUsageScore, logAxis, recentUsage, relativeGap, usageTotals, type MarketRecord,
+  axisScale, buildLatencySpeed, buildRoutePrices, buildUsageScore, logAxis, recentUsage, usageTotals, type MarketRecord,
 } from "./market-data";
 import type { UsageSnapshot } from "./openrouter-usage";
 
@@ -69,41 +69,24 @@ test("with no usage snapshot every bound model is left out and nothing is invent
   expect(result.excluded["not-in-usage-dataset"]).toBe(1);
 });
 
-test("relative gap is undefined for a missing or zero list price", () => {
-  expect(relativeGap(10, 4)).toBeCloseTo(0.6);
-  expect(relativeGap(10, 10)).toBe(0);
-  expect(relativeGap(0, 0)).toBeNull();
-  expect(relativeGap(null, 1)).toBeNull();
-  expect(relativeGap(1, null)).toBeNull();
-});
-
-test("route rows are sorted by the larger relative gap and need a complete price pair", () => {
-  const catalog = [
-    { openrouter_id: "a/small", name: "Lab: Small Gap", prompt_price_1m: 10, completion_price_1m: 20, fetched_at: "2026-10-30T00:00:00Z" },
-    { openrouter_id: "a/big", name: "Lab: Big Gap", prompt_price_1m: 10, completion_price_1m: 20, fetched_at: "2026-10-30T00:00:00Z" },
-    { openrouter_id: "a/output-only", name: "Lab: Output Only", prompt_price_1m: null, completion_price_1m: 8 },
-    { openrouter_id: "a/none", name: "Lab: No Routes", prompt_price_1m: 1, completion_price_1m: 2 },
-    { openrouter_id: "a/pricier", name: "Lab: Pricier Route", prompt_price_1m: 1, completion_price_1m: 2 },
-  ];
+test("route rows compare the lab's own route with the cheapest one, biggest saving first", () => {
+  const route = (provider: string, input: number, output: number) => ({ provider, quantization: null, input, output });
+  const lab = route("Lab", 10, 20);
+  const catalog = ["small", "big", "alone", "resold"].map((id) => ({ openrouter_id: `a/${id}`, name: `Lab: ${id}` }));
   const summaries = [
-    { openrouter_id: "a/small", min_prompt_price_1m: 9, min_completion_price_1m: 20, provider_count: 2, fetched_at: "2026-11-18T00:00:00Z" },
-    { openrouter_id: "a/big", min_prompt_price_1m: 9, min_completion_price_1m: 5, provider_count: 3 },
-    { openrouter_id: "a/output-only", min_prompt_price_1m: 1, min_completion_price_1m: 6 },
-    { openrouter_id: "a/none", min_prompt_price_1m: null, min_completion_price_1m: null, provider_count: 0 },
-    { openrouter_id: "a/pricier", min_prompt_price_1m: 1.5, min_completion_price_1m: null },
-    { openrouter_id: "a/not-in-catalog", min_prompt_price_1m: 1, min_completion_price_1m: 1 },
+    { openrouter_id: "a/alone", own_route: lab, cheapest_route: lab },
+    { openrouter_id: "a/small", own_route: lab, cheapest_route: route("Host", 9, 21), provider_count: 2, fetched_at: "2026-11-18T00:00:00Z" },
+    { openrouter_id: "a/big", own_route: lab, cheapest_route: route("Host", 5, 5) },
+    { openrouter_id: "a/resold", own_route: null, cheapest_route: route("Host", 1, 1) },
+    { openrouter_id: "a/not-in-catalog", own_route: lab, cheapest_route: lab },
   ];
   const result = buildRoutePrices(catalog, summaries, [{ path: "/models/big", catalog: { openRouterId: "a/big" } }]);
-  expect(result.rows.map((row) => row.openRouterId)).toEqual(["a/big", "a/output-only", "a/small", "a/pricier"]);
-  expect(result.withoutPair).toBe(2);
-  const big = result.rows[0];
-  expect(big.name).toBe("Big Gap");
-  expect(big.path).toBe("/models/big");
-  expect(big.output).toEqual({ list: 20, cheapest: 5, gap: 0.75 });
-  expect(result.rows.find((row) => row.openRouterId === "a/output-only")?.input).toEqual({ list: null, cheapest: 1, gap: null });
-  expect(result.rows.find((row) => row.openRouterId === "a/small")).toMatchObject({ path: null, listFetchedAt: "2026-10-30T00:00:00Z", routeFetchedAt: "2026-11-18T00:00:00Z" });
-  // A route priced above the list price is kept with its negative gap, not clamped.
-  expect(result.rows.at(-1)?.input.gap).toBeCloseTo(-0.5);
+  expect(result.rows.map((row) => row.openRouterId)).toEqual(["a/big", "a/small", "a/alone"]);
+  expect(result.withoutLabRoute).toBe(2);
+  expect(result.rows[0]).toMatchObject({ path: "/models/big", provider: "Host", output: { lab: 20, cheapest: 5, gap: 0.75 } });
+  // A route can cost less overall and still ask more for output; that stays visible.
+  expect(result.rows[1]).toMatchObject({ path: null, output: { gap: -0.05 }, routeFetchedAt: "2026-11-18T00:00:00Z" });
+  expect(result.rows[2].saving).toBe(0);
 });
 
 test("the shared log axis gives no position to zero or missing prices", () => {

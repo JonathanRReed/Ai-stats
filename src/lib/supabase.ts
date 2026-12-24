@@ -1,5 +1,6 @@
 import type { PublisherRunDates, RunMeasurements } from './epoch-observations';
 import {buildVerifiedBindings,enrichVerifiedCatalog,type VerifiedBindings} from './catalog-bindings';
+import {chooseRoutes,type PricedRoute,type RouteEndpoint} from './openrouter-routes';
 import {normalizeEmbeddingCatalog,catalogPricePerMillion} from '../../scripts/public-catalogs.mjs';
 import {parseCatalogCache,catalogReadReceipt} from './catalog-cache';
 import { correctAaRecord } from './aa-corrections';
@@ -149,8 +150,8 @@ export type AaModel = AaAdditionalMetrics & {
   openrouter_endpoint_provider_count?: number | null;
   openrouter_endpoint_providers?: string[];
   openrouter_endpoint_quantizations?: string[];
-  openrouter_endpoint_min_prompt_price_1m?: number | null;
-  openrouter_endpoint_min_completion_price_1m?: number | null;
+  openrouter_endpoint_prompt_price_1m?: number | null;
+  openrouter_endpoint_completion_price_1m?: number | null;
   hf_model_id?: string | null;
   hf_author?: string | null;
   hf_downloads?: number | null;
@@ -323,6 +324,9 @@ export type OpenRouterEndpointSummary = {
   max_context_length: number | null;
   min_prompt_price_1m: number | null;
   min_completion_price_1m: number | null;
+  /** One ordinary route with both its prices, and the lab's own route. The two minimums above can come from different routes. */
+  cheapest_route: PricedRoute | null;
+  own_route: PricedRoute | null;
   fetched_at: string;
 };
 
@@ -336,15 +340,7 @@ type OpenRouterApiProvider = {
   datacenters?: string[];
 };
 
-type OpenRouterApiEndpoint = {
-  provider_name?: string;
-  name?: string;
-  quantization?: string;
-  /** "flex", "priority" or "ultrafast". Null on an ordinary route. */
-  service_tier?: string | null;
-  context_length?: number;
-  pricing?: Record<string, string | number | null | undefined>;
-};
+type OpenRouterApiEndpoint = RouteEndpoint & { name?: string; context_length?: number };
 
 export type PublicCatalogModels = {
   availability: ReturnType<typeof catalogReadReceipt>[];
@@ -501,6 +497,7 @@ export async function fetchOpenRouterEndpointSummaries(
       const body = (await response.json()) as { data?: { endpoints?: OpenRouterApiEndpoint[] } };
       // "flex" and "priority" are other ways to queue, sold beside the ordinary route at another price.
       const endpoints = (body.data?.endpoints ?? []).filter((endpoint) => !endpoint.service_tier);
+      const routes = chooseRoutes(model.author_slug || '', endpoints);
       const providers = Array.from(
         new Set(
           endpoints
@@ -534,6 +531,8 @@ export async function fetchOpenRouterEndpointSummaries(
         max_context_length: contextLengths.length ? Math.max(...contextLengths) : null,
         min_prompt_price_1m: promptPrices.length ? Math.min(...promptPrices) : null,
         min_completion_price_1m: completionPrices.length ? Math.min(...completionPrices) : null,
+        cheapest_route: routes.cheapest,
+        own_route: routes.own,
         fetched_at: new Date().toISOString(),
       };
     }),

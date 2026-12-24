@@ -11,7 +11,7 @@ import ModelLabel from "../components/models/ModelLabel.astro";
 import type { MarketPoint } from "../lib/market-chart";
 import { modelNameParts, shortModelName } from "../lib/model-name-parts";
 import RouteDumbbells from "../components/market/RouteDumbbells.astro";
-import { routeMoney } from "../components/market/route-gap";
+import { gapText, routeMoney } from "../components/market/route-gap";
 import { getMarketData } from "../lib/market-load";
 import { pageJsonLd } from "../lib/market-data";
 import { ARTIFICIAL_ANALYSIS_DATA_TERMS } from "../lib/dataset-metadata";
@@ -36,17 +36,14 @@ const formatDate = (value: string | null | undefined): string => {
 };
 const isoDay = (value: string | null | undefined) => value && Number.isFinite(Date.parse(value)) ? new Date(value).toISOString().slice(0, 10) : null;
 const newest = (values: (string | null | undefined)[]) => values.filter((value): value is string => Boolean(value) && Number.isFinite(Date.parse(value as string))).sort().at(-1) ?? null;
-const money = (value: number | null) => value === null ? null : routeMoney(value);
-const percent = (value: number | null) => value === null ? null : value === 0 ? "0%" : `${(value * 100).toFixed(1)}%`;
 
 const slugOf = (path: string) => path.split("/").at(-1)!;
 const usagePoints: MarketPoint[] = usageScore.points.map((point) => ({
   id: slugOf(point.path), label: point.name, provider: point.provider, x: point.tokens, y: point.intelligenceIndex, index: point.intelligenceIndex,
 }));
 
-const routeListDate = newest(routes.rows.map((row) => row.listFetchedAt)) ?? data.listFetchedAt;
 const routeFetchDate = newest(routes.rows.map((row) => row.routeFetchedAt));
-const discounted = routes.rows.filter((row) => (row.input.gap ?? 0) > 0 || (row.output.gap ?? 0) > 0);
+const discounted = routes.rows.filter((row) => row.saving > 0);
 
 const latencyPoints: MarketPoint[] = latency.points.map((point) => ({
   id: slugOf(point.path), label: shortModelName(point.name), provider: point.provider, x: point.ttft, y: point.speed, index: point.index,
@@ -64,7 +61,7 @@ const jumps = [
 const title = "OpenRouter usage, route prices and latency | AI Stats";
 const described = [
   latency.points.length ? `Time to first token against output speed for ${latency.points.length} AI models, from Artificial Analysis.` : "",
-  routes.rows.length ? `List price against the cheapest OpenRouter route for ${routes.rows.length} models.` : "",
+  routes.rows.length ? `Lab price against the cheapest OpenRouter route for ${routes.rows.length} models.` : "",
   usageScore.points.length ? `OpenRouter usage against the AA Intelligence Index for ${usageScore.points.length} models.` : "",
 ].filter(Boolean);
 const description = described.length
@@ -77,8 +74,8 @@ const jsonLd = JSON.stringify({
   "@graph": pageJsonLd({ url: pageUrl, name: "Market signals", datasets: [
     { id: "usage", name: "OpenRouter usage against AA Intelligence Index", description: "Models with both an OpenRouter daily usage total and an AA Intelligence Index, joined only through a reviewed list of names.",
       isBasedOn: ["https://openrouter.ai/rankings", "https://artificialanalysis.ai/"], dateModified: isoDay(usageScore.window?.asOf), variables: ["OpenRouter tokens", "AA Intelligence Index"] },
-    { id: "routes", name: "OpenRouter list price against cheapest route", description: "List price and the cheapest recorded OpenRouter route price per 1M tokens for the same OpenRouter model.",
-      isBasedOn: ["https://openrouter.ai/"], dateModified: isoDay(routeFetchDate), variables: ["List input price", "Cheapest route input price", "List output price", "Cheapest route output price"] },
+    { id: "routes", name: "Lab price against cheapest OpenRouter route", description: "What a model costs per 1M tokens from the lab that made it and on the cheapest OpenRouter route for the same model.",
+      isBasedOn: ["https://openrouter.ai/"], dateModified: isoDay(routeFetchDate), variables: ["Lab input price", "Cheapest route input price", "Lab output price", "Cheapest route output price"] },
     { id: "latency", name: "Time to first token against output speed", description: "Artificial Analysis measurements of time to first token and output speed.",
       isBasedOn: ["https://artificialanalysis.ai/"], dateModified: isoDay(latencyObserved), variables: ["Time to first token", "Output speed"], license: ARTIFICIAL_ANALYSIS_DATA_TERMS },
   ] }, SITE_ORIGIN, AUTHOR_REF),
@@ -153,25 +150,26 @@ const jsonLd = JSON.stringify({
     {routes.rows.length ? (
       <section class="market-section" id="routes" aria-labelledby="routes-heading">
         <header class="market-section-head">
-          <h2 id="routes-heading">List price and cheapest route</h2>
-          <p>{discounted.length} of {routes.rows.length} models have a route below list price, widest gap first</p>
+          <h2 id="routes-heading">Lab price and cheapest route</h2>
+          <p>{discounted.length} of {routes.rows.length} models cost less from someone other than their lab, biggest saving first</p>
         </header>
         {discounted.length ? <RouteDumbbells rows={discounted.slice(0, 12)} /> : null}
         <p class="market-sources">
-          Sources: <a href="https://openrouter.ai/models" rel="noopener noreferrer">OpenRouter catalog</a>, {formatDate(routeListDate)}, and its endpoints API{routeFetchDate ? `, ${formatDate(routeFetchDate)}` : ", date not recorded"}.
+          Source: <a href="https://openrouter.ai/models" rel="noopener noreferrer">OpenRouter</a>, {formatDate(routeFetchDate)}. Cheapest counts three input tokens for each output token.
         </p>
         <details class="market-table">
           <summary>Exact data ({routes.rows.length} models)</summary>
           <div class="market-table-scroll" tabindex="0" role="region" aria-label="Route price data"><table class="dt">
-            <thead><tr><th scope="col">Model</th><th scope="col" class="n">List input</th><th scope="col" class="n">Cheapest input</th><th scope="col" class="n">Input gap</th><th scope="col" class="n">List output</th><th scope="col" class="n">Cheapest output</th><th scope="col" class="n">Output gap</th><th scope="col" class="n">Routes</th></tr></thead>
+            <thead><tr><th scope="col">Model</th><th scope="col">Cheapest from</th><th scope="col" class="n">Lab input</th><th scope="col" class="n">Cheapest input</th><th scope="col" class="n">Input</th><th scope="col" class="n">Lab output</th><th scope="col" class="n">Cheapest output</th><th scope="col" class="n">Output</th><th scope="col" class="n">Sellers</th></tr></thead>
             <tbody>{routes.rows.map((row) => <tr>
               <th scope="row">{row.path ? <a href={row.path}>{shortModelName(row.name)}</a> : <a href={row.openRouterUrl} rel="noopener noreferrer">{row.name}</a>}<small>{row.openRouterId}</small></th>
-              <td class="n">{money(row.input.list)}</td><td class="n">{money(row.input.cheapest)}</td><td class="n">{percent(row.input.gap)}</td>
-              <td class="n">{money(row.output.list)}</td><td class="n">{money(row.output.cheapest)}</td><td class="n">{percent(row.output.gap)}</td>
+              <td>{row.provider}{row.quantization ? <small>{row.quantization}</small> : null}</td>
+              <td class="n">{routeMoney(row.input.lab)}</td><td class="n">{routeMoney(row.input.cheapest)}</td><td class="n">{gapText(row.input.gap)}</td>
+              <td class="n">{routeMoney(row.output.lab)}</td><td class="n">{routeMoney(row.output.cheapest)}</td><td class="n">{gapText(row.output.gap)}</td>
               <td class="n">{row.providerCount}</td>
             </tr>)}</tbody>
           </table></div>
-          <p class="market-table-note">Gap is (list − cheapest) ÷ list.</p>
+          {routes.withoutLabRoute ? <p class="market-table-note">{routes.withoutLabRoute} more of the most-used models have no price from their own lab on OpenRouter.</p> : null}
         </details>
       </section>
     ) : null}
