@@ -25,6 +25,15 @@ The UI compares source timestamps, not row counts, to select Epoch evidence. Cha
 After a manual run, verify its log counts, the main snapshot commit, the Cloudflare deployment revision, `/api/compare-initial.json`, and the source status shown on the production homepage. Do not infer website publication from database success alone.
 
 
+## Builds read a saved copy
+
+Site builds, previews and local servers do not read the database. After the refresh promotes its data, `bun scripts/save-site-data.ts` saves every read a build makes in one file of about 1 MB. `bun scripts/publish-site-data.mjs` attaches it to the `site-data` release, downloads it again to check it, and writes its address and hash to `src/data/site-data.json`, which the refresh commits with the other data. The release keeps the newest 60 copies.
+
+- The end of the build log says how many reads came from the database and how many from the copy, and lists each database read. A new query shows up there until `readEverything` in `scripts/save-site-data.ts` includes it and a refresh has run.
+- If the copy cannot be used, a preview build stops. A production build prints a warning and reads the database.
+- `AI_STATS_LIVE_READS=1` reads the database. `AI_STATS_SITE_DATA=file.json.gz` uses a file on disk. `AI_STATS_COPY_ONLY=1` fails the build if any read is missing from the copy.
+- A branch older than the newest 60 copies must merge main before it can build.
+
 ## Validated source cache rollout
 
 The additive migration `20261002032322_validated_source_snapshots.sql` introduces private staging/history and a public sanitized cache. It does not alter the existing canonical registry, benchmark tables or AI Drag Racing share RPCs.

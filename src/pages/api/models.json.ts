@@ -8,6 +8,7 @@ import {
   supabase,
   type AaModel,
 } from '../../lib/supabase';
+import { SUPABASE_PAGE_SIZE } from '../../lib/supabase-pages';
 import { toModelDrawerPayload } from '../../lib/model-api';
 import { aaEvaluationKey, isAaAdditionalMetric } from '../../lib/aa-metrics';
 
@@ -45,7 +46,9 @@ export const GET: APIRoute = async ({ url }) => {
     let query = supabase
       .from('aa_models')
       .select(AA_MODEL_SELECT_COLUMNS.join(','))
-      .order('aa_intelligence_index', { ascending: false, nullsFirst: false });
+      .order('aa_intelligence_index', { ascending: false, nullsFirst: false })
+      // The same first page the site's own loader asks for, so a build reads it once.
+      .range(0, SUPABASE_PAGE_SIZE - 1);
 
     if (search) {
       query = query.ilike('name', `%${search}%`);
