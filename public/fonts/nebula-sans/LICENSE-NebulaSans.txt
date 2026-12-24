@@ -1,0 +1,16 @@
+Copied from the name table inside the Nebula Sans font files in this folder.
+
+Copyright:
+Adjustments and additional glyphs © 2024 Nebula Entertainment & Broadcasting LLC
+
+Trademark:
+Source is a trademark of Adobe in the United States and/or other countries
+
+Designer:
+Paul D. Hunt for Adobe (as Source Sans)
+
+License:
+This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: http://scripts.sil.org/OFL. This Font Software is distributed on an 'AS IS' BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the SIL Open Font License for the specific language, permissions and limitations governing your use of this Font Software.
+
+License URL:
+http://scripts.sil.org/OFL

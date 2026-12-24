@@ -10,6 +10,7 @@ import type { ModelMeasures } from '../../lib/compare-delivery';
 import { formatChartNumber } from '../../lib/compare-geometry';
 import { formatUsd } from '../../lib/measure-format';
 import { displayName } from '../../lib/model-name-parts';
+import { standsFirst } from '../../lib/standing-level';
 
 export type ComparePickerPreview = {
   browseCount: number;
@@ -151,8 +152,9 @@ function ModelSelector({
     const wouldExceedLimit = selectionState !== true && selected.length + addingCount > 100;
     const mark = providerIcon(group.provider, group.family);
     // A family is shown by its strongest record, with what that record costs and how fast it runs.
-    const best = group.records.filter(model => !leftOut?.has(model.id)).map(model => measures?.get(model.id)).filter(measure => measure !== undefined)
-      .sort((a, b) => (b.intelligence ?? 0) - (a.intelligence ?? 0) || (a.cost ?? Infinity) - (b.cost ?? Infinity))[0];
+    const best = group.records.filter(model => !leftOut?.has(model.id))
+      .flatMap(model => { const measure = measures?.get(model.id); return measure ? [{ ...measure, score: measure.intelligence, level: model.reasoning }] : []; })
+      .sort(standsFirst)[0];
     const nameCounts = new Map<string, number>();
     group.records.forEach(model => nameCounts.set(model.name, (nameCounts.get(model.name) ?? 0) + 1));
 

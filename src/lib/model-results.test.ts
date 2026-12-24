@@ -150,3 +150,10 @@ test('benchmarks that ran several levels come before the ones that ran a single 
   const panels = buildLevelPanels(opus, [page(levels.slice(0, 1), true, 'publisher', 'a', 'Alpha'), page(levels, true, 'publisher', 'z', 'Zeta')]).get(opus[1].slug)!;
   expect(panels.map((panel) => [panel.name, comparesLevels(panel)])).toEqual([['Zeta', true], ['Alpha', false]]);
 });
+
+test('a level with no page goes to the cheaper of two levels tied for best', () => {
+  const tied = [record('GPT-6.3 Astra (Persistent)', 61), record('GPT-6.3 Astra (Max)', 61)];
+  const costs = new Map([[tied[0].id, 30.53], [tied[1].id, 8.71]]);
+  const paths = reviewedRunPaths(tied, [snapshot('gobench', [row('astra', 'high')])], {}, [], { 'GPT-6.3 Astra': { gobench: ['astra'] } } as never, costs);
+  expect([...paths.values()]).toEqual(['/models/gpt-6-3-astra-max']);
+});

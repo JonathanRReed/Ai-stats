@@ -55,10 +55,12 @@ test("a model has one point at its best level, joined through the reviewed list,
   expect(result.excluded["no-openrouter-binding"]).toBe(1);
 });
 
-test("two levels with the same Index place the model at the lower one", () => {
+test("two levels with the same Index place the model at the cheaper one, or the lower one when no cost is recorded", () => {
   const records = [record("astra-persistent", "Astra 9 (Persistent)", { index: 61 }), record("astra", "Astra 9 (Max)", { index: 61 })];
   const result = buildUsageScore(records, snapshot([["2026-10-28", "a/astra-9", "5"]]), [], { "Astra 9": "a/astra-9" });
   expect(result.points.map((point) => point.id)).toEqual(["astra"]);
+  const priced = buildUsageScore(records, snapshot([["2026-10-28", "a/astra-9", "5"]]), [], { "Astra 9": "a/astra-9" }, new Map([["astra-persistent", 5], ["astra", 9]]));
+  expect(priced.points.map((point) => point.id)).toEqual(["astra-persistent"]);
 });
 
 test("recent usage keeps whole days, the last one included", () => {

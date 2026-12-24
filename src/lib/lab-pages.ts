@@ -9,6 +9,7 @@ import { labPath } from './site-routes';
 import { SITE_ORIGIN, type ModelPageMetric, type ModelPageRecord } from './model-pages';
 import { AUTHOR_REF } from './author';
 import { fitDescription } from './meta-description';
+import { standsFirst } from './standing-level';
 
 export type LabModel = {
   id: string;
@@ -157,7 +158,8 @@ export function groupReleases(models: LabModel[]): LabRelease[] {
     if (group) group.push(model); else groups.set(key, [model]);
   }
   return [...groups.values()].map((group) => {
-    const best = group.reduce((top, model) => ((model.index ?? -1) > (top.index ?? -1) ? model : top));
+    const level = (model: LabModel) => ({ score: model.index, cost: model.taskCost, level: model.reasoning });
+    const best = group.reduce((top, model) => (model.index !== null && standsFirst(level(model), level(top)) < 0 ? model : top));
     return { date: best.releaseDate, name: group.length > 1 ? best.family : best.name, settings: group.length, best };
   });
 }

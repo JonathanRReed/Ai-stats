@@ -33,3 +33,9 @@ test('a size is not a version, and a later release is never the predecessor', ()
   expect(names(records, 'gemini-2-5-pro')).toEqual([]);
 });
 test('a lab with one model offers nothing', () => expect(names([record('Solo')], 'solo')).toEqual([]));
+
+test('on a tied Index the link opens the cheaper level, and with no Index the one with the most effort', () => {
+  const link = (levels: SiblingRecord[]) => buildModelSiblingLinks([...levels, record('GPT-6.2 Sol', { index: 50 })]).get('gpt-6-2-sol')![0].path;
+  expect(link([record('Grok 4.7 (Extra high)', { index: 60, cost: 16.07 }), record('Grok 4.7 (High)', { index: 60, cost: 13.13 })])).toBe('/models/grok-4-7-high');
+  expect(link([record('Grok 4.7 (Low)'), record('Grok 4.7 (High)')])).toBe('/models/grok-4-7-high');
+});

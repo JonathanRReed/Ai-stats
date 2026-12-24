@@ -4,7 +4,8 @@ import {fetchNewCompareRelease,shouldApplyRelease,shownSources,type ReleaseCandi
 import type {CompareReleaseManifest} from '../../lib/compare-release';
 import {usePageData} from '../../lib/use-page-data';
 import type {ComparePickerPreview} from './ModelSelector';
-export default function CompareLive({initial,picker,catalogUrl,taskSourcesUrl}:{initial:CompareReleaseManifest;picker:ComparePickerPreview;catalogUrl:string;taskSourcesUrl?:string}){
+/** `still`: the drawing with Max on that a visitor sees until the explorer runs. It never hydrates. */
+export default function CompareLive({initial,picker,catalogUrl,taskSourcesUrl,still}:{initial:CompareReleaseManifest;picker:ComparePickerPreview;catalogUrl:string;taskSourcesUrl?:string;still?:boolean}){
  const {data:catalog,failed,retry}=usePageData<Pick<CompareReleaseManifest,'delivery'|'benchmarks'>>(catalogUrl);
  const [active,setActive]=useState<ReleaseCandidate>({revision:initial.datasetRevision,manifest:initial});
  const [refreshing,setRefreshing]=useState(false);
@@ -51,6 +52,6 @@ export default function CompareLive({initial,picker,catalogUrl,taskSourcesUrl}:{
  {pending?<div className="release-refresh" role="status"><button type="button" disabled={refreshing} onClick={()=>void refresh()}>{refreshing?'Refreshing…':'Refresh data'}</button></div>:null}
  <CompareExplorer key={active.revision} models={active.manifest.models} delivery={data.delivery}
  benchmarks={data.benchmarks} defaultModelIds={active.manifest.defaultModelIds}
- pickerPreview={isBuild&&!catalog?picker:undefined} catalogError={isBuild&&failed} onRetryCatalog={retry} taskSourcesUrl={taskSourcesUrl}/>
+ pickerPreview={isBuild&&!catalog?picker:undefined} catalogError={isBuild&&failed} onRetryCatalog={retry} taskSourcesUrl={taskSourcesUrl} still={still}/>
  </div>;
 }

@@ -720,8 +720,9 @@ html[data-play-hash="endless"] .play-root:not([data-ready]) .play-modes button.i
   .play-set .play-blocks i { flex: 1; width: auto; min-width: 0; max-width: 0.75rem; height: 6px; }
   .play-set .play-blocks i.is-bull { transform: none; }
   .play-more { justify-content: space-between; }
-  /* Four of them, while Guess the month is still being finished, stand two by two. */
-  .play-more:has(> :nth-child(4)) { display: grid; grid-template-columns: 1fr 1fr; }
+  /* Four of them, while Guess the month is still being finished, stand two by two. Before the day is known the row also
+     holds hidden games, which would count here and hold a second row open until the script ran. */
+  .play-root[data-ready] .play-more:has(> :nth-child(4)) { display: grid; grid-template-columns: 1fr 1fr; }
   .play-more button { flex: 1 0 auto; align-items: center; gap: 1px; min-height: 2.75rem; padding: 0 var(--space-1); }
   .play-more .play-mode-state, .play-more button.is-done .play-mode-state { justify-self: auto; font-size: 0.6875rem; font-weight: 400; line-height: 1.15; }
   .play-more button.is-done .play-mode-state > span:first-child { display: none; }

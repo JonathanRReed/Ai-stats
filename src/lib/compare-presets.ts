@@ -1,6 +1,7 @@
 import {isAutomaticCandidate} from './automatic-selection';
 import {AA_METRIC_LABELS,type CompareChart} from './compare-state';
 import type {ExplorerModel} from './compare-series';
+import {standsFirst} from './standing-level';
 const finite=(value:unknown):value is number=>typeof value==='number'&&Number.isFinite(value);
 const nonnegative=(value:unknown):value is number=>finite(value)&&value>=0;
 export const COMPARE_VIEW_LABELS:Array<{id:CompareChart;label:string}>=[
@@ -55,14 +56,17 @@ export function buildComparePresets(models:ExplorerModel[],rowsFor:(measure:stri
  const byId=(a:ExplorerModel,b:ExplorerModel)=>a.id.localeCompare(b.id);
  const presets:ComparePreset[]=[
  {id:'coding',label:'Coding',description:'Highest recorded AA Coding scores · index '+coding.version+' · one per provider, up to six',
- chart:'benchmark',metricId:'aa_coding_index',modelIds:diverse(coding.models.sort((a,b)=>b.coding!-a.coding!||byId(a,b)))},
+ chart:'benchmark',metricId:'aa_coding_index',modelIds:diverse(coding.models.sort((a,b)=>b.coding!-a.coding!||cheaper(a,b)||byId(a,b)))},
  {id:'budget',label:'Under $1 / 1M',description:'AA 3:1 blended price above $0 and up to $1 per million tokens · highest Intelligence scores · index '+budget.version+' · one per provider',
- chart:'cost-intelligence',metricId:'aa_intelligence_index',modelIds:diverse(budget.models.sort((a,b)=>b.intelligence!-a.intelligence!||byId(a,b)))},
+ chart:'cost-intelligence',metricId:'aa_intelligence_index',modelIds:diverse(budget.models.sort((a,b)=>b.intelligence!-a.intelligence!||cheaper(a,b)||byId(a,b)))},
  {id:'free',label:'Free text routes',description:'OpenRouter :free text routes with $0 input and output token prices · one per provider, alphabetically · provider rate limits apply',
  chart:'price',metricId:'aa_intelligence_index',modelIds:diverse(models.filter(model=>model.source==='openrouter'&&model.current===true&&
  model.sourceModelId.endsWith(':free')&&model.priceInput===0&&model.priceOutput===0&&model.inputModalities?.includes('text')&&model.outputModalities?.includes('text')).sort(byId))},
  ];return presets.filter(preset=>preset.modelIds.length);
 }
+
+/** Orders tied records by the level that stands for a model. */
+const cheaper=(a:ExplorerModel,b:ExplorerModel)=>standsFirst({score:null,cost:a.aaTaskCost,level:a.reasoning},{score:null,cost:b.aaTaskCost,level:b.reasoning});
 
 export const benchmarkValue=(model:ExplorerModel,metricId:string)=>metricId==='aa_intelligence_index'?model.intelligence:metricId==='aa_coding_index'?model.coding:model.metrics?.[metricId];
 export function selectAaBenchmarkModels(models:ExplorerModel[],metricId:string,limit=8,includeHistory=false):string[]{
@@ -78,7 +82,7 @@ export function selectAaBenchmarkModels(models:ExplorerModel[],metricId:string,l
  const cohorts=new Map<string,ExplorerModel[]>();
  for(const model of latestRows){const key=model.performancePrompt??'unknown';const cohort=cohorts.get(key)??[];cohort.push(model);cohorts.set(key,cohort);}
  const cohort=[...cohorts].sort((a,b)=>b[1].length-a[1].length||a[0].localeCompare(b[0]))[0]?.[1]??[];
- return [...new Map(cohort.sort((a,b)=>value(b)!-value(a)!||a.id.localeCompare(b.id)).slice(0,Math.max(0,limit))
+ return [...new Map(cohort.sort((a,b)=>value(b)!-value(a)!||cheaper(a,b)||a.id.localeCompare(b.id)).slice(0,Math.max(0,limit))
   .map(model=>[model.id,model])).keys()];
 }
 
@@ -86,7 +90,7 @@ export function selectTokenPriceModels(models:ExplorerModel[],limit=8):string[]{
  const priced=models.filter(model=>model.current===true&&isAutomaticCandidate(model)&&nonnegative(model.priceInput)&&nonnegative(model.priceOutput)&&(model.priceInput+model.priceOutput)>0);
  const ranked=new Set(selectAaBenchmarkModels(priced,'aa_intelligence_index',priced.length));
  const leaders=priced.filter(model=>ranked.has(model.id)).sort((a,b)=>b.intelligence!-a.intelligence!||
-  (a.priceInput!+a.priceOutput!)-(b.priceInput!+b.priceOutput!)||a.id.localeCompare(b.id));
+  (a.priceInput!+a.priceOutput!)-(b.priceInput!+b.priceOutput!)||cheaper(a,b)||a.id.localeCompare(b.id));
  const candidates=leaders.length?leaders:priced.filter(model=>model.source==='openrouter'&&model.inputModalities?.includes('text')&&model.outputModalities?.includes('text'))
   .sort((a,b)=>(a.priceInput!+a.priceOutput!)-(b.priceInput!+b.priceOutput!)||a.id.localeCompare(b.id));
  const families=new Set<string>();

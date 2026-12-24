@@ -10,7 +10,7 @@ import {displayName} from "../../lib/model-name-parts";
 import LabKey from "../LabKey.astro";
 import MaxReasoningToggle from "../MaxReasoningToggle.astro";
 
-// Render the default panel and AA variants. Other benchmarks load on interaction.
+// Renders the panel the page opens on. Every other benchmark is drawn in the browser when it is picked.
 interface Props {
   leaderboard: DashboardLeaderboard;
   dataUrl: string;
@@ -18,14 +18,18 @@ interface Props {
   catalogRecords: ExplorerModel[];
 }
 const {leaderboard, dataUrl, benchmarkAttributions, catalogRecords} = Astro.props;
-const {availableBenchmarkConfigs, defaultBenchmarkKey, topByBenchmark, topBenchmarkTotals, modelFamiliesByBenchmark} = leaderboard;
+const {availableBenchmarkConfigs, defaultBenchmarkKey, topByBenchmark, topBenchmarkTotals, modelFamiliesByBenchmark, defaultWithMax} = leaderboard;
+const isEpoch = availableBenchmarkConfigs.find(({key}) => key === defaultBenchmarkKey)?.source === "epoch";
+const opening = {list: topByBenchmark[defaultBenchmarkKey] ?? [], total: topBenchmarkTotals[defaultBenchmarkKey] ?? 0, families: modelFamiliesByBenchmark[defaultBenchmarkKey] ?? []};
+// The opening rows without Max reasoning and with it. <html data-max> picks one before the first paint.
+const panels = defaultWithMax ? [{...opening, shown: "without-max"}, {...defaultWithMax, shown: "with-max"}] : [{...opening, shown: ""}];
 ---
 
 <section id="leaderboard" aria-label="Models by metric" class="space-y-4 fade-in-section scroll-mt-28">
   <article class="brutalist-card leaderboard-card">
     <header class="leaderboard-head">
       <h2>Benchmarks</h2>
-      <MaxReasoningToggle waits />
+      <MaxReasoningToggle />
       <a id="leaderboard-compare-link" href="/explore" class="leaderboard-compare-link">Open in Explore</a>
     </header>
     <div class="leaderboard-controls" role="group" aria-label="Leaderboard controls">
@@ -66,12 +70,9 @@ const {availableBenchmarkConfigs, defaultBenchmarkKey, topByBenchmark, topBenchm
       data-leaderboard-url={dataUrl}
     >
       {
-        availableBenchmarkConfigs.map(({ key, source }) => {
-          if (source === "epoch" && key !== defaultBenchmarkKey) return null;
-          const list = topByBenchmark[key] ?? [];
-          const totalCount = topBenchmarkTotals[key] ?? list.length;
+        panels.map(({ list, total: totalCount, families, shown }) => {
+          const key = defaultBenchmarkKey;
           if (!list.length) return null;
-          const isEpoch = source === "epoch";
           // For epoch benchmarks, score is stored in model.score; for AA, it's model[key]
           const getScore = (m: any) =>
             parseFiniteMetricValue(isEpoch ? m.score : m[key]) ?? 0;
@@ -80,8 +81,7 @@ const {availableBenchmarkConfigs, defaultBenchmarkKey, topByBenchmark, topBenchm
             <div
               data-metric={key}
               data-compare-href={leaderboardComparisonHref(list.map(model=>isEpoch?epochRunHref(model,key):'/explore?'+new URLSearchParams({chart:'benchmark',metric:key,m:model.id}).toString()),isEpoch?list.map(leaderboardRunCatalogRecord):catalogRecords)}
-              class="overflow-hidden border border-highlight-low/60"
-              hidden={key !== defaultBenchmarkKey}
+              class:list={["overflow-hidden border border-highlight-low/60", shown]}
             >
               <ul class="divide-y divide-highlight-low/40">
                 {list.map((model: any, index: number) => {
@@ -96,7 +96,7 @@ const {availableBenchmarkConfigs, defaultBenchmarkKey, topByBenchmark, topBenchm
                   ];
 
                   const modelFamily = modelDisplayFacets(model.name ?? "").family;
-                  const family = !isEpoch ? modelFamiliesByBenchmark[key]?.find((item:any)=>item.best.id===model.id) : null;
+                  const family = !isEpoch ? families.find((item:any)=>item.best.id===model.id) : null;
                   return (
                     <li class="lbi" data-family={isEpoch ? undefined : modelFamily}>
                       <button
