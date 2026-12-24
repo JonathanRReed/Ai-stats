@@ -13,6 +13,13 @@ export type TaskSourceKey = 'artificial-analysis' | 'terminal-bench' | 'deepswe'
 export type TaskMetric = 'cost' | 'seconds' | 'outputTokens' | 'totalTokens';
 export const TASK_METRICS: TaskMetric[] = ['cost', 'seconds', 'outputTokens', 'totalTokens'];
 
+/**
+ * How far the sources agree, which decides how a merged measure may be shown. Checked on 2026-12-23 by hiding
+ * one source and asking the others for its order: cost 0.75 to 1.00, seconds 0.40 to 0.60, total tokens 0.41
+ * to 0.74 (rank correlation). Only two sources report output tokens, and they share one model.
+ */
+export const TASK_MERGE: Record<TaskMetric, 'ranked' | 'rough' | 'none'> = { cost: 'ranked', seconds: 'rough', totalTokens: 'rough', outputTokens: 'none' };
+
 export type TaskSource = { key: TaskSourceKey; label: string; url: string; task: string; metrics: TaskMetric[];
   /** Set when the seconds are worked out by the publisher and not clocked. Show it wherever they appear. */
   secondsNote?: string };
