@@ -37,22 +37,19 @@ const others = position.cohortSize - 1;
       <p class="sr-only" id="position-summary">{position.summary}</p>
     </figure>
 
-    <section class="position-beats" aria-labelledby="beats-heading">
-      <h2 id="beats-heading">What beats this</h2>
-      {position.dominators.total ? (
-        <>
-          <p>{position.dominators.total === 1 ? "One model scores" : `${position.dominators.total} models score`} at least as high for no more{position.dominators.total > position.dominators.items.length ? `, nearest ${position.dominators.items.length}` : ""}</p>
-          <ol class="position-list">{position.dominators.items.slice(0, 3).map((item) => <PositionRow item={item} href={position.pathById.get(item.point.id)} />)}</ol>
-          {position.dominators.items.length > 3 ? (
-            <details class="position-more" open data-fold>
-              <summary>{position.dominators.items.length - 3} more</summary>
-              <ol class="position-list" start="4">{position.dominators.items.slice(3).map((item) => <PositionRow item={item} href={position.pathById.get(item.point.id)} />)}</ol>
-            </details>
-          ) : null}
-        </>
-      ) : (
-        <p class="position-none">Nothing scores as high for less.</p>
-      )}
-    </section>
+    {/* When nothing does, the top of the page has said so. */}
+    {position.dominators.total ? (
+      <section class="position-beats" aria-labelledby="beats-heading">
+        <h2 id="beats-heading">What beats this</h2>
+        <p>{position.dominators.total === 1 ? "One model scores" : `${position.dominators.total} models score`} at least as high for no more{position.dominators.total > position.dominators.items.length ? `, nearest ${position.dominators.items.length}` : ""}</p>
+        <ol class="position-list">{position.dominators.items.slice(0, 3).map((item) => <PositionRow item={item} href={position.pathById.get(item.point.id)} />)}</ol>
+        {position.dominators.items.length > 3 ? (
+          <details class="position-more" open data-fold>
+            <summary>{position.dominators.items.length - 3} more</summary>
+            <ol class="position-list" start="4">{position.dominators.items.slice(3).map((item) => <PositionRow item={item} href={position.pathById.get(item.point.id)} />)}</ol>
+          </details>
+        ) : null}
+      </section>
+    ) : null}
   </div>
 </section>

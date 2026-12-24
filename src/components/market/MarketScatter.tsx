@@ -87,7 +87,7 @@ export default function MarketScatter({ points, kind }: { points: MarketPoint[];
     const inView = shown.map(({ point }) => point);
     const front = kind === 'latency' ? at(fastestAtEachWait(inView)) : [];
     const best = at(bestScores(inView, lab ? [lab] : key.labs.map((item) => item.lab)));
-    const names = (list: Entry[], box: readonly [number, number]) => placeLabels([...new Set(list)].map(({ point, fx, fy }) => ({ id: point.id, label: point.label, fx, fy })), ...box);
+    const names = (list: Entry[], box: readonly [number, number]) => placeLabels([...new Set(list)].map(({ point, fx, fy }) => ({ id: point.id, label: point.label, fx, fy })), ...box, shown);
     // A phone has room for the top few of each.
     return { front, best, wide: names([...front, ...best], WIDE), narrow: names([...front.slice(-3), ...best.slice(0, 4)], NARROW) };
   }, [shown, byId, key, lab, kind]);
@@ -159,7 +159,7 @@ export default function MarketScatter({ points, kind }: { points: MarketPoint[];
                 aria-label={`${point.label}, ${point.provider}, ${xAxis.fact} ${xAxis.format(point.x)}, ${yAxis.fact} ${yAxis.format(point.y)}`}
                 aria-pressed={pinned === point.id || comparison === point.id || undefined}
                 onFocus={() => { setFocusId(point.id); setHovered(point.id); }} onBlur={() => setHovered(null)} onKeyDown={move} />)}
-            <g aria-hidden="true">{marks.best.map(({ point, cx, cy }) => <circle key={point.id} className="market-best" cx={cx} cy={cy} r="7" />)}</g>
+            <g aria-hidden="true">{marks.best.map(({ point, cx, cy }) => <circle key={point.id} className={marks.narrow.some(({ id }) => id === point.id) ? 'market-best' : 'market-best market-wide'} cx={cx} cy={cy} r="7" />)}</g>
             {names(marks.wide, 'market-wide')}
             {names(marks.narrow, 'market-narrow')}
             {active ? <g className="market-read" aria-hidden="true">
@@ -188,7 +188,7 @@ export default function MarketScatter({ points, kind }: { points: MarketPoint[];
       </div>
       <ul className="market-legend">
         {marks.front.length ? <li><svg aria-hidden="true"><path className="market-front" d="M0 11H8V5H22" /></svg>Fastest at each wait</li> : null}
-        {marks.best.length ? <li><svg aria-hidden="true"><circle className="market-best" cx="11" cy="8" r="6" /></svg>{lab ? 'Best' : 'Lab’s best'} AA Index</li> : null}
+        {marks.best.length ? <li><svg aria-hidden="true"><circle className="market-best" cx="11" cy="8" r="6" /></svg>{lab ? 'Best' : 'Lab’s best'} AA Index plotted</li> : null}
       </ul>
       <select aria-label="Pinned model" value={pinned ?? ''} onChange={(event) => pin(event.target.value || null)}>
         <option value="">Pin a model</option>

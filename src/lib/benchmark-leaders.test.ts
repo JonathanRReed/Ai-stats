@@ -31,6 +31,8 @@ test('where lower is better the lowest score leads and the gap stays positive', 
 test('ties, gaps finer than the printed score, and boards with one model', () => {
   expect(formatGap(benchmarkLead(cohort([['A', 100], ['B', 100]]))!)).toBe('Tie');
   expect(formatGap(benchmarkLead(cohort([['A', 44.65], ['B', 44.64]]))!)).toBe('<0.1 pp');
+  // Both print 96.8%, so "+0.1 pp" between them would read as a mistake.
+  expect(formatGap(benchmarkLead(cohort([['A', 96.84], ['B', 96.76]]))!)).toBe('<0.1 pp');
   expect(formatGap(benchmarkLead(cohort([['A', 1820.3], ['B', 1800.3]], { unit: 'native' }))!)).toBe('+20');
   const alone = benchmarkLead(cohort([['A (max)', 50], ['A (low)', 40]]))!;
   expect([alone.second, alone.gap, formatGap(alone), alone.released]).toEqual([null, null, null, null]);

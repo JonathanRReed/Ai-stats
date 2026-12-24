@@ -45,7 +45,7 @@ export function benchmarkLead(cohort: Pick<BenchmarkCohort, 'leaderboard'> | und
 /** Index points at the precision Artificial Analysis publishes (65, not 65.0); every other unit as its page prints it. */
 export const formatResult = (value: number, unit: LeaderRow['unit']): string => unit === 'points' ? formatPoints(value) : formatScore(value, unit);
 
-/** "+1.2 pp", "+36", or "Tie" when both print the same score: a gap below what is shown would look like a mistake. */
+/** "+1.2 pp", "+36", "Tie", or "<0.1 pp" when the two differ but print the same score. */
 export function formatGap(lead: BenchmarkLead): string | null {
   if (lead.gap === null || !lead.second) return null;
   const { unit } = lead.leader;
@@ -54,7 +54,8 @@ export function formatGap(lead: BenchmarkLead): string | null {
   // The gap is printed no finer than the scores it comes from, and no coarser than it takes to show it.
   const places = Math.max(digits(lead.leader.value), digits(lead.second.value));
   const text = lead.gap.toFixed(places);
-  const shown = Number(text) === 0 ? `<${(10 ** -places).toFixed(places)}` : `+${new Intl.NumberFormat('en-US', { maximumFractionDigits: places }).format(Number(text))}`;
+  const same = formatResult(lead.leader.value, unit) === formatResult(lead.second.value, unit);
+  const shown = same || Number(text) === 0 ? `<${(10 ** -places).toFixed(places)}` : `+${new Intl.NumberFormat('en-US', { maximumFractionDigits: places }).format(Number(text))}`;
   return unit === 'percent' ? `${shown} pp` : shown;
 }
 

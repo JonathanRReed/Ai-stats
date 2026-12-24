@@ -112,10 +112,12 @@
 .market-front { fill: none; stroke: var(--ink-2); stroke-width: 1.25; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
 .market-best { fill: none; stroke: var(--ink-1); stroke-width: 1.25; }
 .market-ring { fill: none; stroke: var(--ink-0); stroke-width: 2; }
-.market-name { fill: var(--ink-1); font: 500 12px var(--font-sans); paint-order: stroke; stroke: var(--surface-0); stroke-width: 4px; stroke-linejoin: round; transition: opacity var(--dur-fast) var(--ease-standard); }
+.market-name { fill: var(--ink-1); font: 500 12px var(--font-sans); paint-order: stroke; stroke: var(--surface-0); stroke-width: 5px; stroke-linejoin: round; transition: opacity var(--dur-fast) var(--ease-standard); }
 .market-plot-box[data-reading] .market-name { opacity: .25; }
 .market-best, .market-name, .market-read { pointer-events: none; }
 .market-narrow { display: none; }
+/* A phone's names lie over many points, so each clears its own ground. */
+.market-narrow .market-name { stroke-width: 9px; }
 .market-scatter .market-grid-x { opacity: 0.6; }
 .market-scatter .point-label { font-size: 12px; }
 .market-section > *, .market-hero > * { min-width: 0; }

@@ -98,7 +98,7 @@ const fetched = page.fetchedAt ? page.fetchedAt.slice(0, 10) : null;
             {gap ? <div><dt>Gap to second</dt><dd>{gap} <span>{gap === "Tie" ? "with" : "over"} {modelTitle(modelNameParts(lead.second!.modelName))}</span></dd></div> : null}
           </>
         ) : null}
-        <div><dt>Runs</dt><dd>{page.runCount.toLocaleString("en-US")} <span>{plural(page.modelCount, "model")}</span></dd></div>
+        <div><dt>Runs</dt><dd>{page.runCount.toLocaleString("en-US")} {page.modelCount === page.runCount ? null : <span>{plural(page.modelCount, "model")}</span>}</dd></div>
         {page.lastDate ? <div><dt>Newest</dt><dd>{formatIsoDay(page.lastDate)}</dd></div> : null}
       </dl>
       {page.description ? <p class="data-summary">{page.description}</p> : null}

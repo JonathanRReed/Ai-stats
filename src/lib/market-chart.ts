@@ -48,10 +48,10 @@ const POINT_SPOTS = [[12, 4, 'start'], [-12, 4, 'end'], [8, -12, 'start'], [-8, 
 /** The frame keeps this much clear to the right of the plot. */
 const EDGE = 20;
 
-/** Names beside their points, first come first served, on a plot box of the given size. */
-export function placeLabels(marks: readonly { id: string; label: string; fx: number; fy: number }[], width: number, height: number): PlacedLabel[] {
+/** Names beside their points, first come first served, on a plot box of the given size, over as few of `all` as they can be. */
+export function placeLabels(marks: readonly { id: string; label: string; fx: number; fy: number }[], width: number, height: number, all: readonly { fx: number; fy: number }[] = []): PlacedLabel[] {
   const ends = new Map(marks.map(({ id, fx, fy }) => [id, { cx: fx * width, cy: fy * height }]));
-  return lineLabels(marks.map(({ id, label }) => ({ id, name: label, end: ends.get(id)! })), [...ends.values()], width + EDGE, 6.5, POINT_SPOTS).map(({ id, name, x, y, anchor }) => {
+  return lineLabels(marks.map(({ id, label }) => ({ id, name: label, end: ends.get(id)! })), [...ends.values()], width + EDGE, 6.5, POINT_SPOTS, all.map(({ fx, fy }) => ({ cx: fx * width, cy: fy * height }))).map(({ id, name, x, y, anchor }) => {
     const end = ends.get(id!)!;
     return { id: id!, name, dx: Math.round(x - end.cx), dy: Math.round(y - end.cy), anchor };
   });

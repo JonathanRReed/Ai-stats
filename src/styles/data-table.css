@@ -260,7 +260,7 @@
   .lb-table tbody .lb-pace { grid-area: 3 / 2; font-size: 11px; }
   .lb-table tbody .lb-new { grid-area: 3 / 4; font-size: 11px; }
   .lb-table tbody .lb-models, .lb-table .strip-plot, .lb-table tbody td:empty { display: none; }
-  .lb-cost b::after { content: "/task"; font-family: var(--font-sans); color: var(--ink-2); }
+  .lb-cost b:not(:empty)::after { content: "/task"; font-family: var(--font-sans); color: var(--ink-2); }
   .lb-pace svg { display: inline-block; width: 48px; height: 12px; margin-right: var(--space-2); }
   .lb-pace b::after { content: " in 12 months"; font-family: var(--font-sans); color: var(--ink-2); }
   .lb-best a { position: relative; z-index: 1; }
