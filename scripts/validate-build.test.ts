@@ -1,5 +1,8 @@
 import { describe, expect, test } from 'bun:test';
-import { validateComparisonBuild } from './validate-build.mjs';
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { validateComparisonBuild, validateDataFiles } from './validate-build.mjs';
 
 const populated = () => ({
   validModels: [
@@ -38,4 +41,20 @@ describe('release data gate', () => {
 
 test('a measured intelligence default does not require an unrelated coding score',()=>{
  const data=populated();expect(()=>validateComparisonBuild({...data,validModels:data.validModels.map(model=>({...model,aa_coding_index:null}))})).not.toThrow();
+});
+
+test('blocks an error saved as a data file, a file that shrank and a folder that emptied', async () => {
+  const site = await mkdtemp(join(tmpdir(), 'build-check-')), sizes = { 'api/models.json': 20 }, folders = { 'api/models': 2 };
+  const check = () => validateDataFiles(site, sizes, folders);
+  await mkdir(join(site, 'api/models'), { recursive: true });
+  for (const name of ['a', 'b']) await writeFile(join(site, 'api/models', name + '.json'), '{"id":1}');
+  await writeFile(join(site, 'api/models.json'), JSON.stringify([{ name: 'Measured A' }]));
+  expect(await check()).toEqual({ dataFiles: 3, sizes: 1, folders: 1 });
+  // What the live site served on December 24, 2026.
+  await writeFile(join(site, 'api/models.json'), JSON.stringify({ error: 'Failed to fetch models' }));
+  await expect(check()).rejects.toThrow('api/models.json holds an error');
+  await writeFile(join(site, 'api/models.json'), '[]');
+  await expect(check()).rejects.toThrow('is 2 bytes; at least 20');
+  await writeFile(join(site, 'api/models.json'), JSON.stringify([{ name: 'Measured A' }]));
+  await expect(validateDataFiles(site, sizes, { 'api/models': 3 })).rejects.toThrow('holds 2 files; at least 3');
 });

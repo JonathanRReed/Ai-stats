@@ -10,7 +10,7 @@ type Files = {
   read: (name: string) => Promise<string | null>;
   write: (name: string, text: string) => Promise<void>;
 };
-type SavedRead = { at: number; status: number; headers: [string, string][]; body: string };
+export type SavedRead = { at: number; status: number; headers: [string, string][]; body: string };
 
 const pause: Wait = ms => new Promise(done => setTimeout(done, ms));
 const addressOf = (input: string | URL | Request) => input instanceof Request ? input.url : String(input);
@@ -70,11 +70,18 @@ class FailedRead extends Error {
   constructor(response: Response) { super('Database read failed'); this.response = response; }
 }
 
-export function createSharedReads({ fetchImpl, files, maxAgeMs = 3_600_000, now = Date.now, reads = new Map() }: {
-  fetchImpl: Fetch; files?: Files | null; maxAgeMs?: number; now?: () => number; reads?: Map<string, Promise<SavedRead>>;
+export function createSharedReads({ fetchImpl, files, copy, onRead, maxAgeMs = 3_600_000, now = Date.now, reads = new Map() }: {
+  fetchImpl: Fetch; files?: Files | null;
+  /** The saved copy a site build reads first (site-data.ts), by read key. It has no age limit: its date is on the page. */
+  copy?: () => Promise<Record<string, SavedRead> | null>;
+  /** Told about each read once, with its size, and about each one that failed. */
+  onRead?: (from: 'copy' | 'database' | 'failed', key: string, bytes: number) => void;
+  maxAgeMs?: number; now?: () => number; reads?: Map<string, Promise<SavedRead>>;
 }): Fetch {
   const fresh = (saved: SavedRead) => now() - saved.at < maxAgeMs && saved.at <= now();
   const load = async (key: string, input: string | URL | Request, init?: RequestInit): Promise<SavedRead> => {
+    const kept = (await copy?.())?.[key];
+    if (kept) { onRead?.('copy', key, kept.body.length); return { ...kept, at: now() }; }
     const name = files ? await fileName(key) : '';
     const stored = await files?.read(name).catch(() => null);
     if (stored) {
@@ -84,6 +91,7 @@ export function createSharedReads({ fetchImpl, files, maxAgeMs = 3_600_000, now 
     if (!response.ok) throw new FailedRead(response);
     const saved: SavedRead = { at: now(), status: response.status, body: await response.text(),
       headers: RESPONSE_HEADERS.flatMap(header => { const value = response.headers.get(header); return value ? [[header, value] as [string, string]] : []; }) };
+    onRead?.('database', key, saved.body.length);
     await files?.write(name, JSON.stringify(saved)).catch(() => undefined);
     return saved;
   };
@@ -102,6 +110,7 @@ export function createSharedReads({ fetchImpl, files, maxAgeMs = 3_600_000, now 
     try { return replay(await pending); }
     catch (error) {
       if (reads.get(key) === pending) reads.delete(key);
+      onRead?.('failed', key, 0);
       if (error instanceof FailedRead) return error.response.clone();
       throw error;
     }
