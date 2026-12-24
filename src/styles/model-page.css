@@ -101,6 +101,7 @@
 .mr-scale i, .vt-ends i { font-style: normal; font: 400 11px var(--font-sans); color: var(--ink-2); }
 .dt.mr td.mr-field { position: relative; }
 .mr-field .strip-plot { inset: 0 var(--space-3); }
+.model-results:not(:has(.show-rest :checked)) .dt.mr tr.u { display: none; }
 .dt.mr .mr-group th { height: auto; padding-top: var(--space-4); font-size: var(--text-xs); font-weight: 400; color: var(--ink-2); }
 
 /* One benchmark at a time: the tabs share a line, and the chosen table sits under all of them. */
@@ -112,9 +113,17 @@
 .vt-panel { order: 1; display: none; width: 100%; min-width: 0; margin-top: var(--space-2); }
 .vt-tabs > input:checked + label + .vt-panel { display: grid; gap: var(--space-2); }
 .vt-tabs > label:only-of-type { display: none; }
+/* Tabs that would need a second line give way to a select. Without script there are only the tabs. */
+.vt-tabs > .vt-pick { display: none; gap: var(--space-3); border: 0; cursor: default; }
+@media (scripting: enabled) {
+  .vt-tabs.is-crowded > .vt-pick { display: flex; }
+  .vt-tabs.is-crowded > input, .vt-tabs.is-crowded > input + label { display: none; }
+}
 .vt-ends { display: flex; justify-content: space-between; align-items: center; }
 .strip-scale.vt-ends i { position: static; translate: none; font: 400 11px var(--font-sans); color: var(--ink-2); }
 .dt.vt.vt-other .vt-index { --strip-r: 5rem; }
+/* The line is the one drawn in the results above, so its look has to be handed down. */
+.vt-other .strip-plot use { stroke: var(--lab); stroke-width: 1px; fill: none; opacity: .7; }
 .dt.vt tbody th small { margin-left: var(--space-2); font-size: var(--text-xs); font-weight: 400; color: var(--ink-2); }
 
 /* Spec sheet: price, speed and context as bands ------------------------ */
@@ -302,6 +311,8 @@
   .dt.mr tbody td:is(.mr-field, .mr-rank):empty { display: none; }
   .dt.mr .mr-group { padding: var(--space-4) 0 var(--space-1); }
   .vt-tabs > label { min-height: 44px; }
+  .vt-tabs > .vt-pick { width: 100%; }
+  .vt-pick select { flex: 1; min-width: 0; }
 
   /* One block per level: its name, then its figures under their own labels. */
   .dt.vt, .dt.vt tbody { display: block; }
@@ -317,6 +328,10 @@
   .dt.vt tbody td { text-align: left; }
   .dt.vt tbody td::before { content: attr(data-label); display: block; font: 400 11px var(--font-sans); color: var(--ink-2); }
   .dt.vt tbody td:empty::after { content: "–"; color: var(--ink-3); }
+}
+@media (max-width: 860px) and (scripting: enabled) {
+  .vt-tabs > .vt-pick { display: flex; }
+  .vt-tabs > input, .vt-tabs > input + label { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .model-page summary h2::after, .position-more > summary::after, .model-copy { transition: none; }

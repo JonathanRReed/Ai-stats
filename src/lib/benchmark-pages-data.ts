@@ -14,11 +14,12 @@ import {
   getCompareBenchmarkLabel,
   getEpochBenchmarkAttribution,
   getEpochBenchmarksWithRuns,
+  preferPublisherBenchmarks,
   resolveEpochRunSource,
 } from './benchmark-catalog';
 import { AA_METRIC_LABELS } from './compare-state';
 import { AA_ADDITIONAL_METRIC_IDS, AA_ADDITIONAL_METRICS, isAaAdditionalMetric } from './aa-metrics';
-import { reviewedRunPaths } from './model-results';
+import { epochNamedRuns, reviewedRunPaths } from './model-results';
 import { resolveEpochModelDisplayName } from './epoch-model-display-name';
 import type { ExplorerModel } from './compare-series';
 import type { EpochBenchmark, EpochBenchmarkRun } from './supabase';
@@ -195,9 +196,11 @@ async function load(): Promise<BenchmarkPage[]> {
     runsBySlug.set(slug, group);
   }
 
-  const paths = reviewedRunPaths(records, data.publishers.snapshots, data.bindings);
+  const paths = reviewedRunPaths(records, [...data.publishers.snapshots, epochNamedRuns(epochRuns.map((run) => run.model_version))], data.bindings);
   const pages: BenchmarkPage[] = [];
-  for (const benchmark of getEpochBenchmarksWithRuns(epochBenchmarks, epochRuns).filter((row) => COMPARE_SLUG.test(row.slug))) {
+  const benchmarks = getEpochBenchmarksWithRuns(epochBenchmarks, epochRuns).filter((row) => COMPARE_SLUG.test(row.slug));
+  const current = new Set(preferPublisherBenchmarks(benchmarks));
+  for (const benchmark of benchmarks) {
     const raw = runsBySlug.get(benchmark.slug) ?? [];
     const direction = new Map(raw.map((run) => [run.id, run.higher_is_better ?? benchmark.slug !== 'btf3_external']));
     const sourceKey = benchmark.metadata?.source_key;
@@ -213,6 +216,7 @@ async function load(): Promise<BenchmarkPage[]> {
       name: epochBenchmarkName(benchmark),
       source,
       experimental: benchmark.metadata?.experimental === true,
+      archived: !current.has(benchmark),
       attribution: getEpochBenchmarkAttribution(benchmark, raw),
       description: text(benchmark.description),
       facts,

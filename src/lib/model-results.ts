@@ -1,7 +1,8 @@
 /**
  * Which model page a benchmark run belongs to, and every result of one model with its place on each benchmark.
  * Pure; model-results-data.ts loads it. A run reaches a model only through a match somebody reviewed: Artificial
- * Analysis's own record, a registry association, or a line in task-identities.ts. No name is ever guessed.
+ * Analysis's own record, a registry association, or a line in task-identities.ts or run-identities.ts. No name
+ * is ever guessed.
  */
 import { formatGap, formatResult } from './benchmark-leaders';
 import { benchmarkCategory, type BenchmarkCategory } from './benchmark-category';
@@ -12,44 +13,59 @@ import { buildRunColumns, runDate } from './benchmark-run-columns';
 import { formatUsd, reportedCost } from './measure-format';
 import { modelNameParts, modelTitle, type ModelNameParts } from './model-name-parts';
 import type { PublisherSnapshot } from './publisher-evidence';
+import { RUN_IDENTITIES } from './run-identities';
 import { TASK_IDENTITIES, type TaskIdentity } from './task-identities';
 import { IDENTITY_FIELD, publisherIdentity, splitAaName, type TaskSourceKey } from './task-sources';
 
 type Metric = { key: string; label: string; value: number | null };
 export type ResultRecord = { id: string; slug: string; name: string; path: string; provider: string; indexes: Metric[]; benchmarks: Metric[] };
 
-const effortText = (value: unknown): string | null => typeof value === 'string' && value.trim()
-  ? value.trim().replace(/^(?:extra|x)[ -]?high$/i, 'xhigh') : null;
-/** The level a run was made at, worded as model names word it. Null when the publisher states none. */
-const statedLevel = (effort: unknown): ModelNameParts | null => {
-  const text = effortText(effort), parts = text && modelNameParts(`Model (${text})`);
-  return parts && parts.effort ? parts : null;
+type Conditions = Readonly<Record<string, unknown>> | null | undefined;
+/** The level a run was made at, worded as model names word it. Null when the publisher states none. GDP.pdf calls it the configuration. */
+const statedLevel = (conditions: Conditions): ModelNameParts | null => {
+  const stated = conditions?.reasoningEffort ?? conditions?.configuration;
+  if (typeof stated !== 'string') return null;
+  const text = stated.trim().replace(/^adaptive\//i, '').replace(/^(?:extra|x)[ -]?high$/i, 'xhigh');
+  const parts = modelNameParts(`Model (${text})`);
+  if (parts.effort) return parts;
+  // Some labs set the effort as a number and give it no name.
+  return /^[01]?\.\d+$/.test(text) ? { ...parts, effort: `Effort ${text}`, qualifiers: [] } : null;
 };
 const indexOf = (record: ResultRecord) => record.indexes.find(({ key }) => key === 'aa_intelligence_index')?.value ?? -1;
 
+type NamedRuns = { sourceKey: string; records: Pick<PublisherSnapshot['records'][number], 'systemId' | 'modelId' | 'label' | 'conditions'>[] };
+const EPOCH_LEVEL = /_(none|minimal|low|medium|high|xhigh|max|unknown)$/;
+/** Epoch AI writes the level at the end of the name: "claude-opus-5-6_high". */
+export const epochNamedRuns = (names: Iterable<string>): NamedRuns => ({
+  sourceKey: 'epoch-ai',
+  records: [...new Set(names)].map((name) => ({ systemId: name, modelId: name.replace(EPOCH_LEVEL, ''), label: name, conditions: { reasoningEffort: name.match(EPOCH_LEVEL)?.[1] ?? null } })),
+});
+
 /** The name a run is recorded under to its model page, for the names with a reviewed match. A level with no page of its own goes to the model's best one. */
 export function reviewedRunPaths(
-  records: ResultRecord[], snapshots: Pick<PublisherSnapshot, 'sourceKey' | 'records'>[],
-  bindings: VerifiedBindings, identities: TaskIdentity[] = TASK_IDENTITIES,
+  records: ResultRecord[], sources: NamedRuns[], bindings: VerifiedBindings,
+  identities: TaskIdentity[] = TASK_IDENTITIES, runIdentities: typeof RUN_IDENTITIES = RUN_IDENTITIES,
 ): Map<string, string> {
   const paths = new Map<string, string>();
-  const sources = new Set(['epoch-ai', ...snapshots.map(({ sourceKey }) => sourceKey)]);
+  const keys = new Set(sources.map(({ sourceKey }) => sourceKey));
   for (const record of records) for (const [source, name] of Object.entries(bindings[record.id] ?? {}))
-    if (name && sources.has(source)) paths.set(name, record.path);
+    if (name && keys.has(source)) paths.set(name, record.path);
 
   const byName = new Map<string, ResultRecord[]>();
   for (const record of records) {
     const { name } = splitAaName(record.name);
     byName.set(name, [...(byName.get(name) ?? []), record]);
   }
-  for (const { sourceKey, records: rows } of snapshots) {
+  for (const { sourceKey, records: rows } of sources) {
     const field = IDENTITY_FIELD[sourceKey as TaskSourceKey];
-    if (!field || field === 'aa') continue;
-    const reviewed = new Map(identities.flatMap((identity) => identity.aa && identity[field] ? [[identity[field], identity.aa] as const] : []));
+    const perTask = field && field !== 'aa';
+    const reviewed = new Map(perTask ? identities.flatMap((identity) => identity.aa && identity[field] ? [[identity[field], identity.aa] as const] : [])
+      : Object.entries(runIdentities).flatMap(([name, listed]) => (listed[sourceKey] ?? []).map((id) => [id, name] as const)));
     for (const row of rows) {
-      const levels = byName.get(reviewed.get(publisherIdentity(sourceKey, row)) ?? '');
-      if (!levels) continue;
-      const effort = statedLevel(row.conditions.reasoningEffort)?.effort ?? null;
+      const levels = byName.get(reviewed.get(perTask ? publisherIdentity(sourceKey, row) : row.modelId) ?? '');
+      // A registry association names the record itself, so it stands.
+      if (!levels || paths.has(row.systemId)) continue;
+      const effort = statedLevel(row.conditions)?.effort ?? null;
       const own = levels.find((record) => modelNameParts(record.name).effort === effort);
       paths.set(row.systemId, (own ?? levels.reduce((best, record) => indexOf(record) > indexOf(best) ? record : best)).path);
     }
@@ -94,7 +110,7 @@ const AA_PREFIX = /^Artificial Analysis /, AA_SUFFIX = / \(Artificial Analysis\)
 const heading = (page: Pick<BenchmarkPage, 'name' | 'source'>) => page.source === 'artificial-analysis'
   ? { fromAa: true, name: `AA ${page.name.replace(AA_PREFIX, '').replace(AA_SUFFIX, '')}`, fullName: page.name } : { fromAa: false, name: page.name, fullName: null };
 const levelOf = (page: Pick<BenchmarkPage, 'source'>, run: LeaderRow): ModelNameParts | null => {
-  const stated = page.source === 'artificial-analysis' ? null : statedLevel(run.conditions?.reasoningEffort);
+  const stated = page.source === 'artificial-analysis' ? null : statedLevel(run.conditions);
   const parts = stated ?? modelNameParts(run.modelName);
   return parts.effort ? parts : null;
 };
@@ -113,7 +129,7 @@ function gapOf(cohort: BenchmarkCohort, run: LeaderRow, place: number, family: S
 /** A matched run takes its model's own name, since publishers write "gpt-6.2-sol". The level stays the run's. */
 const rivalParts = (run: LeaderRow, names: ReadonlyMap<string, string>): ModelNameParts => {
   const recorded = modelNameParts(run.modelName), known = names.get(run.modelPath ?? '');
-  const { effort, effortStep } = recorded.effort ? recorded : statedLevel(run.conditions?.reasoningEffort) ?? recorded;
+  const { effort, effortStep } = recorded.effort ? recorded : statedLevel(run.conditions) ?? recorded;
   return { ...(known ? modelNameParts(known) : recorded), effort, effortStep };
 };
 
@@ -156,7 +172,8 @@ function* runsByModel(records: ResultRecord[], pages: BenchmarkPage[]): Generato
     families.set(key, [...(families.get(key) ?? []), record]);
     familyOfPath.set(record.path, key);
   }
-  for (const page of pages) for (const cohort of page.cohorts) {
+  // The archived copy of a benchmark its publisher now lists is the same benchmark twice.
+  for (const page of pages) if (!page.archived) for (const cohort of page.cohorts) {
     const runs = new Map<string, LeaderRow[]>();
     for (const run of cohort.leaderboard) {
       const family = run.modelPath && familyOfPath.get(run.modelPath);
@@ -211,6 +228,9 @@ export function buildModelResults(records: ResultRecord[], pages: BenchmarkPage[
   return results;
 }
 
+/** Each benchmark's line is drawn once, in the results, and used again for every level. */
+export const ticksId = ({ slug }: Pick<ModelResult, 'slug'>): string => `ticks-${slug}`;
+
 /** The rival as one line of text, for a title or a screen reader. */
 export const rivalName = (parts: ModelNameParts): string => [modelTitle(parts), parts.effort].filter(Boolean).join(' ');
 
@@ -226,14 +246,17 @@ export type LevelRow = {
 export type LevelPanel = {
   slug: string; path: string; name: string;
   /** The name without its version, where that still tells it apart. */
-  tab: string; fullName: string | null; fromAa: boolean; lowerIsBetter: boolean; of: number; ticks: string;
+  tab: string; fullName: string | null; fromAa: boolean; lowerIsBetter: boolean; of: number;
   source: RunSource | null; columns: { label: string; title?: string }[]; rows: LevelRow[];
 };
 const shortTab = (name: string) => name.replace(/ Index$/, '').replace(/ v?\d[\w.-]*$/, '');
 const SPENT = /cost|tokens|^Time per task$/i;
 const spentOrder = (label: string) => /cost/i.test(label) ? 0 : /^Time/.test(label) ? 1 : 2;
 
-/** Every benchmark a model can be read by, level by level, for each of its pages. Other publishers come before Artificial Analysis. */
+/** Whether a benchmark compares the model's levels, or only ran one. */
+export const comparesLevels = ({ rows }: Pick<LevelPanel, 'rows'>): boolean => new Set(rows.flatMap(({ level }) => level ? [level.effort] : [])).size > 1;
+
+/** Every benchmark a model can be read by, level by level, for each of its pages. The ones that ran several levels come first, and other publishers before Artificial Analysis. */
 export function buildLevelPanels(records: ResultRecord[], pages: BenchmarkPage[]): Map<string, LevelPanel[]> {
   const panels = new Map<string, LevelPanel[]>();
   for (const { page, cohort, line, members, own } of runsByModel(records, pages)) {
@@ -247,12 +270,12 @@ export function buildLevelPanels(records: ResultRecord[], pages: BenchmarkPage[]
       };
     }).sort((a, b) => (a.level?.effortStep ?? -1) - (b.level?.effortStep ?? -1));
     const panel: LevelPanel = {
-      slug: page.slug, path: page.path, ...heading(page), tab: shortTab(heading(page).name), lowerIsBetter: !cohort.higherIsBetter, of: cohort.leaderboard.length, ticks: line.ticks,
+      slug: page.slug, path: page.path, ...heading(page), tab: shortTab(heading(page).name), lowerIsBetter: !cohort.higherIsBetter, of: cohort.leaderboard.length,
       source: sourceOf(page, own[0]), columns: columns.map(({ label, title }) => ({ label, title })), rows,
     };
     for (const { slug } of members) panels.set(slug, [...(panels.get(slug) ?? []), panel]);
   }
   for (const [slug, list] of panels) panels.set(slug, list.map((panel) => list.some((other) => other !== panel && other.tab === panel.tab) ? { ...panel, tab: panel.name } : panel));
-  for (const list of panels.values()) list.sort((a, b) => Number(a.fromAa) - Number(b.fromAa) || a.name.localeCompare(b.name, 'en', { numeric: true }));
+  for (const list of panels.values()) list.sort((a, b) => Number(comparesLevels(b)) - Number(comparesLevels(a)) || Number(a.fromAa) - Number(b.fromAa) || a.name.localeCompare(b.name, 'en', { numeric: true }));
   return panels;
 }

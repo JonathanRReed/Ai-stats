@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { assembleBenchmarkPage, makeRun, type BenchmarkRun } from './benchmark-pages';
-import { buildLevelPanels, buildModelResults, reviewedRunPaths, rivalName, type ResultRecord } from './model-results';
+import { buildLevelPanels, buildModelResults, comparesLevels, epochNamedRuns, reviewedRunPaths, rivalName, type ResultRecord } from './model-results';
+import { RUN_IDENTITIES } from './run-identities';
 
 const record = (name: string, index: number | null = null, provider = 'Anthropic'): ResultRecord => {
   const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/-$/, '');
@@ -30,6 +31,39 @@ test('a level with no page of its own goes to the model\'s best one, and an unre
 test('a registry association joins its own record', () => {
   const paths = reviewedRunPaths(opus, [snapshot('gobench', [])], { [opus[0].id]: { gobench: 'gobench:opus-low', openrouter: 'anthropic/claude-opus-5.6' } }, []);
   expect([...paths]).toEqual([['gobench:opus-low', opus[0].path]]);
+});
+
+const LISTED = { 'Claude Opus 5.6': { 'epoch-ai': ['claude-opus-5-6'], gobench: ['claude-opus-5-6'] } };
+test('an Epoch name reaches the page of its level, and a date, a fallback or an unlisted setting reaches none', () => {
+  const runs = epochNamedRuns(['claude-opus-5-6_low', 'claude-opus-5-6_max', 'claude-opus-5-6_unknown', 'claude-opus-5-6_promax', 'claude-opus-5-6-fallback_max', 'claude-opus-5-6-20261221_max', 'claude-opus-5-60_max']);
+  expect([...reviewedRunPaths(opus, [runs], {}, [], LISTED)]).toEqual([
+    ['claude-opus-5-6_low', opus[0].path], ['claude-opus-5-6_max', opus[1].path], ['claude-opus-5-6_unknown', opus[1].path],
+  ]);
+});
+test('a name approved for one publisher says nothing about another, and a registry association stands', () => {
+  const sources = [snapshot('gobench', [row('claude-opus-5-6', 'max', 'go')]), snapshot('livebench-v2', [row('claude-opus-5-6', 'max', 'live')])];
+  expect([...reviewedRunPaths(opus, sources, { [opus[0].id]: { gobench: 'go' } }, [], LISTED)]).toEqual([['go', opus[0].path]]);
+});
+test('no publisher name is listed for two models, and none carries a preview, a release candidate or a fallback', () => {
+  const names = Object.values(RUN_IDENTITIES).flatMap((sources) => Object.entries(sources).flatMap(([source, ids]) => ids.map((id) => `${source} ${id}`)));
+  expect(new Set(names).size).toBe(names.length);
+  expect(names.filter((name) => /preview|-rc\d|-eap|fallback|fusion|nvfp4|gguf/i.test(name))).toEqual([]);
+});
+test('a level is read from wherever the publisher writes it, and an unknown one is not stated', () => {
+  const level = (conditions: Record<string, string> | null, modelName = 'Claude Opus 5.6') => buildModelResults(opus, [page([run('a', 70, { modelPath: opus[1].path, modelName, conditions }), run('b', 60)])]).get(opus[1].slug)![0].level?.effort ?? null;
+  expect(level({ configuration: 'Adaptive/Max' })).toBe('Max');
+  expect(level({ configuration: 'xHigh reasoning' })).toBe('Extra high');
+  expect(level({ reasoningEffort: '0.99' })).toBe('Effort 0.99');
+  expect(level({ reasoningEffort: 'none' })).toBe('Non-reasoning');
+  expect(level({ reasoningEffort: 'default' })).toBeNull();
+  expect(level(null, 'Claude Opus 5.6 (unknown)')).toBeNull();
+  expect(level(null, 'Claude Opus 5.6 (xhigh)')).toBe('Extra high');
+});
+test('the archived copy of a benchmark its publisher lists is not a second result', () => {
+  const runs = [run('a', 70, { modelPath: opus[1].path }), run('b', 60)];
+  const pages = [page(runs), { ...page(runs, true, 'publisher', 'old', 'Terminal-Bench (Epoch archive)'), archived: true }];
+  expect(buildModelResults(opus, pages).get(opus[1].slug)!.map(({ name }) => name)).toEqual(['Terminal-Bench 1']);
+  expect(buildLevelPanels(opus, pages).get(opus[1].slug)).toHaveLength(1);
 });
 
 test('each page shows the run at its own level, and otherwise the model\'s best run with its level named', () => {
@@ -105,4 +139,9 @@ test('other publishers come before Artificial Analysis, and two versions of one 
   const own = [run('a', 70, { modelPath: opus[1].path })];
   const panels = buildLevelPanels(opus, [page(own, true, 'artificial-analysis', 'aa_legal_index', 'Artificial Analysis Legal Index'), page(own), page(own, true, 'publisher', 'bench-2', 'Terminal-Bench 2'), page(own, true, 'publisher', 'v', 'Vals Finance Agent v2.1')]);
   expect(panels.get(opus[1].slug)!.map(({ tab }) => tab)).toEqual(['Terminal-Bench 1', 'Terminal-Bench 2', 'Vals Finance Agent', 'AA Legal']);
+});
+test('benchmarks that ran several levels come before the ones that ran a single level', () => {
+  const levels = [run('max', 70, { modelPath: opus[1].path, conditions: { reasoningEffort: 'max' } }), run('low', 50, { modelPath: opus[0].path, conditions: { reasoningEffort: 'low' } })];
+  const panels = buildLevelPanels(opus, [page(levels.slice(0, 1), true, 'publisher', 'a', 'Alpha'), page(levels, true, 'publisher', 'z', 'Zeta')]).get(opus[1].slug)!;
+  expect(panels.map((panel) => [panel.name, comparesLevels(panel)])).toEqual([['Zeta', true], ['Alpha', false]]);
 });
