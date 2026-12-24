@@ -17,7 +17,8 @@
   position: relative;
   width: 100%;
   max-width: 100vw;
-  overflow-x: hidden;
+  /* With hidden, this box would scroll by itself, and the header inside would stick to it and leave the screen with it. */
+  overflow-x: clip;
 }
 
 .telemetry-main {
