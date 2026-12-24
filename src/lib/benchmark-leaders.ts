@@ -1,8 +1,8 @@
 /** Who leads a benchmark and by how much, for the list and the head of each benchmark's page. Pure. */
 import { formatScore, type BenchmarkCohort, type LeaderRow } from './benchmark-pages';
 import { formatPoints } from './format-utils';
-import { runLevel, withoutMax } from './max-reasoning';
-import { modelNameParts, modelTitle, type ModelNameParts } from './model-name-parts';
+import { gapText } from './level-lead';
+import { modelNameParts, modelTitle, runNameParts, type ModelNameParts } from './model-name-parts';
 
 export type BenchmarkLead = {
   leader: LeaderRow;
@@ -29,21 +29,15 @@ export function leadingLab(lab: string | null, model: string): string | null {
 }
 
 /** The model without its lab's prefix, effort level or punctuation: "openai/gpt-6-astra" is "GPT-6 Astra (max)". */
-const identity = (name: string) => modelTitle(modelNameParts(name)).toLowerCase().replace(/^[a-z-]+\//, '').replace(/[^a-z0-9.+]+/g, ' ').trim();
-
-/** The leaderboard with "Max reasoning" off: a Max run steps aside for a lower level of the same model. */
-export function leaveOutMaxRuns<T extends Pick<BenchmarkCohort, 'leaderboard'>>(cohort: T): T {
-  const effort = (row: LeaderRow) => typeof row.conditions?.reasoningEffort === 'string' ? row.conditions.reasoningEffort.toLowerCase() : 'unknown';
-  return { ...cohort, leaderboard: withoutMax(cohort.leaderboard, (row) => runLevel({ name: row.modelName, reasoning: effort(row) })) };
-}
+export const modelIdentity = (name: string) => modelTitle(modelNameParts(name)).toLowerCase().replace(/^[a-z-]+\//, '').replace(/[^a-z0-9.+]+/g, ' ').trim();
 
 export function benchmarkLead(cohort: Pick<BenchmarkCohort, 'leaderboard'> | undefined): BenchmarkLead | null {
   const leader = cohort?.leaderboard[0];
   if (!leader) return null;
-  const own = identity(leader.modelName);
-  const second = cohort.leaderboard.find((row) => identity(row.modelName) !== own) ?? null;
+  const own = modelIdentity(leader.modelName);
+  const second = cohort.leaderboard.find((row) => modelIdentity(row.modelName) !== own) ?? null;
   return {
-    leader, second, parts: modelNameParts(leader.modelName), lab: leadingLab(leader.lab, leader.modelName),
+    leader, second, parts: runNameParts(leader), lab: leadingLab(leader.lab, leader.modelName),
     gap: second && Math.abs(leader.value - second.value),
     released: leader.releaseDate && Number.isFinite(Date.parse(leader.releaseDate)) ? leader.releaseDate.slice(0, 10) : null,
   };
@@ -52,19 +46,8 @@ export function benchmarkLead(cohort: Pick<BenchmarkCohort, 'leaderboard'> | und
 /** Index points at the precision Artificial Analysis publishes (65, not 65.0); every other unit as its page prints it. */
 export const formatResult = (value: number, unit: LeaderRow['unit']): string => unit === 'points' ? formatPoints(value) : formatScore(value, unit);
 
-/** "+1.2 pp", "+36", "Tie", or "<0.1 pp" when the two differ but print the same score. */
-export function formatGap(lead: BenchmarkLead): string | null {
-  if (lead.gap === null || !lead.second) return null;
-  const { unit } = lead.leader;
-  if (lead.gap === 0) return 'Tie';
-  const digits = (value: number) => formatResult(value, unit).replace(/%$/, '').split('.')[1]?.length ?? 0;
-  // The gap is printed no finer than the scores it comes from, and no coarser than it takes to show it.
-  const places = Math.max(digits(lead.leader.value), digits(lead.second.value));
-  const text = lead.gap.toFixed(places);
-  const same = formatResult(lead.leader.value, unit) === formatResult(lead.second.value, unit);
-  const shown = same || Number(text) === 0 ? `<${(10 ** -places).toFixed(places)}` : `+${new Intl.NumberFormat('en-US', { maximumFractionDigits: places }).format(Number(text))}`;
-  return unit === 'percent' ? `${shown} pp` : shown;
-}
+export const formatGap = ({ leader, second }: BenchmarkLead): string | null =>
+  second && gapText(leader.value, second.value, leader.unit === 'percent', [formatResult(leader.value, leader.unit), formatResult(second.value, leader.unit)]);
 
 /**
  * Every model's best score as one tick on a strip 100 wide. Percent benchmarks share a 0 to 100 scale, so a

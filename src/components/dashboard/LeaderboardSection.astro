@@ -1,16 +1,11 @@
 ---
-import {formatIndex,formatScore} from "../../lib/format-utils";
-import {leaderboardBarWidth} from "../../lib/benchmark-leaderboard";
-import {leaderboardComparisonHref,leaderboardRunCatalogRecord} from "../../lib/leaderboard-comparison";
-import {parseFiniteMetricValue} from "../../lib/metric-values";
-import {epochRunHref,epochRunSettings,formatEpochLeaderboardScore,type DashboardLeaderboard} from "../../lib/dashboard-leaderboard";
+import {leaderboardLevels,type DashboardLeaderboard} from "../../lib/dashboard-leaderboard";
 import type {ExplorerModel} from "../../lib/compare-series";
-import {modelDisplayFacets,qualifierParts} from "../../lib/model-name";
-import {displayName} from "../../lib/model-name-parts";
-import LabKey from "../LabKey.astro";
+import LeaderboardOpening from "./LeaderboardOpening.astro";
 import MaxReasoningToggle from "../MaxReasoningToggle.astro";
+import LevelsMenu from "../LevelsMenu.astro";
+import {LEVELS_DRAWN} from "../../lib/max-reasoning-setting";
 
-// Renders the panel the page opens on. Every other benchmark is drawn in the browser when it is picked.
 interface Props {
   leaderboard: DashboardLeaderboard;
   dataUrl: string;
@@ -18,18 +13,15 @@ interface Props {
   catalogRecords: ExplorerModel[];
 }
 const {leaderboard, dataUrl, benchmarkAttributions, catalogRecords} = Astro.props;
-const {availableBenchmarkConfigs, defaultBenchmarkKey, topByBenchmark, topBenchmarkTotals, modelFamiliesByBenchmark, defaultWithMax} = leaderboard;
-const isEpoch = availableBenchmarkConfigs.find(({key}) => key === defaultBenchmarkKey)?.source === "epoch";
-const opening = {list: topByBenchmark[defaultBenchmarkKey] ?? [], total: topBenchmarkTotals[defaultBenchmarkKey] ?? 0, families: modelFamiliesByBenchmark[defaultBenchmarkKey] ?? []};
-// The opening rows without Max reasoning and with it. <html data-max> picks one before the first paint.
-const panels = defaultWithMax ? [{...opening, shown: "without-max"}, {...defaultWithMax, shown: "with-max"}] : [{...opening, shown: ""}];
+const {availableBenchmarkConfigs, defaultBenchmarkKey: key} = leaderboard;
+const levels = leaderboardLevels(leaderboard);
 ---
 
 <section id="leaderboard" aria-label="Models by metric" class="space-y-4 fade-in-section scroll-mt-28">
   <article class="brutalist-card leaderboard-card">
     <header class="leaderboard-head">
       <h2>Benchmarks</h2>
-      <MaxReasoningToggle />
+      <div class="level-tools"><MaxReasoningToggle /><LevelsMenu rows={levels} /></div>
       <a id="leaderboard-compare-link" href="/explore" class="leaderboard-compare-link">Open in Explore</a>
     </header>
     <div class="leaderboard-controls" role="group" aria-label="Leaderboard controls">
@@ -37,30 +29,26 @@ const panels = defaultWithMax ? [{...opening, shown: "without-max"}, {...default
         <label for="leaderboard-metric" class="leaderboard-filter-label">Metric</label>
         <select id="leaderboard-metric" class="toolbar-control">
           {
-            availableBenchmarkConfigs.map(({ key, label }) => (
-              <option value={key} selected={key === defaultBenchmarkKey}>
-                {label}
+            availableBenchmarkConfigs.map((config) => (
+              <option value={config.key} selected={config.key === key}>
+                {config.label}
               </option>
             ))
           }
         </select>
       </div>
-      <div id="leaderboard-family-controls" class="leaderboard-family-controls" data-disabled={defaultBenchmarkKey.startsWith('epoch_') ? '' : undefined}>
+      <div id="leaderboard-family-controls" class="leaderboard-family-controls" data-disabled={key.startsWith('epoch_') ? '' : undefined}>
         <div class="leaderboard-field leaderboard-field-grow">
           <label for="leaderboard-family-search" class="leaderboard-filter-label">Find a model</label>
-          <input id="leaderboard-family-search" class="toolbar-control leaderboard-family-search" type="search" placeholder="Search models or labs" autocomplete="off" disabled={defaultBenchmarkKey.startsWith('epoch_')} />
+          <input id="leaderboard-family-search" class="toolbar-control leaderboard-family-search" type="search" placeholder="Search models or labs" autocomplete="off" disabled={key.startsWith('epoch_')} />
         </div>
         <div class="leaderboard-field">
           <label for="leaderboard-family-mode" class="leaderboard-filter-label">Show</label>
-          <select id="leaderboard-family-mode" class="toolbar-control" disabled={defaultBenchmarkKey.startsWith('epoch_')}>
+          <select id="leaderboard-family-mode" class="toolbar-control" disabled={key.startsWith('epoch_')}>
             <option value="families" selected>Families</option>
             <option value="variants">All variants</option>
           </select>
         </div>
-        <fieldset class="leaderboard-reasoning" aria-label="Reasoning effort" disabled={defaultBenchmarkKey.startsWith('epoch_')}>
-          <legend class="leaderboard-filter-label">Reasoning</legend>
-          {['low','medium','high','xhigh','max','persistent','minimal','none'].map((effort) => <label><input type="checkbox" data-leaderboard-reasoning value={effort} disabled={defaultBenchmarkKey.startsWith('epoch_')} /> {effort === 'none' ? 'None' : effort === 'xhigh' ? 'extra high' : effort}</label>)}
-        </fieldset>
       </div>
     </div>
 
@@ -69,104 +57,21 @@ const panels = defaultWithMax ? [{...opening, shown: "without-max"}, {...default
       id="leaderboard-panels"
       data-leaderboard-url={dataUrl}
     >
-      {
-        panels.map(({ list, total: totalCount, families, shown }) => {
-          const key = defaultBenchmarkKey;
-          if (!list.length) return null;
-          // For epoch benchmarks, score is stored in model.score; for AA, it's model[key]
-          const getScore = (m: any) =>
-            parseFiniteMetricValue(isEpoch ? m.score : m[key]) ?? 0;
-
-          return (
-            <div
-              data-metric={key}
-              data-compare-href={leaderboardComparisonHref(list.map(model=>isEpoch?epochRunHref(model,key):'/explore?'+new URLSearchParams({chart:'benchmark',metric:key,m:model.id}).toString()),isEpoch?list.map(leaderboardRunCatalogRecord):catalogRecords)}
-              class:list={["overflow-hidden border border-highlight-low/60", shown]}
-            >
-              <ul class="divide-y divide-highlight-low/40">
-                {list.map((model: any, index: number) => {
-                  const score = getScore(model);
-                  const barWidth = leaderboardBarWidth(score,list.map(getScore),model.higher_is_better!==false);
-                  const rankColors = [
-                    "lbb1",
-                    "lbb2",
-                    "lbb3",
-                    "lbbx",
-                    "lbbx",
-                  ];
-
-                  const modelFamily = modelDisplayFacets(model.name ?? "").family;
-                  const family = !isEpoch ? families.find((item:any)=>item.best.id===model.id) : null;
-                  return (
-                    <li class="lbi" data-family={isEpoch ? undefined : modelFamily}>
-                      <button
-                        type="button"
-                        class="lr"
-                        data-lr
-                        data-model-id={isEpoch ? undefined : model.id}
-                        data-compare-href={isEpoch ? epochRunHref(model, key) : undefined}
-                      >
-                        {/* Background bar */}
-                        <div
-                          class={`lbb ${rankColors[index] ?? "lbbx"}`}
-                          style={`--w:${barWidth}%;--row-index:${index}`}
-                        />
-
-                        <div class="lbr">
-                          {/* Rank */}
-                          <div class="lrw"><div class={`lrn ${index < 3 ? `lrn${index + 1}` : "lrnx"}`}>{index + 1}</div></div>
-
-                          {/* Model info */}
-                          <div class="lbm">
-                            <div class="lbml">
-                              <span
-                                class={`lbn ${index === 0 ? "lbnt" : "lbnx"}`}
-                                title={displayName(model.name)}
-                              >
-                                {isEpoch || modelFamily === model.name ? displayName(model.name) : <>{modelFamily}<small> {qualifierParts(displayName(model.name)).join(", ")}</small></>}
-                              </span>
-                            </div>
-                            <div class="lbc">
-                              {isEpoch && epochRunSettings(model) ? epochRunSettings(model) : <><LabKey provider={model.company_name} family={isEpoch ? null : modelFamily} />{model.company_name ?? "Unknown provider"}</>}
-                            </div>
-                          </div>
-
-                          {/* Score */}
-                          <div
-                            class={`lbs ${index === 0 ? "score-high" : index < 3 ? "lbsp" : "lbsx"}`}
-                          >
-                            {isEpoch
-                              ? formatEpochLeaderboardScore(score, model.score_unit)
-                              : key.startsWith("aa_") ? formatIndex(model[key]) : formatScore(model[key])}
-                          </div>
-                        </div>
-                      </button>
-                      {family && family.variants.length > 1 && <details class="leaderboard-variants"><summary aria-label={`${family.variants.length - 1} other measured levels of ${family.family}`}>+{family.variants.length - 1}</summary><ul>{family.variants.filter((variant:any)=>variant.id!==model.id).map((variant:any)=><li><a href={'/explore?'+new URLSearchParams({chart:'benchmark',metric:key,m:variant.id}).toString()} rel="nofollow">{displayName(variant.name)} <span>{key.endsWith('_index')?formatIndex(variant[key]):formatScore(variant[key])}</span></a></li>)}</ul></details>}
-                    </li>
-                  );
-                })}
-              </ul>
-              <div class="flex items-center justify-between gap-3 px-3 py-2 text-xs text-muted">
-                <span>{list.length} of {totalCount}{isEpoch ? " runs, every reasoning level" : ""}</span>
-                {list.length < totalCount && <button type="button" class="underline underline-offset-2" data-leaderboard-more={key}>Show more</button>}
-              </div>
-            </div>
-          );
-        })
-      }
+      <LeaderboardOpening leaderboard={leaderboard} catalogRecords={catalogRecords} />
     </div>
+    <script is:inline set:html={LEVELS_DRAWN} />
     <p
       id="leaderboard-attribution"
       class="leaderboard-attribution"
     >
       Source:
       <a
-        href={benchmarkAttributions[defaultBenchmarkKey]?.sourceUrl}
+        href={benchmarkAttributions[key]?.sourceUrl}
         target="_blank"
         rel="noopener noreferrer"
         class="text-text underline decoration-highlight-med/70 underline-offset-4"
       >
-        {benchmarkAttributions[defaultBenchmarkKey]?.sourceName}
+        {benchmarkAttributions[key]?.sourceName}
       </a>
     </p>
     <p id="leaderboard-load-status" role="status" class="leaderboard-attribution" hidden></p>

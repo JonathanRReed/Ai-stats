@@ -1,0 +1,68 @@
+/* The names both Tailwind files share: tailwind.css, on every page, and model-search-dialog.css, loaded with search. */
+/*
+  Moved here from tailwind.config.js when this project went v4-native.
+  Legacy palette names stay mapped so existing markup keeps working, and
+  each resolves to an ecosystem contract token so both themes flow through.
+*/
+@theme inline {
+  --color-base: var(--surface-0);
+  --color-surface: var(--surface-1);
+  --color-overlay: var(--surface-2);
+  --color-muted: var(--ink-2);
+  --color-subtle: var(--ink-1);
+  --color-text: var(--ink-0);
+  --color-love: var(--signal);
+  --color-signal: var(--signal);
+  --color-gold: var(--warn);
+  --color-rose: var(--bad);
+  --color-pine: var(--ok);
+  --color-foam: var(--signal-hover);
+  --color-iris: var(--info);
+  --color-border-color: var(--line-1);
+  --color-highlight-low: var(--line-0);
+  --color-highlight-med: var(--line-1);
+  --color-highlight-high: color-mix(in srgb, var(--ink-0) 30%, transparent);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+}
+
+/*
+  The contract owns --font-sans and --font-mono in ecosystem.css. Declaring
+  them in @theme would emit a self-referential :root value and break
+  preflight, so point Tailwind's preflight defaults at them instead.
+*/
+@theme inline {
+  --default-font-family: var(--font-sans);
+  --default-mono-font-family: var(--font-mono);
+}
+
+/* Dark is this site's default; light is opt-in via data-theme or .light. */
+@custom-variant dark (&:where(:root:not([data-theme="light"]):not(.light) *));

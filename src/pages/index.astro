@@ -1,7 +1,7 @@
 ---
 import Layout from "../components/Layout.astro";
 import Dashboard from "../components/Dashboard.astro";
-import { MAX_BOOT } from "../lib/max-reasoning-setting";
+import { LEVEL_LISTS, levelFile, MAX_BOOT } from "../lib/max-reasoning-setting";
 import { getDataFreshness, toIsoDate } from "../lib/data-freshness";
 
 export const prerender = true;
@@ -15,6 +15,6 @@ const dateModified = toIsoDate(updatedAt) ?? undefined;
 ---
 
 <Layout title={title} description={description} dateModified={dateModified}>
-  <script is:inline slot="head" set:html={MAX_BOOT} />
+  <script is:inline slot="head" set:html={MAX_BOOT + ";" + levelFile("/api/home-level-rows") + ";" + LEVEL_LISTS} />
   <Dashboard />
 </Layout>

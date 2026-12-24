@@ -1,3 +1,4 @@
+import dialogStyles from '../styles/model-search-dialog.css?url';
 import { opensModelSearchOnSlash } from './model-search-shortcut';
 
 type SearchRequest = { query: string };
@@ -9,11 +10,29 @@ type SearchWindow = Window & {
 let loader: Promise<void> | null = null;
 let mounted = false;
 
+/** Astro links a lazily imported script's styles on every page, so the dialog's are fetched by address instead. */
+let styles: Promise<void> | null = null;
+function loadStyles(): Promise<void> {
+  return styles ??= new Promise((resolve, reject) => {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = dialogStyles;
+    link.onload = () => resolve();
+    link.onerror = () => {
+      styles = null;
+      link.remove();
+      reject(new Error('Search styles unavailable'));
+    };
+    document.head.append(link);
+  });
+}
+
 function preload() {
   return Promise.all([
     import('react'),
     import('react-dom/client'),
     import('../components/ModelSearchPalette'),
+    loadStyles(),
   ]);
 }
 
@@ -35,7 +54,7 @@ function mount(): Promise<void> {
 }
 
 /**
- * Keeps React, Radix Dialog and cmdk off initial page load. Hovering or focusing
+ * Keeps React, Radix Dialog, cmdk and their styles off initial page load. Hovering or focusing
  * the search trigger warms the bundle; clicking or pressing Cmd/Ctrl+K or `/` mounts it.
  */
 export function bindLazyModelSearch(): void {

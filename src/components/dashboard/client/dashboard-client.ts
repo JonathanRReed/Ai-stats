@@ -13,10 +13,14 @@ import {nextLeaderboardLimit,visibleLeaderboardRows} from "../../../lib/leaderbo
 import {resolveEpochLeaderboardRunNames} from "../../../lib/epoch-model-display-name";
 import {modelDisplayFacets,qualifierParts} from "../../../lib/model-name";
 import {rankModelFamilies} from "../../../lib/model-family-ranking";
-import {maxShown,onMaxChange} from "../../../lib/max-reasoning-setting";
+import {LEVELS_PICKED,levelsOff,onMaxChange} from "../../../lib/max-reasoning-setting";
+import {DEFAULT_OFF,LEVEL_ROWS,levelCounts,levelsOffSentence} from "../../../lib/levels";
+import {runResult} from "../../../lib/max-reasoning";
+import {runNameParts} from "../../../lib/model-name-parts";
+import {epochRunsAtLevels,epochRunSettings} from "../../../lib/dashboard-leaderboard";
 import {setLeaderboardCompareAction,setLeaderboardFamilyControlsDisabled,setLeaderboardPanel} from "../../../lib/leaderboard-panels";
 import {leaderboardComparisonHref,leaderboardRunCatalogRecord} from "../../../lib/leaderboard-comparison";
-import {buildBenchmarkCohorts,benchmarkRecordHref,benchmarkRunSettings,leaderboardBarWidth} from '../../../lib/benchmark-leaderboard';
+import {buildBenchmarkCohorts,benchmarkRecordHref,leaderboardBarWidth} from '../../../lib/benchmark-leaderboard';
 import {preferPublisherBenchmarks,resolveEpochRunSource} from '../../../lib/benchmark-catalog';
 import {createEpochRankingController,epochLiveSnapshotFrom,visibleCountAfterExpansion} from '../../../lib/epoch-leaderboard-ranking';
 import { findAaComparableCoverageLeader } from "../../../lib/data-integrity";
@@ -97,9 +101,9 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
   );
   const familySearchInput = document.getElementById("leaderboard-family-search");
   const familyModeSelect = document.getElementById("leaderboard-family-mode");
-  const reasoningFilters = Array.from(document.querySelectorAll("[data-leaderboard-reasoning]"));
+  const levelsMenu = document.querySelector("#leaderboard [data-levels]");
   const leaderboardVisibleCounts = new Map();
-  const leaderboardFooter = (key, shown, total) => `<div class="flex items-center justify-between gap-3 px-3 py-2 text-xs text-muted"><span>${shown} of ${total}${key.startsWith("epoch_")?" runs, every reasoning level":""}${shown>100?". Explore opens the first 100": ""}</span><span class="flex items-center gap-3">${shown < total ? `<button type="button" class="underline underline-offset-2" data-leaderboard-more="${escapeHtml(key)}">Show more</button>` : ""}${shown > 5 ? `<button type="button" class="underline underline-offset-2" data-leaderboard-less="${escapeHtml(key)}">Show fewer</button>` : ""}</span></div>`;
+  const leaderboardFooter = (key, shown, total) => `<div class="flex items-center justify-between gap-3 px-3 py-2 text-xs text-muted"><span>${shown} of ${total}${key.startsWith("epoch_")?" runs":""}${shown>100?". Explore opens the first 100": ""}</span><span class="flex items-center gap-3">${shown < total ? `<button type="button" class="underline underline-offset-2" data-leaderboard-more="${escapeHtml(key)}">Show more</button>` : ""}${shown > 5 ? `<button type="button" class="underline underline-offset-2" data-leaderboard-less="${escapeHtml(key)}">Show fewer</button>` : ""}</span></div>`;
   const openRouterRankSelect = document.getElementById(
     "openrouter-rank-metric",
   );
@@ -157,6 +161,9 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
   let latestEpochRuns = [];
   let latestEpochModelNames = {};
   let epochLeaderboardTotals = {};
+  // How many runs each Epoch board has at the opening levels, and at each level, before its full ranking is here.
+  let epochOpeningTotals = {};
+  let epochLevelCounts = {};
   let epochRanking;
   let leaderboardRequest;
   let METRIC_ATTRIBUTIONS = {};
@@ -176,6 +183,8 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
         EPOCH_BENCHMARK_LABELS = epoch.labels;
         preferredEpochBenchmarkRank = new Map(preferredSlugs.map((slug, index) => [slug, index]));
         METRIC_ATTRIBUTIONS = attributions;
+        epochOpeningTotals = epoch.opening;
+        epochLevelCounts = epoch.levels;
         epochRanking = createEpochRankingController({
           revision, fetchedAt, benchmarks: epoch.benchmarks, runs: epoch.runs,
           modelNames: epoch.modelNames, totals: epoch.totals,
@@ -207,7 +216,9 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
     loading: "Loading full benchmark ranking…",
     failed: "Full benchmark ranking could not load. Retry Show more.",
   })[epochRanking.status()] ?? "";
-  const epochRankingTotal = (key, available) => Math.max(available, Number(epochLeaderboardTotals[key]) || 0);
+  const atDefaultLevels = () => { const off = levelsOff(); return off.size === DEFAULT_OFF.size && [...DEFAULT_OFF].every((row) => off.has(row)); };
+  /** The page gets each Epoch board's first rows at the opening levels. Every other choice needs the board's every run. */
+  const epochBoardComplete = (key, loaded) => loaded >= (Number(epochLeaderboardTotals[key]) || 0);
 
   const loadPublicCatalogData = () => {
     if (publicCatalogLoadPromise) return publicCatalogLoadPromise;
@@ -243,7 +254,7 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
 
   /** The panel in view. The opening metric has two until it is redrawn: one for each "Max reasoning" choice. */
   const getActiveLeaderboardPanel = () =>
-    leaderboardPanels?.querySelector(`[data-metric]:not([hidden]):not(${maxShown() ? ".without-max" : ".with-max"})`) || null;
+    leaderboardPanels?.querySelector("[data-metric]:not([hidden])") || null;
   const updateLeaderboardCompareLink = () => {
     if (!leaderboardCompareLink || !metricSelect) return;
     const panel = getActiveLeaderboardPanel();
@@ -500,10 +511,8 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
 
   const getLeaderboardFilters = () => ({
     query: familySearchInput?.value ?? "",
-    reasoning: reasoningFilters.filter((input) => input.checked).map((input) => input.value),
     mode: familyModeSelect?.value === "variants" ? "variants" : "families",
-    // A ticked level is a choice of its own, so "max" there still shows Max.
-    withMax: maxShown() || reasoningFilters.some((input) => input.checked),
+    off: levelsOff(),
   });
   const buildTopByBenchmark = (models, epochBenchmarks, epochRuns, epochModelNames = latestEpochModelNames) => {
     const topByBenchmark = {};
@@ -523,7 +532,11 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
     sortEpochBenchmarksByValue(preferPublisherBenchmarks(epochBenchmarks)).forEach((benchmark) => {
       buildBenchmarkCohorts(benchmark,epochRuns).forEach(cohort=>{
       const key=cohort.key;
-      const list=resolveEpochLeaderboardRunNames(cohort.runs, epochModelNames).map((run) => ({
+      // Only the board in view is drawn. Choosing another one comes back here.
+      const shown = key === metricSelect.value;
+      const complete = epochBoardComplete(key, cohort.runs.length);
+      const named = shown ? resolveEpochLeaderboardRunNames(cohort.runs, epochModelNames) : [];
+      const list=(complete ? epochRunsAtLevels(named, levelsOff()) : atDefaultLevels() ? named : []).map((run) => ({
           name: run.name,
           company_name: run.organization ?? "Unknown provider",
           score: parseFiniteMetricValue(run.score) ?? 0,
@@ -536,7 +549,7 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
           benchmark_version: run.benchmark_version ?? null,
           conditions: run.conditions ?? null,
       }));
-      if (!list.length) return;
+      if (!cohort.runs.length) return;
       ensureEpochAttribution(key, benchmark, epochRuns);
       topByBenchmark[key] = list;
       epochConfigs.push({
@@ -544,6 +557,8 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
         label: cohort.label,
         source: "epoch",
         scoreMetric: list[0]?.score_metric ?? null,
+        complete,
+        named,
       });
       });
     });
@@ -565,7 +580,7 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
       const extra = group?.variants.filter((variant) => variant.id !== model.id) ?? [];
       const fullName = toDisplayName(model.name);
       const {family} = modelDisplayFacets(fullName);
-      const name = escapeHtml(family) + (family === fullName ? "" : `<small> ${escapeHtml(qualifierParts(fullName).join(", "))}</small>`);
+      const name = escapeHtml(family) + (family === fullName ? "" : ` <small>${escapeHtml(qualifierParts(fullName).join(", "))}</small>`);
       const company = labKey(model.company_name ?? model.creator_name, family) + escapeHtml(toDisplayName(model.company_name ?? model.creator_name, "Unknown provider"));
       const details = extra.length ? `<details class="leaderboard-variants"><summary aria-label="${extra.length} other measured levels of ${escapeHtml(family)}">+${extra.length}</summary><ul>${extra.map((variant) => `<li><a href="/explore?${new URLSearchParams({chart:"benchmark",metric:config.key,m:variant.id})}" rel="nofollow">${escapeHtml(toDisplayName(variant.name))}<span>${scoreText(getScore(variant))}</span></a></li>`).join("")}</ul></details>` : "";
       return `<li class="lbi" data-family="${escapeHtml(family)}"><button type="button" class="lr" data-lr data-model-id="${escapeHtml(model.id)}"><div class="lbb ${rankColors[index] ?? "lbbx"}" style="--w:${leaderboardBarWidth(score,list.map(getScore),true)}%;--row-index:${index}"></div><div class="lbr"><div class="lrw"><div class="lrn ${index<3?`lrn${index+1}`:"lrnx"}">${index+1}</div></div><div class="lbm"><div class="lbml"><span class="lbn ${index===0?"lbnt":"lbnx"}" title="${escapeHtml(fullName)}">${name}</span></div><div class="lbc">${company}</div></div><div class="lbs ${index===0?"score-high":index<3?"lbsp":"lbsx"}">${scoreText(score)}</div></div></button>${details}</li>`;
@@ -575,21 +590,39 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
     return {rows, compareHref:list.length?`/explore?${params.toString()}`:""};
   };
 
+  /** An empty list says which of the two filters emptied it: the search, or the levels that are off. */
+  const emptyLeaderboard = (models, key) => {
+    const {query,off} = getLeaderboardFilters();
+    if (!rankModelFamilies(models, key, {query, limit:1}).length) return `<p class="leaderboard-empty">No measured model matches “${escapeHtml(query.trim())}”.</p>`;
+    return levelsEmptyMarkup(off);
+  };
+  const levelsEmptyMarkup = (off) => `<p class="levels-empty" role="status">${levelsOffSentence(off)} <button type="button" data-levels-default>Back to default</button></p>`;
+  /** The menu counts the results of the metric in view, whatever is on. */
+  const drawLevelCounts = (models, board) => {
+    if (!levelsMenu) return;
+    const key = metricSelect.value;
+    const rows = !key.startsWith("epoch_")
+      ? levelCounts(rankModelFamilies(models, key).flatMap((family) => family.variants).map((model) => modelDisplayFacets(model.name ?? "").reasoning))
+      : board?.complete ? levelCounts(board.named.map((run) => runResult({modelName: run.name, conditions: run.conditions}).level))
+      : LEVEL_ROWS.map((row, index) => ({row, count: epochLevelCounts[key]?.[index] ?? 0}));
+    const counts = new Map(rows.map(({row,count}) => [row,count]));
+    levelsMenu.querySelectorAll("[data-level-count]").forEach((cell) => { cell.textContent = String(counts.get(cell.dataset.levelCount) ?? 0); });
+  };
+
   const renderAaLeaderboardPanels = (models) => {
     if (!leaderboardPanels) return;
     const filters = getLeaderboardFilters();
     AA_BENCHMARKS.forEach((config) => {
-      const [panel, twin] = Array.from(leaderboardPanels.querySelectorAll('[data-metric]')).filter((candidate) => candidate.dataset.metric === config.key);
+      const panel = Array.from(leaderboardPanels.querySelectorAll('[data-metric]')).find((candidate) => candidate.dataset.metric === config.key);
       if (!panel) return;
-      twin?.remove();
-      panel.classList.remove("without-max", "with-max");
       const groups = rankModelFamilies(models, config.key, {...filters});
       const allList = groups.map((group) => group.best);
       const list = visibleLeaderboardRows(allList, leaderboardVisibleCounts.get(config.key) ?? 5);
       const {rows,compareHref} = leaderboardPanelMarkup(list,config,groups);
       panel.dataset.compareHref = compareHref;
-      panel.innerHTML = list.length ? `<ul class="divide-y divide-highlight-low/40">${rows}</ul>${leaderboardFooter(config.key,list.length,allList.length)}` : `<p class="leaderboard-empty">No measured models match these filters.</p>`;
+      panel.innerHTML = list.length ? `<ul class="divide-y divide-highlight-low/40">${rows}</ul>${leaderboardFooter(config.key,list.length,allList.length)}` : emptyLeaderboard(models,config.key);
     });
+    drawLevelCounts(models);
     bindLeaderboardRows();
     updateLeaderboardCompareLink();
     playBarFill(getActiveLeaderboardPanel());
@@ -642,6 +675,7 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
       ? selectedMetric
       : fallbackMetric;
 
+    drawLevelCounts(models, benchmarkConfigs.find(({key}) => key === metricSelect.value));
     leaderboardPanels.innerHTML = benchmarkConfigs
       .map((config) => {
         const allList = topByBenchmark[config.key] ?? [];
@@ -650,9 +684,15 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
         if (!isEpoch) {
           const {rows,compareHref}=leaderboardPanelMarkup(list,config,familiesByBenchmark[config.key]??[]);
           const hiddenAttr = config.key === metricSelect.value ? "" : " hidden";
-          return `<div data-metric="${escapeHtml(config.key)}" data-compare-href="${escapeHtml(compareHref)}" class="overflow-hidden border border-highlight-low/60"${hiddenAttr}>${list.length?`<ul class="divide-y divide-highlight-low/40">${rows}</ul>${leaderboardFooter(config.key,list.length,allList.length)}`:`<p class="leaderboard-empty">No measured models match these filters.</p>`}</div>`;
+          return `<div data-metric="${escapeHtml(config.key)}" data-compare-href="${escapeHtml(compareHref)}" class="overflow-hidden border border-highlight-low/60"${hiddenAttr}>${list.length?`<ul class="divide-y divide-highlight-low/40">${rows}</ul>${leaderboardFooter(config.key,list.length,allList.length)}`:emptyLeaderboard(models,config.key)}</div>`;
         }
-        if (!list.length) return "";
+        const hiddenAttr = config.key === metricSelect.value ? "" : " hidden";
+        if (!list.length) {
+          const failed = epochRanking.status() === "failed";
+          const body = hiddenAttr ? "" : config.complete ? levelsEmptyMarkup(levelsOff())
+            : `<p class="levels-empty" role="status">${failed ? 'The rows for your levels could not load. <button type="button" data-leaderboard-retry>Try again</button>' : "Loading the rows for your levels"}</p>`;
+          return `<div data-metric="${escapeHtml(config.key)}" data-compare-href="" class="overflow-hidden border border-highlight-low/60"${hiddenAttr}>${body}</div>`;
+        }
 
         const getScore = (model) =>
           parseFiniteMetricValue(
@@ -679,8 +719,10 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
             const score = getScore(model);
             const barWidth = leaderboardBarWidth(score,list.map(getScore),model.higher_is_better!==false);
             const scoreText = formatBenchmarkScore(score, model);
-            const name = escapeHtml(toDisplayName(model.name));
-            const settings = benchmarkRunSettings(model);
+            const parts = runNameParts({modelName: toDisplayName(model.name), conditions: model.conditions});
+            const level = [...parts.qualifiers, parts.effort].filter(Boolean).join(", ");
+            const name = escapeHtml(parts.model) + (level ? ` <small>${escapeHtml(level)}</small>` : "");
+            const settings = epochRunSettings(model);
             const company = settings
               ? escapeHtml(settings)
               : labKey(model.company_name) + escapeHtml(toDisplayName(model.company_name, "Unknown provider"));
@@ -709,10 +751,9 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
           })
           .join("");
 
-        const hiddenAttr = config.key === metricSelect.value ? "" : " hidden";
         const epochCatalog=visibleList.map(leaderboardRunCatalogRecord);
         const compareHref=leaderboardComparisonHref(visibleList.slice(0,100).map(model=>benchmarkRecordHref(model,model.metric_key??config.key)),epochCatalog);
-        const totalCount = epochRankingTotal(config.key, allList.length);
+        const totalCount = config.complete ? allList.length : Math.max(allList.length, Number(epochOpeningTotals[config.key]) || 0);
         const rankingStatus = epochRankingNotice();
         const rankingNotice = config.key === metricSelect.value && rankingStatus
           ? `<p class="px-3 py-2 text-xs text-muted" role="status">${escapeHtml(rankingStatus)}</p>`
@@ -1056,26 +1097,41 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
     setView(currentView);
   };
 
-  metricSelect?.addEventListener("change", async () => {
+  const drawLeaderboard = () => renderLeaderboard(latestLeaderboardModels, latestEpochBenchmarks, latestEpochRuns);
+  /** Draws the metric in view. An Epoch board at other levels than the opening ones first says that it is loading its every run. */
+  const drawMetricInView = async () => {
     if (!await loadLeaderboard() || !isCurrentDashboard()) return;
-    renderLeaderboard(latestLeaderboardModels, latestEpochBenchmarks, latestEpochRuns);
-  }, lifecycle);
+    const key = metricSelect.value;
+    const ranking = atDefaultLevels() || !key.startsWith("epoch_") || epochBoardComplete(key, epochRunCount(key)) ? null : epochRanking.ensureComplete(lifecycle.signal);
+    drawLeaderboard();
+    if (!ranking) return;
+    await ranking;
+    if (!isCurrentDashboard()) return;
+    syncEpochRankingView();
+    drawLeaderboard();
+  };
+  const epochRunCount = (key) => latestEpochBenchmarks.flatMap((benchmark) => buildBenchmarkCohorts(benchmark, latestEpochRuns)).find((cohort) => cohort.key === key)?.runs.length ?? 0;
+  metricSelect?.addEventListener("change", () => void drawMetricInView(), lifecycle);
 
   const refreshFamilyFilters = async () => {
     if (!await loadLeaderboard() || !isCurrentDashboard()) return;
     renderAaLeaderboardPanels(latestLeaderboardModels);
   };
-  // The page holds the opening rows both ways and <html data-max> picks one. Rows drawn here since are drawn again.
-  const followMax = () => {
-    if (!leaderboardPanels?.querySelector(":scope > .with-max")) return void refreshFamilyFilters();
+  // Until this script draws the opening rows itself, LEVEL_LISTS keeps them at the visitor's levels.
+  const openingRows = () => leaderboardPanels?.querySelector("[data-metric]:not([hidden]) [data-pick]");
+  const followLevels = () => {
+    if (!openingRows()) void (metricSelect.value.startsWith("epoch_") ? drawMetricInView() : refreshFamilyFilters());
+  };
+  onMaxChange(followLevels, lifecycle.signal);
+  leaderboardPanels?.addEventListener(LEVELS_PICKED, () => {
+    bindLeaderboardRows();
     updateLeaderboardCompareLink();
     playBarFill(getActiveLeaderboardPanel());
-  };
-  onMaxChange(followMax, lifecycle.signal);
+  }, lifecycle);
   familySearchInput?.addEventListener("input", refreshFamilyFilters, lifecycle);
   familyModeSelect?.addEventListener("change", refreshFamilyFilters, lifecycle);
-  reasoningFilters.forEach((input) => input.addEventListener("change", refreshFamilyFilters, lifecycle));
   leaderboardPanels?.addEventListener("click", async (event) => {
+    if (event.target.closest("[data-leaderboard-retry]")) return void drawMetricInView();
     const button = event.target.closest("[data-leaderboard-more],[data-leaderboard-less]");
     if (!button) return;
     const key = button.dataset.leaderboardMore ?? button.dataset.leaderboardLess;
@@ -1089,8 +1145,7 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
     }
     const desired = leaderboardVisibleCounts.get(key) ?? 5;
     const available = (buildTopByBenchmark(latestLeaderboardModels, latestEpochBenchmarks, latestEpochRuns).topByBenchmark[key] ?? []).length;
-    const total = epochRankingTotal(key, available);
-    if (expand && desired > available && available < total) {
+    if (expand && desired > available && !epochBoardComplete(key, epochRunCount(key))) {
       void epochRanking.ensureComplete(lifecycle.signal).then((loaded) => {
         if (!isCurrentDashboard()) return;
         syncEpochRankingView();

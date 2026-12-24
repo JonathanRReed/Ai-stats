@@ -1,0 +1,72 @@
+@import "./toggle-check.css";
+/* "Max reasoning" and "Levels" side by side. The menu hangs from the pair, so it has the pair's width to fit in. */
+.level-tools{position:relative;display:flex;align-items:center;gap:4px}
+.levels-menu>summary{display:flex;align-items:center;gap:7px;min-height:34px;padding:0 8px;border-radius:var(--radius-md);color:var(--ink-1);font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap;list-style:none;cursor:pointer}
+.levels-menu>summary::-webkit-details-marker{display:none}
+.levels-menu>summary::after{content:"";width:6px;height:6px;margin-top:-3px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg)}
+.levels-menu[open]>summary{background:var(--surface-2);color:var(--ink-0)}
+@media(hover:hover){.levels-menu>summary:hover{background:var(--surface-2);color:var(--ink-0)}}
+.levels-menu>summary:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.levels-panel{position:absolute;right:0;top:calc(100% + 4px);z-index:20;box-sizing:border-box;width:264px;max-height:min(76vh,560px);overflow:auto;padding:4px;border:1px solid var(--line-1);border-radius:var(--radius-lg);background:var(--surface-2);color:var(--ink-0);font-size:13px;scrollbar-width:thin}
+.levels-panel>label{display:grid;grid-template-columns:15px minmax(0,1fr) 17px 3.5ch;align-items:center;gap:10px;min-height:34px;padding:0 10px;border-radius:var(--radius-md);cursor:pointer}
+.levels-panel>label>b{grid-column:4;font-family:var(--font-mono);font-size:12px;font-weight:400;font-variant-numeric:tabular-nums;text-align:right;color:var(--ink-2)}
+.levels-panel>label small{display:block;margin-bottom:3px;font-size:11px;line-height:12px;color:var(--ink-2)}
+.levels-panel svg{grid-column:3;overflow:visible;fill:var(--ink-1)}
+.levels-panel svg .level-rest{fill:var(--line-1)}
+.levels-panel input{appearance:none;box-sizing:border-box;width:15px;height:15px;margin:0;border:1px solid var(--ink-3);border-radius:3px;background:transparent center/11px 11px no-repeat;cursor:pointer}
+.levels-panel :is(input,button){scroll-margin-block:14px}
+.levels-panel input:checked{border-color:var(--signal);background-color:var(--signal);background-image:var(--tick)}
+.levels-panel input:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.levels-panel>label:not(:has(:checked)){color:var(--ink-2)}
+.levels-panel>label:not(:has(:checked)) svg{opacity:.5}
+@media(hover:hover){.levels-panel>label:hover{background:var(--surface-3)}}
+.levels-panel>p{margin:0;padding:4px 10px 10px 35px;font-size:12px;line-height:1.45;color:var(--ink-2);text-wrap:pretty}
+.levels-panel>button{display:block;width:100%;min-height:36px;padding:0 10px;border:0;border-top:1px solid var(--line-0);background:none;color:var(--signal-text);font-size:13px;font-weight:500;text-align:left;cursor:pointer}
+.levels-panel>button:focus-visible{outline:2px solid var(--focus);outline-offset:-2px;border-radius:var(--radius-md)}
+.levels-panel>button[aria-disabled="true"]{color:var(--ink-3);cursor:default}
+@media(max-width:760px),(pointer:coarse){.levels-menu>summary,.levels-panel>label,.levels-panel>button{min-height:44px}}
+
+/* Where the pair stands at the right, the label has room for its longest text, so a press moves neither control. */
+.levels-menu>summary{line-height:16px}
+@media(min-width:641px){:is(.leaderboard-head,.list-tools)>.level-tools .levels-menu>summary>span{min-width:84px;text-align:right}}
+.leaderboard-head:has(.level-tools){align-items:center}
+/* A long score, like 1,820.31, takes the width it needs. */
+#leaderboard .lbi .lbr{grid-template-columns:1.75rem minmax(0,1fr) minmax(3.5rem,auto)}
+/* Home's leaderboard. On a phone the pair takes the row under the heading. */
+@media(max-width:640px){
+ .leaderboard-head:has(.level-tools){flex-wrap:wrap;gap:0 1rem;padding-bottom:6px}
+ .leaderboard-head>.level-tools{order:3;flex:1 1 100%;margin-left:-8px}
+ .list-tools>.level-tools,.data-actions>.level-tools{flex:1 1 100%;justify-content:flex-start;margin-left:-8px}
+ :is(.leaderboard-head,.list-tools,.data-actions) .levels-panel{left:8px;right:auto;width:min(300px,calc(100vw - 32px))}
+ /* The facts above the switch keep their rows, so a press never moves the switch. */
+ .bench-lead[data-k]{display:grid;grid-template-columns:minmax(0,1fr) auto auto}
+ .bench-lead[data-k]>[data-leader]{grid-column:1/3}
+ .bench-lead[data-k]>[data-gap] dd span{display:block}
+ /* A long name takes a second line, so its level is never cut off. */
+ #leaderboard .lbm:has(.lab-key) .lbml>.lbn{white-space:normal;overflow:visible;line-height:1.3}
+ #leaderboard .lbn small{display:inline-block}
+}
+.levels-empty{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem 1rem;margin:0;padding:1rem 0;font-family:var(--font-sans);font-size:var(--text-sm);color:var(--ink-1)}
+.levels-empty button{min-height:34px;padding:0;border:0;background:none;color:var(--signal-text);font-size:var(--text-sm);font-weight:500;cursor:pointer}
+@media(hover:hover){.levels-empty button:hover{text-decoration:underline;text-underline-offset:3px}}
+/* The one row of a list with nothing to show. */
+[data-pick]>[data-none]{grid-column:1/-1}
+[data-pick] [data-none] [data-why]{font-size:var(--text-sm);color:var(--ink-1)}
+.levels-empty button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+@media(max-width:760px),(pointer:coarse){.levels-empty button{min-height:44px}}
+/* A list that waits for its script, which runs before the next paint, is never seen at the wrong levels. */
+html:is([data-max],[data-off]) :is([data-pick]:not([data-picked]),.bench-lead[data-k]:not([data-drawn]),.bench-bars-frame[data-visible]:not([data-drawn]),.bench-figure[data-higher]:not([data-drawn])){visibility:hidden}
+.bench-step-chart .out{display:none}
+/* The Benchmarks list holds the default and Max on (max-reasoning.css). For any other choice its script writes cells of their own (benchmark-levels.ts). */
+html[data-off] .bl-table tr[data-n]:not([data-drawn])>td:not(.bl-runs){visibility:hidden}
+/* The hidden cells take their line with them. */
+@media(min-width:861px){html[data-off] .bl-table tr[data-n]:not([data-drawn]){box-shadow:inset 0 -1px var(--line-0)}}
+html:not([data-off]) .bl-table .at-levels,html[data-off] .bl-table tr[data-drawn]>td:not(.bl-runs,.at-levels){display:none!important}
+/* Blank while its file is on its way. The words come only when that takes long. */
+[data-wait]{position:relative;visibility:hidden}
+.bl-table tr[data-late]>.bl-who{position:relative}
+[data-wait]::after,.bl-table tr[data-late]>.bl-who::after{content:"Loading the rows for your levels";visibility:visible;position:absolute;left:0;top:.75rem;white-space:nowrap;font:400 var(--text-sm)/1.4 var(--font-sans);color:var(--ink-1)}
+[data-wait]::after{animation:level-wait 1ms .6s both}
+.bl-table tr[data-late]>.bl-who::after{top:0}
+@media(min-width:861px){.bl-table tr[data-late]>.bl-who::after{left:var(--space-2);top:calc(50% - .7em)}}
+@keyframes level-wait{from{opacity:0}}

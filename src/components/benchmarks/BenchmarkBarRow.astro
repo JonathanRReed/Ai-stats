@@ -21,9 +21,12 @@ interface Props {
   mixedSpread: boolean;
   /** True for Elo-like scores, which have no zero to draw a bar from. */
   rating: boolean;
+  /** Its place among every run of the list, and its level tag. */
+  place: number;
+  tag: string;
 }
 
-const { row, rank, unit, min, max, conditions, anySpread, mixedSpread, rating } = Astro.props;
+const { row, rank, unit, min, max, conditions, anySpread, mixedSpread, rating, place, tag } = Astro.props;
 const at = (value: number) => Math.min(100, Math.max(0, ((value - min) / (max - min)) * 100));
 const zero = at(Math.max(min, 0));
 const end = at(row.value);
@@ -40,7 +43,7 @@ const detail = [lab, conditions, row.runsForModel > 1 ? `best of ${row.runsForMo
   .join(" · ");
 ---
 
-<li class="bench-bar-row" style={`--lab:${labFamilyColor(parts.model, lab)}`}>
+<li class="bench-bar-row" data-i={place} data-l={tag} style={`--lab:${labFamilyColor(parts.model, lab)}`}>
   <span class="bench-bar-rank" aria-hidden="true">{rank}</span>
   <span class="bench-bar-name">
     {row.modelPath ? <a href={row.modelPath}><ModelLabel parts={parts} /></a> : <span><ModelLabel parts={parts} /></span>}

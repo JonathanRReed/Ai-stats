@@ -1,0 +1,42 @@
+/*
+  The search dialog's own styles, fetched when search is first wanted (src/lib/lazy-model-search.ts).
+  tailwind.css leaves these components out, so a class used only here is not sent with every page.
+  This file has the pages' classes as well. With only search's own, `pb-0` here and `p-1` there would lose their order.
+*/
+@layer theme, base, components, utilities, dialog;
+@import "tailwindcss/theme" layer(theme) theme(reference);
+@import "tailwindcss/utilities" layer(dialog) source("../");
+@import "tw-animate-css";
+@import "./tailwind-theme.css";
+@import "./model-search.css";
+@source not "../**/*.test.*";
+@source not "../**/*.css";
+@source not "../data";
+@source not "../generated";
+@source not "../lib";
+@source not "../components/play";
+
+/*
+  This project's legacy Tailwind palette predates shadcn and gives some names
+  a different meaning: `muted` here is muted *text* (--ink-2), while shadcn's
+  components use bg-muted to mean a muted *surface*. Until those legacy names
+  are retired, shadcn components get their own resolution.
+
+  It also fixes a real bug in the upstream class list: `data-selected:` matches
+  the attribute's presence, so cmdk items styled that way highlight even when
+  data-selected is "false".
+*/
+[data-slot="command-item"] {
+  background-color: transparent;
+  color: var(--ink-0);
+}
+
+[data-slot="command-item"][data-selected="true"],
+[data-slot="command-item"]:hover {
+  background-color: var(--signal-soft);
+  color: var(--ink-0);
+}
+
+[data-slot="command-item"] .text-muted-foreground {
+  color: var(--ink-2);
+}

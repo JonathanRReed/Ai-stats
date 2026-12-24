@@ -1,9 +1,11 @@
 import { useLayoutEffect, useSyncExternalStore } from 'react';
-import { maxShown, onMaxChange } from './max-reasoning-setting';
+import { maxMixed, maxShown, onMaxChange } from './max-reasoning-setting';
 
 const subscribe = (run: () => void) => onMaxChange(run);
 /** False in the server's HTML and while it hydrates, then the visitor's choice. */
 export const useMaxShown = (): boolean => useSyncExternalStore(subscribe, maxShown, () => false);
+/** True when only one of Max and Persistent is on. */
+export const useMaxMixed = (): boolean => useSyncExternalStore(subscribe, maxMixed, () => false);
 
 /**
  * The page holds two drawings of a chart: this one, which hydrates, and a still one with Max on (.max-still), which

@@ -1,6 +1,6 @@
 import type { AaModel } from "./supabase";
 import { modelDisplayFacets } from "./model-name";
-import { recordedTaskCost, standsFirst } from "./standing-level";
+import { orderLevels, recordedTaskCost } from "./standing-level";
 
 const ESTABLISHED_PROVIDER_ALIASES = new Map<string, string>([
   ["openai", "openai"],
@@ -84,44 +84,45 @@ export const isCurrentMeasuredModel = (
   );
 };
 
+export const snapshotLab = (model: AaModel): string => canonicalProvider(model) ?? normalizeProvider(providerName(model));
+
+/** Every current model with an Index score, best first. On a tied score, the level that stands for a model everywhere else goes ahead of its others. */
+export const snapshotOrder = (models: AaModel[]): AaModel[] => {
+  const measured = models.filter((model) => isCurrentMeasuredModel(model) && hasRecordedMetric(model.aa_intelligence_index) && snapshotLab(model));
+  const ranked = [...measured].sort((a, b) => {
+    const qualityDifference =
+      Number(b.aa_intelligence_index ?? 0) -
+      Number(a.aa_intelligence_index ?? 0);
+    if (qualityDifference !== 0) return qualityDifference;
+
+    // Coverage is a tie-breaker, never a way for a heavily measured weak
+    // model to displace a stronger model in the first-screen snapshot.
+    const evidenceDifference = qualityEvidenceCount(b) - qualityEvidenceCount(a);
+    if (evidenceDifference !== 0) return evidenceDifference;
+
+    // first_seen is the closest available release/arrival signal. last_seen
+    // is an ingestion receipt and should only break a true tie.
+    const firstSeenDifference = toTimestamp(b.first_seen) - toTimestamp(a.first_seen);
+    if (firstSeenDifference !== 0) return firstSeenDifference;
+
+    const observationDifference = toTimestamp(b.last_seen) - toTimestamp(a.last_seen);
+    if (observationDifference !== 0) return observationDifference;
+
+    return a.id.localeCompare(b.id);
+  });
+  return orderLevels(ranked, (model) => `${normalizeProvider(providerName(model))} ${modelDisplayFacets(model.name ?? "").family}`,
+    (model) => ({ score: model.aa_intelligence_index, cost: recordedTaskCost(model), level: modelDisplayFacets(model.name ?? "").reasoning }));
+};
+
 export const selectBenchmarkSnapshotModels = (
   models: AaModel[],
   limit = 6,
 ): AaModel[] => {
-  const selectedProviders = new Set<string>();
-  const measured = models.filter((model) => isCurrentMeasuredModel(model) && hasRecordedMetric(model.aa_intelligence_index));
-  const family = (model: AaModel) => `${normalizeProvider(providerName(model))} ${modelDisplayFacets(model.name ?? "").family}`;
-  const standing = (model: AaModel) => ({ score: model.aa_intelligence_index, cost: recordedTaskCost(model), level: modelDisplayFacets(model.name ?? "").reasoning });
-
-  return [...measured]
-    .sort((a, b) => {
-      const qualityDifference =
-        Number(b.aa_intelligence_index ?? 0) -
-        Number(a.aa_intelligence_index ?? 0);
-      if (qualityDifference !== 0) return qualityDifference;
-
-      // Coverage is a tie-breaker, never a way for a heavily measured weak
-      // model to displace a stronger model in the first-screen snapshot.
-      const evidenceDifference = qualityEvidenceCount(b) - qualityEvidenceCount(a);
-      if (evidenceDifference !== 0) return evidenceDifference;
-
-      // first_seen is the closest available release/arrival signal. last_seen
-      // is an ingestion receipt and should only break a true tie.
-      const firstSeenDifference = toTimestamp(b.first_seen) - toTimestamp(a.first_seen);
-      if (firstSeenDifference !== 0) return firstSeenDifference;
-
-      const observationDifference = toTimestamp(b.last_seen) - toTimestamp(a.last_seen);
-      if (observationDifference !== 0) return observationDifference;
-
-      return a.id.localeCompare(b.id);
-    })
-    .filter((model) => {
-      const key = canonicalProvider(model) ?? normalizeProvider(providerName(model));
-      if (!key || selectedProviders.has(key)) return false;
-      selectedProviders.add(key);
-      return true;
-    })
-    .slice(0, Math.max(0, limit))
-    // The order above picks the model. The level shown for it is the one that stands for it everywhere else.
-    .map((model) => measured.filter((other) => family(other) === family(model)).sort((a, b) => standsFirst(standing(a), standing(b)) || a.id.localeCompare(b.id))[0]);
+  const labs = new Set<string>();
+  return snapshotOrder(models).filter((model) => {
+    const lab = snapshotLab(model);
+    if (labs.has(lab)) return false;
+    labs.add(lab);
+    return true;
+  }).slice(0, Math.max(0, limit));
 };
