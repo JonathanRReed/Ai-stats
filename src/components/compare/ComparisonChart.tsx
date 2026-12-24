@@ -5,6 +5,8 @@ import {axisTick,axisValue,axisWords,fittingTicks,tickTier} from '../../lib/char
 import {frontierBoundary} from '../../lib/frontier-boundary';
 import {nearestMark} from '../../lib/nearest-mark';
 import {byEffort,chartFamilyKey,pointAfterKey} from '../../lib/point-keys';
+import {reasoningLabel} from '../../lib/compare-family-lines';
+import {levelStep} from '../../lib/model-name';
 import {compatibleVariantLines,plottableSeriesPoints,EXPLORER_SOURCE_LABELS,type CompareSeries,type SeriesPoint} from '../../lib/compare-series';
 import {familyColor,labFamilyColor} from '../../lib/family-color';
 import {endpointLabels} from '../../lib/endpoint-labels';
@@ -63,6 +65,15 @@ const segments=<T extends {cx:number;cy:number}>(points:readonly T[])=>points.sl
 
 const EMPTY_OVERLAYS:ChartOverlays={};
 
+/** The level a printed score was measured at, as the tables draw it: a rising scale of six. */
+function LevelBars({level,...place}:{level:string|undefined;className:string;x?:number;y?:number}){
+  const step=levelStep(level);
+  if(step===null)return null;
+  const bar=(index:number)=>`M${index*3} 9v${-(3+index*1.2)}h2v${3+index*1.2}z`;
+  const bars=(from:number,to:number)=>Array.from({length:to-from},(_,index)=>bar(from+index)).join('');
+  return <svg {...place} width="17" height="9" viewBox="0 0 17 9" aria-hidden="true"><path className="level-rest" d={bars(step,6)}/><path d={bars(0,step)}/></svg>;
+}
+
 function ComparisonChart({series,referenceFrontier,scale,labels,endpointLane=false,compact=false,activeId,linkedFamily=null,onPreview,onPin,svgRef,onShowLinear,overlays=EMPTY_OVERLAYS}:Props){
   const id=useId(),scope=scopeClass(id),clipId=id+'clip';
   const [brush,setBrush]=useState<{x0:number;y0:number;x1:number;y1:number}|null>(null);
@@ -94,7 +105,7 @@ function ComparisonChart({series,referenceFrontier,scale,labels,endpointLane=fal
     const laneName=(point:SeriesPoint)=>nameCounts.get(point.family)!>1?`${point.family} · ${point.provider??EXPLORER_SOURCE_LABELS[point.source]}`:point.family;
     const nameWidth=Math.max(0,...families.map(point=>Math.min(26,laneName(point).length)))*6.9;
     const laneWidth=laneAllowed?Math.round(Math.min(246,Math.max(140,nameWidth+52))):null;
-    const laneWideWidth=laneWidth!==null?laneWidth+90:null;
+    const laneWideWidth=laneWidth!==null?laneWidth+(families.some(point=>levelStep(point.reasoning)!==null)?112:90):null;
 
     const extraDomain=(domainPoints??[]).filter(point=>chartScale!=='log'||point.x>0);
     // The plot box itself is 1000 by 1000; the frame's margins are CSS.
@@ -350,7 +361,7 @@ function ComparisonChart({series,referenceFrontier,scale,labels,endpointLane=fal
             {set.labels.map((item,index)=>{const point=byId.get(item.id);if(!point)return null;
               const mark=providerIcon(point.provider,point.family),color=labFamilyColor(point.family,point.provider),name=laneName(point);
               const activate=()=>onSolo?onSolo(soloFamily===item.group?null:item.group):onPin(item.id);
-              return <g key={item.group} className="family-endpoint" data-emphasis={emphasis(item.group)} data-reference={selectedFamilies.has(item.group)?undefined:'true'} aria-label={name+' endpoint'}
+              return <g key={item.group} className="family-endpoint" data-emphasis={emphasis(item.group)} data-reference={selectedFamilies.has(item.group)?undefined:'true'} aria-label={name+(levelStep(point.reasoning)===null?'':', '+reasoningLabel(point.reasoning))+' endpoint'}
                 role="button" tabIndex={0} aria-pressed={onSolo?soloFamily===item.group:undefined}
                 style={{transform:`translate(16px,${stackedLabelY(set.fractions,index,{gap:LANE_GAP,top:LANE_TOP,bottom:LANE_BOTTOM})})`}}
                 onPointerEnter={()=>onPreview(item.id)} onPointerLeave={()=>onPreview(null)}
@@ -359,7 +370,8 @@ function ComparisonChart({series,referenceFrontier,scale,labels,endpointLane=fal
                 <rect className="family-endpoint-hit" x="-12" y="-9.5" height="19" fill="transparent"/>
                 <circle cx="0" cy="0" r="3.5" fill={color}/>
                 {mark?<image className={'lab-mark'+(mark.mono?' is-mono':'')} href={mark.src} x="11" y="-7" width="14" height="14"/>:null}
-                <text className="family-endpoint-label" x={mark?31:11} y="4"><title>{`${name} · ${point.provider??''} · ${EXPLORER_SOURCE_LABELS[point.source]}`}</title>{clip(name,26)}</text>
+                <text className="family-endpoint-label" x={mark?31:11} y="4"><title>{`${name}${levelStep(point.reasoning)===null?'':' '+reasoningLabel(point.reasoning)} · ${point.provider??''} · ${EXPLORER_SOURCE_LABELS[point.source]}`}</title>{clip(name,26)}</text>
+                <LevelBars className="family-endpoint-level level-bars" level={point.reasoning} x={laneWideWidth!-129} y={-4.5}/>
                 <text className="family-endpoint-value is-score" x={laneWideWidth!-80} y="4" textAnchor="end">{axisValue(point.y,series.yLabel)}</text>
                 <text className="family-endpoint-value" x={laneWideWidth!-18} y="4" textAnchor="end">{axisValue(point.x,series.xLabel)}</text>
               </g>;})}
@@ -392,7 +404,7 @@ function ComparisonChart({series,referenceFrontier,scale,labels,endpointLane=fal
       {ends.map(({group,point})=>{const activate=()=>onSolo?onSolo(soloFamily===group?null:group):onPin(point.id);
         return <li key={group}><button type="button" data-emphasis={emphasis(group)} aria-pressed={onSolo?soloFamily===group:undefined} onClick={activate}
           onPointerEnter={event=>{if(event.pointerType!=='touch')onPreview(point.id);}} onPointerLeave={event=>{if(event.pointerType!=='touch')onPreview(null);}}>
-          <i style={{background:labFamilyColor(point.family,point.provider)}}/><span>{laneName(point)}</span><b>{axisValue(point.y,series.yLabel)}</b><small>{axisValue(point.x,series.xLabel)}</small></button></li>;})}
+          <i style={{background:labFamilyColor(point.family,point.provider)}}/><span>{laneName(point)}</span><b>{axisValue(point.y,series.yLabel)}<LevelBars className="level-bars" level={point.reasoning}/>{levelStep(point.reasoning)===null?null:<span className="sr-only">{reasoningLabel(point.reasoning)}</span>}</b><small>{axisValue(point.x,series.xLabel)}</small></button></li>;})}
     </ul>:null}</>}
   </div>;
 }

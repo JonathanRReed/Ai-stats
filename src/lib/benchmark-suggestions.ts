@@ -1,4 +1,5 @@
 import {epochConditionKey,type EpochObservation} from './epoch-observations';
+import {hiddenMax,runLevel} from './max-reasoning';
 
 type CatalogRecord = {
   id: string;
@@ -40,6 +41,13 @@ export function rankedBenchmarkModels(
     .sort((a, b) => (higherIsBetter ? -1 : 1) * (a.value - b.value) || a.model.id.localeCompare(b.model.id))
     .slice(0, Math.max(0, Math.floor(limit)))
     .map(({model}) => model.id);
+}
+
+/** The Max runs of one benchmark that stay off its chart until "Max reasoning" is on, by catalog id. */
+export function hiddenMaxRuns(catalog: (CatalogRecord & {name?: string; reasoning?: string})[], observations: RankedObservation[]): Set<string> {
+  const measured = new Set(observations.filter(row => typeof row.value === 'number' && Number.isFinite(row.value)).map(sourceIdentity));
+  const hidden = hiddenMax(catalog, model => measured.has(`${model.source}:${model.sourceModelId}`) ? runLevel({name: model.name ?? '', reasoning: model.reasoning}) : null);
+  return new Set([...hidden].map(model => model.id));
 }
 
 export function benchmarkConditionKey(row: Pick<EpochObservation, 'conditions' | 'sourceKey'>): string {

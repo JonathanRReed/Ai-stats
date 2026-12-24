@@ -11,9 +11,11 @@ import LabKey from "./LabKey.astro";
 
 type Props = {
   models: AaModel[];
+  /** The same list with Max reasoning on. */
+  modelsWithMax: AaModel[];
 };
 
-const { models } = Astro.props;
+const { models, modelsWithMax } = Astro.props;
 const latestObserved = models
   .map((model) => new Date(model.last_seen ?? ""))
   .filter((date) => !Number.isNaN(date.getTime()))
@@ -29,9 +31,9 @@ const formatTrackedDate = (value: string | null | undefined): string => {
     timeZone: "UTC",
   }).format(date);
 };
-const identities = new Map(buildExplorerCatalog(models, []).map((model) => [model.id, model]));
+const identities = new Map(buildExplorerCatalog([...new Set([...models, ...modelsWithMax])], []).map((model) => [model.id, model]));
 const number = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
-const rows = models.map((model) => {
+const read = (list: AaModel[]) => list.map((model) => {
   const record = identities.get(model.id), reasoning = record?.reasoning;
   return {
     id: model.id,
@@ -46,6 +48,9 @@ const rows = models.map((model) => {
     speed: number(model.median_output_tokens_per_second) ? formatTPS(model.median_output_tokens_per_second) : null,
   };
 });
+const rows = read(models);
+const same = models.length === modelsWithMax.length && models.every((model, index) => model.id === modelsWithMax[index].id);
+const bodies = same ? [{ rows, shown: undefined }] : [{ rows, shown: "without-max" }, { rows: read(modelsWithMax), shown: "with-max" }];
 ---
 
 <section class="latest-models" aria-labelledby="leading-models-heading">
@@ -63,7 +68,7 @@ const rows = models.map((model) => {
             <th scope="col">Tokens/s</th>
           </tr>
         </thead>
-        <tbody>
+        {bodies.map(({ rows, shown }) => <tbody class={shown}>
         {rows.map((row) => (
           <tr data-family={row.family}>
             <th scope="row">
@@ -77,7 +82,7 @@ const rows = models.map((model) => {
             <td>{row.speed ?? <span class="is-missing" title="Not measured">–</span>}</td>
           </tr>
         ))}
-        </tbody>
+        </tbody>)}
       </table>
       <p class="latest-models-source">
         Source: <a href="https://artificialanalysis.ai/" target="_blank" rel="noreferrer">Artificial Analysis</a>{latestObserved ? <>, <time datetime={latestObserved.toISOString()}>{formatTrackedDate(latestObserved.toISOString())}</time></> : null}. {[...new Set(models.map((model) => aaEvidenceNote(model.source_metadata)))].join(" ")}

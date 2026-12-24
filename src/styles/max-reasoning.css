@@ -1,0 +1,22 @@
+@import "./toggle-check.css";
+/* A button without [data-live] waits for its script. It reads on while its chart is held, then says what the chart shows. */
+/* A list holds both versions of a row that changes, and <html data-max>, set before the first paint, picks one. */
+html:not([data-max]) .with-max,html[data-max] .without-max{display:none!important}
+/* The server draws charts without Max. For a visitor who keeps it on, they wait a moment for the redraw. */
+html[data-max-pending] :is(.overview-explorer:not([data-max-drawn]) :is(.overview-chart-wrap,.overview-exact-data),#leaderboard-panels:not([data-max-drawn])){visibility:hidden}
+
+.toggle-check.max-toggle{display:inline-flex;align-items:center;gap:8px;min-height:34px;padding:0 8px;border:1px solid transparent;border-radius:var(--radius-md);background:none;color:var(--ink-1);font-size:13px;white-space:nowrap;cursor:pointer}
+@media(hover:hover){.toggle-check.max-toggle:hover{background:var(--surface-2)}}
+.toggle-check.max-toggle:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.toggle-check.max-toggle[aria-pressed="true"],html[data-max-pending] .toggle-check.max-toggle:not([data-live]){color:var(--ink-0)}
+.toggle-check.max-toggle:disabled{opacity:.5;cursor:default}
+.max-toggle-label{display:grid;text-align:left}
+.max-toggle-label>span{grid-area:1/1;transition:opacity var(--dur-fast) var(--ease-standard)}
+.max-toggle-label>:last-child{opacity:0}
+:is(.max-toggle[aria-pressed="true"],html[data-max-pending] .max-toggle:not([data-live]))>.max-toggle-label>:first-child{opacity:0}
+:is(.max-toggle[aria-pressed="true"],html[data-max-pending] .max-toggle:not([data-live]))>.max-toggle-label>:last-child{opacity:1}
+.max-toggle:not([data-live])::before,.max-toggle:not([data-live]) .max-toggle-label>span{transition:none}
+@media(prefers-reduced-motion:reduce){.max-toggle-label>span{transition:none}}
+@media(max-width:760px),(pointer:coarse){.toggle-check.max-toggle{min-height:44px}}
+/* On its own row, the box lines up with the row below it. */
+@media(max-width:760px){.compare-page .chart-controls .max-toggle{margin-left:-8px}}

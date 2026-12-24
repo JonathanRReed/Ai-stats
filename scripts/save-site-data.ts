@@ -36,8 +36,8 @@ if (import.meta.main) {
   const output = process.argv[process.argv.indexOf('--output') + 1];
   if (!process.argv.includes('--output') || !output) throw new Error('Usage: save-site-data --output file.bin');
   // Only what the public key can read may be saved.
-  const key = publicKey(process.env.PUBLIC_SUPABASE_ANON_KEY);
-  const bytes = await packSiteData(await collectSiteData(), key), sha256 = await hashOf(bytes), saved = await unpackSiteData(bytes, key, sha256);
+  publicKey(process.env.PUBLIC_SUPABASE_ANON_KEY);
+  const bytes = await packSiteData(await collectSiteData()), sha256 = await hashOf(bytes), saved = await unpackSiteData(bytes, { sha256 });
   await mkdir(dirname(output), { recursive: true });
   await writeFile(output, bytes);
   console.log(JSON.stringify({ sha256, savedAt: saved.savedAt, reads: Object.keys(saved.reads).length, bytes: bytes.length }));

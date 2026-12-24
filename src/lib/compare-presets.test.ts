@@ -20,8 +20,8 @@ test('unavailable cost views and benchmark fields stay out of controls',()=>{
  const rows=[aa('a',{metrics:{aa_legal_index:56,ifbench:null}}),aa('old',{current:false,indexVersion:null,metrics:{ifbench:.65}})];
  expect(availableAaMetrics(rows)).toContainEqual(['aa_legal_index','Legal Index']);
  expect(availableAaMetrics(rows,true)).toContainEqual(['ifbench','IFBench']);
- expect(buildAaBenchmarkSelections(rows).aa_legal_index.current).toEqual(['a']);
- expect(buildAaBenchmarkSelections(rows).ifbench).toBeUndefined();
+ expect(buildAaBenchmarkSelections(()=>rows).aa_legal_index.current).toEqual(['a']);
+ expect(buildAaBenchmarkSelections(()=>rows).ifbench).toBeUndefined();
 });
 
 test('turning off history resets a source that has no current records',()=>{
@@ -66,5 +66,5 @@ test('token-price selection excludes retired records and sorts only reported inp
 
 test('measurement indexes cover AA models outside the seed and retain historical-only metrics',()=>{
  const rows:ExplorerModel[]=[{id:'seed',name:'Seed',family:'Seed',source:'aa',sourceModelId:'seed',current:true,intelligence:50,indexVersion:'4.3'},{id:'other',name:'Other',family:'Other',source:'aa',sourceModelId:'other',current:true,indexVersion:'4.3',performancePrompt:'standard',metrics:{gpqa:.8}},{id:'old',name:'Old',family:'Old',source:'aa',sourceModelId:'old',current:false,indexVersion:'4.2',performancePrompt:'standard',metrics:{aime:90}}];
- const index=buildAaBenchmarkSelections(rows);expect(index.gpqa.current).toEqual(['other']);expect(index.aime.current).toEqual([]);expect(index.aime.historical).toEqual(['old']);expect(availableAaMetrics(rows,true).some(([key])=>key==='aime')).toBe(true);
+ const index=buildAaBenchmarkSelections(()=>rows);expect(index.gpqa.current).toEqual(['other']);expect(index.aime.current).toEqual([]);expect(index.aime.historical).toEqual(['old']);expect(availableAaMetrics(rows,true).some(([key])=>key==='aime')).toBe(true);
 });

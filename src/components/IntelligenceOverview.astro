@@ -4,13 +4,15 @@ import { getDashboardPageData } from "../lib/page-data-server";
 import OverviewExplorer from "./compare/OverviewExplorer";
 import LatestModelsStrip from "./LatestModelsStrip.astro";
 import RecentModelReleases from "./RecentModelReleases.astro";
+import "../styles/max-reasoning.css";
 
 interface Props {
   models: AaModel[];
   leaders: AaModel[];
+  leadersWithMax: AaModel[];
 }
 
-const { models, leaders } = Astro.props;
+const { models, leaders, leadersWithMax } = Astro.props;
 const {overviewInitial,overviewAsset}=await getDashboardPageData();
 ---
 
@@ -19,7 +21,7 @@ const {overviewInitial,overviewAsset}=await getDashboardPageData();
     <OverviewExplorer client:load initial={overviewInitial} catalogUrl={overviewAsset.url} />
   </div>
   <RecentModelReleases models={models} />
-  <LatestModelsStrip models={leaders} />
+  <LatestModelsStrip models={leaders} modelsWithMax={leadersWithMax} />
 </section>
 
 <style>

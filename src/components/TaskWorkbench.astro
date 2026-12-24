@@ -12,6 +12,8 @@ import {
 import type { ReasoningHighlights } from "../lib/reasoning-highlights";
 
 type WorkbenchModel = ModelEvidence & {
+  /** Left out until Max reasoning is on: a lower level of the same model is here. */
+  hiddenMax?: true;
   provider: string;
   inputPrice: number | null;
   outputPrice: number | null;
@@ -26,13 +28,14 @@ const { models, reasoningHighlights } = Astro.props;
 const defaultBudget = 5;
 // Open on the first task the current data can actually answer. A task whose named measurements
 // are not recorded for any current model would greet the visitor with an empty shortlist.
+const openingModels = models.filter((model) => !model.hiddenMax);
 const defaultPreset =
-  DEFAULT_TASK_PRESETS.find((preset) => rankComparableModels(models, { ...preset, budget: defaultBudget }).length > 0) ??
+  DEFAULT_TASK_PRESETS.find((preset) => rankComparableModels(openingModels, { ...preset, budget: defaultBudget }).length > 0) ??
   DEFAULT_TASK_PRESETS[0];
 const weightedKeys = Object.keys(defaultPreset.weights).filter(
   (key) => defaultPreset.weights[key] > 0,
 );
-const initialCandidates = rankComparableModels(models, {
+const initialCandidates = rankComparableModels(openingModels, {
   ...defaultPreset,
   budget: defaultBudget,
 }).slice(0, 3);
@@ -282,10 +285,12 @@ const workbenchPayloadJson = JSON.stringify({
     type TaskPreset,
   } from "../lib/model-intelligence";
   import { formatPoints } from "../lib/format-utils";
+  import { maxShown, onMaxChange } from "../lib/max-reasoning-setting";
 
   type WorkbenchPayload = {
     serializeModels: Array<{
       id: string;
+      hiddenMax?: true;
       label?: string | null;
       provider: string;
       inputPrice: number | null;
@@ -373,7 +378,8 @@ const workbenchPayloadJson = JSON.stringify({
 
   const renderShortlist = () => {
     if (!root || !rows || !rowTemplate || !presetSelect || !budgetSelect || !frame) return;
-    const { serializeModels, taskPresets } = getWorkbenchPayload();
+    const { serializeModels: everyModel, taskPresets } = getWorkbenchPayload();
+    const serializeModels = maxShown() ? everyModel : everyModel.filter((model) => !model.hiddenMax);
     const preset = getPreset(taskPresets);
     const isReasoning = preset.id === 'reasoning';
     const reasoning = root.querySelector<HTMLElement>('[data-reasoning-evidence]');
@@ -455,6 +461,8 @@ const workbenchPayloadJson = JSON.stringify({
   };
 
   form?.addEventListener("change", scheduleRender);
+  onMaxChange(renderShortlist);
+  if (maxShown()) renderShortlist();
   form?.addEventListener("reset", () => {
     window.setTimeout(() => {
       const { taskPresets, defaultBudget } = getWorkbenchPayload();

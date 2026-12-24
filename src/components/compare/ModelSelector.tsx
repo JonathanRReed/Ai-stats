@@ -24,6 +24,8 @@ type Props = {
   models: ExplorerModel[];
   /** Index, cost per task and speed by record id, for current Artificial Analysis records. */
   measures?: ReadonlyMap<string, ModelMeasures>;
+  /** Max records this view leaves out: they neither speak for a family nor come along when it is added. */
+  leftOut?: ReadonlySet<string>;
   selected: string[];
   suggestedIds: string[];
   includeHistory: boolean;
@@ -67,6 +69,7 @@ function ModelSelector({
   preview,
   models,
   measures,
+  leftOut,
   selected,
   suggestedIds,
   includeHistory,
@@ -143,12 +146,12 @@ function ModelSelector({
 
   const atLimit = selected.length >= 100;
   const groupRow = (group: CompareFamily) => {
-    const addingCount = group.records.filter(model => !selectedSet.has(model.id)).length;
-    const selectionState = familySelectionState(group);
+    const addingCount = group.records.filter(model => !selectedSet.has(model.id) && !leftOut?.has(model.id)).length;
+    const selectionState = familySelectionState(group, leftOut);
     const wouldExceedLimit = selectionState !== true && selected.length + addingCount > 100;
     const mark = providerIcon(group.provider, group.family);
     // A family is shown by its strongest record, with what that record costs and how fast it runs.
-    const best = group.records.map(model => measures?.get(model.id)).filter(measure => measure !== undefined)
+    const best = group.records.filter(model => !leftOut?.has(model.id)).map(model => measures?.get(model.id)).filter(measure => measure !== undefined)
       .sort((a, b) => (b.intelligence ?? 0) - (a.intelligence ?? 0) || (a.cost ?? Infinity) - (b.cost ?? Infinity))[0];
     const nameCounts = new Map<string, number>();
     group.records.forEach(model => nameCounts.set(model.name, (nameCounts.get(model.name) ?? 0) + 1));

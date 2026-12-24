@@ -65,7 +65,9 @@ export function toggleCompareFamilySelection(selectedIds:string[],familyIds:stri
  return [...selectedIds,...additions];
 }
 
-export function familySelectionState(group:CompareFamily):boolean|'mixed'{
+/** Levels the chart leaves out don't count against a family that is otherwise all chosen. */
+export function familySelectionState(group:CompareFamily,leftOut?:ReadonlySet<string>):boolean|'mixed'{
  if(group.selectedIds.length===0)return false;
- return group.selectedIds.length>=group.records.length?true:'mixed';
+ const selected=new Set(group.selectedIds);
+ return group.records.every(model=>selected.has(model.id)||leftOut?.has(model.id))?true:'mixed';
 }

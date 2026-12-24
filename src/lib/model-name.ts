@@ -20,6 +20,11 @@ export function modelDisplayFacets(name:string):{family:string;reasoning:string}
 }
 
 const REASONING_ORDER=['none','minimal','low','medium','high','xhigh','max','persistent'];
+/** 0 for reasoning off up to 6 for Max and anything above it. Null when no level is recorded. */
+export const levelStep=(reasoning:string|undefined):number|null=>{
+  const index=REASONING_ORDER.indexOf(reasoning??'unknown');
+  return index<0?null:Math.min(index,REASONING_ORDER.indexOf('max'));
+};
 /** Reasoning levels in ascending effort; unrecorded levels sort last. */
 export const reasoningRank=(reasoning:string|undefined)=>{
   const index=REASONING_ORDER.indexOf(reasoning??'unknown');

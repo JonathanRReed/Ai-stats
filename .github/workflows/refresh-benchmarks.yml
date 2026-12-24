@@ -173,7 +173,6 @@ jobs:
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-          PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.PUBLIC_SUPABASE_ANON_KEY }}
         run: bun scripts/publish-site-data.mjs --input .tmp/site-data.bin
       - name: Report unsaved site data
         if: steps.site_data.outcome == 'failure' || steps.site_data_release.outcome == 'failure'

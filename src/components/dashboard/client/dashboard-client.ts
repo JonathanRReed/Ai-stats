@@ -13,6 +13,7 @@ import {nextLeaderboardLimit,visibleLeaderboardRows} from "../../../lib/leaderbo
 import {resolveEpochLeaderboardRunNames} from "../../../lib/epoch-model-display-name";
 import {modelDisplayFacets,qualifierParts} from "../../../lib/model-name";
 import {rankModelFamilies} from "../../../lib/model-family-ranking";
+import {maxShown,onMaxChange,setMaxShown} from "../../../lib/max-reasoning-setting";
 import {setLeaderboardCompareAction,setLeaderboardFamilyControlsDisabled,setLeaderboardPanel} from "../../../lib/leaderboard-panels";
 import {leaderboardComparisonHref,leaderboardRunCatalogRecord} from "../../../lib/leaderboard-comparison";
 import {buildBenchmarkCohorts,benchmarkRecordHref,benchmarkRunSettings,leaderboardBarWidth} from '../../../lib/benchmark-leaderboard';
@@ -98,7 +99,7 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
   const familyModeSelect = document.getElementById("leaderboard-family-mode");
   const reasoningFilters = Array.from(document.querySelectorAll("[data-leaderboard-reasoning]"));
   const leaderboardVisibleCounts = new Map();
-  const leaderboardFooter = (key, shown, total) => `<div class="flex items-center justify-between gap-3 px-3 py-2 text-xs text-muted"><span>${shown} of ${total}${shown>100?". Explore opens the first 100": ""}</span><span class="flex items-center gap-3">${shown < total ? `<button type="button" class="underline underline-offset-2" data-leaderboard-more="${escapeHtml(key)}">Show more</button>` : ""}${shown > 5 ? `<button type="button" class="underline underline-offset-2" data-leaderboard-less="${escapeHtml(key)}">Show fewer</button>` : ""}</span></div>`;
+  const leaderboardFooter = (key, shown, total) => `<div class="flex items-center justify-between gap-3 px-3 py-2 text-xs text-muted"><span>${shown} of ${total}${key.startsWith("epoch_")?" runs, every reasoning level":""}${shown>100?". Explore opens the first 100": ""}</span><span class="flex items-center gap-3">${shown < total ? `<button type="button" class="underline underline-offset-2" data-leaderboard-more="${escapeHtml(key)}">Show more</button>` : ""}${shown > 5 ? `<button type="button" class="underline underline-offset-2" data-leaderboard-less="${escapeHtml(key)}">Show fewer</button>` : ""}</span></div>`;
   const openRouterRankSelect = document.getElementById(
     "openrouter-rank-metric",
   );
@@ -499,6 +500,8 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
     query: familySearchInput?.value ?? "",
     reasoning: reasoningFilters.filter((input) => input.checked).map((input) => input.value),
     mode: familyModeSelect?.value === "variants" ? "variants" : "families",
+    // A ticked level is a choice of its own, so "max" there still shows Max.
+    withMax: maxShown() || reasoningFilters.some((input) => input.checked),
   });
   const buildTopByBenchmark = (models, epochBenchmarks, epochRuns, epochModelNames = latestEpochModelNames) => {
     const topByBenchmark = {};
@@ -1061,6 +1064,22 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
     if (!await loadLeaderboard() || !isCurrentDashboard()) return;
     renderAaLeaderboardPanels(latestLeaderboardModels);
   };
+  // The server drew these rows without Max, so its button reads off until rows with Max are here.
+  const maxToggle = document.querySelector("#leaderboard [data-max-toggle]");
+  const showMaxState = (on) => { maxToggle?.setAttribute("aria-pressed", String(on)); if (maxToggle) maxToggle.dataset.live = ""; };
+  const followMax = async () => {
+    const drawn = maxToggle?.getAttribute("aria-pressed") === "true", on = maxShown();
+    if (maxToggle?.dataset.live === "") showMaxState(on);
+    await refreshFamilyFilters();
+    if (!isCurrentDashboard() || on !== maxShown()) return;
+    if (!latestLeaderboardModels.length) { showMaxState(drawn); return; }
+    leaderboardPanels?.setAttribute("data-max-drawn", "");
+    showMaxState(on);
+  };
+  maxToggle?.addEventListener("click", () => setMaxShown(maxToggle.getAttribute("aria-pressed") !== "true"), lifecycle);
+  onMaxChange(followMax, lifecycle.signal);
+  if (maxShown()) void followMax();
+  else showMaxState(false);
   familySearchInput?.addEventListener("input", refreshFamilyFilters, lifecycle);
   familyModeSelect?.addEventListener("change", refreshFamilyFilters, lifecycle);
   reasoningFilters.forEach((input) => input.addEventListener("change", refreshFamilyFilters, lifecycle));
