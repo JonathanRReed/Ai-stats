@@ -88,18 +88,45 @@ export function pageWeights(root, most) {
 }
 
 /**
- * Whether a page that is too heavy stops this build. It does in a pull request and on a developer's machine. The data
+ * Whether a page that is too heavy, or needs a full font file, stops this build. It does in a pull request and on a developer's machine. The data
  * grows every day, and old numbers are worse than a heavy page, so a refresh and a build of main only warn.
  * @param {Record<string, string | undefined>} env
  */
 export const weightStops = env => env.CF_PAGES ? Boolean(env.CF_PAGES_BRANCH) && env.CF_PAGES_BRANCH !== 'main'
   : !env.GITHUB_ACTIONS || env.GITHUB_EVENT_NAME === 'pull_request';
 
+/** @param {string | undefined} problem @param {Record<string, string | undefined>} env @param {(line: string) => void} warn */
+function stopOrWarn(problem, env, warn) {
+  if (problem && weightStops(env)) throw new Error(`Release blocked: ${problem}`);
+  // GitHub lists a line that starts with ::warning:: on the run's own page.
+  if (problem) warn(`${env.GITHUB_ACTIONS ? '::warning::' : 'WARNING: '}${problem}`);
+}
+
 /** @param {string} root @param {Record<string, number>} most @param {Record<string, string | undefined>} env @param {(line: string) => void} warn */
 export function checkPageWeights(root, most, env, warn) {
   const { sizes, problem } = pageWeights(root, most);
-  if (problem && weightStops(env)) throw new Error(`Release blocked: ${problem}`);
-  // GitHub lists a line that starts with ::warning:: on the run's own page.
-  if (problem) warn(`${env.GITHUB_ACTIONS ? '::warning::' : 'WARNING, page too heavy: '}${problem}`);
+  stopOrWarn(problem, env, warn);
   return sizes;
+}
+
+/**
+ * The letters in a page's text that its small font files lack. For each of them the browser loads a full file, 70 kB
+ * or more. The page itself says which those are, in the ranges of its full files (Layout.astro).
+ * @param {string} html
+ */
+export function lettersInFullFonts(html) {
+  const full = [...html.matchAll(/unicode-range:\s*([^;}]+)/g)].flatMap(([, ranges]) => ranges.split(',').map(range => {
+    const [first, last = first] = range.trim().replace(/^U\+/i, '').split('-').map(hex => parseInt(hex, 16));
+    return [first, last];
+  }));
+  const text = html.slice(html.indexOf('<body')).replace(/<!--[^]*?-->|<(script|style|template)\b[^]*?<\/\1>|<[^>]+>/g, '')
+    .replace(/&#(?:x([\da-f]+)|(\d+));/gi, (_, hex, decimal) => String.fromCodePoint(hex ? parseInt(hex, 16) : Number(decimal)));
+  return [...new Set(text)].filter(letter => full.some(([first, last]) => letter.codePointAt(0) >= first && letter.codePointAt(0) <= last));
+}
+
+/** A new name in the data can bring in any letter, so this stops a pull request and only warns after a refresh, like the weights. @param {string} root @param {string[]} pages @param {Record<string, string | undefined>} env @param {(line: string) => void} warn */
+export function checkFontLetters(root, pages, env, warn) {
+  const found = pages.map(page => [page, lettersInFullFonts(readFileSync(join(root, page), 'utf8'))]).filter(([, letters]) => letters.length);
+  stopOrWarn(found.length ? `A page loads a full font file for a few letters. ${found.map(([page, letters]) => `${page}: ${letters.map(letter => `"${letter}" (U+${letter.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')})`).join(', ')}.`).join(' ')} Add them to the small files with scripts/fonts/subset.sh, and to the ranges in src/styles/faces.css and src/components/Layout.astro.` : undefined, env, warn);
+  return pages.length;
 }
