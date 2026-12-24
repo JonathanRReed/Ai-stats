@@ -10,7 +10,7 @@ import ModelLabel from "../components/models/ModelLabel.astro";
 import { getChangeLog, CHANGE_WINDOW_DAYS } from "../lib/change-log-load";
 import type { ChangeKind } from "../lib/change-log";
 import { formatPoints } from "../lib/format-utils";
-import { formatUsd } from "../lib/measure-format";
+import { tokenPrice } from "../lib/task-format";
 import { displayLevel, modelNameParts } from "../lib/model-name-parts";
 import { pageJsonLd } from "../lib/market-data";
 import { SITE_ORIGIN } from "../lib/model-pages";
@@ -122,7 +122,7 @@ const jsonLd = JSON.stringify({
                   <th scope="row"><LabKey provider={model.provider} family={model.name} />{model.path ? <a href={model.path}>{model.name}</a> : model.name}{model.newLevel ? <em>{model.levels.length > 1 ? "New levels" : "New level"}</em> : null}<small>{model.provider}{model.added ? <>, {model.releaseDate ? `released ${shortDay(model.releaseDate)}` : "no release date"}</> : null}</small></th>
                   <td class="n cl-index">{model.index === null ? null : <><span class="cl-range" style={`--lab-top:${indexTop}`} aria-hidden="true">{model.levels.map((level) => level.index === null ? null : <i style={`--v:${level.index}`} />)}</span><b>{formatPoints(model.index)}</b></>}</td>
                   <td class="cl-levels">{model.levels.length === 1 && !model.levels[0].name ? null : <ul>{model.levels.map((level) => <li>{level.path ? <a href={level.path}>{level.name ?? "Default"}</a> : level.name ?? "Default"}{level.index === null ? null : <b>{formatPoints(level.index)}</b>}</li>)}</ul>}</td>
-                  <td class="n" data-unit="per 1M">{model.price === null ? null : formatUsd(model.price)}</td>
+                  <td class="n" data-unit="per 1M">{tokenPrice(model.price)}</td>
                   <td class="n" data-unit="tokens/s">{model.speed === null ? null : formatPoints(model.speed)}</td>
                 </tr>
               ))}</tbody>

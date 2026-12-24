@@ -561,7 +561,7 @@ export function buildIntelligencePayloads(value) {
     polibench: input.polibench.freshness.generatedAt,
   };
   const sourceCoverage = {
-    "artificial-analysis": `${input.aa.models.length} models`,
+    "artificial-analysis": `${input.aa.models.length} model records`,
     "epoch-ai": `${input.epoch.models.length} models, ${input.epoch.runs.length} observations`,
     openrouter: `${input.openrouter.models.length} models`,
     polibench: `${input.polibench.counts.models} models, ${input.polibench.counts.runs} runs`,

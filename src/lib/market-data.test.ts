@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import {
   axisScale, buildLatencySpeed, buildRoutePrices, buildUsageScore, logAxis, recentUsage, usageTotals, type MarketRecord,
 } from "./market-data";
+import { otherListPrice } from "../components/market/route-gap";
 import type { UsageSnapshot } from "./openrouter-usage";
 
 const record = (id: string, name: string, options: { index?: number | null; openRouterId?: string | null; answer?: number | null; firstToken?: number | null; speed?: number | null } = {}): MarketRecord => ({
@@ -89,10 +90,15 @@ test("route rows compare the lab's own route with the cheapest one, biggest savi
     { openrouter_id: "a/resold", own_route: null, cheapest_route: route("Host", 1, 1) },
     { openrouter_id: "a/not-in-catalog", own_route: lab, cheapest_route: lab },
   ];
-  const result = buildRoutePrices(catalog, summaries, [{ path: "/models/big", catalog: { openRouterId: "a/big" } }]);
+  const result = buildRoutePrices(catalog, summaries, [{ path: "/models/big", catalog: { openRouterId: "a/big" }, lastSeen: "2026-11-18T00:00:00Z",
+    pricing: [{ key: "price_1m_input_tokens", value: 15 }, { key: "price_1m_output_tokens", value: 0 }] as never }]);
   expect(result.rows.map((row) => row.openRouterId)).toEqual(["a/big", "a/small", "a/alone"]);
   expect(result.withoutLabRoute).toBe(2);
   expect(result.rows[0]).toMatchObject({ path: "/models/big", provider: "Host", output: { lab: 20, cheapest: 5, gap: 0.75 } });
+  // The list price stays beside the lab's price on OpenRouter and never replaces it. A listed zero is no price.
+  expect(result.rows[0]).toMatchObject({ input: { lab: 10 }, list: { input: 15, output: null, seenAt: "2026-11-18T00:00:00Z" } });
+  expect(result.rows[1].list).toEqual({ input: null, output: null, seenAt: null });
+  expect([otherListPrice(15, 10), otherListPrice(0.1, 0.09999999999999999), otherListPrice(null, 10)]).toEqual(["$15.00", null, null]);
   // A route can cost less overall and still ask more for output; that stays visible.
   expect(result.rows[1]).toMatchObject({ path: null, output: { gap: -0.05 }, routeFetchedAt: "2026-11-18T00:00:00Z" });
   expect(result.rows[2].saving).toBe(0);

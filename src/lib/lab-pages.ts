@@ -10,6 +10,7 @@ import { SITE_ORIGIN, type ModelPageMetric, type ModelPageRecord } from './model
 import { AUTHOR_REF } from './author';
 import { fitDescription } from './meta-description';
 import { standsFirst } from './standing-level';
+import { countModels } from './lab-models';
 
 export type LabModel = {
   id: string;
@@ -44,7 +45,9 @@ export type LabPage = {
   provider: string;
   slug: string;
   path: string;
+  /** Every record: a model at one effort level. */
   models: LabModel[];
+  modelCount: number;
   families: LabFamily[];
   indexRange: { min: number; max: number } | null;
   /** AA Index versions behind the recorded values; ranges are only shown within one version. */
@@ -176,6 +179,7 @@ export function buildLabPage(provider: string, records: ModelPageRecord[], extra
     slug: path.slice(path.lastIndexOf('/') + 1),
     path,
     models,
+    modelCount: countModels(records),
     families,
     indexRange: indexes.length ? { min: Math.min(...indexes), max: Math.max(...indexes) } : null,
     indexVersions: [...new Set(models.filter((model) => model.index !== null && model.indexVersion).map((model) => model.indexVersion!))].sort(),
@@ -218,7 +222,7 @@ const indexText = (range: LabPage['indexRange']) =>
 
 export function labPageDescription(page: LabPage): string {
   const facts = [
-    `${page.models.length} ${page.models.length === 1 ? 'model' : 'models'} in ${page.families.length} ${page.families.length === 1 ? 'family' : 'families'}`,
+    `${page.modelCount} ${page.modelCount === 1 ? 'model' : 'models'}`,
     indexText(page.indexRange),
     page.newestRelease ? `newest release ${page.newestRelease}` : null,
   ].filter(Boolean).join(', ');

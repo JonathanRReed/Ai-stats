@@ -193,6 +193,11 @@ th[aria-sort] .bench-sort { color: var(--ink-0); }
   .bench-table[data-sortable] tr > :first-child { position: sticky; left: 0; z-index: 1; background: var(--surface-0); padding-right: var(--space-3); box-shadow: 1px 0 0 var(--line-0); }
   .bench-table[data-sortable] tbody tr:hover > :first-child { background: var(--surface-1); }
   .bench-table tbody th { min-width: 7.5rem; }
+  /* Stretched to 52rem, a table of few columns gives the name the whole phone, and it covers the scores. */
+  .bench-table[data-sortable] { min-width: 0; }
+  .bench-table .bench-small { min-width: 12rem; }
+  /* Room for the square and "Anthropic" on one line. */
+  .bench-table .bench-lab { min-width: 6.2rem; padding-right: 0; }
   .bench-chart-wide { display: none; }
   .bench-chart-narrow { display: block; }
   .data-readouts { gap: var(--space-3) var(--space-5); }

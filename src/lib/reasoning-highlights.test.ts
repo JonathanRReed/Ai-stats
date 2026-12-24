@@ -34,7 +34,16 @@ test('different recorded conditions for one exact variant remain ambiguous',()=>
     {...run('whole','same',.9),conditions:{format:'whole'}}];
   const result=buildReasoningHighlights(rows,[])[0];
   expect(result.rows).toEqual([]);
-  expect(result.ambiguousModelCount).toBe(1);
+  expect(result.passedOver).toBe(1);
+});
+test('models with several results are mentioned only when a shown place would have been theirs',()=>{
+ const dated=(id:string,version:string,day:string)=>({...run(id,version,.5),release_date:day});
+ const shown=[dated('a','a','2026-12-03'),dated('b','b','2026-12-02'),dated('c','c','2026-12-01')];
+ const twice=(day:string)=>[dated('x','twice',day),dated('y','twice',day)];
+ expect(buildReasoningHighlights([...shown,...twice('2025-05-14')],[])[0].passedOver).toBe(0);
+ const newer=buildReasoningHighlights([...shown,...twice('2026-12-02')],[])[0];
+ expect(newer.passedOver).toBe(1);
+ expect(newer.rows.map(row=>row.version)).toEqual(['a','b','c']);
 });
 test('recent measured releases precede alphabetically early legacy models without mixing their scores',()=>{
  const old={...run('old','aaa-old',.99),release_date:'2023-01-01'};

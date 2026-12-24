@@ -72,9 +72,11 @@ export const shortModelName = (name: string): string => {
 export const levelName = (parts: ModelNameParts): string => [parts.effort, ...parts.qualifiers].filter(Boolean).join(', ') || parts.model;
 
 type Conditions = Readonly<Record<string, unknown>> | null | undefined;
-/** The level a run was made at, worded as model names word it. Null when the publisher states none. GDP.pdf calls it the configuration. */
+/** What sources call the level a run was made at. GDP.pdf calls it the configuration, and Epoch AI's files spell it out. */
+export const LEVEL_KEYS = ['reasoningEffort', 'configuration', 'Reasoning level', 'Reasoning effort', 'Reasoning'];
+/** The level a run was made at, worded as model names word it. Null when the publisher states none. */
 export const statedLevel = (conditions: Conditions): ModelNameParts | null => {
-  const stated = conditions?.reasoningEffort ?? conditions?.configuration;
+  const stated = LEVEL_KEYS.map((key) => conditions?.[key]).find((value) => value != null);
   if (typeof stated !== 'string') return null;
   const text = stated.trim().replace(/^adaptive\//i, '').replace(/^(?:extra|x)[ -]?high$/i, 'xhigh');
   const parts = modelNameParts(`Model (${text})`);

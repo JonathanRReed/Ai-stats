@@ -82,8 +82,8 @@ export const createCardMarkup = (model) => {
           <div class="flex items-center justify-between gap-2"><dt class="text-subtle">Route</dt><dd class="font-bold">${hasOpenRouterData ? (model.openrouter_is_free ? "Free" : "Paid") : "-"}</dd></div>
           ${
             showOpenRouterPricing
-              ? `<div class="flex items-center justify-between gap-2"><dt class="text-subtle">OR input</dt><dd class="font-bold">${formatPrice(model.openrouter_prompt_price_1m, 3)}</dd></div>
-                 <div class="flex items-center justify-between gap-2"><dt class="text-subtle">OR output</dt><dd class="font-bold">${formatPrice(model.openrouter_completion_price_1m, 3)}</dd></div>`
+              ? `<div class="flex items-center justify-between gap-2"><dt class="text-subtle">OR input</dt><dd class="font-bold">${formatPrice(model.openrouter_prompt_price_1m)}</dd></div>
+                 <div class="flex items-center justify-between gap-2"><dt class="text-subtle">OR output</dt><dd class="font-bold">${formatPrice(model.openrouter_completion_price_1m)}</dd></div>`
               : ""
           }
           <div class="col-span-2 flex items-center justify-between gap-3"><dt class="text-subtle">HF signal</dt><dd class="min-w-0 truncate font-bold">${model.hf_model_id ? `${formatCompactNumber(model.hf_downloads)} downloads, ${formatCompactNumber(model.hf_likes)} likes` : "-"}</dd></div>
@@ -144,9 +144,9 @@ export const createCardMarkup = (model) => {
         <section class="card-metric-panel px-3 py-2">
           <div class="text-[length:var(--text-xs)] text-muted">Pricing</div>
           <dl class="mt-1.5 space-y-0.5 text-text text-[length:var(--text-xs)]">
-            <div class="flex items-center justify-between"><dt>Input</dt><dd class="font-semibold">${formatPrice(model.price_1m_input_tokens, 3)}</dd></div>
-            <div class="flex items-center justify-between"><dt>Output</dt><dd class="font-semibold">${formatPrice(model.price_1m_output_tokens, 3)}</dd></div>
-            <div class="flex items-center justify-between"><dt>Blended</dt><dd class="font-semibold">${formatPrice(model.price_1m_blended_3_to_1, 3)}</dd></div>
+            <div class="flex items-center justify-between"><dt>Input</dt><dd class="font-semibold">${formatPrice(model.price_1m_input_tokens)}</dd></div>
+            <div class="flex items-center justify-between"><dt>Output</dt><dd class="font-semibold">${formatPrice(model.price_1m_output_tokens)}</dd></div>
+            <div class="flex items-center justify-between"><dt>Blended</dt><dd class="font-semibold">${formatPrice(model.price_1m_blended_3_to_1)}</dd></div>
           </dl>
         </section>
         <section class="card-metric-panel px-3 py-2">
@@ -222,8 +222,8 @@ export const createTableRowMarkup = (model, columns: TableColumns) => `
     <td class="px-4 py-3 text-subtle">${model.company_name ? labKeyMarkup(model.company_name) : ""}${escapeHtml(toDisplayName(model.company_name, "-"))}</td>
     <td class="px-4 py-3 text-right font-mono text-text">${formatIndex(model.aa_intelligence_index)}</td>
     ${columns.context ? `<td class="px-4 py-3 text-right font-mono text-text">${formatContextLength(getModelContextLength(model))}</td>` : ""}
-    <td class="px-4 py-3 text-right font-mono text-text">${formatPrice(model.price_1m_input_tokens, 3)}</td>
-    <td class="px-4 py-3 text-right font-mono text-text">${formatPrice(model.price_1m_output_tokens, 3)}</td>
+    <td class="px-4 py-3 text-right font-mono text-text">${formatPrice(model.price_1m_input_tokens)}</td>
+    <td class="px-4 py-3 text-right font-mono text-text">${formatPrice(model.price_1m_output_tokens)}</td>
     ${columns.mmlu ? `<td class="px-4 py-3 text-right font-semibold ${getScoreClass(model.mmlu_pro)}">${formatScore(model.mmlu_pro)}</td>` : ""}
     ${columns.gpqa ? `<td class="px-4 py-3 text-right font-semibold ${getScoreClass(model.gpqa)}">${formatScore(model.gpqa)}</td>` : ""}
     <td class="px-4 py-3 text-right text-text">${formatTps(model.median_output_tokens_per_second)}</td>

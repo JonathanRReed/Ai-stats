@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { packValues, unpackValues } from './model-columns';
 import { buildModelRows, groupByLab, indexCeiling } from './model-list';
 import { DEFAULT_STATE, passes, pressColumn, readState, writeState, HOLD_HEIGHT } from './model-list-state';
+import { formatPrice } from './format-utils';
 import { taskTime, taskTokens, tokenPrice } from './task-format';
 
 const record = (id: string, name: string, provider: string, index: number | null, speed: number | null = null) => ({
@@ -71,7 +72,12 @@ test('task numbers read in people units', () => {
   expect([18, 257, 1036, 3585, 4980].map(taskTime)).toEqual(['18 s', '4.3 min', '17 min', '1 h', '1.4 h']);
   expect([820, 5230, 52585, 999_800, 21_414_046].map(taskTokens)).toEqual(['820', '5.2k', '53k', '1M', '21M']);
   expect([taskTime(null), taskTokens(null), tokenPrice(null)]).toEqual([null, null, null]);
-  expect([tokenPrice(4), tokenPrice(0.0048), tokenPrice(0)]).toEqual(['$4.00', '$0.0048', '$0.00']);
+});
+
+test('a price per 1M tokens is rounded, keeps enough digits below ten cents, and is never made up', () => {
+  expect([4, 0.525, 1.375, 0.105, 0.09999999999999999, 0.084, 0.015, 0.0049, 0, null].map(tokenPrice))
+    .toEqual(['$4.00', '$0.53', '$1.38', '$0.11', '$0.10', '$0.084', '$0.015', '$0.0049', '$0.00', null]);
+  expect([0.525, 1.375, 0.0049, 0, null, undefined, -1, NaN].map(formatPrice)).toEqual(['$0.53', '$1.38', '$0.0049', '$0.00', '-', '-', '-', '-']);
 });
 
 test('Back gives the list its old height before it is filtered, and a plain visit or a bad value does not', () => {
