@@ -18,10 +18,10 @@ import {
   type BenchmarkPage,
 } from "../../lib/benchmark-pages";
 import { benchmarkLead, formatGap, formatResult } from "../../lib/benchmark-leaders";
-import { modelNameParts, modelTitle } from "../../lib/model-name-parts";
+import { modelNameParts, modelTitle, runNameParts } from "../../lib/model-name-parts";
 import LabKey from "../../components/LabKey.astro";
 import ModelLabel from "../../components/models/ModelLabel.astro";
-import { spreadSummary } from "../../lib/benchmark-run-columns";
+import { splitConditions, spreadSummary } from "../../lib/benchmark-run-columns";
 import { BENCHMARKS_INDEX_PATH } from "../../lib/site-routes";
 import "../../styles/compare-explorer.css";
 import "../../styles/data-table.css";
@@ -47,17 +47,18 @@ const spread = spreadSummary(allRuns);
 const spreadValue = !spread ? null : `${spread.kinds.length === 1 ? spread.label : "Several kinds"}, ${spread.count === allRuns.length ? "every run" : `${spread.count} of ${allRuns.length} runs`}`;
 /** The scale's direction and what the whiskers are: the two things a reader cannot see in the bars. */
 const boardKey = (cohort: BenchmarkCohort) => {
-  const own = spreadSummary(cohort.runs);
+  const own = spreadSummary(cohort.runs), { shared } = splitConditions(cohort.runs);
   const whisker = !own ? null : own.kinds.length > 1 ? "Whiskers: each run's own recorded spread" :
     `Whiskers: ${own.kinds[0] === "ci95" ? "95% confidence interval" : own.kinds[0] === "sd" ? "± one standard deviation" : "± one standard error"}`;
   return [
     cohort.higherIsBetter ? null : "Lower is better",
     whisker && own!.count < cohort.runs.length ? `${whisker}, ${own!.count} of ${cohort.runs.length} runs` : whisker,
-    cohort.conditionCount > 1 ? `${cohort.conditionCount} test conditions, named on each row` : null,
+    shared && `Every run: ${shared}`,
   ].filter(Boolean).join(". ");
 };
 const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 const lead = benchmarkLead(page.cohorts[0]);
+const leadParts = lead && runNameParts(lead.leader);
 const gap = lead && formatGap(lead);
 const cohortTitle = (cohort: BenchmarkCohort) =>
   [cohort.metric ?? "Metric not recorded", cohort.version ? (/^v?\d/i.test(cohort.version) ? `version ${cohort.version.replace(/^v/i, "")}` : cohort.version) : multi ? "version not recorded" : null].filter(Boolean).join(" · ");
@@ -93,13 +94,14 @@ const fetched = page.fetchedAt ? page.fetchedAt.slice(0, 10) : null;
       <dl class="data-readouts bench-lead">
         {lead ? (
           <>
-            <div class="is-text"><dt>Leader</dt><dd><LabKey provider={lead.lab ?? lead.leader.lab} family={lead.parts.model} />{lead.leader.modelPath ? <a href={lead.leader.modelPath}><ModelLabel parts={lead.parts} /></a> : <ModelLabel parts={lead.parts} />}</dd></div>
+            <div class="is-text"><dt>Leader</dt><dd><LabKey provider={lead.lab ?? lead.leader.lab} family={leadParts!.model} />{lead.leader.modelPath ? <a href={lead.leader.modelPath}><ModelLabel parts={leadParts!} /></a> : <ModelLabel parts={leadParts!} />}</dd></div>
             <div><dt>Score</dt><dd>{formatResult(lead.leader.value, lead.leader.unit)}</dd></div>
             {gap ? <div><dt>Gap to second</dt><dd>{gap} <span>{gap === "Tie" ? "with" : "over"} {modelTitle(modelNameParts(lead.second!.modelName))}</span></dd></div> : null}
           </>
         ) : null}
         <div><dt>Runs</dt><dd>{page.runCount.toLocaleString("en-US")} {page.modelCount === page.runCount ? null : <span>{plural(page.modelCount, "model")}</span>}</dd></div>
         {page.lastDate ? <div><dt>Newest</dt><dd>{formatIsoDay(page.lastDate)}</dd></div> : null}
+        {page.lastRead ? <div><dt>Last read</dt><dd>{formatIsoDay(page.lastRead)} <span>later reads failed</span></dd></div> : null}
       </dl>
       {page.description ? <p class="data-summary">{page.description}</p> : null}
       <div class="data-actions">
@@ -125,7 +127,7 @@ const fetched = page.fetchedAt ? page.fetchedAt.slice(0, 10) : null;
 
           <section class="data-section" aria-labelledby={`${id}-board`}>
             <header>
-              <Section id={`${id}-board`}>Best run per model</Section>
+              <Section id={`${id}-board`}>Best runs</Section>
               {boardKey(cohort) ? <p>{boardKey(cohort)}</p> : null}
             </header>
             <BenchmarkBars cohort={cohort} />

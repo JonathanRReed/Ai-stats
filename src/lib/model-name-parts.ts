@@ -70,3 +70,28 @@ export const shortModelName = (name: string): string => {
 };
 /** What sets this record apart from the others of its model: "Max", "Non-reasoning, high", "Preview". The model's name when nothing does. */
 export const levelName = (parts: ModelNameParts): string => [parts.effort, ...parts.qualifiers].filter(Boolean).join(', ') || parts.model;
+
+type Conditions = Readonly<Record<string, unknown>> | null | undefined;
+/** The level a run was made at, worded as model names word it. Null when the publisher states none. GDP.pdf calls it the configuration. */
+export const statedLevel = (conditions: Conditions): ModelNameParts | null => {
+  const stated = conditions?.reasoningEffort ?? conditions?.configuration;
+  if (typeof stated !== 'string') return null;
+  const text = stated.trim().replace(/^adaptive\//i, '').replace(/^(?:extra|x)[ -]?high$/i, 'xhigh');
+  const parts = modelNameParts(`Model (${text})`);
+  if (parts.effort) return parts;
+  // Some labs set the effort as a number and give it no name.
+  return /^[01]?\.\d+$/.test(text) ? { ...parts, effort: `Effort ${text}`, qualifiers: [] } : null;
+};
+/** LiveBench writes the level into the name without brackets: "Claude Fable 5.1 Max Effort". The Max in "Qwen4 Max" is no level. */
+const endsInLevel = (model: string, level: string): boolean => model.toLowerCase().endsWith(` ${level.toLowerCase()} effort`);
+/** A run's name for display, with the level its publisher records beside the name when the name itself has none. */
+export function runNameParts(run: { modelName: string; conditions: Conditions }): ModelNameParts {
+  const parts = modelNameParts(run.modelName), stated = parts.effort ? null : statedLevel(run.conditions);
+  if (!stated?.effort || endsInLevel(parts.model, stated.effort)) return parts;
+  return { ...parts, effort: stated.effort, effortStep: stated.effortStep };
+}
+/** True when the name a run is shown under already gives the level its publisher records. */
+export function levelIsNamed(run: { modelName: string; conditions: Conditions }): boolean {
+  const level = statedLevel(run.conditions)?.effort, { model, effort } = runNameParts(run);
+  return level != null && (effort === level || endsInLevel(model, level));
+}
