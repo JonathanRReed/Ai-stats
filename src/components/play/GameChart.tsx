@@ -146,8 +146,8 @@ export default function GameChart({ domain, background, marks, axis, indexVersio
 
   /**
    * Greedy label placement at one frame size: the answer and the player's pick choose first, and each label takes
-   * the spot that covers least. Covering another label or a marked dot is far worse than covering a grey one,
-   * and a spot far from its mark has to earn it. The spots are offsets from the mark, so only the choice depends on the size.
+   * the spot that covers least and still reads as its own. Covering another label or a marked dot is far worse than
+   * covering a grey one, and distance from the mark counts more the further it goes. The spots are offsets from the mark, so only the choice depends on the size.
    */
   const placeAt = (width: number, height: number) => {
     const { narrow, left, right, top, bottom } = frame(width, height);
@@ -185,7 +185,11 @@ export default function GameChart({ domain, background, marks, axis, indexVersio
       const spots = ends.length
         ? [-10, 18, -26, 34, -42, 50].flatMap((dy) => ends.map((end) => spot(dy, end ? cx - 12 : cx + 12, end ? 'end' : 'start')))
         : [-20, 28, -36, 44].map((dy) => spot(dy, middle, 'middle'));
-      const cost = ({ box, spot }: (typeof spots)[number]) => (box.top >= 2 && box.bottom <= bottom ? 0 : 1000) + covers(box, placed) * 100 + covers(box, dots) + Math.abs(spot.dy) / 6;
+      // A name belongs to the mark it is nearest, so a spot closer to another marked dot costs more than a few covered grey ones.
+      const gap = (box: Box, x: number, y: number) => Math.hypot(Math.max(box.left - x, 0, x - box.right), Math.max(box.top - y, 0, y - box.bottom));
+      const misread = (box: Box) => marks.some((other) => other !== mark && !other.tone.startsWith('ghost') && gap(box, px(tx(other.x)), py(ty(other.y))) < gap(box, cx, cy));
+      const cost = ({ box, spot }: (typeof spots)[number]) => (box.top >= 2 && box.bottom <= bottom ? 0 : 1000) + covers(box, placed) * 100
+        + Math.min(3, covers(box, dots)) + (misread(box) ? 12 : 0) + (spot.dy / 10) ** 2;
       const chosen = spots.map((option) => ({ ...option, cost: cost(option) })).reduce((best, next) => (next.cost < best.cost ? next : best));
       // A helper's name with no clean spot is left out: its dot still shows, and two names on one line read as neither.
       const hidden = mark.tone === 'known' && covers(chosen.box, placed) > 0;
