@@ -63,11 +63,34 @@
 </style>
 
 <script>
+  // Below this width the button sits over the page's right edge, where the numbers are.
+  // There it shows only after scrolling back up, and leaves again when scrolling down or after a pause.
+  const clearOfPage = window.matchMedia('(min-width: 1360px)');
+  const canHover = window.matchMedia('(hover: hover)');
+  const SHOW_AFTER_UP = 24, REST_MS = 2500;
+  let turn = window.scrollY, shown = false, rest = 0;
+
+  // A tap leaves :focus and :hover behind on a touch screen, so neither alone means it is in use.
+  const inUse = (btn: HTMLElement) => btn.matches(':focus-visible') || (canHover.matches && btn.matches(':hover'));
+
   // Look up the button fresh each tick so the single window listener stays
   // valid even after ClientRouter swaps the DOM on navigation.
   function syncScrollToTop() {
     const btn = document.getElementById('scroll-to-top');
-    if (btn) btn.classList.toggle('visible', window.scrollY > 400);
+    const y = window.scrollY;
+    // The turning point: the lowest place reached since the last move up, or the highest since it showed.
+    if (shown ? y < turn : y > turn) turn = y;
+    if (!shown && turn - y > SHOW_AFTER_UP) { shown = true; turn = y; }
+    else if (shown && y - turn > 4) { shown = false; turn = y; }
+    if (!btn) return;
+    btn.classList.toggle('visible', y > 400 && (shown || inUse(btn) || clearOfPage.matches));
+    window.clearTimeout(rest);
+    if (shown && !clearOfPage.matches) rest = window.setTimeout(() => {
+      if (inUse(btn)) return;
+      shown = false;
+      turn = window.scrollY;
+      btn.classList.remove('visible');
+    }, REST_MS);
   }
 
   function initScrollToTop() {

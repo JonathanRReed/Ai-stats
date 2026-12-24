@@ -39,7 +39,7 @@ const tickMoney = (label: string) => `$${label}`;
   <text class="plot-label" transform={`translate(${narrow ? 11 : 14} ${(top + bottom) / 2}) rotate(-90)`} text-anchor="middle">AA Intelligence Index (points)</text>
 
   <g class="position-dots" aria-hidden="true">
-    {chart.dots.map((dot) => <circle class="position-dot" data-reading={`${shortModelName(dot.name)}\nIndex ${formatPoints(dot.score)} · ${taskCost(dot.cost)} ${position.unit}`} cx={dot.cx.toFixed(1)} cy={dot.cy.toFixed(1)} r={narrow ? 2.5 : 3}></circle>)}
+    {chart.dots.map((dot) => <circle class={dot.onFrontier || !chart.frontierPath ? "position-dot is-frontier" : "position-dot"} data-line={dot.line} data-reading={`${shortModelName(dot.name)}\nIndex ${formatPoints(dot.score)} · ${taskCost(dot.cost)} ${position.unit}`} cx={dot.cx.toFixed(1)} cy={dot.cy.toFixed(1)} r={narrow ? 2.5 : 3}></circle>)}
   </g>
   {chart.frontierPath ? <polyline class="frontier-line position-frontier" points={chart.frontierPath}></polyline> : null}
   {chart.names.map((item) => <text class="position-rival" x={item.x.toFixed(1)} y={item.y.toFixed(1)} text-anchor={item.anchor}>{item.name}</text>)}
@@ -60,4 +60,19 @@ const tickMoney = (label: string) => `$${label}`;
   </g>
 </svg>
 
-<script>import "../../lib/inspect-plot";</script>
+<script>
+  import "../../lib/inspect-plot";
+
+  // The model being read comes back to full color with all of its levels. These run after inspect-plot's own listeners.
+  document.querySelectorAll<SVGSVGElement>(".position-svg").forEach((svg) => {
+    const dots = [...svg.querySelectorAll<SVGCircleElement>(".position-dot")];
+    const place = (circle: SVGCircleElement) => `${circle.cx.baseVal.value},${circle.cy.baseVal.value}`;
+    const light = () => {
+      const ring = svg.querySelector<SVGCircleElement>(".reading-ring");
+      const line = ring && dots.find((dot) => place(dot) === place(ring))?.dataset.line;
+      dots.forEach((dot) => dot.toggleAttribute("data-lit", dot.dataset.line === line));
+    };
+    for (const type of ["pointermove", "pointerleave", "click", "focus", "blur", "keydown"]) svg.addEventListener(type, light);
+    window.addEventListener("resize", light);
+  });
+</script>

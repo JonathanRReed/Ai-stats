@@ -80,8 +80,6 @@
 .usage-ranked thead th{border-top:0;font-size:var(--text-xs,.75rem);font-weight:500;color:var(--ink-2,#999)}
 .usage-ranked th:first-child,.usage-ranked td:first-child{text-align:left;padding-left:0}
 .usage-ranked th:not(:first-child),.usage-ranked td:not(:first-child){width:1%;white-space:nowrap}
-/* The fixed back-to-top button sits over the right edge, so the last column stops short of it. */
-.usage-ranked th:last-child,.usage-ranked td:last-child{padding-right:calc(var(--control-h,44px) + 1.75rem)}
 .usage-ranked tbody th{font:500 var(--text-xs,.75rem) var(--font-mono,monospace);color:var(--ink-1,#ccc);overflow-wrap:anywhere}
 .usage-ranked-model{display:flex;min-width:12rem}
 .usage-ranked td{font-family:var(--font-mono,monospace);white-space:nowrap}
