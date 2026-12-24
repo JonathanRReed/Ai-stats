@@ -139,7 +139,7 @@ for (const [cohortKey, attributionKey] of Object.entries(leaderboard.cohortAttri
       </nav>
     </section>
     <section id="stats-usage" class="stats-section" aria-label="Usage">
-      <OpenRouterUsage packed={dailyUsage.packed} models={dailyUsage.models} historyUrl={dailyUsage.history?.url} receipt={dailyUsage.receipt} client:visible />
+      <OpenRouterUsage packed={dailyUsage.packed} models={dailyUsage.models} names={dailyUsage.names} historyUrl={dailyUsage.history?.url} receipt={dailyUsage.receipt} client:visible />
     </section>
     <details class="stats-disclosure" id="stats-tasks">
       <summary><span>Compare by task</span></summary>

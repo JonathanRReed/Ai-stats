@@ -23,13 +23,27 @@ const held={...snapshot,startDate:'2026-10-01',endDate:'2026-10-03',missingDays:
  {date:'2026-10-03',modelPermaslug:'lab/a',totalTokens:'40'},{date:'2026-10-03',modelPermaslug:'other',totalTokens:'60'}]};
 test('usage window line tells the days the snapshot holds, and the ranked table states its rules',()=>{
  const html=renderToStaticMarkup(createElement(OpenRouterUsage,{packed:packUsageSnapshot(held)}));
- expect(html).toContain('Showing 3 of 30 days. The snapshot starts Oct 1. Times are UTC. 1 day has no data.');
- for(const text of ['Tokens in window','Days with data','2 of 3','Models seen','Outside daily top 50','Average share and change','Change, first to last day','Not ranked on Oct 3','-20.0 pp','Ranked usage, scrolls sideways'])expect(html).toContain(text);
- expect(html).toContain('A day outside the top 50 is unknown, not zero.');
- expect(html).not.toContain('90 days available');
- expect(html.indexOf('</aside>')).toBeLessThan(html.indexOf('Average share and change'));
+ expect(html).toContain('200 tokens, 3 of 30 days, from Oct 1 (UTC), 1 day has no data');
+ for(const text of ['Falling, in points since Oct 1','−20.0','Average when ranked','Points since Oct 1','Not ranked'])expect(html).toContain(text);
+ expect(html).toContain('A model&#x27;s share is unknown on days outside the top 50.');
+ expect(html).not.toContain('Rising');
+ expect(html).not.toMatch(/\bpp\b/);
+ expect(html.indexOf('</aside>')).toBeLessThan(html.indexOf('Average when ranked'));
 });
-test('an empty window shows no strip, no ranked table and no zeros',()=>{
+test('an empty window shows no movers, no ranked table and no zeros',()=>{
  const html=renderToStaticMarkup(createElement(OpenRouterUsage,{packed:packUsageSnapshot({...held,rows:[]})}));
- expect(html).not.toContain('Average share and change');expect(html).not.toContain('Tokens in window');
+ for(const text of ['Average when ranked','Rising','Falling','0 tokens'])expect(html).not.toContain(text);
+});
+test('the chart starts with the eight most used models, so most traffic has a name',()=>{
+ const rows=Array.from({length:12},(_,index)=>({date:'2026-10-01',modelPermaslug:`lab/m${index}`,totalTokens:String(100-index)}));
+ const html=renderToStaticMarkup(createElement(OpenRouterUsage,{packed:packUsageSnapshot({...held,endDate:'2026-10-01',rows}),names:{'lab/m0':{name:'Model Zero',lab:'Lab'}}}));
+ const inspector=html.slice(html.indexOf('<aside'),html.indexOf('</aside>'));
+ expect(html).toContain('Choose models (8 of 8)');
+ for(let index=0;index<8;index++)expect(inspector).toContain(`title="lab/m${index}"`);
+ expect(inspector).not.toContain('title="lab/m8"');
+ // The readable name shows and the raw id stays findable in the picker and the exact table.
+ expect(inspector).toContain('Model Zero');
+ expect(html).toContain('<small>lab/m0</small>');
+ // An id with no certain match is printed as it is.
+ expect(inspector).toContain('>lab/m1<');
 });

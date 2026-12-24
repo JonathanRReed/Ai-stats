@@ -1,6 +1,9 @@
 /* /market: three evidence views. Structure by hairlines and tone, no nested cards. */
 .market-page { display: grid; gap: var(--page-gap); }
 .market-hero { gap: var(--space-4); }
+.market-changes { margin: 0; font-size: var(--text-sm); }
+.market-changes a { color: var(--ink-0); text-decoration: underline; text-decoration-color: var(--line-1); text-underline-offset: 3px; }
+.market-changes a:hover { text-decoration-color: currentColor; }
 .market-jump { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); font-size: var(--text-sm); }
 .market-jump a { color: var(--ink-1); text-decoration: none; padding-block: var(--space-1); }
 .market-jump a:hover { color: var(--ink-0); text-decoration: underline; text-underline-offset: 3px; }
@@ -15,7 +18,7 @@
 /* Exact-data tables */
 .market-table summary { cursor: pointer; padding-block: var(--space-2); font-size: var(--text-sm); color: var(--ink-1); }
 .market-table summary:hover { color: var(--ink-0); }
-.market-table summary:focus-visible, .market-jump a:focus-visible, .market-table a:focus-visible,
+.market-table summary:focus-visible, :is(.market-jump, .market-changes) a:focus-visible, .market-table a:focus-visible,
 .market-sources a:focus-visible, .route-name a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 2px; }
 .market-table-scroll { overflow: auto; max-height: 36rem; scrollbar-width: thin; scrollbar-color: var(--line-1) transparent; --dt-top: 0; }
 .market-table-scroll:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }

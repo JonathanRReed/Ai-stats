@@ -17,3 +17,13 @@ test('a dependency advisory warns during a data refresh and blocks only the Veri
  expect(verify).toContain('bun run audit');
  expect(verify).not.toContain('continue-on-error');
 });
+test('the refresh job writes the change history from a full clone and commits it',()=>{
+ const refresh=readFileSync('.github/workflows/refresh-benchmarks.yml','utf8');
+ const checkout=refresh.split('- uses: actions/checkout')[1].split('- uses:')[0];
+ // The default checkout is shallow and holds one version of each snapshot, so there would be nothing to compare.
+ expect(checkout).toContain('fetch-depth: 0');
+ const step=refresh.indexOf('bun scripts/build-change-history.ts');
+ expect(step).toBeGreaterThan(refresh.indexOf('collect-direct-benchmarks.mjs'));
+ expect(step).toBeLessThan(refresh.indexOf('bun run test'));
+ expect(refresh.split('git add --')[1].split('\n')[0]).toContain(' public/data/change-history.json ');
+});
