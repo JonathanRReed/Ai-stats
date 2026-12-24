@@ -226,10 +226,10 @@ test("the note says how far out, what stands either side, and only numbers both 
   expect([0, 1, 13, 35, 200].map(elapsed)).toEqual(["0 days", "1 day", "13 days", "5 weeks", "7 months"]);
   const a = card("Ay", "2025-01-01", { price: 2, index: 30 }), b = card("Bee", "2025-03-01", { price: 4 }), c = card("Cee", "2025-04-05", { price: 1, index: 41 });
   expect(gapSentence([a, b, c], b)).toBe("Bee came out 8 weeks after Ay and 5 weeks before Cee.");
-  expect(gapSentence([a, b], a)).toBe("Ay came out 2 months before Bee.");
+  expect(gapSentence([a, b], a)).toBe("Ay came out 8 weeks before Bee.");
   const format = { index: String, price: (value: number) => `$${value}` };
   expect(lineupFact([a, b, c], a, format)).toBeNull();
-  expect(lineupFact([a, b, c], b, format)).toBe("Lab had Ay out 2 months before. It lists at $2 per 1M tokens, and Bee at $4.");
+  expect(lineupFact([a, b, c], b, format)).toBe("Lab had Ay out 8 weeks before. It lists at $2 per 1M tokens, and Bee at $4.");
   expect(lineupFact([a, c], c, format)).toBe("Lab had Ay out 3 months before. Its Index is 30, and Cee is at 41.");
   expect(lineupFact([a, { ...c, price: null, index: null }], c, format)).toContain("Index");
   expect(lineupFact([{ ...a, price: null, index: null }, c], c, format)).toBe("Lab had Ay out 3 months before.");
