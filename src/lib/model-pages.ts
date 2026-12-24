@@ -388,7 +388,6 @@ export const buildModelPageRecord = (
       metric('aa_task_input_tokens', 'Input tokens per Index task', positive(model.aa_task_input_tokens), 'tokens', 'Artificial Analysis'),
     ],
     context: [
-      metric('context_window', 'Context window', positive(model.context_window), 'tokens', 'Artificial Analysis'),
       metric('openrouter_context_length', 'Context length on OpenRouter', positive(model.openrouter_context_length), 'tokens', 'OpenRouter'),
       metric('litellm_max_input_tokens', 'Max input tokens in LiteLLM', positive(model.litellm_max_input_tokens), 'tokens', 'LiteLLM'),
       metric('litellm_max_output_tokens', 'Max output tokens in LiteLLM', positive(model.litellm_max_output_tokens), 'tokens', 'LiteLLM'),
@@ -624,8 +623,6 @@ export const modelRecordToText = (record: ModelPageRecord): string => {
     `- AA indexes: intelligence ${score(get(record.indexes, 'aa_intelligence_index'))}, coding ${score(get(record.indexes, 'aa_coding_index'))}, math ${score(get(record.indexes, 'aa_math_index'))}${capabilityIndexes.length ? ', ' + capabilityIndexes.join(', ') : ''}`,
     `- Benchmarks (Artificial Analysis): ${record.benchmarks.filter(m => m.value !== null || !isAaAdditionalMetric(m.key)).map(m => `${m.label} ${score(m.value)}`).join(', ')}`,
   ];
-  const contextWindow = get(record.context, 'context_window');
-  if (contextWindow) lines.push(`- Context window (Artificial Analysis): ${contextWindow.toLocaleString('en-US')} tokens`);
   const contextLength = get(record.context, 'openrouter_context_length');
   if (contextLength) lines.push(`- Context length (OpenRouter): ${contextLength.toLocaleString('en-US')} tokens`);
   if (record.catalog.openRouterId) lines.push(`- OpenRouter id: ${record.catalog.openRouterId}`);

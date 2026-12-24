@@ -9,7 +9,7 @@ export type ExplorerModel = {
   intelligence?:number|null; coding?:number|null; priceInput?:number|null; priceOutput?:number|null;
   aaTaskCost?:number|null; aaEvaluationCost?:number|null;
   /** Averages per Intelligence Index task, from Artificial Analysis' public pages. Tokens are output tokens, reasoning included. */
-  aaTaskSeconds?:number|null; aaTaskTokens?:number|null; contextWindow?:number|null;
+  aaTaskSeconds?:number|null; aaTaskTokens?:number|null;
   inputModalities?:string[]; outputModalities?:string[];
   priceBlended?:number|null; outputSpeed?:number|null; latency?:number|null;
   indexVersion?:string|null; performancePrompt?:string|null; observedAt?:string|null; fetchedAt?:string|null; sourceUrl?:string|null;

@@ -8,7 +8,7 @@ const html = (models: unknown[]) => {
   return `<html>${[stream.slice(0, cut), stream.slice(cut)].map((part) => `<script>self.__next_f.push([1,${JSON.stringify(part)}])</script>`).join("")}</html>`;
 };
 const board = (count = 120, over: Record<string, unknown> = {}) => Array.from({ length: count }, (_, index) => ({
-  id: uuid(index), name: `Model ${index} {"x"} (High)`, contextWindowTokens: 1000, isOpenWeights: index % 2 === 0, parameters: null, intelligenceIndexTimePerTask: 60 + index, ...over,
+  id: uuid(index), name: `Model ${index} {"x"} (High)`, contextWindowTokens: 1000, intelligenceIndexTimePerTask: 60 + index, ...over,
 }));
 const detail = [{ id: uuid(3), intelligenceIndexInputTokensPerTask: 900, intelligenceIndexOutputTokensPerTask: { reasoning: 70, answer: 30, output: 100 } }];
 const read = (leaderboard: unknown[], models: unknown[] = detail) => normalizeAaPages({ leaderboard: html(leaderboard), models: html(models), fetchedAt: "2026-12-24T00:00:00Z" });
@@ -17,7 +17,7 @@ test("models are read out of the page's data stream by ID, braces and quotes in 
   const snapshot = read(board());
   expect(snapshot.records).toHaveLength(120);
   expect(snapshot.records[3]).toEqual({
-    id: uuid(3), name: 'Model 3 {"x"} (High)', contextWindowTokens: 1000, openWeights: false, parametersBillions: null,
+    id: uuid(3), name: 'Model 3 {"x"} (High)',
     secondsPerTask: 63, inputTokensPerTask: 900, outputTokensPerTask: 100, reasoningTokensPerTask: 70,
   });
   // Nothing is filled in for a model the second page leaves out.
@@ -26,8 +26,11 @@ test("models are read out of the page's data stream by ID, braces and quotes in 
 });
 
 test("a zero, a reference or a missing number is missing", () => {
-  const rows = board(); Object.assign(rows[0], { contextWindowTokens: 0, intelligenceIndexTimePerTask: "$undefined" });
-  expect(read(rows).records[0]).toMatchObject({ contextWindowTokens: null, secondsPerTask: null });
+  const rows = board(); Object.assign(rows[0], { intelligenceIndexTimePerTask: 0 }); Object.assign(rows[3], { intelligenceIndexTimePerTask: "$undefined" });
+  const records = read(rows).records;
+  // With nothing to show, a model is not kept; with tokens but no time, the time stays missing.
+  expect(records.some((item: { id: string }) => item.id === uuid(0))).toBe(false);
+  expect(records.find((item: { id: string }) => item.id === uuid(3))).toMatchObject({ secondsPerTask: null, outputTokensPerTask: 100 });
 });
 
 test("a page that changed shape is refused, not half read", () => {

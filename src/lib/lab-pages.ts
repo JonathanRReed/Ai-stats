@@ -75,7 +75,7 @@ export function labModel(record: ModelPageRecord, extras: LabExtras = {}): LabMo
     blendedPrice: metric(record.pricing, 'price_1m_blended_3_to_1'),
     taskCost: typeof extras.taskCost === 'number' && Number.isFinite(extras.taskCost) ? extras.taskCost : null,
     speed: metric(record.speed, 'median_output_tokens_per_second'),
-    context: metric(record.context, 'context_window') ?? metric(record.context, 'openrouter_context_length'),
+    context: metric(record.context, 'openrouter_context_length'),
     releaseDate: validDate(extras.releaseDate) ? extras.releaseDate.slice(0, 10) : null,
     indexVersion: extras.indexVersion ?? null,
   };

@@ -89,6 +89,7 @@ jobs:
         run: bun scripts/collect-direct-benchmarks.mjs --output-directory public/data/publisher-benchmarks
       # Reads two public pages at most once every 20 hours and keeps the last snapshot on any refusal.
       - name: Read Artificial Analysis task measurements
+        continue-on-error: true
         run: bun scripts/collect-aa-pages.mjs
       # Verify blocks a bad dependency on every push. Here it only warns, so a new advisory
       # in a build tool cannot stop the public data from updating.

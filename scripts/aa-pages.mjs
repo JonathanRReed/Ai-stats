@@ -1,8 +1,10 @@
 /**
- * Artificial Analysis shows a few measurements on its public pages that its free API leaves out: time
- * and tokens per Intelligence Index task, context window, and whether a model's weights are open.
- * Two pages are read at most once a day. Models carry the same IDs as the API, so nothing is matched by name.
+ * Artificial Analysis shows two measurements on its public pages that its free API leaves out: time and
+ * tokens per Intelligence Index task. Two pages are read at most once a day, and nothing else is kept from
+ * them. Models carry the same IDs as the API, so nothing is matched by name.
  */
+/** The one switch. False stops the reads and takes these values off the site on the next build. */
+export const AA_PAGES_ENABLED = true;
 export const AA_LEADERBOARD_URL = 'https://artificialanalysis.ai/leaderboards/models';
 export const AA_MODELS_URL = 'https://artificialanalysis.ai/models';
 export const AA_PAGES_SCHEMA = 1;
@@ -60,15 +62,13 @@ export function normalizeAaPages({ leaderboard, models: modelsPage, fetchedAt })
   if (!Number.isFinite(Date.parse(fetchedAt))) throw new Error('Artificial Analysis pages need a read time');
   const board = modelsInStream(pageStream(leaderboard)), detail = modelsInStream(pageStream(modelsPage));
   const records = [];
+  let models = 0;
   for (const [id, row] of board) {
     const name = text(row.name), more = detail.get(id) ?? {};
     if (!name) continue;
     const output = more.intelligenceIndexOutputTokensPerTask ?? {};
     const record = {
       id, name,
-      contextWindowTokens: positive(row.contextWindowTokens),
-      openWeights: typeof row.isOpenWeights === 'boolean' ? row.isOpenWeights : null,
-      parametersBillions: positive(row.parameters),
       secondsPerTask: positive(row.intelligenceIndexTimePerTask),
       inputTokensPerTask: positive(more.intelligenceIndexInputTokensPerTask),
       outputTokensPerTask: positive(output.output),
@@ -78,9 +78,11 @@ export function normalizeAaPages({ leaderboard, models: modelsPage, fetchedAt })
     if (record.reasoningTokensPerTask !== null && (record.outputTokensPerTask === null || record.reasoningTokensPerTask > record.outputTokensPerTask * 1.001)) {
       throw new Error('Artificial Analysis reasoning tokens exceed output tokens for ' + name);
     }
-    records.push(record);
+    models += 1;
+    // Only a model with something to show is kept.
+    if (record.secondsPerTask !== null || record.outputTokensPerTask !== null) records.push(record);
   }
-  if (records.length < MIN_MODELS) throw new Error('Artificial Analysis leaderboard held only ' + records.length + ' models');
+  if (models < MIN_MODELS) throw new Error('Artificial Analysis leaderboard held only ' + models + ' models');
   if (records.filter(record => record.secondsPerTask !== null).length < MIN_TIMED) throw new Error('Artificial Analysis leaderboard no longer lists time per task');
   if (!records.some(record => record.outputTokensPerTask !== null)) throw new Error('Artificial Analysis models page no longer lists tokens per task');
   records.sort((a, b) => a.id < b.id ? -1 : 1);
