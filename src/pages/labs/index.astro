@@ -1,6 +1,6 @@
 ---
 import { formatPoints } from '../../lib/format-utils';
-import { holdStatus, PREFILL_SEARCH } from "../../lib/search-field";
+import { PREFILL_SEARCH } from "../../lib/search-field";
 import CohortNotice from "../../components/CohortNotice.astro";
 import { scriptSafeJson } from "../../lib/script-json";
 import Layout from "../../components/Layout.astro";
@@ -92,7 +92,6 @@ const jsonLd = JSON.stringify({
             <select id="lab-sort" class="lb-phone" aria-label="Sort by"><option value="index">Sort: Best Index</option><option value="cost">Sort: Cost per task</option><option value="releases">Sort: Releases</option><option value="newest">Sort: Newest</option><option value="models">Sort: Models</option></select>
           </div>
           <p class="list-status" role="status" id="lab-count"></p>
-          <script is:inline set:html={holdStatus()} />
         </>
       )}
     </header>

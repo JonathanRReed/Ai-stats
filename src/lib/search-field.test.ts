@@ -32,7 +32,7 @@ test('a link that filters holds the status line before the list script runs, and
   for (const search of ['?q=claude', '?effort=6', '?effort=best', '?days=30', '?sort=cost&q=gpt']) expect(held(search), search).toBe(true);
   for (const search of ['', '?q=%20', '?sort=cost', '?view=table', '?effort=bogus', '?days=1', '?effort=']) expect(held(search), search).toBe(false);
 });
-test('every list page holds its status line right after the line itself', async () => {
-  for (const name of ['models', 'labs', 'benchmarks'])
+test('Models and Benchmarks hold their status line right after the line itself', async () => {
+  for (const name of ['models', 'benchmarks'])
     expect(await Bun.file(new URL(`../pages/${name}/index.astro`, import.meta.url)).text(), name).toMatch(/<p class="list-status"[^>]*><\/p>\s*<script is:inline set:html=\{holdStatus\(/);
 });
