@@ -3,6 +3,7 @@ import Layout from "../components/Layout.astro";
 import Header from "../components/Header.astro";
 import Footer from "../components/Footer.astro";
 import ScrollToTop from "../components/ScrollToTop.astro";
+import { DISCLOSURE_DATE_MODIFIED } from "../lib/site-pages";
 import "../styles/static-pages.css";
 
 const title = "AI Stats Privacy Policy | Model Data Dashboard";
@@ -10,7 +11,7 @@ const description =
   "Privacy policy for AI Stats, including how model pricing data, benchmark data, public source links, and basic site interactions are handled.";
 ---
 
-<Layout title={title} description={description}>
+<Layout title={title} description={description} dateModified={DISCLOSURE_DATE_MODIFIED}>
   <Header currentPage="privacy" />
   <main id="main-content" class="eco-container page-main static-page">
     <header class="page-head static-hero">
@@ -56,7 +57,7 @@ const description =
             External source links may lead to third-party sites with their own privacy practices. Review those policies when leaving AI Stats for provider documentation, benchmark publishers, or model routing catalogs.
           </p>
           <p>
-            AI Stats is hosted on Cloudflare Pages and uses Supabase for public model-data caching. See the <a href="/subprocessors">subprocessor disclosure</a> for the current hosting and infrastructure context.
+            AI Stats is hosted on Cloudflare Pages and uses Supabase for public model-data caching. AI Stats uses Cloudflare Web Analytics to count visits and measure page speed. See the <a href="/subprocessors">subprocessor disclosure</a> for the current hosting and infrastructure context.
           </p>
         </div>
       </section>

@@ -29,6 +29,8 @@ import type {PlotZoom} from '../../lib/compare-geometry';
 import type {CompareCustomAxis} from '../../lib/compare-series';
 import {benchmarkPath} from '../../lib/site-routes';
 import {useFamilyLink} from '../../lib/use-family-link';
+import {loadOrReload} from '../../lib/lost-files';
+import {fetchPageJson} from '../../lib/page-fetch';
 import MaxReasoningButton from '../MaxReasoningButton';
 import ChartLayers,{type ScoreFileState} from './ChartLayers';
 import CompareTable from './CompareTable';
@@ -37,8 +39,11 @@ import RangeBars from './RangeBars';
 import ComparisonChart from './ComparisonChart';
 import ModelSelector,{type ComparePickerPreview} from './ModelSelector';
 import ObservationDetails from './ObservationDetails';
-// Its own rows and its own code, both fetched when its tab is first opened.
-const TaskSources=lazy(()=>import('./TaskSources'));
+/** Stands in for a view whose script did not arrive. A browser may remember that failure, so only a reload asks again; the address keeps the view. */
+export const ViewMissing=()=><div className="explorer-workspace task-workspace"><div className="chart-panel task-loading">
+  <p className="explorer-warning" role="status">This view could not load. The other views still work. <button type="button" onClick={()=>window.location.reload()}>Reload the page</button></p></div></div>;
+// Its own rows and its own code, both fetched when its tab is first opened. Left uncaught, a failure here would take the whole explorer off the page.
+const TaskSources=lazy(()=>loadOrReload('task-sources',()=>import('./TaskSources'),()=>new URLSearchParams(location.search).get('chart')==='task-sources').catch(()=>({default:ViewMissing as unknown as typeof import('./TaskSources').default})));
 export type ExplorerBenchmark={slug:string;name:string;experimental?:boolean};
 type Props={models:ExplorerModel[];benchmarks:ExplorerBenchmark[];defaultModelIds:string[];delivery?:CompareDelivery;pickerPreview?:ComparePickerPreview;catalogError?:boolean;onRetryCatalog?:()=>void;taskSourcesUrl?:string;still?:boolean;
   /** Set while this explorer waits out of sight: called once it has drawn the visitor's view, so it can take the place of the one shown. */
@@ -55,7 +60,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   const models=useMemo(()=>fullDelivery?expandCatalog(fullDelivery.catalog):initialModels,[fullDelivery,initialModels]);
   const modelById=useMemo(()=>new Map(models.map(model=>[model.id,model])),[models]);
   const [loaded,setLoaded]=useState(()=>new Map(initialModels.map(model=>[model.id,model])));
-  const loader=useMemo(()=>catalogReady&&fullDelivery?createMeasurementLoader(fullDelivery.revision,models,fetch,fullDelivery.assetBase):null,[catalogReady,fullDelivery,models]);
+  const loader=useMemo(()=>catalogReady&&fullDelivery?createMeasurementLoader(fullDelivery.revision,models,undefined,fullDelivery.assetBase):null,[catalogReady,fullDelivery,models]);
   const [failedMeasurementIds,setFailedMeasurementIds]=useState<string[]>([]);
   const charts=useMemo(()=>canonicalChartMenu([...(delivery?.charts.map(chart=>chart.id)??[...availableCompareCharts(models).map(chart=>chart.id),...(models.some(model=>recordedSeconds(model.aaTaskSeconds)!==null)?[TASK_TIME]:[])]),...(taskSourcesUrl?['task-sources']:[])]),[delivery,models,taskSourcesUrl]);
   const taskCsv=useRef<(()=>string)|null>(null);
@@ -109,8 +114,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
     if(cached){setLoadState('');selectPending(cached);return;}
     if(!benchmarks.some(benchmark=>benchmark.slug===epochSlug)){setLoadState('Unknown benchmark in this link.');return;}
     const controller=new AbortController();setLoadState('Loading benchmark observations…');
-    fetch((delivery?.benchmarkBase??'/api/compare-benchmarks')+'/'+encodeURIComponent(epochSlug)+'.json',{signal:controller.signal})
-      .then(response=>{if(!response.ok)throw new Error('unavailable');return response.json();})
+    fetchPageJson((delivery?.benchmarkBase??'/api/compare-benchmarks')+'/'+encodeURIComponent(epochSlug)+'.json',controller.signal)
       .then(payload=>{const verified=validateBenchmarkAsset(payload,epochSlug);
         setBenchmarkCache(previous=>({...previous,[epochSlug]:verified}));setLoadState('');
         selectPending(verified);})
@@ -146,7 +150,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   useEffect(()=>{if(viewDrawn)onDrawn?.();},[viewDrawn,onDrawn]);
   useEffect(()=>{if(onDrawn||(!viewDrawn&&!catalogError))return;
     // Settle the new view's styles while its transitions are still off, so nothing fades from the default view.
-    root.current?.getBoundingClientRect();delete document.documentElement.dataset.viewPending;},[viewDrawn,catalogError,onDrawn]);
+    root.current?.getBoundingClientRect();const page=document.documentElement.dataset;delete page.viewPending;delete page.viewLate;},[viewDrawn,catalogError,onDrawn]);
   // Without the catalog this drawing has no Max to show, but it does have the notice and the Retry button.
   useTakeOver(maxOn,!onDrawn&&(viewDrawn||catalogError));
   const failedReferenceIds=frontierUnresolvedIds.filter(id=>failedMeasurementIds.includes(id));
@@ -212,9 +216,9 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
     document.addEventListener('keydown',onKey);document.addEventListener('pointerdown',onPress);
     return()=>{document.removeEventListener('keydown',onKey);document.removeEventListener('pointerdown',onPress);};
   },[]);
-  // On a phone the record opens below the fold, so bring it into view when a point is pinned.
+  // The record opens below the fold on a small screen, so bring it into view when a point is pinned. A phone has the numbers under the plot already.
   useEffect(()=>{
-    if(!pinned||window.innerWidth>900)return;
+    if(!pinned||window.innerWidth>900||detailsRef.current?.parentElement?.querySelector<HTMLElement>('.point-dock')?.offsetParent)return;
     detailsRef.current?.scrollIntoView({block:'nearest',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
   },[pinned,compareId]);
   useEffect(()=>{
@@ -411,6 +415,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
     zoom,onZoom:setZoom,soloFamily:solo,onSolo:setSolo,compareId,today,ghostLine,ghostLabel:ghostLine?'Pareto line today':undefined,domainPoints:timelineToday?.points,frontierFocus:timelineOn,held:pinned!==null}),[
     costAxis,options.budget,budgetBest?.id,budgetBest?.label,onChartBudget,budgetText,options.valueLines,options.sizeBySpeed,
     zoom,solo,compareId,today,ghostLine,timelineToday?.points,timelineOn,pinned]);
+  const dismiss=useCallback(()=>{setPinned(null);setHovered(null);setArmed(false);setCompareId(null);},[]);
   const pin=useCallback((id:string,extend?:boolean)=>{
     if((extend||armed)&&pinned&&pinned!==id){setCompareId(id);setArmed(false);return;}
     setCompareId(null);setArmed(false);setPinned(pinned===id?null:id);
@@ -520,7 +525,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
       {view==='table'?<CompareTable series={series} points={displayed.points} referenceIds={displayed.referenceIds} activeId={active?.id??null} onPin={setPinned}/>:
       view==='range'?<RangeBars series={series} scale={displayedScale} activeId={active?.id??null} onPreview={setHovered} onPin={pin} svgRef={svg} onShowLinear={onChartShowLinear}/>:
       <ComparisonChart series={view==='bars'?barsSeries:series} referenceFrontier={view==='chart'?referenceFrontier??undefined:undefined} scale={displayedScale} labels={state.labels} endpointLane activeId={active?.id??null} linkedFamily={linkedFamily} onPreview={setHovered}
-        onPin={pin} svgRef={svg} onShowLinear={onChartShowLinear} overlays={chartOverlays}/>}
+        onPin={pin} onDismiss={dismiss} svgRef={svg} onShowLinear={onChartShowLinear} overlays={chartOverlays}/>}
       {pairFirst&&pairSecond?<PinnedPair series={series} first={pairFirst} second={pairSecond} onClose={()=>setCompareId(null)} onSwap={()=>{setPinned(compareId);setCompareId(pinned);}}/>:
       <div ref={detailsRef} className="observation-dock"><ObservationDetails series={series} point={pinned?active:null} pinned={Boolean(pinned)} onPin={()=>setPinned(pinned?null:active?.id??null)} onClose={()=>{setPinned(null);setHovered(null);setArmed(false);}}
         beatenBy={beatenBy} onInspect={id=>setPinned(id)} onCompare={view==='chart'&&series.kind==='scatter'?()=>setArmed(!armed):undefined} comparing={armed}/></div>}

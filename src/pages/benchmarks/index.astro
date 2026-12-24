@@ -1,5 +1,5 @@
 ---
-import { PREFILL_SEARCH } from "../../lib/search-field";
+import { holdStatus, PREFILL_SEARCH } from "../../lib/search-field";
 import { scriptSafeJson } from "../../lib/script-json";
 import { datasetMetadata } from "../../lib/dataset-metadata";
 import Layout from "../../components/Layout.astro";
@@ -123,6 +123,7 @@ const jsonLd = JSON.stringify({
           <select id="bench-sort" class="bl-phone" aria-label="Sort by"><option value="runs">Sort: Runs</option><option value="name">Sort: Name</option><option value="released">Sort: Leader released</option></select>
         </div>
         <p class="list-status" id="bench-search-status" role="status"></p>
+        <script is:inline set:html={holdStatus({ subject: "bench-subject", lab: "bench-lab" })} />
       ) : null}
     </header>
 

@@ -6,7 +6,7 @@ import { bindSearchField } from '../../lib/search-field';
 import { providerIdFromHash } from '../../lib/model-directory-search';
 import { closestFamilies } from '../../lib/closest-families';
 import { MODEL_COLUMNS, unpackValues, type ModelColumn } from '../../lib/model-columns';
-import { DEFAULT_STATE, firstDirection, passes, pressColumn, readState, writeState, type ModelListState } from '../../lib/model-list-state';
+import { DEFAULT_STATE, firstDirection, passes, pressColumn, readState, writeState, keepHeight, type ModelListState } from '../../lib/model-list-state';
 import { sortByMeasure } from './model-table-sort';
 
 type Row = { tr: HTMLTableRowElement; values: Record<ModelColumn, number | null>; step: number | null; otherLevel: boolean; text: string; model: string };
@@ -198,5 +198,6 @@ if (root && input && status) {
   };
   addEventListener('hashchange', openFromHash);
   if (input.value || writeState(location.href, state) !== writeState(location.href, DEFAULT_STATE)) show();
+  keepHeight(root);
   openFromHash();
 }

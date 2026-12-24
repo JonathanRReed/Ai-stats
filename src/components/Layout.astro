@@ -184,7 +184,7 @@ const pageSchema = {
     <script type="application/ld+json" is:inline set:html={scriptSafeJson(JSON.stringify(pageSchema))} />
 
     <!-- Navigation is full page loads (many inline scripts initialise on load), so page-to-page
-         polish comes from CSS cross-document view transitions and hover prefetch, not a client router. -->
+         polish comes from CSS cross-document view transitions, not a client router. -->
 
     <style is:global>
       /* Evidence colors: score tiers read as state, never as decoration. */
@@ -326,28 +326,8 @@ const pageSchema = {
     <slot />
 
     <script>
-      // Hover, focus and touch prefetch for internal HTML pages only: never JSON, text, or anything
-      // under /api or /data. The links themselves are left untouched, because islands own their
-      // markup and an attribute added here would not match what React rendered.
-      import { prefetch } from "astro:prefetch";
       import { bindLazyModelSearch } from "../lib/lazy-model-search";
       bindLazyModelSearch();
-      const SKIP = /^\/(api|data|_astro|fonts)\//;
-      const seen = new Set<string>();
-      const consider = (event: Event) => {
-        const target = event.target;
-        const link = target instanceof Element ? target.closest("a[href]") : null;
-        if (!(link instanceof HTMLAnchorElement) || link.hasAttribute("download")) return;
-        if (link.target && link.target !== "_self") return;
-        const url = new URL(link.href, location.href);
-        if (url.origin !== location.origin || url.pathname === location.pathname) return;
-        if (SKIP.test(url.pathname) || /\.[a-z0-9]+$/i.test(url.pathname)) return;
-        // One fetch per document: links that differ only in their query load the same page.
-        if (seen.has(url.pathname)) return;
-        seen.add(url.pathname);
-        prefetch(url.pathname + url.search);
-      };
-      for (const type of ["mouseover", "focusin", "touchstart"]) document.addEventListener(type, consider, { passive: true });
     </script>
   </body>
 </html>

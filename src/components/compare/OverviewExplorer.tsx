@@ -96,6 +96,7 @@ export default function OverviewExplorer({initial,catalogUrl,still=false,timeRea
   const costAvailable = useMemo(()=>remaining?overviewHas(models,'task-cost',cohort):initial.costAvailable,[remaining,cohort,models,initial.costAvailable]);
   const timeAvailable = useMemo(()=>remaining?overviewHas(models,'task-time',cohort):initial.timeAvailable,[remaining,cohort,models,initial.timeAvailable]);
   const comparisonUrl = useCallback((id:string) => `/explore?${new URLSearchParams({chart:metric,m:id,metric:'aa_intelligence_index',scale:series.scale}).toString()}`,[metric,series.scale]);
+  const dismiss = useCallback(()=>{setPinned(null);setActiveId(null);},[]);
   const handlePin = useCallback((id:string)=>setPinned(current=>current===id?null:id),[]);
   const handleShowLinear = useCallback(()=>setScale('linear'),[]);
   const exactTableRows = useMemo(()=>displayed.points.map(point=><tr key={point.id} data-active={pinned===point.id}>
@@ -134,7 +135,7 @@ export default function OverviewExplorer({initial,catalogUrl,still=false,timeRea
     {dropped?<ul className="chart-notes" aria-live="polite"><li>{dropped.text}</li></ul>:null}
     <div className="overview-chart-wrap" onKeyDown={event=>{if(event.key==='Escape'){setPinned(null);setActiveId(null);}}}>
       <ComparisonChart series={visibleSeries} referenceFrontier={reference} labels={showLabels} endpointLane compact activeId={active?.id??null} linkedFamily={linkedFamily} onPreview={setActiveId}
-        onPin={handlePin} svgRef={svg} onShowLinear={handleShowLinear}/>
+        onPin={handlePin} onDismiss={dismiss} pinned={pinned!==null} svgRef={svg} onShowLinear={handleShowLinear}/>
       {pinned?<ObservationDetails series={series} point={active} pinned={Boolean(pinned)} onPin={()=>setPinned(pinned?null:active?.id??null)} onClose={()=>{setPinned(null);setActiveId(null);}}/>:null}
     </div>
     <div className="overview-footer">

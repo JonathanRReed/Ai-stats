@@ -71,3 +71,8 @@ test("the header is solid, so nothing that scrolls under it shows", () => {
   const rule = readFileSync("src/styles/ecosystem.css", "utf8").match(/\.eco-header \{[^}]*\}/)![0];
   expect(rule).toContain("background: var(--surface-0);");
 });
+
+test("a header button does not scroll the page when it takes focus", () => {
+  // Layout.astro gives everything with an id some room above it for section links.
+  expect(source).toMatch(/\.header \[id\] \{\s*scroll-margin-top: 0;/);
+});

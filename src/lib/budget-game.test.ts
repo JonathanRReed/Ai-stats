@@ -266,3 +266,11 @@ test("nothing is said before the hand is over", () => {
   expect(handCalls(four(200, 400, 100, 350))).toEqual([]);
   expect(handCalls(play(four(200, 400, 100, 350), "tp")).length).toBe(0);
 });
+
+test("the side with the price stays hidden, and empty, until the card turns", async () => {
+  const css = await Bun.file(new URL("../styles/play-budget.css", import.meta.url)).text();
+  expect(css).toMatch(/\.bud-plate > \.bud-plate-front \{ visibility: hidden;/);
+  expect(css).toMatch(/\.bud-card\.is-turned \.bud-plate > \.bud-plate-front \{ visibility: visible;/);
+  const board = await Bun.file(new URL("../components/play/BudgetBoard.tsx", import.meta.url)).text();
+  expect(board).toMatch(/className="bud-plate-front" aria-hidden=\{!turned\}>\{turned \? /);
+});

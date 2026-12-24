@@ -140,4 +140,9 @@
   .cl-model :is(small, .cl-more) { margin-left: calc(8px + 0.55rem); white-space: nowrap; }
   .cl-left { grid-column: 1 / -1; }
 }
+/* The narrowest phones: five filters on one row, which otherwise pushed the page wider than the screen. */
+@media (max-width: 379.98px) {
+  .cl-bar .list-switch button { padding-inline: 1.5px; font-size: .75rem; }
+  .cl-bar .list-switch [data-kind="all"] { min-width: 24px; }
+}
 @media (prefers-reduced-motion: reduce) { .cl-day h2::before { transition: none; } }

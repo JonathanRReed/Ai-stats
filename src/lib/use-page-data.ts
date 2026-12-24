@@ -1,4 +1,5 @@
 import {useEffect,useState} from 'react';
+import {fetchPageJson} from './page-fetch';
 
 export function usePageData<T>(url:string|undefined,enabled=true){
  const [data,setData]=useState<T|null>(null);
@@ -7,11 +8,7 @@ export function usePageData<T>(url:string|undefined,enabled=true){
  useEffect(()=>{
   if(!url||!enabled)return;
   const controller=new AbortController();
-  fetch(url,{signal:controller.signal})
-   .then(response=>{
-    if(!response.ok)throw new Error('Page data unavailable');
-    return response.json() as Promise<T>;
-   })
+  fetchPageJson<T>(url,controller.signal)
    .then(value=>{if(!controller.signal.aborted)setData(value);})
    .catch(()=>{if(!controller.signal.aborted)setFailed(true);});
   return()=>controller.abort();

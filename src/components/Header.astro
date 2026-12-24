@@ -147,6 +147,11 @@ const moreIsCurrent = [...moreLinks, ...projectLinks].some((link) => link.key ==
     border-bottom-color: var(--line-1);
   }
 
+  /* Room above link targets is for the page below. On the header's own buttons it scrolls the page on focus. */
+  .header [id] {
+    scroll-margin-top: 0;
+  }
+
   .header-container {
     max-width: var(--container);
   }
