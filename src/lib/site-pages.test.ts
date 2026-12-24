@@ -12,6 +12,10 @@ describe('SITE_PAGES', () => {
     expect(new Set(paths).size).toBe(paths.length);
   });
 
+  test('every section with data takes its sitemap date from the data', () => {
+    expect(SITE_PAGES.filter((page) => !page.dataDriven).map((page) => page.path)).toEqual(['/about', '/contact', '/privacy', '/subprocessors']);
+  });
+
   test('both disclosures name Web Analytics and carry one revision date', async () => {
     const shown = new Date(DISCLOSURE_DATE_MODIFIED).toLocaleDateString('en-US', { timeZone: 'UTC', dateStyle: 'long' });
     for (const path of ['/privacy', '/subprocessors']) {

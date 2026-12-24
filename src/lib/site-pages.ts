@@ -46,7 +46,7 @@ export type SitePage = {
 export const SITE_PAGES: SitePage[] = [
   { path: '/', changefreq: 'weekly', priority: '1.0', dataDriven: true },
   { path: '/about', changefreq: 'monthly', priority: '0.7' },
-  { path: EXPLORE_PATH, changefreq: 'monthly', priority: '0.7' },
+  { path: EXPLORE_PATH, changefreq: 'monthly', priority: '0.7', dataDriven: true },
   { path: '/models', changefreq: 'weekly', priority: '0.8', dataDriven: true },
   { path: BENCHMARKS_INDEX_PATH, changefreq: 'weekly', priority: '0.8', dataDriven: true },
   { path: LABS_INDEX_PATH, changefreq: 'weekly', priority: '0.8', dataDriven: true },
