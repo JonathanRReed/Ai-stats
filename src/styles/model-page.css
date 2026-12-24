@@ -91,6 +91,7 @@
 
 /* Disclosures: one chevron treatment everywhere ----------------------- */
 .model-page summary { list-style: none; cursor: pointer; }
+.model-page summary.model-section-head { display: flex; align-items: center; min-height: 44px; }
 .model-page summary::-webkit-details-marker { display: none; }
 .model-page summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-sm); }
 .model-page summary h2::after, .position-more > summary::after {
