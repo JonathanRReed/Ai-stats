@@ -670,6 +670,8 @@ html[data-play-hash="endless"] .play-root:not([data-ready]) .play-modes button.i
   .play-card-value { margin-top: var(--space-1) !important; }
   .play-card-other { margin-top: var(--space-1) !important; }
   .play-answer.is-primary { font-size: var(--text-sm); }
+  /* Four ways on: the next game keeps its name on one line, and the last button closes the block. */
+  .play-hl.is-daily.is-over .play-hl-controls > :first-child:nth-last-of-type(4), .play-hl.is-daily.is-over .play-hl-controls > :first-child:nth-last-of-type(4) ~ button:last-of-type { grid-column: 1 / -1; }
   /* The pick and the truth go under the name, so a long name keeps its line. */
   .play-rounds button { grid-template-columns: auto minmax(0, 1fr) 3.25rem; row-gap: 0; }
   .play-rounds small { grid-area: 2 / 2; }
@@ -733,3 +735,12 @@ html[data-play-hash="endless"] .play-root:not([data-ready]) .play-modes button.i
 .play-hint-meter i { flex: 1; height: 4px; background: var(--line-1); border-radius: 2px; }
 .play-hint-meter .earned { background: var(--play-streak); }
 @container play (max-width: 380px) { .play-hint-meter { display: none; } }
+
+/* Against a friend's picks: two rows of squares, one over the other, so each round lines up. */
+.play-versus { display: grid; grid-template-columns: auto auto; align-items: center; gap: 4px var(--space-3); }
+.play-versus p { margin: 0; font-size: var(--text-xs); line-height: 1.2; color: var(--ink-1); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.play-versus b { color: var(--ink-0); font-weight: 600; }
+/* Green is for winning. */
+:is(.play-set-line, .play-hl-question small).is-behind { color: var(--ink-0); }
+.play-notice { margin: 0; font-size: var(--text-sm); line-height: var(--leading-snug); color: var(--ink-0); }
+.play-hl-note p strong { color: var(--ink-0); font-weight: 600; }

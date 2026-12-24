@@ -52,13 +52,16 @@ const dataDate = data.dataDate
       const root = document.documentElement, P = "aistats-play:v1:";
       let h = location.hash.slice(1);
       try { h = h || localStorage.getItem(P + "mode") || ""; } catch { /* storage blocked */ }
-      const mode = h !== "pairs" && slots[h] ? h : h === "higher" || h.startsWith("endless") ? "endless" : "";
+      // A friend's link carries more after the game's name. The page checks it; here only its game and day set the layout.
+      const [id, sent] = h.split("-");
+      const mode = id !== "pairs" && Object.hasOwn(slots, id) ? id : id === "higher" || id === "endless" ? "endless" : "";
       if (mode) root.dataset.playHash = mode;
       try {
         if (Object.keys(localStorage).some((k) => k.startsWith(P) && !k.endsWith(":mode"))) root.dataset.playSaved = "";
         const slot = slots[mode];
-        const day = Math.floor((Date.now() - Date.parse(epoch + "T00:00:00Z")) / 864e5);
-        const play = slot && JSON.parse(localStorage.getItem(P + slot + ":" + day) || "null");
+        const today = Math.floor((Date.now() - Date.parse(epoch + "T00:00:00Z")) / 864e5), day = sent ? Number(sent) : today;
+        const saved = day !== today && localStorage.getItem(P + "archive:" + slot + ":" + day) || localStorage.getItem(P + slot + ":" + day);
+        const play = slot && JSON.parse(saved || "null");
         if (play && (play.hands ? play.at || play.hands[0].moves.length : (play.picks || play).length)) root.dataset.playStarted = "";
       } catch { /* storage blocked or unreadable: the page lays out as for a new player */ }
     })();
@@ -86,7 +89,8 @@ const dataDate = data.dataDate
         {offers("lineup") ? <li><strong>Line up.</strong> Put eight releases in date order, one at a time. The endless line runs until your third miss. On it, two releases from the same month, or {TIE_DAYS} days or fewer apart, are right either way round.</li> : null}
         {offers("budget") ? <li><strong>Under budget.</strong> Models come up one at a time, and you take or pass on each before you see its cost per task. Every price in the hand is listed, so you can work out what's left. Go over the budget and the hand scores 0, so you can stop whenever you like and keep what you took. Your score is your Index total as a share of the best total that budget could buy, averaged over {HAND_COUNT} hands. Afterwards each card shows how many of the prices left fit when you chose. Costliest marks the choice that took the most off the best total you could still reach. Costs under {dollars(MIN_CENTS)} are left out.</li> : null}
         <li><strong>Shared results.</strong> ◆ is a bullseye, ■ right or close, ▣ near and □ a miss. They never name a model.</li>
-        <li><strong>Endless.</strong> Higher or lower until your first miss, with a hint every 5 right. "Challenge a friend" sends a link with your pairs and your score to beat.</li>
+        <li><strong>Endless.</strong> Higher or lower until your first miss, with a hint every 5 right.</li>
+        <li><strong>Challenge a friend.</strong> {offers("lineup") ? "Finish Higher or lower or Line up" : "Finish Higher or lower"} and send your picks in a link. Your friend plays the same cards and sees each pick after making their own. From Endless, the link carries your pairs and your score to beat.</li>
         <li>You can replay the last 14 days from the day menu. Archive and practice rounds don't count, and your stats stay in this browser.</li>
       </ul>
       <p>

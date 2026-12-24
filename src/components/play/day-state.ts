@@ -3,9 +3,10 @@ import { budgetDeck, budgetStatus, isBudgetPlay, MIN_DECK, type BudgetPlay } fro
 import { candidatesByKey, dataForDay, dealFor, releasePool, savedGames } from '../../lib/daily-deals';
 import { chartSpan, guessMark, MAX_GUESSES, parseStats, type GameCandidate, type GameData } from '../../lib/daily-game';
 import { withoutNames } from '../../lib/daily-lineup';
+import { dealTag, readFriendHash, type FriendPicks } from '../../lib/friend-picks';
 import { MONTH_ROUNDS, type Release } from '../../lib/daily-month';
 import {
-  DAILY_IDS, fromSingleShot, isLineupPlay, isMonthPlay, isPairsPlay, isPlacePlay, lineupStatus, monthStatus, nameStatus, pairsStatus, placeStatus,
+  archiveDays, DAILY_IDS, fromSingleShot, isLineupPlay, isMonthPlay, isPairsPlay, isPlacePlay, lineupStatus, monthStatus, nameStatus, pairsStatus, placeStatus,
   type DailyId, type DailyStatus, type LineupPlay, type MonthPlay, type PairsPlay, type PlacePlay,
 } from '../../lib/daily-set';
 import { parseStreak, recordDay, seedStreak, settleStreak, type SetStreak } from '../../lib/daily-streak';
@@ -76,6 +77,20 @@ export function loadLineup(data: GameData, day: number, archive: boolean): Lineu
   const stored = parseJson<LineupPlay | null>(readDay('lineup', day, archive), null, isLineupPlay);
   if (stored && (stored.marks.length >= stored.keys.length - 1 || stored.keys.every((key) => known.has(key)))) return stored;
   return { keys: dealFor(data, day).lineup, picks: [], marks: [] };
+}
+
+/** Where a friend's link leads. `friend` is null when their picks can't be laid over the game it opens, and `notice` says why. */
+export type FriendVisit = { game: DailyId; day: number; friend: FriendPicks | null; notice: string | null };
+/** Reads a friend's link. Null for anything else, which opens the page as usual. It writes nothing. */
+export function openFriendLink(data: GameData, hash: string, today: number): FriendVisit | null {
+  const friend = readFriendHash(hash);
+  if (!friend) return null;
+  const { game, day } = friend;
+  const dealt = [today, ...archiveDays(today)].includes(day) ? dataForDay(data, day).dealt?.[game] : undefined;
+  if (!dealt || dealTag(dealt) !== friend.deal) return { game, day: today, friend: null, notice: 'Your friend’s puzzle isn’t available, so this is today’s.' };
+  const own = game === 'pairs' ? loadPairs(data, day, day !== today).pairs : loadLineup(data, day, day !== today).keys;
+  return dealTag(own) === friend.deal ? { game, day, friend, notice: null }
+    : { game, day, friend: null, notice: 'You played different cards that day, so there’s nothing to compare.' };
 }
 
 /** The dailies on offer that a saved day holds or today's data can fill, in order. */
