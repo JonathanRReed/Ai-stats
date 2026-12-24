@@ -606,6 +606,11 @@ html[data-embed] .compare-page{padding:12px 14px}
   .source-strip{justify-content:flex-start}
   .source-strip ul{left:0;right:auto;max-width:calc(100vw - 35px)}
 }
+/* The title and its three buttons need 358px side by side, so on a narrower phone the buttons take the next line. */
+@media (max-width: 359px){
+  .explorer-title{flex-wrap:wrap}
+  .explorer-title h1{flex-basis:100%}
+}
 @media (max-width: 900px) and (max-height: 480px) {
   .model-filter-dialog { height:calc(100dvh - 16px); max-height:calc(100dvh - 16px); overflow-y:auto; overscroll-behavior:contain; }
   .picker-dialog-heading { position:sticky; top:-12px; z-index:10; padding:6px 0; background:var(--surface-0); }
