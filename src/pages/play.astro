@@ -34,7 +34,7 @@ const DOES: Record<DailyId, string> = {
   pairs: "call higher or lower", name: "name the dot", place: "place releases", month: "guess release months", lineup: "build a timeline", budget: "spend a budget",
 };
 const count = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"][dailies.length] ?? String(dailies.length);
-const description = `${count} daily puzzles on real AI model data: ${new Intl.ListFormat("en-GB").format(dailies.map((id) => DOES[id]))}.`;
+const description = `${count} daily puzzles on real AI model data: ${new Intl.ListFormat("en-US").format(dailies.map((id) => DOES[id]))}.`;
 const dataDate = data.dataDate
   ? new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(data.dataDate + "T00:00:00Z"))
   : null;
@@ -77,14 +77,14 @@ const dataDate = data.dataDate
     <details class="play-about">
       <summary>How to play, and where the numbers come from</summary>
       <ul>
-        <li><strong>Today.</strong> New puzzles arrive at 00:00 UTC. Finish any one of them and your streak grows. A day's puzzles never change once they're set, even if one of their numbers is corrected later.</li>
+        <li><strong>Today.</strong> New puzzles arrive at 00:00 UTC. Finish any one of them and your streak grows. A day's puzzles never change once the day starts, even if one of their numbers is corrected later.</li>
         <li><strong>Freezes.</strong> Every 7th day of a streak earns one, and you can hold 2. If you miss a day, a freeze covers it for you.</li>
         <li><strong>Higher or lower.</strong> Call ten hidden values. Everyone gets the same pairs, and they get closer as you go.</li>
         <li><strong>Name the dot.</strong> Find the model behind the copper dot in {MAX_GUESSES} guesses. Hot, warm, cool and cold say how near each guess sits on the chart.</li>
         {offers("place") ? <li><strong>Place the release.</strong> Pick where five releases landed on the Index. A release scores 1,000 within one point, then 1,000 × e<sup>−(miss − 1) ÷ {PLACE_FALLOFF}</sup>, so 3 points off is {placementScore(3)} and 10 off is {placementScore(10)}.</li> : null}
         {offers("month") ? <li><strong>Guess the month.</strong> Date five releases, spread from the oldest to the newest. A guess scores 1,000 within a month, then 1,000 × e<sup>−(months off − 1) ÷ {MONTH_FALLOFF}</sup>, so 3 months off is {monthScore(3)} and a year off is {monthScore(12)}.</li> : null}
         {offers("lineup") ? <li><strong>Line up.</strong> Put eight releases in date order, one at a time. The endless line runs until your third miss. On it, two releases from the same month, or {TIE_DAYS} days or fewer apart, are right either way round.</li> : null}
-        {offers("budget") ? <li><strong>Under budget.</strong> Models come up one at a time, and you take or pass on each before you see its cost per task. Every price in the hand is listed, so you can work out what's left. Go over the budget and the hand scores 0, so you can stop whenever you like and keep what you took. Your score is your Index total as a share of the best total that budget could buy, averaged over {HAND_COUNT} hands. Afterwards each card shows how many of the prices left fitted when you chose. Costliest marks the choice that took the most off the best total you could still reach. Costs under {dollars(MIN_CENTS)} are left out.</li> : null}
+        {offers("budget") ? <li><strong>Under budget.</strong> Models come up one at a time, and you take or pass on each before you see its cost per task. Every price in the hand is listed, so you can work out what's left. Go over the budget and the hand scores 0, so you can stop whenever you like and keep what you took. Your score is your Index total as a share of the best total that budget could buy, averaged over {HAND_COUNT} hands. Afterwards each card shows how many of the prices left fit when you chose. Costliest marks the choice that took the most off the best total you could still reach. Costs under {dollars(MIN_CENTS)} are left out.</li> : null}
         <li><strong>Shared results.</strong> ◆ is a bullseye, ■ right or close, ▣ near and □ a miss. They never name a model.</li>
         <li><strong>Endless.</strong> Higher or lower until your first miss, with a hint every 5 right. "Challenge a friend" sends a link with your pairs and your score to beat.</li>
         <li>You can replay the last 14 days from the day menu. Archive and practice rounds don't count, and your stats stay in this browser.</li>

@@ -1,9 +1,10 @@
 /**
- * Adds days to src/data/daily-deals.json. Append-only: a saved day is never rewritten, and no row an
- * earlier day points at is ever changed. The rule and the format are in daily-deals.ts.
+ * Writes src/data/daily-deals.json. Saving only adds days, and no row a saved day points at is ever
+ * changed. replaceDay is the one exception, for a day still to come. The rule and the format are in
+ * daily-deals.ts.
  */
 import { HAND_COUNT } from './budget-game';
-import { dayDate, type GameData } from './daily-game';
+import { dayDate, utcDayIndex, type GameData } from './daily-game';
 import { dealFor, emptyDeals, openDay, releasePool, toRuns, type DayDeal, type DealsFile, type OpenedDay, type SavedDay } from './daily-deals';
 import { LINEUP_CARDS } from './daily-lineup';
 import { MONTH_ROUNDS } from './daily-month';
@@ -69,12 +70,37 @@ export function addDay(file: DealsFile, data: GameData, day: number): DealsFile 
   return next;
 }
 
-/** Throws unless every row and every day of `before` is still in `after`, unchanged. */
-export function assertKept(before: DealsFile, after: DealsFile): void {
+/** Throws unless every row and every day of `before` is still in `after`, unchanged. Only `replaced` may differ. */
+export function assertKept(before: DealsFile, after: DealsFile, replaced?: string): void {
   for (const table of ['families', 'records', 'models', 'releases', 'pools'] as const) {
     if (JSON.stringify(after[table].slice(0, before[table].length)) !== JSON.stringify(before[table])) throw new Error(`Saved ${table} changed.`);
   }
-  for (const [date, day] of Object.entries(before.days)) if (JSON.stringify(after.days[date]) !== JSON.stringify(day)) throw new Error(`The saved deal of ${date} changed.`);
+  for (const [date, day] of Object.entries(before.days)) if (date !== replaced && JSON.stringify(after.days[date]) !== JSON.stringify(day)) throw new Error(`The saved deal of ${date} changed.`);
+}
+
+/** A replacement has to be built and live before anyone can open the day. */
+export const REPLACE_NOTICE_HOURS = 2;
+const HOUR_MS = 3_600_000;
+
+/** Why `date` cannot be replaced at `now`, or null when it can. */
+export function replaceRefusal(file: DealsFile, date: string, now: Date): string | null {
+  const starts = Date.parse(`${date}T00:00:00Z`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(starts) || new Date(starts).toISOString().slice(0, 10) !== date) return `"${date}" is not a date. Write it as YYYY-MM-DD.`;
+  if (!file.days[date]) return `${date} is not saved, so there is nothing to replace.`;
+  if (now.getTime() >= starts) return `${date} has started (00:00 UTC), and a day that has started never changes.`;
+  if (starts - now.getTime() <= REPLACE_NOTICE_HOURS * HOUR_MS) return `${date} starts within ${REPLACE_NOTICE_HOURS} hours, which is too soon for the site to rebuild.`;
+  return null;
+}
+
+/** `file` with one day still to come dealt again from `data`. Every other day, and every row, stays as it was. */
+export function replaceDay(file: DealsFile, data: GameData, date: string, now: Date): DealsFile {
+  const refusal = replaceRefusal(file, date, now);
+  if (refusal) throw new Error(refusal);
+  const { [date]: old, ...others } = file.days;
+  const next = addDay({ ...file, days: others }, data, utcDayIndex(new Date(date)));
+  if (JSON.stringify(next.days[date]) === JSON.stringify(old)) throw new Error(`Current data deals ${date} exactly as it is saved, so nothing was replaced.`);
+  assertKept(file, next, date);
+  return next;
 }
 
 /** The days a page can show: the archive, today and the days ahead. */

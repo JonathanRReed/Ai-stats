@@ -1,11 +1,15 @@
 /**
  * What each UTC day deals in every daily at /play, and the saved file those deals are read from.
  *
- * THE RULE. src/data/daily-deals.json holds one deal per day, and a saved day never changes: not when
- * a model arrives or leaves, and not when an Index, a cost or a date is corrected. Everyone who opens
- * that day gets the same puzzles and is scored on the same numbers. A wrong puzzle is not edited. The
- * correction reaches the first day that has not been saved yet. scripts/save-daily-deals.mjs adds
- * missing days and refuses to touch the others.
+ * THE RULE. src/data/daily-deals.json holds one deal per day, and a day that has started (00:00 UTC)
+ * never changes: not when a model arrives or leaves, and not when an Index, a cost or a date is
+ * corrected. Everyone who opens that day gets the same puzzles and is scored on the same numbers.
+ * scripts/save-daily-deals.mjs adds missing days and refuses to touch the others, so a correction
+ * reaches the first day that has not been saved yet.
+ *
+ * A wrong puzzle on a day still to come can be replaced by a person, one date at a time, up to two
+ * hours before it starts: scripts/replace-daily-deal.mjs. It deals that day again from current data,
+ * leaves every other day and row as it was, and logs what it did. No workflow may run it.
  *
  * A saved day carries the numbers it was dealt from, so it needs nothing from today's data to play.
  * What today's data still adds is links, and the price and Index printed beside a dated release, which

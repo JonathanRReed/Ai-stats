@@ -94,6 +94,12 @@ test('a file in which anything saved has moved is never written', () => {
   expect(() => assertKept(file, edit((copy) => { copy.records[3] += '0'; }))).toThrow('records');
   expect(() => assertKept(file, edit((copy) => { copy.days[dayDate(TODAY)].name = 1 + (copy.days[dayDate(TODAY)].name ?? 0); }))).toThrow(dayDate(TODAY));
   expect(() => assertKept(file, edit((copy) => { delete copy.days[dayDate(TODAY)]; }))).toThrow(dayDate(TODAY));
+  // Replacing one day excuses that day alone, and never a row.
+  const [one, other] = [dayDate(TODAY + 1), dayDate(TODAY + 2)];
+  const move = (copy: DealsFile, date: string) => { copy.days[date].name = 1 + (copy.days[date].name ?? 0); };
+  expect(() => assertKept(file, edit((copy) => move(copy, one)), one)).not.toThrow();
+  expect(() => assertKept(file, edit((copy) => { move(copy, one); move(copy, other); }), one)).toThrow(other);
+  expect(() => assertKept(file, edit((copy) => { copy.records[3] += '0'; }), one)).toThrow('records');
 });
 
 test('thin data saves nothing', () => {
