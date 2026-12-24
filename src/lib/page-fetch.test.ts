@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { fetchPageJson } from './page-fetch';
+import { fetchPageJson, withinLimit } from './page-fetch';
 
 /** A server that never answers, and stops only when the request is given up. */
 const silent = (_url: string, init: RequestInit) => new Promise<Response>((_, reject) => {
@@ -29,5 +29,19 @@ test('no chart asks for data without a time limit', async () => {
   for (const file of ['use-page-data.ts', 'compare-delivery.ts', '../components/compare/CompareExplorer.tsx']) {
     const code = await Bun.file(new URL(file, import.meta.url)).text();
     for (const [call] of code.matchAll(/(?<![\w.])fetch\((?:[^()]|\([^()]*\))*\)/g)) expect(call).toContain('AbortSignal.timeout(');
+  }
+});
+
+test('a script that never arrives gives way too, and one that does is passed on', async () => {
+  expect(await nameOf(withinLimit(new Promise(() => {}), 5))).toBe('TimeoutError');
+  expect(await withinLimit(Promise.resolve('here'), 5)).toBe('here');
+});
+/** React takes a whole island off the page when a part loaded on demand fails and nothing catches it. */
+test('every view loaded on demand has something to show when its script fails', async () => {
+  const files = [...new Bun.Glob('components/**/*.tsx').scanSync(new URL('..', import.meta.url).pathname)];
+  expect(files.length).toBeGreaterThan(20);
+  for (const file of files) {
+    const code = await Bun.file(new URL('../' + file, import.meta.url)).text();
+    for (const [line] of code.matchAll(/(?<!\w)lazy\(.*$/gm)) expect(`${file}: ${line}`).toMatch(/withinLimit\(import\(.*\.catch\(/);
   }
 });

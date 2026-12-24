@@ -5,6 +5,13 @@
 export const PAGE_DATA_LIMIT_MS = 60_000;
 type Fetch = (url: string, init: RequestInit) => Promise<Response>;
 
+/** `work`, or a TimeoutError once the limit has passed. For what cannot be given up, such as a script. */
+export function withinLimit<T>(work: Promise<T>, limitMs = PAGE_DATA_LIMIT_MS): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  const late = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new DOMException('No answer in time', 'TimeoutError')), limitMs); });
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
+}
+
 /** One JSON file, headers and body, within the limit. Leaving (`signal`) rejects as an AbortError, running out of time as a TimeoutError. */
 export async function fetchPageJson<T>(url: string, signal?: AbortSignal, { limitMs = PAGE_DATA_LIMIT_MS, fetchImpl = (address, init) => fetch(address, init) }: { limitMs?: number; fetchImpl?: Fetch } = {}): Promise<T> {
   const request = new AbortController();
