@@ -54,7 +54,7 @@ type Props = {
 const money = (value: number) => '$' + formatChartNumber(value);
 const order = { 'ghost-pick': 0, 'ghost-answer': 1, guess: 2, known: 3, pending: 4, answer: 5, mystery: 6 } as const;
 type Box = { left: number; right: number; top: number; bottom: number };
-type Spot = { dy: number; anchor: 'start' | 'middle' | 'end' };
+type Spot = { dy: number; anchor: 'start' | 'middle' | 'end'; hidden?: boolean };
 
 /**
  * The chart's box and margins at a frame size. play.css owns the box (its height follows the viewport) and
@@ -145,8 +145,9 @@ export default function GameChart({ domain, background, marks, axis, indexVersio
   const labelled = marks.filter((mark) => mark.label);
 
   /**
-   * Greedy label placement at one frame size: try a few spots around each mark and keep the first that covers no
-   * other label or marked dot. The spots are offsets from the mark, so only the choice depends on the size.
+   * Greedy label placement at one frame size: the answer and the player's pick choose first, and each label takes
+   * the spot that covers least. Covering another label or a marked dot is far worse than covering a grey one,
+   * and a spot far from its mark has to earn it. The spots are offsets from the mark, so only the choice depends on the size.
    */
   const placeAt = (width: number, height: number) => {
     const { narrow, left, right, top, bottom } = frame(width, height);
@@ -165,7 +166,11 @@ export default function GameChart({ domain, background, marks, axis, indexVersio
         return { left: side.anchor === 'end' ? x - 56 : x, right: side.anchor === 'end' ? x : x + 56, top: y - 11, bottom: y + 3 };
       }),
     ];
-    return labelled.map((mark): Spot => {
+    const dots: Box[] = background.map((point) => ({ left: px(tx(point.x)) - 5, right: px(tx(point.x)) + 5, top: py(ty(point.y)) - 5, bottom: py(ty(point.y)) + 5 }));
+    const covers = (box: Box, others: Box[]) => others.filter((other) => box.left < other.right && box.right > other.left && box.top < other.bottom && box.bottom > other.top).length;
+    const result: Spot[] = [];
+    const turns = labelled.map((mark, index) => ({ mark, index })).sort((a, b) => order[b.mark.tone] - order[a.mark.tone]);
+    for (const { mark, index } of turns) {
       const cx = px(tx(mark.x)), cy = py(ty(mark.y));
       const textWidth = textWidthOf(mark, narrow);
       const spot = (dy: number, x: number, anchor: Spot['anchor']) => {
@@ -180,16 +185,19 @@ export default function GameChart({ domain, background, marks, axis, indexVersio
       const spots = ends.length
         ? [-10, 18, -26, 34, -42, 50].flatMap((dy) => ends.map((end) => spot(dy, end ? cx - 12 : cx + 12, end ? 'end' : 'start')))
         : [-20, 28, -36, 44].map((dy) => spot(dy, middle, 'middle'));
-      const chosen = spots.find(({ box }) => box.top >= 2 && box.bottom <= bottom &&
-        !placed.some((other) => box.left < other.right && box.right > other.left && box.top < other.bottom && box.bottom > other.top)) ?? spots[0];
-      placed.push(chosen.box);
-      return chosen.spot;
-    });
+      const cost = ({ box, spot }: (typeof spots)[number]) => (box.top >= 2 && box.bottom <= bottom ? 0 : 1000) + covers(box, placed) * 100 + covers(box, dots) + Math.abs(spot.dy) / 6;
+      const chosen = spots.map((option) => ({ ...option, cost: cost(option) })).reduce((best, next) => (next.cost < best.cost ? next : best));
+      // A helper's name with no clean spot is left out: its dot still shows, and two names on one line read as neither.
+      const hidden = mark.tone === 'known' && covers(chosen.box, placed) > 0;
+      if (!hidden) placed.push(chosen.box);
+      result[index] = { ...chosen.spot, hidden };
+    }
+    return result;
   };
 
   // Each label's place for every frame size, written as container rules; the browser applies the one that fits.
   // Each label gets its most common place unconditionally, then a rule for each block of sizes where it differs.
-  const layoutKey = JSON.stringify([marks, guideX, guideY, beatX, beatY, unknown, xTicks.length, yTicks.length, x0?.value, x1?.value, y0?.value, y1?.value]);
+  const layoutKey = JSON.stringify([marks, background.length, guideX, guideY, beatX, beatY, unknown, xTicks.length, yTicks.length, x0?.value, x1?.value, y0?.value, y1?.value]);
   const labelRules = useMemo(() => {
     if (!labelled.length) return '';
     const declareFor = (mark: ChartMark, index: number, spot: Spot, narrow: boolean) => {
@@ -197,7 +205,7 @@ export default function GameChart({ domain, background, marks, axis, indexVersio
       const half = round3(textWidthOf(mark, narrow) / 2);
       const x = spot.anchor === 'start' ? `calc(${cq(t, 'w')} + 12px)` : spot.anchor === 'end' ? `calc(${cq(t, 'w')} - 12px)`
         : `min(calc(100cqw - ${half}px),max(${half}px,${cq(t, 'w')}))`;
-      return `.${scope} [data-label="${index}"]{transform:translate(${x},calc(${cq(u, 'h')} + ${spot.dy}px));text-anchor:${spot.anchor}}`;
+      return `.${scope} [data-label="${index}"]{transform:translate(${x},calc(${cq(u, 'h')} + ${spot.dy}px));text-anchor:${spot.anchor};display:${spot.hidden ? 'none' : 'inline'}}`;
     };
     // On the client, solve once for the exact measured frame size instead of scanning thousands of breakpoints.
     if (measured) {
@@ -210,7 +218,7 @@ export default function GameChart({ domain, background, marks, axis, indexVersio
     for (let width = WIDTHS.min; width <= WIDTHS.max; width += WIDTHS.step) widths.push(width);
     const grid = heights.map((height) => widths.map((width) => placeAt(width, height)));
     return labelled.map((mark, index) => {
-      const keyOf = (spot: Spot, narrow: boolean) => `${spot.anchor}:${spot.dy}:${spot.anchor === 'middle' ? narrow : ''}`;
+      const keyOf = (spot: Spot, narrow: boolean) => `${spot.anchor}:${spot.dy}:${spot.hidden ? 'hidden' : ''}:${spot.anchor === 'middle' ? narrow : ''}`;
       const declare = (spot: Spot, narrow: boolean) => declareFor(mark, index, spot, narrow);
       // Runs of equal place along each sampled height, then heights with the same runs merged into bands.
       const bands: Array<{ from: number; signature: string; runs: Array<{ from: number; key: string; spot: Spot; narrow: boolean }> }> = [];
