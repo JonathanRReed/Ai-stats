@@ -5,10 +5,11 @@
  */
 import type {NewResult} from './change-log-diff';
 import type {SourceHistory} from './change-history';
-import {displayScale, formatScore, type BenchmarkRun} from './benchmark-pages';
+import {displayScale, formatScore, scoreDigits} from './benchmark-pages';
 import {benchmarkName} from './benchmark-names';
 import {formatPoints} from './format-utils';
-import {displayLevel, displayName, modelNameParts, modelTitle} from './model-name-parts';
+import {number} from './measure-format';
+import {displayLevel, displayName, modelNameParts, modelTitle, statedLevel} from './model-name-parts';
 
 export type ChangeWindow = {start: string; end: string};
 export type ChangeKind = 'models' | 'results' | 'revisions' | 'ratings';
@@ -108,26 +109,32 @@ export type ResultChange = BenchmarkChange & {newBenchmark: boolean; rows: Resul
 export type RevisionChange = BenchmarkChange & {rows: RevisionRow[]};
 
 const subject = (row: {model: string; detail: string | null}, names: ChangeNames): Subject => {
-  const known = names.model(row.model);
-  return {name: known?.name ?? row.model.replace(/_unknown$/, '').replaceAll('_', ' '), lab: known?.lab ?? null, detail: row.detail};
+  const known = names.model(row.model), name = known?.name ?? row.model.replace(/_unknown$/, '').replaceAll('_', ' ');
+  // Some sources give the level in the name and again beside it.
+  const stated = statedLevel({reasoningEffort: row.detail}), repeated = stated?.effort && !stated.qualifiers.length && stated.effort === modelNameParts(name).effort;
+  return {name, lab: known?.lab ?? null, detail: repeated ? null : row.detail};
 };
-const scoreUnit = (unit: string | null) => (unit === 'fraction' || unit === 'percent' || unit === 'points' ? unit : 'native');
+/** A score with the digits its benchmark's own page gives it. */
 export function scoreText(score: number, unit: string | null): string {
-  const shown = displayScale(score, scoreUnit(unit));
-  return shown.unit === 'percent' ? formatScore(shown.value, 'percent') : unit === 'elo' ? String(Math.round(score)) : unit === 'points' ? formatPoints(score) : formatScore(shown.value, shown.unit as BenchmarkRun['unit']);
+  const shown = displayScale(score, unit === 'fraction' || unit === 'percent' ? unit : 'native');
+  return formatScore(shown.value, shown.unit);
 }
 
 /**
- * Old score, new score and the difference, all at one precision: the fewest decimals that keep the
- * difference between the two printed scores within a quarter of the real one.
+ * Old score, new score and the difference, all at one precision: the digits the benchmark's own page uses,
+ * or more when the difference between the two printed scores would be over a quarter off the real one.
  */
 export function formatRevision(before: number, after: number, unit: string | null): {before: string; after: string; change: string} {
   const scale = unit === 'fraction' ? 100 : 1, suffix = unit === 'fraction' || unit === 'percent' ? '%' : '';
-  const real = (after - before) * scale;
-  for (let digits = unit === 'elo' ? 0 : 1; ; digits++) {
-    const from = (before * scale).toFixed(digits), to = (after * scale).toFixed(digits), change = Number(to) - Number(from);
+  const real = (after - before) * scale, least = suffix ? 1 : 0;
+  // Zeros at the end of both scores say nothing, and the page leaves them out too.
+  let digits = Math.max(least, scoreDigits(after * scale));
+  while (digits > least && [before, after].every((score) => (score * scale).toFixed(digits).endsWith('0'))) digits--;
+  for (; ; digits++) {
+    const from = Number((before * scale).toFixed(digits)), to = Number((after * scale).toFixed(digits)), change = to - from;
     if (digits < 12 && Math.abs(change - real) > Math.abs(real) / 4) continue;
-    return {before: from + suffix, after: to + suffix, change: `${change < 0 ? '−' : '+'}${Math.abs(change).toFixed(digits)}`};
+    const text = number(digits).format;
+    return {before: text(from) + suffix, after: text(to) + suffix, change: `${change < 0 ? '−' : '+'}${text(Math.abs(change))}`};
   }
 }
 

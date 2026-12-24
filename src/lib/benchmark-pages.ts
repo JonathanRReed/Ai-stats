@@ -292,8 +292,10 @@ export function assertUniqueBenchmarkPaths(pages: Pick<BenchmarkPage, 'slug' | '
 }
 
 /** Numbers on the benchmark's own scale. */
+/** The most decimals a score is written with: fewer the larger it is. */
+export const scoreDigits = (value: number): number => Math.abs(value) >= 100 ? 0 : Math.abs(value) >= 10 ? 1 : Math.abs(value) >= 1 ? 2 : 3;
 export function formatScore(value: number, unit: BenchmarkRun['unit']): string {
-  const digits = Math.abs(value) >= 100 ? 0 : Math.abs(value) >= 10 ? 1 : Math.abs(value) >= 1 ? 2 : 3;
+  const digits = scoreDigits(value);
   const text = new Intl.NumberFormat('en-US', { maximumFractionDigits: digits, minimumFractionDigits: unit === 'native' ? 0 : Math.min(1, digits) }).format(value);
   return unit === 'percent' ? `${text}%` : text;
 }

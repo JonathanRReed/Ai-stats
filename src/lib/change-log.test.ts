@@ -94,9 +94,21 @@ test("a model with nothing measured keeps every value missing", () => {
 test("a revision prints old, new and difference at one precision, with a difference that adds up", () => {
   expect(formatRevision(0.5, 0.55, "fraction")).toEqual({ before: "50.0%", after: "55.0%", change: "+5.0" });
   expect(formatRevision(0.286, 0.285714285714286, "fraction")).toEqual({ before: "28.60%", after: "28.57%", change: "−0.03" });
-  expect(formatRevision(1586.2, 1552.4, "elo")).toEqual({ before: "1586", after: "1552", change: "−34" });
+  expect(formatRevision(1586.2, 1552.4, "elo")).toEqual({ before: "1,586", after: "1,552", change: "−34" });
+  // The digits a small score has on its benchmark's page, not one decimal for every score.
+  expect(formatRevision(0.284, 0.536, "native")).toEqual({ before: "0.284", after: "0.536", change: "+0.252" });
+  expect(formatRevision(40, 42, "native")).toEqual({ before: "40", after: "42", change: "+2" });
   // A real change never prints as no change.
   expect(formatRevision(66.3, 66.301, "native").change).toBe("+0.001");
+});
+
+test("a new result has the digits of its benchmark's page, and a level the name gives is not repeated", () => {
+  const result = (name: string, score: number, unit: string | null, detail: string | null, rank: number) => ({ model: name, detail, score, unit, rank, of: 9 });
+  const [change] = resultChanges([history({ newResults: [{ ...gpqa, fetchedAt: "2026-10-02T10:00:00Z", newBenchmark: false, results: [
+    result("Opus 9 (xhigh)", 0.633, "points", "Extra High", 1), result("Opus 9 (high)", 0.612, null, "Codex CLI, high", 2),
+    result("Opus 9", 0.6004, "fraction", "max", 3), result("Opus 9 (max)", 1586.2, "elo", "low", 4),
+  ] }] })], window, names);
+  expect(change.rows.map((row) => [row.score, row.detail])).toEqual([["0.633", null], ["0.612", "Codex CLI, high"], ["60.0%", "max"], ["1,586", "low"]]);
 });
 
 test("revisions are grouped per benchmark per day, largest change first", () => {
