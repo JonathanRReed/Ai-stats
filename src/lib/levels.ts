@@ -44,7 +44,7 @@ export function levelPicks<T>(ordered: readonly T[], tagOf: (row: T) => string, 
   });
 }
 
-/** The rows such a list opens on: the first `limit` groups with these levels off. MAX_BOOT does the same in the page. */
+/** The rows such a list opens on: the first `limit` groups with these levels off. LEVEL_LISTS does the same in the page. */
 export function levelList<T>(ordered: readonly T[], tagOf: (row: T) => string, groupOf: (row: T) => string, limit: number, off: LevelsOff = DEFAULT_OFF): T[] {
   const groups = new Set<string>(), list = [...off];
   return ordered.filter((row) => {
@@ -52,6 +52,12 @@ export function levelList<T>(ordered: readonly T[], tagOf: (row: T) => string, g
     groups.add(groupOf(row));
     return true;
   });
+}
+
+/** The rows a page holds itself, in order: what such a list shows by default and with every level on ("Max reasoning"). */
+export function levelOpeners<T>(ordered: readonly T[], tagOf: (row: T) => string, groupOf: (row: T) => string, limit: number): T[] {
+  const need = new Set([DEFAULT_OFF, NONE_OFF].flatMap((off) => levelList(ordered, tagOf, groupOf, limit, off)));
+  return ordered.filter((row) => need.has(row));
 }
 
 export const LEVEL_LABELS: Record<LevelRow, string> = {
@@ -70,7 +76,7 @@ export function levelCounts(levels: Iterable<string | null | undefined>): LevelC
   return LEVEL_ROWS.flatMap((row) => counts.has(row) ? [{ row, label: row === 'unknown' && other ? 'Other or not stated' : LEVEL_LABELS[row], count: counts.get(row)! }] : []);
 }
 
-/** Why a list is empty, for a visitor who turned levels off. MAX_BOOT says the same in lists that are plain HTML. */
+/** Why a list is empty, for a visitor who turned levels off. LEVEL_LISTS says the same in lists that are plain HTML. */
 export function levelsOffSentence(off: LevelsOff): string {
   if (off.size === LEVEL_ROWS.length) return 'Every level is off, so there is nothing to show.';
   const names = LEVEL_ROWS.filter((row) => off.has(row)).map((row) => LEVEL_LABELS[row]);

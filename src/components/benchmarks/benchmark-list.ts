@@ -2,17 +2,12 @@
 import { onMaxChange } from '../../lib/max-reasoning-setting';
 import { bindSearchField } from '../../lib/search-field';
 import { sortByMeasure } from '../models/model-table-sort';
+import { drawLevels, levelsReady, levelsWait, version } from './benchmark-levels';
 
 type Key = 'name' | 'released' | 'runs';
 type Direction = 'asc' | 'desc';
 const FIRST: Record<Key, Direction> = { name: 'asc', released: 'desc', runs: 'desc' };
 const isKey = (value: string | null): value is Key => value !== null && Object.hasOwn(FIRST, value);
-
-/** The row as it reads now. The page's own script writes the leader for the visitor's levels before this runs. */
-const version = (tr: HTMLTableRowElement) => ({
-  lab: tr.dataset.l ?? '', released: tr.dataset.d ? Number(tr.dataset.d) : null,
-  text: `${[...tr.cells].map((cell) => cell.textContent).join(' ')} ${tr.dataset.s}`.toLowerCase().replace(/\s+/g, ' '),
-});
 
 const input = document.getElementById('bench-search') as HTMLInputElement | null;
 const status = document.getElementById('bench-search-status');
@@ -55,6 +50,17 @@ if (input && status) {
     try { history.replaceState(history.state, '', url.pathname + url.search + url.hash); } catch { /* history unavailable */ }
   };
 
+  /** Set while the rows for the visitor's levels are on their way for long, and after they failed. */
+  let note = '';
+  const textButton = (text: string, press: () => void) => {
+    const element = document.createElement('button');
+    element.type = 'button';
+    element.className = 'text-button';
+    element.textContent = text;
+    element.addEventListener('click', press);
+    return element;
+  };
+
   const show = () => {
     const terms = input.value.toLowerCase().split(/\s+/).filter(Boolean);
     const filtered = terms.length > 0 || subjectBox.value !== '' || labBox.value !== '';
@@ -85,13 +91,17 @@ if (input && status) {
       else { header.removeAttribute('aria-sort'); delete button.dataset.dir; }
     }
     status.textContent = !filtered ? '' : found ? `${found} of ${total} benchmarks` : terms.length ? `No match for “${input.value.trim()}”` : 'No benchmark fits these filters';
-    if (!filtered) return;
-    const clear = document.createElement('button');
-    clear.type = 'button';
-    clear.className = 'text-button';
-    clear.textContent = 'Clear';
-    clear.addEventListener('click', () => { subjectBox.value = labBox.value = input.value = ''; save(); input.dispatchEvent(new Event('input')); input.focus(); });
-    status.append(clear);
+    // While the rows are on their way the words stand in the first empty row, so nothing moves (levels.css).
+    status.classList.toggle('sr-only', note === 'late');
+    const first = groups.flatMap(({ rows }) => rows).find(({ tr }) => tr.dataset.n && !tr.hidden)?.tr;
+    for (const { rows } of groups) for (const { tr } of rows) tr.toggleAttribute('data-late', note === 'late' && tr === first);
+    if (note) {
+      const back = textButton('Back to default', () => input.focus());
+      back.dataset.levelsDefault = '';
+      status.replaceChildren(note === 'late' ? 'Loading the rows for your levels' : 'The rows for your levels could not load.', ...(note === 'failed' ? [textButton('Try again', () => { input.focus(); void follow(); }), back] : []));
+      return;
+    }
+    if (filtered) status.append(textButton('Clear', () => { subjectBox.value = labBox.value = input.value = ''; save(); input.dispatchEvent(new Event('input')); input.focus(); }));
   };
 
   for (const header of document.querySelectorAll<HTMLElement>('.bl-table th[data-key]')) {
@@ -108,15 +118,29 @@ if (input && status) {
     header.replaceChildren(button);
   }
   bindSearchField(input, document, '.bl-table tbody th a');
+  let turn = 0;
+  /** Reads every row at the visitor's levels. The cells are blank until the page has them (levels.css). */
+  const follow = async () => {
+    const mine = ++turn;
+    note = '';
+    if (levelsWait()) {
+      const late = setTimeout(() => { if (mine === turn) { note = 'late'; show(); } }, 600);
+      try { await levelsReady(); } catch { if (mine === turn) note = 'failed'; }
+      clearTimeout(late);
+      if (mine !== turn) return;
+      if (note === 'late') note = '';
+    }
+    drawLevels(groups.flatMap(({ rows }) => rows.flatMap(({ tr }) => tr.dataset.n ? [tr] : [])));
+    for (const { rows } of groups) for (const row of rows) Object.assign(row, version(row.tr));
+    countLabs(); show();
+  };
   countLabs();
   read();
-  onMaxChange(() => {
-    for (const { rows } of groups) for (const row of rows) Object.assign(row, version(row.tr));
-    countLabs(); save(); show();
-  });
+  onMaxChange(() => { save(); void follow(); });
   input.addEventListener('input', show);
   for (const box of [subjectBox, labBox]) box.addEventListener('change', () => { save(); show(); });
   sortBox.addEventListener('change', () => { sort = sortBox.value as Key; dir = FIRST[sort]; save(); show(); });
   addEventListener('popstate', () => { read(); show(); });
   show();
+  if (levelsWait()) void follow();
 }

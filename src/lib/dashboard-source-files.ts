@@ -10,6 +10,7 @@ import {readFileSync} from 'node:fs';
 export const DASHBOARD_SOURCE_FILES = {
   shell: 'src/components/Dashboard.astro',
   leaderboardSection: 'src/components/dashboard/LeaderboardSection.astro',
+  leaderboardOpening: 'src/components/dashboard/LeaderboardOpening.astro',
   modelBrowserSection: 'src/components/dashboard/ModelBrowserSection.astro',
   publicCatalogPanel: 'src/components/dashboard/PublicCatalogPanel.astro',
   leaderboardData: 'src/lib/dashboard-leaderboard.ts',

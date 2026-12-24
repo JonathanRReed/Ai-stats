@@ -100,11 +100,11 @@ const fetched = page.fetchedAt ? page.fetchedAt.slice(0, 10) : null;
         )}
       </p>
       <dl class="data-readouts bench-lead" data-k={picks ? JSON.stringify(leadRows) : undefined} data-u={page.cohorts[0]?.unit}>
-        {lead ? (
+        {lead || picks ? (
           <>
-            <div class="is-text" data-leader><dt>Leader</dt><dd><LabKey provider={lead.lab ?? lead.leader.lab} family={lead.parts.model} />{lead.leader.modelPath ? <a href={lead.leader.modelPath}><ModelLabel parts={lead.parts} /></a> : <ModelLabel parts={lead.parts} />}</dd></div>
-            <div data-score><dt>Score</dt><dd>{formatResult(lead.leader.value, lead.leader.unit)}</dd></div>
-            <div data-gap hidden={!gap}><dt>Gap to second</dt><dd>{gap} <span>{gap ? `${gap === "Tie" ? "with" : "over"} ${modelTitle(modelNameParts(lead.second!.modelName))}` : ""}</span></dd></div>
+            <div class="is-text" data-leader><dt>Leader</dt><dd>{!lead ? "None at these levels" : <><LabKey provider={lead.lab ?? lead.leader.lab} family={lead.parts.model} />{lead.leader.modelPath ? <a href={lead.leader.modelPath}><ModelLabel parts={lead.parts} /></a> : <ModelLabel parts={lead.parts} />}</>}</dd></div>
+            <div data-score hidden={!lead}><dt>Score</dt><dd>{lead && formatResult(lead.leader.value, lead.leader.unit)}</dd></div>
+            <div data-gap hidden={!gap}><dt>Gap to second</dt><dd>{gap} <span>{gap ? `${gap === "Tie" ? "with" : "over"} ${modelTitle(modelNameParts(lead!.second!.modelName))}` : ""}</span></dd></div>
           </>
         ) : null}
         <div><dt>Runs</dt><dd>{page.runCount.toLocaleString("en-US")} {page.modelCount === page.runCount ? null : <span>{plural(page.modelCount, "model")}</span>}</dd></div>
@@ -156,7 +156,7 @@ const fetched = page.fetchedAt ? page.fetchedAt.slice(0, 10) : null;
                 <BestScoreChart cohort={cohort} width={960} height={340} class="bench-chart-wide" titleId={`${id}-time-t`} descId={`${id}-time-d`} tags={tags} records={records} />
                 <BestScoreChart cohort={cohort} width={360} height={260} class="bench-chart-narrow" titleId={`${id}-time-tn`} descId={`${id}-time-dn`} tags={tags} records={records} />
                 <figcaption>
-                  <details class="bench-records">
+                  <details class="bench-records" hidden={!records.length}>
                     <summary>{plural(records.length, "record-setting run")}, as a table</summary>
                     <div class="bench-table-wrap">
                       <table class="bench-table">

@@ -1,11 +1,12 @@
 import { describe, expect, test } from 'bun:test';
-import { boardAtLevels, boardTags, leadOf, leadPacker, recordSets } from './benchmark-level-leads';
-import { benchmarkLead, formatGap, formatResult, gapText } from './benchmark-leaders';
-import { buildCohorts, formatScore, makeRun, type StepPoint } from './benchmark-pages';
+import { boardAtLevels, boardTags, listLevels, recordSets, stepLine } from './benchmark-level-leads';
+import { benchmarkLead, formatGap, formatResult, scoreField } from './benchmark-leaders';
+import { buildCohorts, makeRun, type StepPoint } from './benchmark-pages';
 import { buildDashboardLeaderboard, epochRunSettings, epochRunsAtLevels, leaderboardLevels, leveledRows } from './dashboard-leaderboard';
 import { buildInitialEpochLeaderboardData } from './epoch-leaderboard-initial';
-import { DEFAULT_OFF, LEVEL_ROWS, levelCounts, levelList, levelOut, levelPicks, levelRow, levelsOffSentence, NONE_OFF, type LevelRow, type LevelsOff } from './levels';
-import { withLevels } from './max-reasoning';
+import { DEFAULT_OFF, LEVEL_ROWS, levelCounts, levelList, levelOpeners, levelOut, levelPicks, levelRow, levelsOffSentence, NONE_OFF, type LevelRow, type LevelsOff } from './levels';
+import { gapText, leadAt, stripAt } from './level-lead';
+import { levelTags, withLevels } from './max-reasoning';
 import { rankModelFamilies } from './model-family-ranking';
 
 const TOP: LevelRow[] = ['max', 'persistent'];
@@ -77,17 +78,22 @@ describe('the rows a page carries answer every choice of levels', () => {
       expect(tagSets.filter(([tags]) => tags.some((tag) => !levelOut(tag, [...choice]))).reduce((sum, [, count]) => sum + count, 0)).toBe(full.length);
     }
   });
-  test('a benchmark names the same leader, second place and gap as its whole board', () => {
-    const board = buildCohorts(many.map(({ name, score, id }, index) => makeRun({ id, modelKey: id, modelName: name, lab: 'Lab', modelPath: null, value: score + index / 700, stderr: null, unit: 'percent', metric: 'Score', version: null, conditions: null, releaseDate: null, evaluationDate: null, sourceName: null, sourceUrl: null })), () => true)[0];
-    const { names, rows: pack } = leadPacker(), packed = pack(board), print = (value: number) => formatResult(value, 'percent');
-    const inline = new Function('formatScore', `return ${String(gapText)}`)(formatScore) as typeof gapText;
-    for (const choice of EVERY_CHOICE) {
-      const lead = benchmarkLead(boardAtLevels(board, choice)), [first, second] = leadOf(packed, names, (tag) => levelOut(tag, [...choice]));
-      expect(first && print(first[2])).toBe(lead ? print(lead.leader.value) : undefined);
-      expect(first && names.models[first[0]][0]).toBe(lead?.parts.model);
-      expect(first && second ? inline(first[2], second[2], 'percent', print) : null).toBe(lead ? formatGap(lead) : null);
+  test('a benchmark names the same leader, second place, gap and strip as its whole board', () => {
+    for (const unit of ['percent', 'points', 'native'] as const) {
+      const board = buildCohorts(many.map(({ name, score, id }, index) => makeRun({ id, modelKey: id, modelName: name, lab: 'Lab', modelPath: null, value: score + index / 700, stderr: null, unit, metric: 'Score', version: null, conditions: null, releaseDate: null, evaluationDate: null, sourceName: null, sourceUrl: null })), () => true)[0];
+      const file = listLevels([{ path: '/b', cohorts: [board] }]), packed = file.rows['/b'];
+      for (const choice of EVERY_CHOICE) {
+        const shown = boardAtLevels(board, choice), lead = benchmarkLead(shown), hidden = (tag: string) => levelOut(tag, [...choice]);
+        const drawn = leadAt(packed[1], file.names, unit === 'percent', hidden, gapText);
+        expect([drawn?.name, drawn?.score, drawn?.gap || null]).toEqual([lead?.parts.model, lead ? formatResult(lead.leader.value, unit) : undefined, lead && formatGap(lead)]);
+        // The strip's file holds each place to a hundredth of the full scale, so on a scale that shrinks a dot can round one place off.
+        const field = scoreField(shown), strip = drawn && stripAt(packed, drawn.value, hidden);
+        expect(strip === null).toBe(field === null);
+        if (strip && field) expect(Math.abs(strip.leader - field.leader)).toBeLessThanOrEqual(1);
+        if (unit === 'percent') expect(strip).toEqual(field);
+      }
     }
-    expect(boardTags(board.leaderboard).size).toBe(board.leaderboard.length);
+    expect(boardTags(buildCohorts([], () => true)[0]?.leaderboard ?? []).size).toBe(0);
   });
   test('the table of records holds every run that some choice makes a record', () => {
     const points: StepPoint[] = many.slice(0, 60).map(({ id, name, score }, index) => ({ date: String(index).padStart(3, '0'), value: score, runId: id, modelName: name, basis: 'release' }));
@@ -96,6 +102,28 @@ describe('the rows a page carries answer every choice of levels', () => {
       const { records, any } = recordSets(points, tags, higher, choice);
       expect(records.filter((point) => !any.includes(point))).toEqual([]);
     }
+  });
+  test('the page itself holds what the default and Max on show, in the same order as the whole list', () => {
+    const { ordered } = leveledRows(rankModelFamilies(many, 'score') as never, 'score', 5), tag = (row: typeof ordered[number]) => row.tag, family = (row: typeof ordered[number]) => row.family.key;
+    const kept = levelOpeners(ordered, tag, family, 5);
+    expect(kept.length).toBeLessThanOrEqual(10);
+    for (const choice of [DEFAULT_OFF, NONE_OFF]) expect(levelList(kept, tag, family, 5, choice)).toEqual(levelList(ordered, tag, family, 5, choice));
+  });
+  test('the default leaves a row wherever there is one, unless what stands in for Max is missing from the list', () => {
+    const rows = ['max', 'persistent', 'high'].flatMap((level) => [`a ${level}`, `b ${level}`]), read = (row: string) => ({ model: row.split(' ')[0], level: row.split(' ')[1] });
+    for (let bits = 1; bits < 2 ** rows.length; bits += 1) expect(withLevels(rows.filter((_, index) => bits & (1 << index)), read, DEFAULT_OFF)).not.toEqual([]);
+    // Then a list says why it is empty, and a chart draws no line.
+    const tags = levelTags(rows, read), dated = rows.filter((row) => row.endsWith('max'));
+    expect(levelList(dated, (row) => tags.get(row)!, (row) => row, 5)).toEqual([]);
+    expect(levelOpeners(dated, (row) => tags.get(row)!, (row) => row, 5)).toEqual(dated);
+  });
+  test('a benchmark whose only dated runs are at Max has no record to draw by default, and one with Max on', () => {
+    const run = (id: string, modelName: string, value: number, releaseDate: string | null) => makeRun({ id, modelKey: id, modelName, lab: null, modelPath: null, value, stderr: null, unit: 'percent', metric: 'Score', version: null, conditions: null, releaseDate, evaluationDate: null, sourceName: null, sourceUrl: null });
+    const board = buildCohorts([run('1', 'Alpha (max)', 60, '2026-01-01'), run('2', 'Alpha (high)', 50, null), run('3', 'Beta (max)', 70, '2026-02-01'), run('4', 'Beta (low)', 40, null)], () => true)[0];
+    const tags = new Map([...boardTags(board.runs)].map(([{ id }, tag]) => [id, tag])), line = (off?: LevelsOff) => stepLine(recordSets(board.steps.dated, tags, true, off).records, ({ date }) => Date.parse(date) / 1e11, ({ value }) => value, 900);
+    expect(board.steps.dated).toHaveLength(2);
+    expect(line()).toEqual({ path: '', end: null });
+    expect(line(NONE_OFF)).toMatchObject({ path: 'M17.7,60.0H17.7V70.0H900.0', end: { point: { runId: '3' } } });
   });
   test('a short list keeps one row for each group and level it can need', () => {
     expect(levelPicks(['a1', 'a2', 'b1', 'c1', 'd2'], (id) => id[1], (id) => id[0], 2)).toEqual(['a1', 'a2', 'b1', 'd2']);

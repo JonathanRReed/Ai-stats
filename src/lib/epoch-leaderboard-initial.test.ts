@@ -44,13 +44,14 @@ test('serialized Epoch picker inputs retain only the initial top rows and requir
  const assets=readFileSync('src/lib/page-data-server.ts','utf8');
  const leaderboardData=readFileSync('src/lib/dashboard-leaderboard.ts','utf8');
  const leaderboardSection=readFileSync('src/components/dashboard/LeaderboardSection.astro','utf8');
+ const leaderboardOpening=readFileSync('src/components/dashboard/LeaderboardOpening.astro','utf8');
  const client=readFileSync('src/components/dashboard/client/dashboard-client.ts','utf8');
  expect(assets).toContain('assertInitialEpochLeaderboardBudget(topRows)');
  expect(assets).toContain("pageDataAsset('leaderboard',");
  expect(dashboard).toContain('dataUrl={leaderboardAsset.url}');
  expect(dashboard).not.toContain('window.__epochInitialRuns');
  expect(leaderboardSection).toContain('data-leaderboard-url={dataUrl}');
- expect(leaderboardSection).toContain('leaderboardRunCatalogRecord');
+ expect(leaderboardOpening).toContain('leaderboardRunCatalogRecord');
  expect(client).toContain('fetch(currentRoot.dataset.leaderboardUrl, lifecycle)');
  expect(client).toContain('leaderboardRunCatalogRecord');
  expect(leaderboardData).toContain('resolveEpochLeaderboardRunNames(cohort.runs, benchmarkModelNameRecord)');

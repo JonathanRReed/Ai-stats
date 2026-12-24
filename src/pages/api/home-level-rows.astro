@@ -1,0 +1,20 @@
+---
+/**
+ * The rows of Home's three lists for every choice of reasoning levels, drawn by the lists' own components. Home holds
+ * the ones for the default and for "Max reasoning", and asks for this file when another choice needs it (LEVEL_LISTS).
+ */
+import LatestModelsStrip from "../../components/LatestModelsStrip.astro";
+import RecentModelReleases from "../../components/RecentModelReleases.astro";
+import LeaderboardOpening from "../../components/dashboard/LeaderboardOpening.astro";
+import { buildDashboardLeaderboard } from "../../lib/dashboard-leaderboard";
+import { getDashboardPageData } from "../../lib/page-data-server";
+
+export const partial = true;
+export const prerender = true;
+
+const { currentMeasuredModels, epoch } = await getDashboardPageData();
+const leaderboard = buildDashboardLeaderboard(currentMeasuredModels, epoch.benchmarks, epoch.runs, epoch.modelNames);
+---
+<RecentModelReleases models={currentMeasuredModels} file />
+<LatestModelsStrip file />
+<LeaderboardOpening leaderboard={leaderboard} file />

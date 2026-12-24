@@ -13,7 +13,7 @@ import {nextLeaderboardLimit,visibleLeaderboardRows} from "../../../lib/leaderbo
 import {resolveEpochLeaderboardRunNames} from "../../../lib/epoch-model-display-name";
 import {modelDisplayFacets,qualifierParts} from "../../../lib/model-name";
 import {rankModelFamilies} from "../../../lib/model-family-ranking";
-import {levelsOff,onMaxChange} from "../../../lib/max-reasoning-setting";
+import {LEVELS_PICKED,levelsOff,onMaxChange} from "../../../lib/max-reasoning-setting";
 import {DEFAULT_OFF,LEVEL_ROWS,levelCounts,levelsOffSentence} from "../../../lib/levels";
 import {runResult} from "../../../lib/max-reasoning";
 import {runNameParts} from "../../../lib/model-name-parts";
@@ -1117,15 +1117,17 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
     if (!await loadLeaderboard() || !isCurrentDashboard()) return;
     renderAaLeaderboardPanels(latestLeaderboardModels);
   };
-  // Until this script draws the opening rows itself, MAX_BOOT keeps them at the visitor's levels.
+  // Until this script draws the opening rows itself, LEVEL_LISTS keeps them at the visitor's levels.
   const openingRows = () => leaderboardPanels?.querySelector("[data-metric]:not([hidden]) [data-pick]");
   const followLevels = () => {
-    if (!openingRows()) return void (metricSelect.value.startsWith("epoch_") ? drawMetricInView() : refreshFamilyFilters());
+    if (!openingRows()) void (metricSelect.value.startsWith("epoch_") ? drawMetricInView() : refreshFamilyFilters());
+  };
+  onMaxChange(followLevels, lifecycle.signal);
+  leaderboardPanels?.addEventListener(LEVELS_PICKED, () => {
     bindLeaderboardRows();
     updateLeaderboardCompareLink();
     playBarFill(getActiveLeaderboardPanel());
-  };
-  onMaxChange(followLevels, lifecycle.signal);
+  }, lifecycle);
   familySearchInput?.addEventListener("input", refreshFamilyFilters, lifecycle);
   familyModeSelect?.addEventListener("change", refreshFamilyFilters, lifecycle);
   leaderboardPanels?.addEventListener("click", async (event) => {

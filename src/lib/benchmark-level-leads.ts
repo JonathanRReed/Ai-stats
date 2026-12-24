@@ -1,14 +1,14 @@
 /**
- * Who leads a benchmark with any choice of reasoning levels. The page carries the few runs that can lead or come
- * second (levelPicks), so a visitor's choice is right from the first paint and a press needs no download.
+ * Packs who leads a benchmark at any choice of reasoning levels: the few runs that can lead or come second
+ * (levelPicks), which level-lead.ts reads in the page. A benchmark's own page carries them, with the scripts below, so
+ * a visitor's choice is right from the first paint. The Benchmarks list has a file for them.
  *
- * The functions named in LEADS_SCRIPT run in the page from their own source. Each one uses only what it is given.
+ * drawHead and drawBoards run in the page from their own source. Each one uses only what it is given.
  */
-import type { BenchmarkCohort, BenchmarkRun, LeaderRow, StepPoint } from './benchmark-pages';
-import { formatScore } from './benchmark-pages';
-import { gapText, leadingLab, modelIdentity } from './benchmark-leaders';
+import type { BenchmarkCohort, BenchmarkPage, LeaderRow, StepPoint } from './benchmark-pages';
+import { formatResult, leadingLab, modelIdentity } from './benchmark-leaders';
 import { labFamilyColor } from './family-color';
-import { formatPoints } from './format-utils';
+import { gapText, leadAt, leadMarkup, type LeadNames, type LeadRow, type ListLevels } from './level-lead';
 import { DEFAULT_OFF, levelCounts, levelOut, levelPicks, type LevelCount, type LevelsOff } from './levels';
 import { levelTags, runResult, withLevels } from './max-reasoning';
 import { runNameParts } from './model-name-parts';
@@ -19,11 +19,6 @@ export const boardTags = <T extends Pick<LeaderRow, 'modelName' | 'conditions'>>
 export const boardAtLevels = <T extends Pick<BenchmarkCohort, 'leaderboard'>>(cohort: T, off: LevelsOff = DEFAULT_OFF): T =>
   ({ ...cohort, leaderboard: withLevels(cohort.leaderboard, runResult, off) });
 export const boardLevelCounts = (rows: readonly Pick<LeaderRow, 'modelName' | 'conditions'>[]): LevelCount[] => levelCounts(rows.map((row) => runResult(row).level));
-
-type LeadModel = [name: string, qualifiers: string, lab: string, color: string, released: string, identity: number, path?: string];
-type LeadLevel = [tag: string, effort: string, step: number | null];
-export type LeadRow = [model: number, level: number, value: number];
-export type LeadNames = { models: LeadModel[]; levels: LeadLevel[] };
 
 /** Collects the names once for a page and gives each benchmark its short rows. */
 export function leadPacker(withPaths = false) {
@@ -40,94 +35,27 @@ export function leadPacker(withPaths = false) {
       const parts = runNameParts(row), lab = leadingLab(row.lab, row.modelName), who = modelIdentity(row.modelName);
       if (!identities.has(who)) identities.set(who, identities.size);
       const released = row.releaseDate && Number.isFinite(Date.parse(row.releaseDate)) ? row.releaseDate.slice(0, 10) : '';
-      const model: LeadModel = [parts.model, parts.qualifiers.join(' '), lab ?? '', labFamilyColor(parts.model, lab ?? row.lab), released, identities.get(who)!];
+      const model: LeadNames['models'][number] = [parts.model, parts.qualifiers.join(' '), lab ?? '', labFamilyColor(parts.model, lab ?? row.lab), released, identities.get(who)!];
       if (withPaths && row.modelPath) model.push(row.modelPath);
-      return [place(names.models, model), place(names.levels, [tags.get(row)!, parts.effort ?? '', parts.effortStep]), Number(row.value.toPrecision(9))];
+      return [place(names.models, model), place(names.levels, [tags.get(row)!, parts.effort ?? '', parts.effortStep]), Number(row.value.toPrecision(9)), formatResult(row.value, row.unit)];
     });
   };
   return { names, rows };
 }
 
-/** The first run still on, and the first one of another model. */
-export function leadOf(rows: LeadRow[], names: LeadNames, hidden: (tag: string) => boolean): [LeadRow | undefined, LeadRow | undefined] {
-  const left = rows.filter((row) => !hidden(names.levels[row[1]][0])), first = left[0];
-  return [first, first && left.find((row) => names.models[row[0]][5] !== names.models[first[0]][5])];
-}
-/** What the page prints for a leader: its name with the level beside it, the score, and the gap to second place. */
-function leadWords(rows: LeadRow[], names: LeadNames, unit: BenchmarkRun['unit'], hidden: (tag: string) => boolean, tools: LeadTools) {
-  const [first, second] = tools.leadOf(rows, names, hidden);
-  if (!first) return null;
-  const [name, qualifiers, lab, color, released, , path] = names.models[first[0]], [, effort, step] = names.levels[first[1]];
-  const print = (value: number) => unit === 'points' ? tools.formatPoints(value) : tools.formatScore(value, unit);
-  const label = document.createElement(path ? 'a' : 'span');
-  if (path) label.setAttribute('href', path);
-  label.append(name);
-  const part = (tag: string, className: string, text: string) => { const element = document.createElement(tag); element.className = className; element.textContent = text; return element; };
-  if (qualifiers) label.append(part('span', 'fq', ` ${qualifiers}`));
-  if (effort) label.append(' ', part('i', step === null ? 'fx' : `fx f${step}`, effort));
-  const key = part('span', 'lab-key', '');
-  key.style.setProperty('--lab', color);
-  key.setAttribute('aria-hidden', 'true');
-  const rival = second && names.models[second[0]], gap = second ? tools.gapText(first[2], second[2], unit, print) : '';
-  return { key, label, lab, color, released, value: first[2], score: print(first[2]), gap, over: rival ? `${gap === 'Tie' ? 'with' : 'over'} ${rival[0]}${rival[1] ? ` ${rival[1]}` : ''}` : '' };
-}
-type LeadTools = { leadOf: typeof leadOf; gapText: typeof gapText; formatScore: typeof formatScore; formatPoints: typeof formatPoints };
-
-/** Draws every row of the Benchmarks list that is on the page so far. Each one keeps the choice it was drawn for. */
-function drawList(names: LeadNames, words: typeof leadWords, tools: LeadTools): void {
-  const levels = window as unknown as { levelsOff: () => string[]; levelOut: (tag: string, off: string[]) => boolean };
-  const off = levels.levelsOff(), choice = off.join(' '), hidden = (tag: string) => levels.levelOut(tag, off);
-  document.querySelectorAll<HTMLTableRowElement>('.bl-table tr[data-k]').forEach((tr) => {
-    if ((tr.dataset.drawn ?? 'max persistent') === choice) return;
-    tr.dataset.drawn = choice;
-    const unit = tr.dataset.u as BenchmarkRun['unit'], lead = words(JSON.parse(tr.dataset.k!), names, unit, hidden, tools);
-    const cell = (name: string) => tr.querySelector<HTMLElement>(`.bl-${name}`)!;
-    const who = cell('who'), field = cell('field').querySelector<HTMLElement>('span'), gap = cell('gap');
-    tr.dataset.l = lead?.lab ?? '';
-    tr.dataset.d = lead?.released.replace(/-/g, '') ?? '';
-    if (lead) who.replaceChildren(lead.key, lead.label);
-    else who.textContent = 'No result at these levels';
-    cell('score').textContent = lead?.score ?? '';
-    cell('day').textContent = lead?.released ? new Intl.DateTimeFormat('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(lead.released)) : '';
-    gap.replaceChildren();
-    if (lead?.gap) {
-      const by = document.createElement('b'), over = document.createElement('span');
-      by.textContent = lead.gap;
-      over.textContent = lead.over;
-      gap.append(by, ' ', over);
+/** What the Benchmarks list needs for any other choice than its two own. It goes in a file of its own (benchmark-level-rows.json.ts). */
+export function listLevels(pages: readonly Pick<BenchmarkPage, 'path' | 'cohorts'>[]): ListLevels {
+  const packer = leadPacker(), rows: ListLevels['rows'] = {};
+  for (const { path, cohorts: [cohort] } of pages) if (cohort?.leaderboard.length) {
+    const percent = cohort.unit === 'percent', values = cohort.leaderboard.map((row) => row.value);
+    const low = percent ? 0 : Math.min(...values), high = percent ? 100 : Math.max(...values), tags = boardTags(cohort.leaderboard), strip = new Map<string, Set<number>>();
+    if (high > low) for (const row of cohort.leaderboard) {
+      const places = strip.get(tags.get(row)!) ?? new Set();
+      strip.set(tags.get(row)!, places.add(Number(((row.value - low) / (high - low) * 100).toFixed(percent ? 0 : 2))));
     }
-    if (!field) return;
-    // The strip keeps every level's ticks. A percent strip always runs from 0 to 100, any other one from the lowest score shown to the highest.
-    const svg = field.querySelector('svg')!, at: number[] = [];
-    svg.querySelectorAll('path').forEach((path) => {
-      const out = hidden(path.dataset.l!);
-      path.classList.toggle('out', out);
-      if (!out) (path.getAttribute('d')!.match(/\d+(?= )/g) ?? []).forEach((x) => at.push(Number(x)));
-    });
-    const low = unit === 'percent' ? 0 : Math.min(...at), high = unit === 'percent' ? 100 : Math.max(...at);
-    field.style.display = lead && high > low ? '' : 'none';
-    if (!lead || high <= low) return;
-    svg.setAttribute('viewBox', `${low} 0 ${high - low} 8`);
-    const from = Number(svg.dataset.low), to = Number(svg.dataset.high);
-    cell('field').style.setProperty('--x', String(Math.max(0, Math.min(100, ((lead.value - from) / (to - from) * 100 - low) / (high - low) * 100))));
-    cell('field').style.setProperty('--lab', lead.color);
-  });
-}
-
-/** The strip: each model's best score at a level as a tick on 0 to 100, one path for each level tag. */
-export function scoreStrip(cohort: Pick<BenchmarkCohort, 'leaderboard' | 'unit'>, off: LevelsOff = DEFAULT_OFF) {
-  const percent = cohort.unit === 'percent', values = cohort.leaderboard.map((row) => row.value);
-  const low = percent ? 0 : Math.min(...values), high = percent ? 100 : Math.max(...values);
-  if (!values.length || high <= low) return null;
-  const at = (value: number) => Math.round(Math.min(100, Math.max(0, (value - low) / (high - low) * 100)));
-  const tags = boardTags(cohort.leaderboard), list = [...off], marks = new Map<string, Set<number>>();
-  for (const row of cohort.leaderboard) marks.set(tags.get(row)!, (marks.get(tags.get(row)!) ?? new Set()).add(at(row.value)));
-  const shown = cohort.leaderboard.filter((row) => !levelOut(tags.get(row)!, list)).map((row) => at(row.value));
-  const from = percent ? 0 : Math.min(...shown), to = percent ? 100 : Math.max(...shown), drawn = shown.length > 0 && to > from;
-  return {
-    low, high, view: drawn ? `${from} 0 ${to - from} 8` : null, leader: drawn ? (shown[0] - from) / (to - from) * 100 : 0,
-    paths: [...marks].map(([tag, places]) => ({ tag, out: levelOut(tag, list), d: [...places].sort((a, b) => a - b).map((x) => `M${x} 0v8`).join('') })),
-  };
+    rows[path] = [percent ? 1 : 0, packer.rows(cohort), [...strip].map(([tag, places]) => [tag, [...places]]), low, high];
+  }
+  return { names: packer.names, rows };
 }
 
 /** The record-setting runs at some levels, and every run that is a record at any choice of them: one that beats all earlier runs with its own tag. */
@@ -145,23 +73,23 @@ export function recordSets(dated: readonly StepPoint[], tags: ReadonlyMap<string
   };
 }
 
-const TOOLS = `{leadOf:${String(leadOf)},gapText:${String(gapText)},formatScore:${String(formatScore)},formatPoints:${String(formatPoints)}}`;
-const short = (source: string) => source.replace(/\s*\n\s*/g, '\n');
-/** Runs before the first row of the list is parsed. Each group's table then sends LEVELS_DRAWN. */
-export const listScript = (names: LeadNames, events: readonly string[]): string =>
-  short(`(function(){var names=${JSON.stringify(names).replace(/</g, '\\u003c')},tools=${TOOLS},words=${String(leadWords)},draw=${String(drawList)};
-${JSON.stringify(events)}.forEach(function(name){addEventListener(name,function(){draw(names,words,tools)})})})()`);
+/** The line through the records and where it ends. No record is left when every dated run is at a level that is off. */
+export function stepLine(records: readonly StepPoint[], x: (point: StepPoint) => number, y: (point: StepPoint) => number, right: number): { path: string; end: { point: StepPoint; x: number; y: number } | null } {
+  const marks = records.map((point) => ({ point, x: x(point), y: y(point) }));
+  const path = marks.map((mark, index) => index === 0 ? `M${mark.x.toFixed(1)},${mark.y.toFixed(1)}` : `H${mark.x.toFixed(1)}V${mark.y.toFixed(1)}`).join('');
+  return { path: path && `${path}H${right.toFixed(1)}`, end: marks.at(-1) ?? null };
+}
 
 /** The readouts at the head of one benchmark's page. */
-function drawHead(names: LeadNames, words: typeof leadWords, tools: LeadTools): void {
+function drawHead(names: LeadNames, tools: { leadAt: typeof leadAt; gapText: typeof gapText; leadMarkup: typeof leadMarkup }): void {
   const levels = window as unknown as { levelsOff: () => string[]; levelOut: (tag: string, off: string[]) => boolean };
   const head = document.querySelector<HTMLElement>('.bench-lead[data-k]'), off = levels.levelsOff(), choice = off.join(' ');
   if (!head || (head.dataset.drawn ?? 'max persistent') === choice) return;
   head.dataset.drawn = choice;
-  const lead = words(JSON.parse(head.dataset.k!), names, head.dataset.u as BenchmarkRun['unit'], (tag) => levels.levelOut(tag, off), tools);
-  const cell = (name: string) => head.querySelector<HTMLElement>(`[data-${name}] dd`)!;
+  const lead = tools.leadAt(JSON.parse(head.dataset.k!), names, head.dataset.u === 'percent', (tag) => levels.levelOut(tag, off), tools.gapText);
+  const cell = (name: string) => head.querySelector<HTMLElement>(`[data-${name}] dd`)!, print = lead && tools.leadMarkup(lead);
   // Without a page to link to, the name stands in the cell itself, as the build prints it.
-  if (lead) cell('leader').replaceChildren(lead.key, ...(lead.label.matches('a') ? [lead.label] : Array.from(lead.label.childNodes)));
+  if (lead && print) cell('leader').replaceChildren(print.key, ...(lead.path ? [print.label] : Array.from(print.label.childNodes)));
   else cell('leader').textContent = 'None at these levels';
   cell('score').textContent = lead?.score ?? '';
   const over = document.createElement('span');
@@ -170,9 +98,10 @@ function drawHead(names: LeadNames, words: typeof leadWords, tools: LeadTools): 
   cell('score').parentElement!.hidden = !lead;
   cell('gap').parentElement!.hidden = !lead?.gap;
 }
+const short = (source: string) => source.replace(/\s*\n\s*/g, '\n');
 export const headScript = (names: LeadNames, events: readonly string[]): string =>
-  short(`(function(){var names=${JSON.stringify(names).replace(/</g, '\\u003c')},tools=${TOOLS},words=${String(leadWords)},draw=${String(drawHead)};
-${JSON.stringify(events)}.forEach(function(name){addEventListener(name,function(){draw(names,words,tools)})})})()`);
+  short(`(function(){var names=${JSON.stringify(names).replace(/</g, '\\u003c')},tools={leadAt:${String(leadAt)},gapText:${String(gapText)},leadMarkup:${String(leadMarkup)}},draw=${String(drawHead)};
+${JSON.stringify(events)}.forEach(function(name){addEventListener(name,function(){draw(names,tools)})})})()`);
 
 /** "Best runs" and "Best score over time" on one benchmark's page: every run is in the page, and this picks. */
 function drawBoards(): void {
@@ -190,7 +119,7 @@ function drawBoards(): void {
     rest.replaceChildren(...left.slice(size));
     const more = rest.closest('details')!, none = frame.querySelector<HTMLElement>('.levels-empty')!;
     more.hidden = left.length <= size;
-    more.querySelector('summary')!.textContent = `Show the other ${left.length - size}`;
+    more.querySelector('summary')!.textContent = `Show the other ${Math.max(0, left.length - size)}`;
     none.hidden = left.length > 0;
     frame.dataset.drawn = choice;
     frame.dispatchEvent(new Event('levels-drawn'));
@@ -226,6 +155,7 @@ function drawBoards(): void {
       }
       const last = marks[marks.length - 1] as SVGElement | undefined;
       label.textContent = last?.dataset.name ?? '';
+      svg.querySelector('.bench-step-none')!.classList.toggle('out', marks.length > 0);
       if (last) {
         const end = at(last, 'cx') > right - 160;
         label.setAttribute('x', String(end ? right : at(last, 'cx'))); label.setAttribute('y', String(at(last, 'cy') - 14)); label.setAttribute('text-anchor', end ? 'end' : 'start');
@@ -233,7 +163,9 @@ function drawBoards(): void {
       svg.dispatchEvent(new Event('marks-changed'));
     });
     figure.querySelectorAll<HTMLElement>('tbody tr').forEach((row) => { row.hidden = !records.has(row.dataset.i!); });
-    figure.querySelector('.bench-records summary')!.textContent = `${records.size} record-setting run${records.size === 1 ? '' : 's'}, as a table`;
+    const table = figure.querySelector<HTMLElement>('.bench-records')!;
+    table.hidden = !records.size;
+    table.querySelector('summary')!.textContent = `${records.size} record-setting run${records.size === 1 ? '' : 's'}, as a table`;
   });
 }
 export const boardsScript = (events: readonly string[]): string => short(`(function(){var draw=${String(drawBoards)};${JSON.stringify(events)}.forEach(function(name){addEventListener(name,draw)})})()`);

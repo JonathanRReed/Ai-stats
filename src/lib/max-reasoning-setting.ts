@@ -30,9 +30,7 @@ export const LEVELS_PICKED = 'ai-stats:levels-picked';
  *
  * In the open menu it brings a row reached by keyboard fully into view, since Firefox leaves one half off the screen.
  *
- * It also fills [data-pick="6"] lists. Such a list opens on the default rows and holds a <template> with every row any
- * choice can need, best first (levelPicks). `data-l` is a row's tag and `data-of` its model: the first rows still on,
- * one for each model, are the list. window.levelsOff and window.levelOut serve the lists with more to draw.
+ * window.levelsOff and window.levelOut serve the scripts of the lists.
  */
 export const MAX_BOOT = `(function(){
 var d=document.documentElement,L=${JSON.stringify(LEVEL_ROWS)},T=${JSON.stringify([...TOP_LEVELS])},out=${String(levelOut).replace(/\s+/g, ' ')};
@@ -47,20 +45,12 @@ function tell(){dispatchEvent(new Event("${CHANGED}"))}
 function boxes(){return all("[data-levels] input")}
 function tops(){var h=T.filter(function(l){return boxes().some(function(i){return i.value===l})});return h.length?h:T}
 function pressed(F){var t=tops(),n=t.filter(function(l){return has(F,l)}).length;return n?n<t.length?"mixed":"false":"true"}
-function why(){var i=boxes(),n=i.filter(function(x){return !x.checked}).map(function(x){return x.closest("label").querySelector("span").firstChild.textContent});
-return !n.length?"There is nothing to show.":n.length===i.length?"Every level is off, so there is nothing to show.":"Nothing is left with "+(n.length>1?n.slice(0,-1).join(", ")+" and ":"")+n[n.length-1]+" off."}
-function pick(b,F,same){if(same&&!b.dataset.picked)return;var t=b.querySelector("template"),seen=[],key=[],rows=[];
-Array.from(t.content.children).forEach(function(e,i){var g=e.dataset.of;if(!g||rows.length>=+b.dataset.pick||has(seen,g)||out(e.dataset.l,F))return;seen.push(g);key.push(i);rows.push(e)});
-if(!rows.length)rows=all("[data-none]",t.content);key=key.join()||"none";
-if(b.dataset.picked!==key){Array.from(b.children).forEach(function(c){if(c!==t)c.remove()});rows.forEach(function(e){b.append(document.importNode(e,true))});b.dataset.picked=key}
-all("[data-why]",b).forEach(function(e){e.textContent=why()});b.dispatchEvent(new Event("${LEVELS_PICKED}",{bubbles:true}))}
 function half(){if(pressed(full())==="mixed")all(".max-still .max-toggle").forEach(function(t){t.setAttribute("aria-pressed","mixed")})}
 function draw(){var F=full(),same=F.join()===T.join(),p=pressed(F);
 all("[data-max-toggle]").forEach(function(t){t.setAttribute("aria-pressed",p)});
 half();
 all("[data-levels]").forEach(function(e){var n=0,own=true;all("input",e).forEach(function(i){i.checked=!has(F,i.value);if(!i.checked)n++;if(i.checked===has(T,i.value))own=false});
-e.querySelector("[data-levels-off]").textContent=own?"":n?", "+n+" off":", all on";e.querySelector("[data-levels-default]").setAttribute("aria-disabled",String(same))});
-all("[data-pick]").forEach(function(b){pick(b,F,same)})}
+e.querySelector("[data-levels-off]").textContent=own?"":n?", "+n+" off":", all on";e.querySelector("[data-levels-default]").setAttribute("aria-disabled",String(same))})}
 function choose(F,both){var was=full();function moved(top){return both||L.some(function(l){return has(T,l)===top&&has(F,l)!==has(was,l)})}
 var t=moved(true),r=moved(false);put(F);var m=d.dataset.max==="1",s=d.dataset.off||"";
 try{var k=list(localStorage.getItem("${OFF_KEY}")),n=L.filter(function(l){return has(T,l)?t?m&&has(F,l):has(k,l):has(r?F:k,l)}).join(" ");
@@ -81,6 +71,48 @@ var on=[],here=all("input",b).map(function(x){if(x.checked)on.push(x.value);retu
 choose(on.length?L.filter(function(l){return has(here,l)?!has(on,l):has(T,l)&&has(T,i.value)?!i.checked:none?has(T,l):has(F,l)}):L)});
 ["pointerdown","focusin"].forEach(function(n){document.addEventListener(n,function(e){all("details.levels-menu[open]").forEach(function(m){if(!m.contains(e.target))m.open=false;else if(n==="focusin"&&e.target.matches(":focus-visible"))e.target.scrollIntoView({block:"nearest"})})})});
 document.addEventListener("keydown",function(e){if(e.key==="Escape")all("details.levels-menu[open]").forEach(function(m){m.open=false;m.querySelector("summary").focus()})})
+})()`.replaceAll('\n', '');
+
+/** How long a page waits for its file before it says so. */
+const FILE_WAIT_MS = 12_000;
+/**
+ * A page holds the rows for the default and for "Max reasoning". Any other choice, which <html data-off> marks, needs
+ * the page's file. This asks for it when the Levels menu opens, or at once in <head> for a saved choice or a link.
+ * window.levelFile gives its text. After a failure the next call asks again.
+ */
+export const levelFile = (url: string): string => `(function(){var got;
+window.levelFile=function(){return got=got||fetch(${JSON.stringify(url)},{signal:AbortSignal.timeout(${FILE_WAIT_MS})}).then(function(r){if(!r.ok)throw Error(r.status);return r.text()}).catch(function(e){got=0;throw e})};
+function early(){levelFile().catch(function(){})}
+if(document.documentElement.dataset.off)early();
+document.addEventListener("toggle",function(e){if(e.target.open&&e.target.matches("[data-levels]"))early()},true)
+})()`.replaceAll('\n', '');
+
+/**
+ * Fills [data-pick="6"] lists, inline in <head> after MAX_BOOT and levelFile. Such a list opens on the default rows and
+ * holds a <template> with the rows for the default and for Max on (levelOpeners), best first. The file has the same
+ * template, by its data-rows, with every row any choice can need (levelPicks). `data-l` is a row's tag and `data-of`
+ * its model: the first rows still on, one for each model, are the list. While the file is on its way the list is
+ * blank, never at the wrong levels, and if it fails the list says so.
+ */
+export const LEVEL_LISTS = `(function(){
+var d=document.documentElement,file,asking,lost,home;
+function all(s,r){return Array.from((r||document).querySelectorAll(s))}
+function why(){var i=all("[data-levels] input"),n=i.filter(function(x){return !x.checked}).map(function(x){return x.closest("label").querySelector("span").firstChild.textContent});
+return !n.length?"There is nothing to show.":n.length===i.length?"Every level is off, so there is nothing to show.":"Nothing is left with "+(n.length>1?n.slice(0,-1).join(", ")+" and ":"")+n[n.length-1]+" off."}
+function pick(b,F,gone){if(!d.dataset.off&&!d.dataset.max&&!b.dataset.picked)return;var t=b.querySelector("template"),seen=[],key=[],rows=[];
+if(!gone)Array.from(t.content.children).forEach(function(e,i){var g=e.dataset.of;if(!g||rows.length>=+b.dataset.pick||seen.indexOf(g)>=0||levelOut(e.dataset.l,F))return;seen.push(g);key.push(i);rows.push(e)});
+if(!rows.length)rows=all("[data-none]",t.content);key=key.join()||(gone?"gone":"none");
+if(b.dataset.picked!==key){Array.from(b.children).forEach(function(c){if(c!==t)c.remove()});rows.forEach(function(e){b.append(document.importNode(e,true))});b.dataset.picked=key}
+all("[data-why]",b).forEach(function(e){e.textContent=gone?"The rows for your levels could not load.":why()});all("[data-again]",b).forEach(function(e){e.hidden=!gone});
+b.dispatchEvent(new Event("${LEVELS_PICKED}",{bubbles:true}));
+if(home===b){home=0;var f=all("a,button",b).filter(function(e){return e.offsetParent})[0];if(f)f.focus({preventScroll:true})}}
+function draw(){var other=d.dataset.off,F=levelsOff();
+if(other&&!file&&!asking&&!lost){asking=1;levelFile().then(function(h){file=document.createElement("template");file.innerHTML=h},function(){lost=1}).then(function(){asking=0;draw();lost=0})}
+all("[data-pick]").forEach(function(b){var t=file&&!("full" in b.dataset)&&file.content.querySelector('[data-rows="'+b.dataset.rows+'"]');
+if(t){b.querySelector("template").replaceWith(t);b.dataset.full="";if(b.dataset.picked)b.dataset.picked="page"}
+var short=other&&!("full" in b.dataset),wait=!!short&&!lost&&!file;b.toggleAttribute("data-wait",wait);if(!wait)pick(b,F,short)})}
+addEventListener("${CHANGED}",draw);addEventListener("${DRAWN}",draw);
+document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-pick] :is([data-again],[data-levels-default])");if(!b)return;home=b.closest("[data-pick]");if(b.matches("[data-again]"))draw()},true)
 })()`.replaceAll('\n', '');
 
 const page = (): DOMStringMap => document.documentElement.dataset;

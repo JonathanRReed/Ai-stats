@@ -52,7 +52,7 @@ const head = shown.slice(0, visible), rest = shown.slice(visible);
   <ol class="bench-bars">
     {head.map((item, index) => <BenchmarkBarRow {...props(item, index + 1)} />)}
   </ol>
-  <p class="levels-empty" role="status" hidden>No run is left at these levels. <button type="button" data-levels-default>Back to default</button></p>
+  <p class="levels-empty" role="status" hidden={shown.length > 0}>No run is left at these levels. <button type="button" data-levels-default>Back to default</button></p>
   <details class="bench-bars-more" hidden={!rest.length}>
     <summary>Show the other {rest.length}</summary>
     <ol class="bench-bars" start={visible + 1}>

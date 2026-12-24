@@ -1,6 +1,7 @@
 /** Who leads a benchmark and by how much, for the list and the head of each benchmark's page. Pure. */
 import { formatScore, type BenchmarkCohort, type LeaderRow } from './benchmark-pages';
 import { formatPoints } from './format-utils';
+import { gapText } from './level-lead';
 import { modelNameParts, modelTitle, runNameParts, type ModelNameParts } from './model-name-parts';
 
 export type BenchmarkLead = {
@@ -45,17 +46,20 @@ export function benchmarkLead(cohort: Pick<BenchmarkCohort, 'leaderboard'> | und
 /** Index points at the precision Artificial Analysis publishes (65, not 65.0); every other unit as its page prints it. */
 export const formatResult = (value: number, unit: LeaderRow['unit']): string => unit === 'points' ? formatPoints(value) : formatScore(value, unit);
 
-/** "+1.2 pp", "+36", "Tie", or "<0.1 pp" when the two differ but print the same score. Also runs in the page from its own source (benchmark-level-leads.ts). */
-export function gapText(leader: number, second: number, unit: LeaderRow['unit'], print: (value: number) => string): string {
-  // Nine digits, as the page's own data has them, so a gap that ends in a half rounds the same in both places.
-  leader = Number(leader.toPrecision(9)); second = Number(second.toPrecision(9));
-  if (leader === second) return 'Tie';
-  const digits = (value: number) => print(value).replace(/%$/, '').split('.')[1]?.length ?? 0;
-  // The gap is printed no finer than the scores it comes from, and no coarser than it takes to show it.
-  const places = Math.max(digits(leader), digits(second)), text = Math.abs(leader - second).toFixed(places);
-  const shown = print(leader) === print(second) || Number(text) === 0 ? `<${(10 ** -places).toFixed(places)}`
-    : `+${new Intl.NumberFormat('en-US', { maximumFractionDigits: places }).format(Number(text))}`;
-  return unit === 'percent' ? `${shown} pp` : shown;
-}
 export const formatGap = ({ leader, second }: BenchmarkLead): string | null =>
-  second && gapText(leader.value, second.value, leader.unit, (value) => formatResult(value, leader.unit));
+  second && gapText(leader.value, second.value, leader.unit === 'percent', [formatResult(leader.value, leader.unit), formatResult(second.value, leader.unit)]);
+
+/**
+ * Every model's best score as one tick on a strip 100 wide. Percent benchmarks share a 0 to 100 scale, so a
+ * column of them compares; any other unit runs from its lowest score to its highest.
+ */
+export function scoreField(cohort: Pick<BenchmarkCohort, 'leaderboard' | 'unit'>): { ticks: string; leader: number } | null {
+  const values = cohort.leaderboard.map((row) => row.value);
+  if (!values.length) return null;
+  const percent = cohort.unit === 'percent';
+  const low = percent ? 0 : Math.min(...values), high = percent ? 100 : Math.max(...values);
+  if (high <= low) return null;
+  const at = (value: number) => Math.round(Math.min(100, Math.max(0, (value - low) / (high - low) * 100)));
+  const places = [...new Set(values.map(at))].sort((a, b) => a - b);
+  return { ticks: places.map((x) => `M${x} 0v8`).join(''), leader: at(values[0]) };
+}
