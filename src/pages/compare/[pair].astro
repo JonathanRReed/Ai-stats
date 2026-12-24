@@ -15,7 +15,7 @@ import LabMark from "../../components/LabMark.astro";
 import { getHeadToHeadData } from "../../lib/head-to-head-data";
 import { getModelCatalogData } from "../../lib/model-catalog-data";
 import { getModelPageRecords } from "../../lib/model-pages-data";
-import { benchmarkMeasure, changeText, DUEL_MEASURES, duelRow, leadOf, measureValues, ratioScale, RIVAL_MEASURES, tradeOff } from "../../lib/compare-measures";
+import { advantage, benchmarkMeasure, changeText, DUEL_MEASURES, duelRow, leadOf, measureValues, ratioScale, RIVAL_MEASURES, tradeOff } from "../../lib/compare-measures";
 import { rivalsPath } from "../../lib/rival-list";
 import { qualifierParts, sharedQualifiers } from "../../lib/model-name";
 import { displayLevel, isNoise, levelName, modelNameParts } from "../../lib/model-name-parts";
@@ -220,7 +220,7 @@ const jsonLd = JSON.stringify({
               <span class="duel-name"><span class="h2h-swatch" data-side={side} aria-hidden="true"></span>{names[side]}</span>
               {levels[side].length > 1 ? (
                 <>
-                  <select class="needs-js" data-level={side} aria-label={`${names[side]} effort level`} autocomplete="off">
+                  <select data-level={side} aria-label={`${names[side]} effort level`} autocomplete="off">
                     {levels[side].map((level) => <option value={level.key} selected={level === topLevel[side]}>{level.label}</option>)}
                   </select>
                   <span class="duel-static">{topLevel[side].label}</span>
@@ -233,7 +233,7 @@ const jsonLd = JSON.stringify({
       <section class="h2h-section" aria-labelledby="h2h-chart-heading">
         <div class="h2h-head">
           <h2 id="h2h-chart-heading">AA Index by {chart.axis === "task-cost" ? "cost per task" : "blended price"}</h2>
-          <a class="text-button" href={exploreHref} rel="nofollow">Open in Explore</a>
+          <a class="h2h-open" href={exploreHref} rel="nofollow">Open in Explore</a>
         </div>
         {chart.points.length ? <VersusChart chart={chart} a={a} b={b} id="h2h-plot" picked={[topLevel.a.record.id, topLevel.b.record.id]} /> : <p class="h2h-empty">Neither model has a recorded cost, so there is nothing to plot.</p>}
       </section>
@@ -281,14 +281,17 @@ const jsonLd = JSON.stringify({
       <div class="h2h-split">
         {[{ family: a, others: othersA }, { family: b, others: othersB }].map(({ family, others }) => (
           <ul class="h2h-others" aria-label={`Rivals of ${family.name}`}>
-            {others.map((other) => <li><a href={other.path}>{family.name} vs {other.name}</a><span data-tone={family.topIndex === other.index ? undefined : family.topIndex! > other.index! ? "better" : "worse"}>{family.topIndex === other.index ? "same Index" : `${changeText(RIVAL_MEASURES[0], family.topIndex, other.index)} Index`}</span></li>)}
+            {others.map((other) => {
+              const ahead = advantage(RIVAL_MEASURES[0], family.topIndex, other.index), change = changeText(RIVAL_MEASURES[0], family.topIndex, other.index);
+              return <li><a href={other.path}>{family.name} vs {other.name}</a>{change ? <span data-tone={ahead ? (ahead > 0 ? "better" : "worse") : undefined}>{ahead ? `${change} Index` : "same"}</span> : null}</li>;
+            })}
             <li><a class="h2h-all" href={rivalsPath(family.slug)} rel="nofollow">{family.name} vs every model</a></li>
           </ul>
         ))}
       </div>
     </nav>
 
-    <p class="list-foot h2h-foot">
+    <p class="h2h-foot">
       <span><a href="https://artificialanalysis.ai/" rel="noopener noreferrer">Artificial Analysis</a>{[topA, topB].map((record, index) => record?.sourceUrl ? <>, <a href={record.sourceUrl} rel="noopener noreferrer">{names[index ? "b" : "a"]}</a></> : null)}, <time datetime={dataDate ?? undefined}>{formatIsoDay(dataDate) ?? "date not recorded"}</time>{indexVersions.length ? `, Index v${indexVersions.join(", v")}` : ""}</span>
       {catalogs.length ? <span>Context window: {catalogs.join(" and ")}</span> : null}
       <TaskTimeNote readAt={aaPagesReadAt} />

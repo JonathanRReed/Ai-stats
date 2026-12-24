@@ -16,7 +16,9 @@
 .h2h-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); min-width: 0; }
 .h2h-section h2 { margin: 0; font-size: var(--text-lg); font-weight: 600; }
 .h2h-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2) var(--space-4); }
-.h2h-head .text-button { color: var(--ink-1); font-size: 0.8125rem; }
+.h2h-open { display: inline-flex; align-items: center; min-height: 32px; color: var(--ink-1); font-size: 0.8125rem; text-decoration: underline; text-decoration-color: var(--line-1); text-underline-offset: 4px; }
+.h2h-open:hover { color: var(--ink-0); text-decoration-color: currentColor; }
+.h2h-open:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 2px; }
 .h2h-empty { margin: 0; color: var(--ink-1); font-size: var(--text-sm); }
 
 /* Model A is a circle, B a square, so identity never rests on colour alone. */
@@ -61,7 +63,7 @@
 .duel select:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .duel :is(.duel-one, .duel-static) { display: block; color: var(--ink-2); font-size: 0.8125rem; font-weight: 400; line-height: 32px; }
 .duel .duel-static { display: none; }
-@media (scripting: none) { .duel .duel-static { display: block; } }
+@media (scripting: none) { .duel .duel-static { display: block; } .duel select { display: none; } }
 /* The key beside the heading names the two sides; the header stays for screen readers. */
 .duel-bench thead :is(th, td) { height: 0; padding-block: 0 !important; font-size: 0; line-height: 0; }
 .duel-bench thead :is(th:nth-child(2), th:nth-child(4)) { width: 4.6rem; }
@@ -113,6 +115,7 @@
 .h2h-others .h2h-all { color: var(--ink-0); font-weight: 600; }
 .h2h-others span { flex: none; font: 0.8125rem var(--font-mono); }
 .h2h-others span:not([data-tone]) { color: var(--ink-2); }
+.h2h-foot { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); margin: 0; color: var(--ink-2); font-size: var(--text-xs); }
 .h2h-foot a { color: var(--ink-1); }
 
 @media (max-width: 1200px) {
@@ -136,7 +139,7 @@
   .duel-top thead :is(th:nth-child(2), th:nth-child(4)) { width: 8rem; }
   .h2h-split { grid-template-columns: minmax(0, 1fr); }
 }
-@media (max-width: 860px) { .duel select, .h2h-others a { min-height: 44px; } }
+@media (max-width: 860px) { .duel select, .h2h-others a, .h2h-open { min-height: 44px; } }
 @media (max-width: 640px) {
   .h2h-page { gap: var(--space-6); }
   .trade { font-size: var(--text-lg); }
