@@ -1,4 +1,4 @@
-/** The end of a hand: every price face up, the odds each call faced, and the best hand the budget could have bought beside yours. */
+/** The end of a hand: every card in the order it came up with its price, the odds each call faced, and the best hand the budget could have bought beside yours. */
 import type { CSSProperties, ReactNode } from 'react';
 import { bestHand, budgetLabel, callLine, costliestCall, dollars, effortLabel, handCalls, handPercent, handPoints, ifStopped, isBust, spentCents, takenCards, wouldHaveFit, type BudgetCard, type BudgetHand } from '../../lib/budget-game';
 import { formatIndex, labStyle } from './play-utils';
@@ -18,8 +18,7 @@ export default function BudgetRecap({ hand, fresh = false, paths, children }: Pr
   const bestCards = best.picks.map((index) => hand.cards[index]);
   const fitting = wouldHaveFit(hand), stopped = ifStopped(hand);
   const calls = handCalls(hand), costliest = costliestCall(hand)?.index;
-  const rows = hand.cards.map((card, index) => ({ card, call: calls[index], costly: index === costliest, taken: hand.moves[index] === 'take', best: best.picks.includes(index) }))
-    .sort((a, b) => a.card.cents - b.card.cents || b.card.index - a.card.index);
+  const rows = hand.cards.map((card, index) => ({ card, call: calls[index], costly: index === costliest, taken: hand.moves[index] === 'take', best: best.picks.includes(index) }));
 
   return <div className={`bud-recap${fresh ? ' is-fresh' : ''}`}>
     <div className="bud-verdict">
@@ -35,7 +34,7 @@ export default function BudgetRecap({ hand, fresh = false, paths, children }: Pr
     </div>
     {children}
     <table className="bud-table">
-      <caption className="sr-only">Every card in the hand with a {budgetLabel(hand.budget)} budget, cheapest first</caption>
+      <caption className="sr-only">Every card in the hand with a {budgetLabel(hand.budget)} budget, in the order they came up</caption>
       <thead><tr><th scope="col">You</th><th scope="col">Best</th><th scope="col" className="is-name">Model</th><th scope="col">Index</th><th scope="col">Per task</th></tr></thead>
       {rows.map(({ card, call, costly, taken, best: inBest }, order) => {
         const path = paths.get(card.key);

@@ -60,7 +60,7 @@ test("the table shows every price still hidden, and the odds that follow from it
   expect(bustOdds(hand)).toBeCloseTo(2 / 3);
 });
 
-test("after a bust, the card it names really would have fitted", () => {
+test("after a bust, the card it names really would have fit", () => {
   const hand = [..."tpt"].reduce((state, move) => playCard(state, move === "t" ? "take" : "pass"), handOf(500, card("a", 40, 200), card("b", 30, 100), card("c", 50, 900), card("d", 45, 290), card("e", 60, 310)));
   expect(isBust(hand)).toBe(true);
   expect(wouldHaveFit(hand)?.id).toBe("d");
@@ -80,7 +80,7 @@ test("after a bust, the card it names really would have fitted", () => {
   expect(wouldHaveFit(bankHand(hand.moves.length ? handOf(500, card("a", 1, 1)) : hand))).toBeNull();
 });
 
-test("when nothing would have fitted, it says what stopping would have kept", () => {
+test("when nothing would have fit, it says what stopping would have kept", () => {
   const hand = playCard(playCard(handOf(500, card("a", 40, 200), card("b", 60, 400), card("c", 50, 350)), "take"), "take");
   expect(wouldHaveFit(hand)).toBeNull();
   expect(ifStopped(hand)).toEqual({ points: 40, percent: 66 });
@@ -199,10 +199,10 @@ const four = (...cents: number[]) => handOf(500, ...cents.map((price, index) => 
 const play = (hand: BudgetHand, moves: string): BudgetHand => [...moves].reduce((now, move) => (move === "s" ? bankHand(now) : playCard(now, move === "t" ? "take" : "pass")), hand);
 const said = (hand: BudgetHand): string[] => handCalls(hand).map(callLine);
 
-test("a call counts the prices that fitted when it was made, its own card's included", () => {
+test("a call counts the prices that fit when it was made, its own card's included", () => {
   // $2 taken, then $3 left against $4, $1 and $3.50.
   const calls = handCalls(play(four(200, 400, 100, 350), "tpts"));
-  expect(calls.map(({ index, move, fitted, prices, fits }) => [index, move, fitted, prices, fits])).toEqual([
+  expect(calls.map(({ index, move, fitting, prices, fits }) => [index, move, fitting, prices, fits])).toEqual([
     [0, "take", 4, 4, true], [1, "pass", 1, 3, false], [2, "take", 1, 2, true], [3, "stop", 0, 1, false],
   ]);
 });
@@ -212,7 +212,7 @@ test("the odds agree with the ones the game played by, over a year of hands", ()
     let now = hand;
     while (!isOver(now)) {
       const at = now.moves.length, odds = bustOdds(now), next = playCard(now, "take"), call = handCalls(bankHand(next))[at];
-      expect(1 - call.fitted / call.prices).toBeCloseTo(odds, 9);
+      expect(1 - call.fitting / call.prices).toBeCloseTo(odds, 9);
       expect(call.fits).toBe(!isBust(next));
       now = next;
     }
@@ -222,27 +222,27 @@ test("the odds agree with the ones the game played by, over a year of hands", ()
 test("the odds judge the call, and the card says how it turned out", () => {
   /** The line for the first card, once the hand is over. */
   const first = (hand: BudgetHand, move: string) => said(play(hand, `${move}s`))[0];
-  expect(first(four(600, 100, 200, 300), "t")).toBe("3 of 4 prices fitted. Good call, bad card.");
-  expect(first(four(100, 600, 700, 800), "t")).toBe("1 of 4 prices fitted. Lucky.");
-  expect(first(four(100, 200, 600, 700), "t")).toBe("2 of 4 prices fitted. Even odds, good card.");
-  expect(first(four(600, 100, 200, 700), "t")).toBe("2 of 4 prices fitted. Even odds, bad card.");
-  expect(first(four(600, 100, 700, 800), "t")).toBe("1 of 4 prices fitted. Long shot.");
-  expect(first(four(600, 100, 700, 800), "p")).toBe("1 of 4 prices fitted. Good pass.");
-  expect(first(four(100, 600, 700, 800), "p")).toBe("1 of 4 prices fitted. Good pass, cheap card.");
-  expect(first(four(600, 100, 200, 300), "p")).toBe("3 of 4 prices fitted. Lucky pass.");
-  expect(first(four(100, 200, 300, 600), "p")).toBe("3 of 4 prices fitted. So did this one.");
+  expect(first(four(600, 100, 200, 300), "t")).toBe("3 of 4 prices fit. Good call, bad card.");
+  expect(first(four(100, 600, 700, 800), "t")).toBe("1 of 4 prices fit. Lucky.");
+  expect(first(four(100, 200, 600, 700), "t")).toBe("2 of 4 prices fit. Even odds, good card.");
+  expect(first(four(600, 100, 200, 700), "t")).toBe("2 of 4 prices fit. Even odds, bad card.");
+  expect(first(four(600, 100, 700, 800), "t")).toBe("1 of 4 prices fit. Long shot.");
+  expect(first(four(600, 100, 700, 800), "p")).toBe("1 of 4 prices fit. Good pass.");
+  expect(first(four(100, 600, 700, 800), "p")).toBe("1 of 4 prices fit. Good pass, cheap card.");
+  expect(first(four(600, 100, 200, 300), "p")).toBe("3 of 4 prices fit. Lucky pass.");
+  expect(first(four(100, 200, 300, 600), "p")).toBe("3 of 4 prices fit. So did this one.");
   // Nothing at risk, and nothing but risk.
-  expect(first(four(100, 200, 300, 400), "t")).toBe("4 of 4 prices fitted. Safe.");
-  expect(first(four(100, 200, 300, 400), "p")).toBe("4 of 4 prices fitted. Safe to take.");
+  expect(first(four(100, 200, 300, 400), "t")).toBe("4 of 4 prices fit. Safe.");
+  expect(first(four(100, 200, 300, 400), "p")).toBe("4 of 4 prices fit. Safe to take.");
   // The last price is known, so there is one left to count.
-  expect(said(play(four(100, 200, 100, 300), "ttpt")).at(-1)).toBe("0 of 1 price fitted. Sure to bust.");
+  expect(said(play(four(100, 200, 100, 300), "ttpt")).at(-1)).toBe("0 of 1 price fit. Sure to bust.");
 });
 
 test("stopping is judged on the card that was on offer, and the cards after it get no line", () => {
-  expect(said(play(four(200, 400, 100, 350), "ts"))).toEqual(["4 of 4 prices fitted. Safe.", "1 of 3 prices fitted. Good stop."]);
-  expect(said(play(four(200, 100, 400, 350), "ts")).at(-1)).toBe("1 of 3 prices fitted. Good stop, cheap card.");
-  expect(said(play(four(200, 100, 200, 400), "ts")).at(-1)).toBe("2 of 3 prices fitted. Stopped early.");
-  expect(said(play(four(200, 400, 100, 200), "ts")).at(-1)).toBe("2 of 3 prices fitted. Lucky stop.");
+  expect(said(play(four(200, 400, 100, 350), "ts"))).toEqual(["4 of 4 prices fit. Safe.", "1 of 3 prices fit. Good stop."]);
+  expect(said(play(four(200, 100, 400, 350), "ts")).at(-1)).toBe("1 of 3 prices fit. Good stop, cheap card.");
+  expect(said(play(four(200, 100, 200, 400), "ts")).at(-1)).toBe("2 of 3 prices fit. Stopped early.");
+  expect(said(play(four(200, 400, 100, 200), "ts")).at(-1)).toBe("2 of 3 prices fit. Lucky stop.");
 });
 
 test("the costliest call is the one after which the best total still in reach fell most", () => {

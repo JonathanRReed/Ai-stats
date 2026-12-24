@@ -217,7 +217,7 @@ function GuessRound({ data, day, archive, url, next, end, practice, input, onInp
   const where = `Index ${indexRange(mystery.index)}, ${axis.short} ${costRange(mystery.cost) ?? 'not recorded'}`;
   const chartLabel = over
     ? `${data.points.length} models plotted by ${axis.short} and AA Intelligence Index. The answer, ${mystery.family}, is highlighted at Index ${formatIndex(mystery.index)} and ${formatMoney(mystery.cost)} ${axis.unit}.`
-    : `${data.points.length} models plotted by ${axis.short} and AA Intelligence Index, all unlabelled. The mystery model is the copper point: ${where}.${wrong.length ? ` Your guesses are labelled: ${wrong.map((item) => item.family).join(', ')}.` : ''}`;
+    : `${data.points.length} models plotted by ${axis.short} and AA Intelligence Index, all unlabeled. The mystery model is the copper point: ${where}.${wrong.length ? ` Your guesses are labeled: ${wrong.map((item) => item.family).join(', ')}.` : ''}`;
   const outcomes = guesses.map((item) => guessMark(item, mystery, span));
   // The gap is drawn from the latest guess while playing, and from the nearest one at the reveal.
   const closest = [...wrong].sort((a, b) => chartDistance(a, mystery, span) - chartDistance(b, mystery, span))[0];

@@ -197,8 +197,8 @@ export function bestHand(cards: BudgetCard[], budget: number): BestHand {
 }
 
 /**
- * After a bust: the strongest card that would have fitted in place of the one that broke the budget.
- * It cost no more than what was left just before, so it would have fitted whenever it came up.
+ * After a bust: the strongest card that would have fit in place of the one that broke the budget.
+ * It cost no more than what was left just before, so it would have fit whenever it came up.
  * Null when the hand did not bust, or nothing would have.
  */
 export function wouldHaveFit(hand: BudgetHand): BudgetCard | null {
@@ -217,12 +217,12 @@ export function ifStopped(hand: BudgetHand): { points: number; percent: number }
 }
 
 /* Looking back ------------------------------------------------------------- */
-/** One decision of a finished hand: the prices left when it was made, and how many of them fitted what was left to spend. */
+/** One decision of a finished hand: the prices left when it was made, and how many of them fit what was left to spend. */
 export type HandCall = {
   /** The card on offer. */
   index: number;
   move: BudgetMove | 'stop';
-  fitted: number;
+  fitting: number;
   prices: number;
   /** Whether this card's own price was one of them. */
   fits: boolean;
@@ -241,7 +241,7 @@ export function handCalls(hand: BudgetHand): HandCall[] {
     const before: BudgetHand = { ...hand, moves: hand.moves.slice(0, index), banked: false };
     const prices = hiddenPrices(before), left = leftCents(before);
     const after = move === 'stop' ? handPoints(takenCards(before)) : inReach({ ...before, moves: hand.moves.slice(0, index + 1) });
-    return { index, move, fitted: prices.filter((price) => price <= left).length, prices: prices.length, fits: hand.cards[index].cents <= left, lost: Number((inReach(before) - after).toFixed(1)) };
+    return { index, move, fitting: prices.filter((price) => price <= left).length, prices: prices.length, fits: hand.cards[index].cents <= left, lost: Number((inReach(before) - after).toFixed(1)) };
   });
 }
 /** The decision that lost the most, the first of them on a tie. Null when none lost anything. */
@@ -309,8 +309,8 @@ const EFFORT: Record<string, string> = { xhigh: 'Extra high effort', none: 'No r
 export const effortLabel = (effort: string): string => EFFORT[effort] ?? `${effort[0].toUpperCase()}${effort.slice(1)} effort`;
 
 /** What a call was worth on the odds, then how its card turned out. */
-function callVerdict({ move, fitted, prices, fits }: HandCall): string {
-  const share = fitted / prices;
+function callVerdict({ move, fitting, prices, fits }: HandCall): string {
+  const share = fitting / prices;
   if (move === 'take') {
     if (share === 1) return 'Safe.';
     if (share === 0) return 'Sure to bust.';
@@ -323,5 +323,5 @@ function callVerdict({ move, fitted, prices, fits }: HandCall): string {
   if (!fits) return share === 0.5 ? `Even odds, good ${word}.` : `Lucky ${word}.`;
   return move === 'stop' ? 'Stopped early.' : share === 1 ? 'Safe to take.' : 'So did this one.';
 }
-/** "3 of 4 prices fitted. Good call, bad card." It counts prices, because the odds know nothing of what the player does. */
-export const callLine = (call: HandCall): string => `${call.fitted} of ${call.prices} ${call.prices === 1 ? 'price' : 'prices'} fitted. ${callVerdict(call)}`;
+/** "3 of 4 prices fit. Good call, bad card." It counts prices, because the odds know nothing of what the player does. */
+export const callLine = (call: HandCall): string => `${call.fitting} of ${call.prices} ${call.prices === 1 ? 'price' : 'prices'} fit. ${callVerdict(call)}`;
