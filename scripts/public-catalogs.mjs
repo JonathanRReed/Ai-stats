@@ -14,6 +14,8 @@ const number = value => {
   const parsed = Number(value);
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
 };
+/** OpenRouter lists 0 for models with no text context, such as image and speech models. That is no limit on record, not a limit of zero. */
+const tokenLimit = value => number(value) || null;
 const price = value => {
   const parsed = number(value);
   return parsed === null || !Number.isFinite(parsed * 1e6) ? null : parsed * 1e6;
@@ -34,7 +36,7 @@ const normalizeOpenRouter = raw => {
     id, openrouter_id: id, canonical_slug: text(model.canonical_slug),
     author_slug: slash < 0 ? null : id.slice(0,slash), model_slug: slash < 0 ? id : id.slice(slash+1),
     name: text(model.name) ?? id, description: text(model.description),
-    created_unix: number(model.created), context_length: number(model.context_length),
+    created_unix: number(model.created), context_length: tokenLimit(model.context_length),
     prompt_price_1m: input, completion_price_1m: output,
     request_price: number(pricing.request), image_price: number(pricing.image),
     web_search_price: number(pricing.web_search),
@@ -48,7 +50,7 @@ const normalizeOpenRouter = raw => {
     architecture: { input_modalities: strings(architecture.input_modalities), output_modalities: strings(architecture.output_modalities),
       tokenizer: text(architecture.tokenizer), instruct_type: text(architecture.instruct_type) },
     pricing: publicPricing,
-    top_provider: { context_length: number(provider.context_length), max_completion_tokens: number(provider.max_completion_tokens),
+    top_provider: { context_length: tokenLimit(provider.context_length), max_completion_tokens: tokenLimit(provider.max_completion_tokens),
       is_moderated: typeof provider.is_moderated === 'boolean' ? provider.is_moderated : null },
   };
 };

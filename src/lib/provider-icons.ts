@@ -45,7 +45,7 @@ export function providerIcon(provider?: string | null, family?: string | null): 
 
 // OpenRouter model ids read "author/model-date". The author is a slug, so hyphens and short forms need a table.
 const OPENROUTER_AUTHORS: Record<string, string> = {
-  openai: 'OpenAI', anthropic: 'Anthropic', google: 'Google', 'x-ai': 'xAI', 'z-ai': 'Z AI', moonshotai: 'Moonshot',
+  openai: 'OpenAI', anthropic: 'Anthropic', google: 'Google', 'x-ai': 'SpaceXAI', 'z-ai': 'Z.ai', moonshotai: 'Moonshot',
   mistralai: 'Mistral', 'meta-llama': 'Meta', meta: 'Meta', qwen: 'Alibaba', alibaba: 'Alibaba', deepseek: 'DeepSeek',
   minimax: 'MiniMax', nvidia: 'NVIDIA', microsoft: 'Microsoft', cohere: 'Cohere', perplexity: 'Perplexity',
   bytedance: 'ByteDance', 'bytedance-seed': 'ByteDance', xiaomi: 'Xiaomi',

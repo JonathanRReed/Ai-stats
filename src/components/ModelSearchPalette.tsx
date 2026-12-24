@@ -1,3 +1,4 @@
+import { formatPoints } from '../lib/format-utils';
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { labFamilyColor } from '../lib/family-color';
 import { Command as CommandPrimitive } from 'cmdk';
@@ -19,7 +20,7 @@ const LOAD_TIMEOUT_MS = 20_000;
 type SearchRequest = { query: string };
 type SearchWindow = Window & { __aiStatsSearchRequest?: SearchRequest };
 
-const score = (value: number | null) => (value === null ? null : value.toFixed(1));
+const score = (value: number | null) => (value === null ? null : formatPoints(value));
 
 const labKey = (lab: string) => lab ? <span className="lab-key" style={{ '--lab': labFamilyColor('', lab) } as React.CSSProperties} aria-hidden="true" /> : null;
 

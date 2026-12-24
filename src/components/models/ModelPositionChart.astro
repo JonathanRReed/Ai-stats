@@ -1,4 +1,5 @@
 ---
+import { formatPoints } from '../../lib/format-utils';
 import type { ModelPosition, ChartSize } from "../../lib/model-position-data";
 
 type Props = { position: ModelPosition; size: ChartSize; color: string; labelId: string };
@@ -41,7 +42,7 @@ const labelY = target.cy - 12 < top + 10 ? target.cy + 22 : target.cy - 12;
   <text class="plot-label" transform={`translate(${narrow ? 11 : 14} ${(top + bottom) / 2}) rotate(-90)`} text-anchor="middle">AA Intelligence Index (points)</text>
 
   <g class="position-dots" aria-hidden="true">
-    {chart.dots.map((dot) => <circle class="position-dot" data-reading={`${dot.name}\nIndex ${dot.score.toFixed(1)} · $${dot.cost} ${position.unit}`} cx={dot.cx.toFixed(1)} cy={dot.cy.toFixed(1)} r={narrow ? 2.5 : 3}></circle>)}
+    {chart.dots.map((dot) => <circle class="position-dot" data-reading={`${dot.name}\nIndex ${formatPoints(dot.score)} · $${dot.cost} ${position.unit}`} cx={dot.cx.toFixed(1)} cy={dot.cy.toFixed(1)} r={narrow ? 2.5 : 3}></circle>)}
   </g>
   {chart.frontierPath ? <polyline class="frontier-line position-frontier" points={chart.frontierPath}></polyline> : null}
   {chart.familyPath ? (

@@ -22,7 +22,7 @@ const EXPERIMENTAL_PROVIDER_NAMES:Record<string,string>={
  ai21:'AI21 Labs',anthropic:'Anthropic','arcee-ai':'Arcee AI',baidu:'Baidu','bytedance-seed':'ByteDance Seed',
  deepseek:'DeepSeek',google:'Google',meta:'Meta',minimax:'MiniMax',mistralai:'Mistral',moonshotai:'Kimi',
  nvidia:'NVIDIA',openai:'OpenAI','prime-intellect':'Prime Intellect',qwen:'Alibaba',stepfun:'StepFun',
- tencent:'Tencent',xai:'xAI','x-ai':'xAI',xiaomi:'Xiaomi','z-ai':'Z AI',
+ tencent:'Tencent',xai:'SpaceXAI','x-ai':'SpaceXAI',xiaomi:'Xiaomi','z-ai':'Z.ai',
 };
 export type PublisherRecord=RunMeasurements & Omit<PublisherRunDates,'publisherUpdatedDate'> & {
  modelReleasedAt?:string;stderr?:number|null;interval?:[number,number]|null;runs?:number|null;standardDeviation?:number|null;

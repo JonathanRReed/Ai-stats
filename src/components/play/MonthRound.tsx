@@ -6,7 +6,7 @@ import { formatScore, placementMoment } from '../../lib/daily-set';
 import Blocks from './Blocks';
 import Timeline from './Timeline';
 import { feel } from './juice';
-import { formatDay, formatMoney, labStyle } from './play-utils';
+import { formatDay, formatIndex, formatMoney, labStyle } from './play-utils';
 import { useCountUp } from './use-play';
 
 /** A held or doubled Enter must not skip the reveal it just asked for. */
@@ -14,7 +14,7 @@ const GUARD_MS = 350;
 
 /** Up to two of a release's numbers, as Artificial Analysis lists them today. */
 const releaseNumbers = (release: Release): Array<[label: string, value: string]> => ([
-  release.index === null ? null : ['AA Index', String(Number(release.index.toFixed(1)))],
+  release.index === null ? null : ['AA Index', formatIndex(release.index)],
   release.price === null ? null : ['Per 1M tokens', formatMoney(release.price)],
   release.speed === null ? null : ['Tokens a second', release.speed.toFixed(0)],
 ].filter(Boolean) as Array<[string, string]>).slice(0, 2);

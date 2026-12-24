@@ -2,6 +2,7 @@ import type { PublisherRunDates, RunMeasurements } from './epoch-observations';
 import {buildVerifiedBindings,enrichVerifiedCatalog,type VerifiedBindings} from './catalog-bindings';
 import {normalizeEmbeddingCatalog,catalogPricePerMillion} from '../../scripts/public-catalogs.mjs';
 import {parseCatalogCache,catalogReadReceipt} from './catalog-cache';
+import { correctAaRecord } from './aa-corrections';
 import { readAaCohort } from './aa-membership';
 import { memoizeBuildRead } from './build-read';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
@@ -542,7 +543,7 @@ const readAaCohortRows = memoizeBuildRead(async () => {
       .range(from, to),
   );
   return readAaCohort({
-    models: async () => rows as AaModel[],
+    models: async () => (rows as AaModel[]).map(correctAaRecord),
     cache: async () => {
       const result = await supabase.from('source_snapshot_cache').select('source_key,record_count,payload')
         .eq('source_key', 'artificial-analysis').maybeSingle();

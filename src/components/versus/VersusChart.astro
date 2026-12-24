@@ -6,6 +6,7 @@
  * Family A uses circles and a solid line, family B squares and a dashed line, so the two
  * never rely on colour alone (two families from one lab share a hue by design).
  */
+import { formatPoints } from '../../lib/format-utils';
 import {plotGeometry} from "../../lib/compare-geometry";
 import {reasoningRank} from "../../lib/compare-family-lines";
 import {familyColor} from "../../lib/family-color";
@@ -61,7 +62,7 @@ const wide = render(1120, 440, 220);
 const narrow = render(360, 300, 14);
 const summary = `${chart.yLabel} against ${chart.xLabel}. ${a.name}: ${chart.points.filter((p) => p.side === "a").length} plotted levels. ${b.name}: ${chart.points.filter((p) => p.side === "b").length} plotted levels. Every value is listed in the tables below.`;
 const pointTitle = (point: H2HChart["points"][number]) =>
-  `${point.name}\n${point.y.toFixed(1)} points, ${money(point.x)} ${chart.axis === "task-cost" ? "per task" : "per 1M tokens"}`;
+  `${point.name}\n${formatPoints(point.y)} points, ${money(point.x)} ${chart.axis === "task-cost" ? "per task" : "per 1M tokens"}`;
 ---
 
 <figure class="h2h-chart compare-explorer" aria-labelledby={`${id}-caption`}>

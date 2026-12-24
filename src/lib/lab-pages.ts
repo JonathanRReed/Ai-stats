@@ -2,6 +2,7 @@
  * Build-time lab pages: one static URL per provider among the model pages.
  * Pure so it can be tested without a database; src/lib/lab-pages-data.ts loads it.
  */
+import { formatPoints } from './format-utils';
 import { modelDisplayFacets } from './compare-catalog';
 import { reasoningRank } from './compare-family-lines';
 import { labPath } from './site-routes';
@@ -211,7 +212,7 @@ export const labPageTitle = (provider: string): string => {
 };
 
 const indexText = (range: LabPage['indexRange']) =>
-  !range ? null : range.min === range.max ? `AA Index ${range.min.toFixed(1)}` : `AA Index ${range.min.toFixed(1)} to ${range.max.toFixed(1)}`;
+  !range ? null : range.min === range.max ? `AA Index ${formatPoints(range.min)}` : `AA Index ${formatPoints(range.min)} to ${formatPoints(range.max)}`;
 
 export function labPageDescription(page: LabPage): string {
   const facts = [

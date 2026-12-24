@@ -2,6 +2,7 @@
  * Opt-in hints for the /play modes. Pure functions: every hint is a fact already in the game
  * data, and one with nothing recorded to say is left out, never guessed.
  */
+import { formatPoints } from './format-utils';
 import { hashString, type GameCandidate } from './daily-game';
 import { shownCost, type Question } from './higher-lower';
 import { dotDistance } from './practice-game';
@@ -31,7 +32,7 @@ export function pairHint(pool: GameCandidate[], shown: GameCandidate, hidden: Ga
   let lab: string | null = null;
   if (mates.length) {
     const values = mates.map((item) => (question === 'index' ? item.index : item.cost));
-    const format = (value: number) => (question === 'index' ? String(Number(value.toFixed(1))) : shownCost(value));
+    const format = (value: number) => (question === 'index' ? formatPoints(value) : shownCost(value));
     const verb = question === 'index' ? 'score' : 'cost';
     const tail = question === 'index' ? '' : ' a task';
     lab = mates.length === 1

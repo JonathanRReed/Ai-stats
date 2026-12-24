@@ -1,4 +1,5 @@
 ---
+import { formatPoints } from '../../lib/format-utils';
 import CohortNotice from "../../components/CohortNotice.astro";
 import { scriptSafeJson } from "../../lib/script-json";
 import { datasetMetadata, ARTIFICIAL_ANALYSIS_DATA_TERMS } from "../../lib/dataset-metadata";
@@ -102,8 +103,8 @@ const formatDate = (value: string | null | undefined) => {
 };
 const NA = "Not available";
 const money = (value: number | null | undefined) => (value == null || !Number.isFinite(value) ? NA : `$${value.toFixed(value !== 0 && value < 0.01 ? 4 : 2)}`);
-const points = (value: number | null | undefined) => (value == null ? NA : value.toFixed(1));
-const speed = (value: number | null | undefined) => (value == null ? NA : `${value.toFixed(1)} tokens/s`);
+const points = (value: number | null | undefined) => (value == null ? NA : formatPoints(value));
+const speed = (value: number | null | undefined) => (value == null ? NA : `${formatPoints(value)} tokens/s`);
 const seconds = (value: number | null | undefined) => (value == null ? NA : value < 1 ? `${(value * 1000).toFixed(0)} ms` : `${value.toFixed(2)} s`);
 const tokens = (value: number | null | undefined) => (value == null ? NA : `${value.toLocaleString("en-US")} tokens`);
 // A qualifier every setting of a family carries is said once under the family name.
@@ -312,7 +313,7 @@ const sideRows = (row: { level: string; a: ExplorerModel; b: ExplorerModel }) =>
                     <td class="num" data-label="AA Index">{points(record.intelligence)}</td>
                     <td class="num" data-label="Cost per task">{money(record.aaTaskCost)}</td>
                     <td class="num" data-label="Blended $/1M">{money(record.priceBlended)}</td>
-                    <td class="num" data-label="Tokens/s">{record.outputSpeed == null ? NA : <>{record.outputSpeed.toFixed(1)}<span class="h2h-per"> tokens/s</span></>}</td>
+                    <td class="num" data-label="Tokens/s">{record.outputSpeed == null ? NA : <>{formatPoints(record.outputSpeed)}<span class="h2h-per"> tokens/s</span></>}</td>
                   </tr>
                 ))}
                 <tr class="h2h-diff-row">
@@ -374,8 +375,8 @@ const sideRows = (row: { level: string; a: ExplorerModel; b: ExplorerModel }) =>
             {benchmarks.map((row) => (
               <tr>
                 <th scope="row">{row.label}{mixedScales ? <span class="h2h-unit">{row.scale === "points" ? "Index points" : "Percent correct"}</span> : null}</th>
-                <td class="num" data-label={a.name} data-side="a">{row.scale === "points" ? row.a.toFixed(1) : `${(row.a * 100).toFixed(1)}%`}</td>
-                <td class="num" data-label={b.name} data-side="b">{row.scale === "points" ? row.b.toFixed(1) : `${(row.b * 100).toFixed(1)}%`}</td>
+                <td class="num" data-label={a.name} data-side="a">{row.scale === "points" ? formatPoints(row.a) : `${(row.a * 100).toFixed(1)}%`}</td>
+                <td class="num" data-label={b.name} data-side="b">{row.scale === "points" ? formatPoints(row.b) : `${(row.b * 100).toFixed(1)}%`}</td>
                 <td class="h2h-diff" data-label="Difference"><H2HDifference difference={row.difference} /></td>
               </tr>
             ))}

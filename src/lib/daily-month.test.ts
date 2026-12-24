@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import type { ExplorerModel } from "./compare-series";
 import {
-  MONTH_ROUNDS, buildReleases, middleMonth, monthContext, monthName, monthOf, monthScore, monthTargets, packReleases, releaseName, timelineFor, unpackReleases,
+  MONTH_LABS, MONTH_ROUNDS, buildReleases, middleMonth, missingLabs, monthContext, monthName, monthOf, monthScore, monthTargets, packReleases, releaseName, timelineFor, unpackReleases,
 } from "./daily-month";
 import { dailyResultText, isMonthPlay, monthStatus, todayShareText } from "./daily-set";
 import { REAL_RELEASES } from "./play-releases.fixture";
@@ -97,4 +97,30 @@ test("stored progress is validated before it is trusted", () => {
   expect(isMonthPlay({ keys: ["a"], picks: [24300], scores: [] })).toBe(false);
   expect(isMonthPlay({ keys: [], picks: [], scores: [] })).toBe(false);
   expect(isMonthPlay(null)).toBe(false);
+});
+
+const poolOf = (rows: Array<[string, string, string]>, elsewhere: Array<{ name: string; date: string }> = []) =>
+  buildReleases(rows.map(([name, provider], index) => record(String(index), name, { provider })), new Map(rows.map(([, , date], index) => [String(index), date])), new Map(), "5", elsewhere)
+    .map((item) => `${item.name} ${item.date}`);
+
+test("a preview and a final version from different months are no fair question", () => {
+  expect(poolOf([["o1-preview", "OpenAI", "2024-09-12"], ["o1", "OpenAI", "2024-12-05"]])).toEqual([]);
+  // The same month either way: it can be asked.
+  expect(poolOf([["Mistral Large 4 Preview", "Mistral", "2026-10-06"], ["Mistral Large 4", "Mistral", "2026-10-29"]])).toEqual(["Mistral Large 4 2026-10-06"]);
+  // Only a preview was ever recorded, and the name says so.
+  expect(poolOf([["Gemini 3 Flash Preview", "Google", "2025-12-17"]])).toEqual(["Gemini 3 Flash Preview 2025-12-17"]);
+});
+
+test("a release another publisher dates well before is left out; a few days across a month end is not a dispute", () => {
+  expect(poolOf([["Grok 4.20 0309", "SpaceXAI", "2026-03-10"]], [{ name: "Grok 4.20", date: "2026-02-17" }])).toEqual([]);
+  expect(poolOf([["Claude 3 Opus", "Anthropic", "2024-03-04"]], [{ name: "Claude 3 Opus", date: "2024-02-29" }])).toEqual(["Claude 3 Opus 2024-03-04"]);
+  expect(poolOf([["Grok 2 (Dec '24)", "SpaceXAI", "2024-12-12"]])).toEqual([]);
+});
+
+test("a lab keeps its models when the source respells its name, and a lab with none is reported", () => {
+  expect(poolOf([["GLM-5", "Z AI", "2026-02-11"]])).toHaveLength(1);
+  expect(poolOf([["GLM-5", "Z.ai", "2026-02-11"]])).toHaveLength(1);
+  expect(missingLabs(real)).toEqual([]);
+  expect(missingLabs(real.filter((item) => item.lab !== "Kimi"))).toEqual(["Kimi"]);
+  expect(MONTH_LABS).toContain("Z.ai");
 });

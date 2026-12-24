@@ -14,8 +14,8 @@ test('every family of one lab shares a hue, and named families keep the hue they
   expect(labFamilyColor('Unlisted One')).toBe(familyColor('Unlisted One'));
 });
 test('OpenRouter authors map to labs, hyphens included',()=>{
-  expect(labFromOpenRouterSlug('x-ai/grok-4.7')).toBe('xAI');
-  expect(labFromOpenRouterSlug('z-ai/glm-5.1')).toBe('Z AI');
+  expect(labFromOpenRouterSlug('x-ai/grok-4.7')).toBe('SpaceXAI');
+  expect(labFromOpenRouterSlug('z-ai/glm-5.1')).toBe('Z.ai');
   expect(labFromOpenRouterSlug('moonshotai/kimi-k3')).toBe('Moonshot');
   expect(labFromOpenRouterSlug('meta-llama/llama-5')).toBe('Meta');
   expect(labFromOpenRouterSlug('newlab/model')).toBe('newlab');
