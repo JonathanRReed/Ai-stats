@@ -15,7 +15,7 @@ import { gapText, otherListPrice } from "../components/market/route-gap";
 import { tokenPrice } from "../lib/task-format";
 import { ANSWER_WAIT_LABEL, ANSWER_WAIT_NOTE } from "../lib/compare-measures";
 import { countModels } from "../lib/lab-models";
-import { holdBlock } from "../lib/kept-choice";
+import { holdBlock, holdSoon } from "../lib/kept-choice";
 import { getMarketData } from "../lib/market-load";
 import { pageJsonLd } from "../lib/market-data";
 import { ARTIFICIAL_ANALYSIS_DATA_TERMS } from "../lib/dataset-metadata";
@@ -59,6 +59,11 @@ const latencyPoints: MarketPoint[] = latency.points.map((point) => ({
 const observedDays = new Set(latency.points.map((point) => isoDay(point.observedAt)));
 const latencyObserved = newest(latency.points.map((point) => point.observedAt));
 
+/** What the address asks of a chart. "All records" changes the labs and their counts too, and a lab in the menu has no button to press. */
+const KEPT_VIEW = `(function(lab,all){var button=Array.from(block.querySelectorAll(".market-key button")).find(function(b){return b.childNodes[1].textContent===lab}),
+option=Array.from(block.querySelectorAll(".market-key option")).find(function(o){return o.value&&o.value===lab}),press=[all,button].filter(Boolean);
+return press.length||option?[all||option?"chart key":"chart",press]:null})(search.get("lab"),search.get("records")==="all"&&block.querySelector('.scale-buttons button[aria-pressed="false"]'))`;
+const ASKED = 'search.get("lab")||search.get("records")==="all"';
 /** A view with no data is not on the page at all. */
 const jumps = [
   { id: "usage", jump: "Usage and score", has: usageScore.points.length > 0 },
@@ -113,8 +118,9 @@ const jsonLd = JSON.stringify({
           <h2 id="usage-heading">Usage and score</h2>
           <p>{usageScore.points.length} of {usageScore.scoredModels} scored models</p>
         </header>
+        <script is:inline set:html={holdSoon(ASKED)} />
         <div data-hold="usage"><MarketScatter client:visible points={usagePoints} kind="usage" /></div>
-        <script is:inline set:html={holdBlock('search.get("lab")')} />
+        <script is:inline set:html={holdBlock(KEPT_VIEW)} />
         <p class="market-sources">
           Sources: <a href="https://openrouter.ai/rankings" rel="noopener noreferrer">OpenRouter daily rankings</a>{usageScore.window ? <>, {formatDate(usageScore.window.startDate)} to {formatDate(usageScore.window.endDate)}, top 50 models a day{usageScore.window.missingDays ? `, ${usageScore.window.missingDays} days missing` : ""}, <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener noreferrer">CC BY 4.0</a></> : null}.
           AA Intelligence Index from <a href="https://artificialanalysis.ai/" rel="noopener noreferrer">Artificial Analysis</a>.
@@ -137,8 +143,9 @@ const jsonLd = JSON.stringify({
         <header class="market-section-head">
           <h2 id="latency-heading">Wait for the answer and output speed</h2>
         </header>
+        <script is:inline set:html={holdSoon(ASKED)} />
         <div data-hold="latency"><MarketScatter client:visible points={latencyPoints} kind="latency" /></div>
-        <script is:inline set:html={holdBlock('search.get("lab")||search.get("records")')} />
+        <script is:inline set:html={holdBlock(KEPT_VIEW)} />
         <p class="market-sources">
           Source: <a href="https://artificialanalysis.ai/" rel="noopener noreferrer">Artificial Analysis</a>, observed {formatDate(latencyObserved)}. {ANSWER_WAIT_NOTE}
         </p>

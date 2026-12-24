@@ -129,11 +129,16 @@ html[data-filtering] :is(.ml, .rv, .pg-scroll, .bl, .lb, .cl-days) {
 @keyframes filtering-reveal {
   to { visibility: visible; }
 }
-/* The same for a block that waits for its script to draw what the visitor chose (kept-choice.ts, which also ends the wait).
-   The words come only when that takes long. */
-[data-keeping], #leaderboard-panels[data-keeping] ~ #leaderboard-attribution { position: relative; visibility: hidden; }
+/* The parts of a block that wait for its script to draw what the visitor chose (kept-choice.ts, which also ends the wait).
+   Headings and buttons stay in sight and already say the choice. The words come only when it takes long. */
+[data-holding] ~ *,
+#leaderboard-panels[data-keeping], #leaderboard-panels[data-keeping] ~ #leaderboard-attribution,
+[data-keeping~="chart"] :is(.market-canvas, .market-legend, .usage-plot, .usage-inspector),
+[data-keeping~="key"] .market-key,
+[data-keeping~="figures"] :is(.usage-settings > p, .usage-movers, .usage-ranked) { visibility: hidden; }
 [data-keeping] [data-wait]::after { content: none; }
-[data-keeping]::after {
+#leaderboard-panels[data-keeping], [data-keeping] .market-canvas { position: relative; }
+#leaderboard-panels[data-keeping]::after, [data-keeping] :is(.market-canvas, .usage-canvas)::after {
   content: "Loading this view";
   visibility: visible;
   position: absolute;

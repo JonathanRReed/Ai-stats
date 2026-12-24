@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { barFilterParam, barFilterScript } from './bar-filter';
-import { holdBlock, KEPT } from './kept-choice';
+import { holdBlock, holdSoon, KEPT } from './kept-choice';
 import { parse, type TinyElement } from './tiny-dom';
 
 /** A page's history entry, as the browser keeps it. The module is loaded anew for each visit. */
@@ -46,31 +46,58 @@ describe('a choice kept in the history entry', () => {
 });
 
 describe('a block that waits for a kept choice', () => {
+  /** A block with two buttons, the first one pressed, whose inline script asks for `pending`. */
   const open = (pending: string, { type = 'back_forward', saved = '640', search = '', kept = {} as unknown } = {}) => {
-    const block = { dataset: { hold: 'latency' } as Record<string, string>, style: { minHeight: '' } }, timers: (() => void)[] = [];
-    let seen: (entries: { isIntersecting: boolean }[]) => void = () => {};
-    class Observer { constructor(run: typeof seen) { seen = run; } observe() {} disconnect() {} }
-    new Function('document', 'history', 'location', 'performance', 'sessionStorage', 'IntersectionObserver', 'setTimeout', holdBlock(pending))(
-      { currentScript: { previousElementSibling: block } }, { state: { kept } }, { search, pathname: '/market' }, { getEntriesByType: () => [{ type }] },
-      { getItem: (key: string) => key.endsWith('/market:latency') ? saved : null }, Observer, (run: () => void) => { timers.push(run); });
-    return { block, timers, scroll: (isIntersecting: boolean) => seen([{ isIntersecting }]) };
+    const block = parse('<div data-hold="latency"><p><button aria-pressed="true">Some</button><button aria-pressed="false">All</button></p></div>').children[0], timers: (() => void)[] = [], undone: string[] = [];
+    const style = { minHeight: '' };
+    Object.assign(block, { style });
+    let seen: (isIntersecting: boolean) => void = () => {};
+    class Observer { constructor(run: (entries: { isIntersecting: boolean }[], observer: Observer) => void) { seen = (isIntersecting) => run([{ isIntersecting }], this); } observe() {} disconnect() {} }
+    const early = parse('<script></script>').children[0];
+    early.dataset.holding = '';
+    new Function('document', 'history', 'location', 'performance', 'sessionStorage', 'IntersectionObserver', 'setTimeout', 'undone', holdBlock(pending))(
+      { currentScript: { previousElementSibling: block }, querySelectorAll: () => [early] }, { state: { kept } }, { search, pathname: '/market' }, { getEntriesByType: () => [{ type }] },
+      { getItem: (key: string) => key.endsWith('/market:latency') ? saved : null }, Observer, (run: () => void) => { timers.push(run); }, undone);
+    return { block, early, timers, undone, scroll: (isIntersecting: boolean) => seen(isIntersecting),
+      now: () => [block.dataset.keeping, style.minHeight, block.querySelectorAll('button').map((button) => button.getAttribute('aria-pressed')).join()] };
   };
-  const RECORDS = 'search.get("records")';
-  test('is held at the height it had, and only when something was chosen', () => {
-    expect(open(RECORDS, { search: '?records=all' }).block).toEqual({ dataset: { hold: 'latency', keeping: '' }, style: { minHeight: '640px' } });
-    expect(open('kept.board', { kept: { board: 'gpqa' } }).block.dataset.keeping).toBe('');
-    expect(open(RECORDS).block).toEqual({ dataset: { hold: 'latency' }, style: { minHeight: '' } });
+  const ALL = 'search.get("records")==="all"?["chart key",[block.querySelectorAll("button")[1]],function(){undone.push("menu")}]:null';
+  const DEFAULT = [undefined, '', 'true,false'], HELD = ['chart key', '640px', 'false,true'];
+  test('names the parts that wait, presses the button and has the height it had', () => {
+    expect(open(ALL, { search: '?records=all' }).now()).toEqual(HELD);
+    expect(open('kept.board?["rows",[]]:null', { kept: { board: 'gpqa' } }).now()).toEqual(['rows', '640px', 'true,false']);
+  });
+  test('is left alone when the default is what the visitor wants', () => {
+    for (const search of ['', '?records=junk', '?lab=Google']) expect(open(ALL, { search }).now()).toEqual(DEFAULT);
   });
   test('gets no height on a new visit or from a bad value', () => {
-    expect(open(RECORDS, { search: '?records=all', type: 'navigate' }).block.style.minHeight).toBe('');
-    for (const saved of ['-5', '1e9', 'red;}', 'NaN', '']) expect(open(RECORDS, { search: '?records=all', saved }).block.style.minHeight, saved).toBe('');
+    expect(open(ALL, { search: '?records=all', type: 'navigate' }).now()[1]).toBe('');
+    for (const saved of ['-5', '1e9', 'red;}', 'NaN', '']) expect(open(ALL, { search: '?records=all', saved }).now()[1], saved).toBe('');
   });
-  test('shows after all if its script never comes, once it has been on the screen', () => {
-    const { block, timers, scroll } = open(RECORDS, { search: '?records=all' });
-    scroll(false);
-    expect(timers).toHaveLength(0);
-    scroll(true); timers[0]();
-    expect(block).toEqual({ dataset: { hold: 'latency' }, style: { minHeight: '' } } as typeof block);
+  test('goes back to the default, controls included, if its script never comes once it is on the screen', () => {
+    const page = open(ALL, { search: '?records=all' });
+    page.scroll(false);
+    expect(page.timers).toHaveLength(0);
+    page.scroll(true); page.timers[0]();
+    expect([page.now(), page.undone]).toEqual([DEFAULT, ['menu']]);
+  });
+  test('keeps what its script drew when the wait runs out after that', () => {
+    const page = open(ALL, { search: '?records=all' });
+    page.scroll(true);
+    delete page.block.dataset.keeping;
+    page.timers[0]();
+    expect([page.now()[2], page.undone]).toEqual(['false,true', []]);
+  });
+  test('is out of sight before its controls are set, only when something was asked for', () => {
+    const early = (search: string, state: unknown) => {
+      const script = parse('<script></script>').children[0];
+      new Function('document', 'history', 'location', holdSoon('kept.board||search.get("records")==="all"'))({ currentScript: script }, { state }, { search });
+      return script.dataset.holding;
+    };
+    expect([early('', { kept: { board: 'gpqa' } }), early('?records=all', null)]).toEqual(['', '']);
+    expect([early('', null), early('?records=junk', { kept: {} }), early('?utm=x', { kept: 'gpqa' })]).toEqual([undefined, undefined, undefined]);
+    // The script after the block always ends it, also when nothing has to wait or it fails.
+    for (const pending of [ALL, 'null', 'nothing.here']) expect(open(pending, { search: '?records=all' }).early.dataset.holding, pending).toBeUndefined();
   });
   test('reads an entry with no state', () => {
     expect(new Function('history', `return ${KEPT}`)({ state: null })).toEqual({});

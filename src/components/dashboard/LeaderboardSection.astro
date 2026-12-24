@@ -5,7 +5,7 @@ import LeaderboardOpening from "./LeaderboardOpening.astro";
 import MaxReasoningToggle from "../MaxReasoningToggle.astro";
 import LevelsMenu from "../LevelsMenu.astro";
 import {LEVELS_DRAWN} from "../../lib/max-reasoning-setting";
-import {holdBlock} from "../../lib/kept-choice";
+import {holdBlock,holdSoon} from "../../lib/kept-choice";
 import {setLeaderboardFamilyControlsDisabled} from "../../lib/leaderboard-panels";
 
 interface Props {
@@ -18,7 +18,9 @@ const {leaderboard, dataUrl, benchmarkAttributions, catalogRecords} = Astro.prop
 const {availableBenchmarkConfigs, defaultBenchmarkKey: key} = leaderboard;
 const levels = leaderboardLevels(leaderboard);
 /** Puts a kept benchmark back in the menu before the first paint. Its rows come with the list's script (dashboard-client.ts). */
-const KEPT_METRIC = `(function(m){var o=Array.from(m.options).find(function(x){return x.value===kept.board});if(!o||o.selected)return false;m.value=o.value;(${String(setLeaderboardFamilyControlsDisabled).replace(/\s+/g, " ")})(document.getElementById("leaderboard-family-controls"),o.value.startsWith("epoch_"));return true})(document.getElementById("leaderboard-metric"))`;
+const KEPT_METRIC = `(function(menu){var was=menu.value,next=Array.from(menu.options).find(function(o){return o.value===kept.board});
+function choose(value){menu.value=value;(${String(setLeaderboardFamilyControlsDisabled)})(document.getElementById("leaderboard-family-controls"),value.startsWith("epoch_"))}
+if(!next||next.value===was)return null;choose(next.value);return ["rows",[],function(){choose(was)}]})(document.getElementById("leaderboard-metric"))`;
 ---
 
 <section id="leaderboard" aria-label="Models by metric" class="space-y-4 fade-in-section scroll-mt-28">
@@ -28,10 +30,12 @@ const KEPT_METRIC = `(function(m){var o=Array.from(m.options).find(function(x){r
       <div class="level-tools"><MaxReasoningToggle /><LevelsMenu rows={levels} /></div>
       <a id="leaderboard-compare-link" href="/explore" class="leaderboard-compare-link">Open in Explore</a>
     </header>
+    <script is:inline set:html={holdSoon("kept.board")} />
     <div class="leaderboard-controls" role="group" aria-label="Leaderboard controls">
       <div class="leaderboard-field">
         <label for="leaderboard-metric" class="leaderboard-filter-label">Metric</label>
-        <select id="leaderboard-metric" class="toolbar-control">
+        {/* Chrome would put back another menu's value on Back: it goes by position, and scripts add menus. */}
+        <select id="leaderboard-metric" class="toolbar-control" autocomplete="off">
           {
             availableBenchmarkConfigs.map((config) => (
               <option value={config.key} selected={config.key === key}>

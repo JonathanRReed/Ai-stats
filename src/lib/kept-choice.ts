@@ -5,12 +5,14 @@
  * entry, so a link never carries them. Both can hold anything, so a page only takes a value it offers.
  *
  * The server draws every page at its defaults. A block that has to wait for its script to draw something else is held:
- * out of sight and as tall as the visitor left it, so the default never shows and Back lands in the same place.
+ * its buttons already say what was chosen, the drawing or rows are out of sight, and it is as tall as the visitor left
+ * it. So the default never shows, and Back lands in the same place.
  */
 type Kept = Record<string, unknown>;
 const HEIGHT_KEY = 'aistats:height:';
 /** How long a block on the screen waits for its script before the default shows after all. */
-const HOLD_MS = 6000;
+const HOLD_MS = 4000;
+const GIVE_UP = 'keeping-lost';
 
 const read = (state: unknown): Kept => {
   const kept = (state as { kept?: unknown } | null)?.kept;
@@ -36,14 +38,32 @@ export function keepChoice(name: string, value: string, fallback: string): void 
 /** For inline scripts: what this history entry keeps. */
 export const KEPT = '((history.state||{}).kept||{})';
 /**
- * Inline snippet placed right after a [data-hold] block. `pending` is an expression that is true when a choice is on its
- * way: `kept` is what the history entry keeps and `search` the address. The block's script calls `drawn`.
+ * Inline snippet placed before a [data-hold] block and its controls. WebKit may paint what it has read just before it
+ * runs a script, so without this the default shows for a moment. `when` reads `kept` and `search`. What follows the
+ * snippet stays out of sight (page.css) until `holdBlock` has set the controls.
+ */
+export const holdSoon = (when: string): string =>
+  `try{(function(script,kept,search){if(${when})script.dataset.holding=""})(document.currentScript,${KEPT},new URLSearchParams(location.search))}catch(e){}`;
+/**
+ * Inline snippet placed right after a [data-hold] block, which the server drew at its defaults. `pending` is an
+ * expression that reads `block`, `kept` (what the history entry keeps) and `search` (the address). It gives null when
+ * the default is what the visitor wants, or else [parts, buttons, undo]: the parts that wait, as words in data-keeping
+ * (page.css), the buttons to press at once, and what else to put back. The rest of the block stays in sight. Its script
+ * calls `drawn`, and if that never comes, the controls go back and the default shows.
  */
 export const holdBlock = (pending: string): string =>
-  `try{(function(b,kept,search){if(!(${pending}))return;b.dataset.keeping="";var n=performance.getEntriesByType("navigation")[0].type==="navigate"?0:Number(sessionStorage.getItem("${HEIGHT_KEY}"+location.pathname+":"+b.dataset.hold));if(n>0&&n<20000)b.style.minHeight=n+"px";new IntersectionObserver(function(e,o){if(!e.some(function(x){return x.isIntersecting}))return;o.disconnect();setTimeout(function(){delete b.dataset.keeping;b.style.minHeight=""},${HOLD_MS})}).observe(b)})(document.currentScript.previousElementSibling,${KEPT},new URLSearchParams(location.search))}catch(e){}`;
+  `document.querySelectorAll("[data-holding]").forEach(function(s){delete s.dataset.holding});try{(function(block,kept,search){var wait=${pending};if(!wait)return;var press=wait[1].map(function(b){return [b,b.parentElement.querySelector('[aria-pressed="true"]')]});
+function set(on){press.forEach(function(p){if(p[1])p[1].setAttribute("aria-pressed",String(!on));p[0].setAttribute("aria-pressed",String(on))})}
+set(true);block.dataset.keeping=wait[0];
+var n=performance.getEntriesByType("navigation")[0].type==="navigate"?0:Number(sessionStorage.getItem("${HEIGHT_KEY}"+location.pathname+":"+block.dataset.hold));if(n>0&&n<20000)block.style.minHeight=n+"px";
+block.addEventListener("${GIVE_UP}",function(){if(!("keeping" in block.dataset))return;set(false);if(wait[2])wait[2]();delete block.dataset.keeping;block.style.minHeight=""});
+new IntersectionObserver(function(e,o){if(!e.some(function(x){return x.isIntersecting}))return;o.disconnect();setTimeout(function(){block.dispatchEvent(new Event("${GIVE_UP}"))},${HOLD_MS})}).observe(block)
+})(document.currentScript.previousElementSibling,${KEPT},new URLSearchParams(location.search))}catch(e){}`.replaceAll('\n', '');
+/** The held choice cannot be drawn, so the block shows the default, buttons included. */
+export const giveUp = (block: Element): void => { block.dispatchEvent(new Event(GIVE_UP)); };
 
 const remembered = new WeakSet<Element>();
-/** Shows the held block around this element, and keeps its height for the way Back. */
+/** Shows the parts of the held block around this element, and keeps its height for the way Back. */
 export function drawn(inside: Element | null | undefined): void {
   const block = inside?.closest<HTMLElement>('[data-hold]');
   if (!block) return;

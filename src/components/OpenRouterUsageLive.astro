@@ -3,18 +3,22 @@ import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { getUsagePageData } from "../lib/page-data-server";
 import OpenRouterUsage from "./OpenRouterUsage";
-import { holdBlock } from "../lib/kept-choice";
+import { holdBlock, holdSoon } from "../lib/kept-choice";
 import "../styles/openrouter-usage.css";
 
 // The page holds the finished drawing. Its 17 kB of data and its script come when the chart is near the screen
 // (src/lib/live-usage.ts); as an island's props they would come with every visit.
 const { props, asset } = await getUsagePageData();
+/** The window changes every figure, the measure only the chart and the day beside it. */
+const KEPT_USAGE = `(function(all){var days=all.find(function(b){return b.textContent===kept["usage-days"]+" days"}),volume=kept["usage-measure"]==="volume"&&all.find(function(b){return b.textContent==="Token volume"}),
+press=[days,volume].filter(function(b){return b&&b.getAttribute("aria-pressed")==="false"});return press.length?[days?"chart figures":"chart",press]:null})(Array.from(block.querySelectorAll(".usage-controls button")))`;
 // `ssr` marks a drawing whose buttons don't work yet, as on an Astro island (src/lib/early-taps.ts).
 const waiting = asset ? { "data-usage-live": asset.url, ssr: "" } : {};
 ---
 
+{asset ? <script is:inline set:html={holdSoon('kept["usage-days"]||kept["usage-measure"]')} /> : null}
 <div class="usage-live" data-hold="usage" {...waiting} set:html={renderToString(createElement(OpenRouterUsage, props))} />
-{asset ? <script is:inline set:html={holdBlock('kept["usage-days"]||kept["usage-measure"]')} /> : null}
+{asset ? <script is:inline set:html={holdBlock(KEPT_USAGE)} /> : null}
 {asset ? <p class="usage-live-failed" role="status" data-usage-failed hidden><span>The chart's controls could not load.</span> <button type="button">Try again</button></p> : null}
 
 <script>
