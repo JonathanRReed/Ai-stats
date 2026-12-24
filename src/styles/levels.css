@@ -74,6 +74,9 @@ html:not([data-off]) .bl-table .at-levels,html[data-off] .bl-table tr[data-drawn
 
 /* The charts. The panel hangs from the button on its own side, and a phone gives the pair a row of its own. */
 .chart-controls>.level-tools{gap:0}
+/* Room for the longest label, so a press on a level never wraps the row and moves the chart. */
+.explorer-workspace .chart-controls>.level-tools{min-width:min(250px,100%)}
+@media(min-width:601px){.overview-chart-heading>.chart-heading{flex-basis:220px}.overview-chart-heading .levels-menu>summary>span{min-width:84px;text-align:right}}
 .compare-explorer .levels-panel>button{border-radius:0;border-width:1px 0 0}
 @media(max-width:900px){.chart-controls>.level-tools .levels-panel{left:8px;right:auto;width:min(300px,calc(100vw - 32px))}}
 @media(max-width:760px){.chart-controls>.level-tools{margin-left:-8px}.compare-page .chart-controls>.level-tools .max-toggle{margin-left:0}}

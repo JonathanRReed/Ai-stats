@@ -21,7 +21,7 @@ test('saved comparison URLs are applied after the same server and hydration defa
  const initializer=source.slice(source.indexOf('const [state,setState]'),source.indexOf('const pendingBenchmarkChoice'));
  expect(initializer).toContain('parseCompareState(new URLSearchParams(),models,defaultModelIds,defaultChart)');
  expect(initializer).not.toContain('window.location');
- const mountEffect=source.slice(source.indexOf('const customSelection'),source.indexOf('const [viewRead'));
+ const mountEffect=source.slice(source.indexOf('const customSelection'),source.indexOf('const [readFor'));
  expect(mountEffect).toContain('new URLSearchParams(window.location.search)');
  expect(mountEffect).toContain('window.addEventListener(\'popstate\',read)');
 });

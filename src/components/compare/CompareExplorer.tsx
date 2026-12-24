@@ -3,7 +3,7 @@ import {formatDay} from '../../lib/format-utils';
 import {comparisonParams} from '../../lib/compare-navigation';
 import {displayedComparisonPoints} from '../../lib/compare-displayed-points';
 import {validateBenchmarkAsset} from '../../lib/compare-benchmark-asset';
-import {lazy,Suspense,useCallback,useEffect,useId,useMemo,useRef,useState} from 'react';
+import {lazy,Suspense,useCallback,useEffect,useId,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {parseCompareState,hasExplicitCompareSelection,usesSuggestedCompareSelection,benchmarkStartingSelection,readBenchmarkCache,AA_METRIC_LABELS,scoreMetricOptions,changeScoreMetric,type CompareState,type CompareChart} from '../../lib/compare-state';
 import {SCATTER_CHARTS,buildCompareSeries,epochScoreKey,combinedLogOmissions,logOmissionHeading,plottableSeriesPoints,type ExplorerModel} from '../../lib/compare-series';
 import {currentConditionKey,epochConditionKey,type EpochObservation} from '../../lib/epoch-observations';
@@ -125,10 +125,11 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   const [filtersOpen,setFiltersOpen]=useState(false);const dialog=useRef<HTMLDialogElement>(null);
   const filterButton=useRef<HTMLButtonElement>(null);const svg=useRef<SVGSVGElement>(null);
   const customSelection=useRef(false);
-  useEffect(()=>{if(!catalogReady)return;const read=()=>{pendingBenchmarkChoice.current=null;setPresetDescription('');const params=new URLSearchParams(window.location.search),auto=usesSuggestedCompareSelection(params);if(params.get('auto')==='1'){params.delete('m');params.delete('models');}const defaults=auto?defaultIdsFor((params.get('chart') as CompareChart|null)??defaultChart,params.get('metric')??'aa_intelligence_index',params.get('history')==='1'):defaultModelIds;customSelection.current=hasExplicitCompareSelection(new URLSearchParams(window.location.search))&&!auto;if(auto&&params.get('chart')==='benchmark'&&params.get('metric')?.startsWith('epoch_'))pendingBenchmarkChoice.current=params.get('metric')!.slice(6);setState(parseCompareState(params,models,defaults,defaultChart));
+  // Before the paint, so new levels never show with the last ones' models.
+  useLayoutEffect(()=>{if(!catalogReady)return;const read=()=>{pendingBenchmarkChoice.current=null;setPresetDescription('');const params=new URLSearchParams(window.location.search),auto=usesSuggestedCompareSelection(params);if(params.get('auto')==='1'){params.delete('m');params.delete('models');}const defaults=auto?defaultIdsFor((params.get('chart') as CompareChart|null)??defaultChart,params.get('metric')??'aa_intelligence_index',params.get('history')==='1'):defaultModelIds;customSelection.current=hasExplicitCompareSelection(new URLSearchParams(window.location.search))&&!auto;if(auto&&params.get('chart')==='benchmark'&&params.get('metric')?.startsWith('epoch_'))pendingBenchmarkChoice.current=params.get('metric')!.slice(6);setState(parseCompareState(params,models,defaults,defaultChart));
       const viewOptions=parseViewOptions(params);optionsRef.current=viewOptions;setOptions(viewOptions);embedRef.current=params.get('embed')==='1';setEmbed(embedRef.current);setZoom(null);setSolo(null);setCompareId(null);setArmed(false);setPlaying(false);};
-    read();setViewRead(true);window.addEventListener('popstate',read);return()=>window.removeEventListener('popstate',read);},[catalogReady,models,defaultModelIds,defaultChart,applied]);
-  const [viewRead,setViewRead]=useState(false);
+    read();setReadFor(applied);window.addEventListener('popstate',read);return()=>window.removeEventListener('popstate',read);},[catalogReady,models,defaultModelIds,defaultChart,applied]);
+  const [readFor,setReadFor]=useState<typeof applied|null>(null);
   const observations=epochSlug?readBenchmarkCache(benchmarkCache,epochSlug)??EMPTY_OBSERVATIONS:EMPTY_OBSERVATIONS;
   useEffect(()=>{
     setLoadFailed(false);
@@ -177,7 +178,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   const waitsForLevels=!levelsReady,failedLevels=waitsForLevels&&(catalogError||levelFile.failed||releaseFailed);
   const late=useLate(waitsForLevels&&!failedLevels,levelAttempt),lostLevels=failedLevels||late;
   const retryLevels=()=>{if(catalogError){onRetryCatalog?.();return;}setLevelAttempt(attempt=>attempt+1);setReleaseFailed(false);if(!levelFile.data)levelFile.retry();};
-  const viewDrawn=viewRead&&(levelsReady||lostLevels)&&!pendingIds.length&&loadState!=='Loading benchmark observations…';
+  const viewDrawn=readFor===applied&&(levelsReady||lostLevels)&&!pendingIds.length&&loadState!=='Loading benchmark observations…';
   useEffect(()=>{if(viewDrawn)onDrawn?.();},[viewDrawn,onDrawn]);
   useEffect(()=>{if(onDrawn||(!viewDrawn&&!catalogError))return;
     // Settle the new view's styles while its transitions are still off, so nothing fades from the default view.
