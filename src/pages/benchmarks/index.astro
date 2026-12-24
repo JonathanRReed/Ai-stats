@@ -13,13 +13,15 @@ import { BENCHMARK_SOURCE_LABELS, type BenchmarkPage, type BenchmarkSource } fro
 import { SITE_ORIGIN } from "../../lib/model-pages";
 import { AUTHOR_REF } from "../../lib/author";
 import { BENCHMARKS_INDEX_PATH } from "../../lib/site-routes";
-import { benchmarkLead, formatGap, formatResult, scoreField } from "../../lib/benchmark-leaders";
+import { benchmarkLead, formatGap, formatResult, leaveOutMaxRuns, scoreField } from "../../lib/benchmark-leaders";
 import { labFamilyColor } from "../../lib/family-color";
 import { modelNameParts, modelTitle } from "../../lib/model-name-parts";
 import { formatIsoDay } from "../../lib/data-freshness";
 import ModelLabel from "../../components/models/ModelLabel.astro";
 import BenchmarkHead from "../../components/benchmarks/BenchmarkHead.astro";
 import LabKey from "../../components/LabKey.astro";
+import MaxReasoningToggle from "../../components/MaxReasoningToggle.astro";
+import { MAX_BOOT } from "../../lib/max-reasoning-setting";
 import "../../styles/data-table.css";
 import "../../styles/benchmark-pages.css";
 
@@ -43,16 +45,19 @@ const credit = (page: BenchmarkPage) =>
 /** The section heading already says "Artificial Analysis". */
 const shownName = (page: BenchmarkPage) => page.source === "artificial-analysis" ? page.name.replace(/^Artificial Analysis /, "") : page.name;
 const rows = new Map(pages.map((page) => {
-  const cohort = page.cohorts[0];
-  const lead = benchmarkLead(cohort);
-  return [page.path, { lead, field: cohort ? scoreField(cohort) : null, category: benchmarkCategory(page.name) }] as const;
+  const cohort = page.cohorts[0], fewer = cohort && leaveOutMaxRuns(cohort);
+  const view = (of: typeof cohort) => ({ lead: benchmarkLead(of), field: of ? scoreField(of) : null });
+  const shown = view(fewer);
+  // A row that reads the same with Max and without is written once.
+  const withMax = fewer && fewer.leaderboard.length < cohort.leaderboard.length ? view(cohort) : null;
+  return [page.path, { shown, withMax, category: benchmarkCategory(page.name) }] as const;
 }));
 const tally = (values: (string | null | undefined)[]) => {
   const counts = new Map<string, number>();
   for (const value of values) if (value) counts.set(value, (counts.get(value) ?? 0) + 1);
   return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 };
-const labCounts = tally([...rows.values()].map(({ lead }) => lead?.lab));
+const labCounts = tally([...rows.values()].map(({ shown }) => shown.lead?.lab));
 const subjectCounts = tally([...rows.values()].map(({ category }) => category));
 /** A phone shows this many of a long group before "Show". */
 const FOLD = 12;
@@ -88,6 +93,7 @@ const jsonLd = JSON.stringify({
 ---
 
 <Layout title={title} description={description} dateModified={dateModified}>
+  <script is:inline slot="head" set:html={MAX_BOOT} />
   <script is:inline slot="head" set:html={FILTERING} />
   <Fragment slot="head">
     <script type="application/ld+json" is:inline set:html={scriptSafeJson(jsonLd)} />
@@ -108,6 +114,7 @@ const jsonLd = JSON.stringify({
           <script is:inline set:html={PREFILL_SEARCH} />
           <select id="bench-subject" aria-label="Subject"><option value="">Every subject</option>{subjectCounts.map(([key, count]) => <option value={key}>{CATEGORY_LABELS[key as BenchmarkCategory]} ({count})</option>)}</select>
           <select id="bench-lab" aria-label="Leading lab"><option value="">Led by any lab</option>{labCounts.map(([lab, count]) => <option value={lab}>Led by {lab} ({count})</option>)}</select>
+          <MaxReasoningToggle />
           <select id="bench-sort" class="bl-phone" aria-label="Sort by"><option value="runs">Sort: Runs</option><option value="name">Sort: Name</option><option value="released">Sort: Leader released</option></select>
         </div>
         <p class="list-status" id="bench-search-status" role="status"></p>
@@ -130,16 +137,23 @@ const jsonLd = JSON.stringify({
               </>
             ) : null}
             {group.pages.map((page, index) => {
-              const { lead, field, category } = rows.get(page.path)!;
-              const gap = lead && formatGap(lead);
+              const { shown, withMax, category } = rows.get(page.path)!;
+              const day = (lead: typeof shown.lead) => lead?.released?.replaceAll("-", "");
               return (
-                <tr class={group.pages.length > FOLD + 3 && index >= FOLD ? "u" : undefined} data-s={`${page.name} ${credit(page)} ${category ? CATEGORY_LABELS[category] : ""}`.toLowerCase()} data-c={category ?? undefined} data-l={lead?.lab ?? undefined} data-d={lead?.released?.replaceAll("-", "")} data-n={page.runCount}>
+                <tr class={group.pages.length > FOLD + 3 && index >= FOLD ? "u" : undefined} data-s={`${page.name} ${credit(page)} ${category ? CATEGORY_LABELS[category] : ""}`.toLowerCase()} data-c={category ?? undefined} data-l={shown.lead?.lab ?? undefined} data-d={day(shown.lead)} data-lm={withMax ? withMax.lead?.lab ?? "" : undefined} data-dm={withMax ? day(withMax.lead) ?? "" : undefined} data-n={page.runCount}>
                   <th scope="row"><a href={page.path}>{shownName(page)}</a>{category ? <span class="cat-chip" data-cat={category}>{CATEGORY_LABELS[category]}</span> : null}</th>
-                  <td class="bl-who">{lead ? <><LabKey provider={lead.lab ?? lead.leader.lab} family={lead.parts.model} /><span><ModelLabel parts={lead.parts} /></span></> : null}</td>
-                  <td class="n bl-score">{lead ? formatResult(lead.leader.value, lead.leader.unit) : null}</td>
-                  <td class="bl-field" style={field && lead ? `--x:${field.leader};--lab:${labFamilyColor(lead.parts.model, lead.lab)}` : undefined}>{field ? <span><svg viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true"><path d={field.ticks} /></svg></span> : null}</td>
-                  <td class="bl-gap">{gap ? <><b>{gap}</b> <span>{gap === "Tie" ? "with " : "over "}{modelTitle(modelNameParts(lead!.second!.modelName))}</span></> : null}</td>
-                  <td class="n bl-day">{formatIsoDay(lead?.released ?? null)}</td>
+                  {(withMax ? [["without-max", shown], ["with-max", withMax]] as const : [["", shown]] as const).map(([when, { lead, field }]) => {
+                    const gap = lead && formatGap(lead);
+                    return (
+                      <>
+                        <td class:list={["bl-who", when]}>{lead ? <><LabKey provider={lead.lab ?? lead.leader.lab} family={lead.parts.model} /><span><ModelLabel parts={lead.parts} /></span></> : null}</td>
+                        <td class:list={["n bl-score", when]}>{lead ? formatResult(lead.leader.value, lead.leader.unit) : null}</td>
+                        <td class:list={["bl-field", when]} style={field && lead ? `--x:${field.leader};--lab:${labFamilyColor(lead.parts.model, lead.lab)}` : undefined}>{field ? <span><svg viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true"><path d={field.ticks} /></svg></span> : null}</td>
+                        <td class:list={["bl-gap", when]}>{gap ? <><b>{gap}</b> <span>{gap === "Tie" ? "with " : "over "}{modelTitle(modelNameParts(lead!.second!.modelName))}</span></> : null}</td>
+                        <td class:list={["n bl-day", when]}>{formatIsoDay(lead?.released ?? null)}</td>
+                      </>
+                    );
+                  })}
                   <td class="n bl-runs">{page.runCount.toLocaleString("en-US")}</td>
                 </tr>
               );

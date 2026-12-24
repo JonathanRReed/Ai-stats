@@ -41,16 +41,19 @@ describe('old /compare explorer links', () => {
   });
 
   test('a link with its own view holds the chart area, and lets go if the view never arrives', () => {
-    const hold = (search: string) => {
-      const document = { documentElement: { dataset: {} as { viewPending?: string; sharedView?: string } } };
-      let release = () => {};
-      new Function('location', 'document', 'setTimeout', EXPLORE_HOLD)({ search }, document, (run: () => void) => { release = run; });
+    const hold = (search: string, max?: string) => {
+      const document = { documentElement: { dataset: { max } as { max?: string; viewPending?: string; sharedView?: string } } };
+      let release = () => {}, wait = 0;
+      new Function('location', 'document', 'setTimeout', EXPLORE_HOLD)({ search }, document, (run: () => void, after: number) => { release = run; wait = after; });
       const held = document.documentElement.dataset.viewPending === '1';
       release();
-      return [held, document.documentElement.dataset.viewPending, document.documentElement.dataset.sharedView];
+      return [held, wait, document.documentElement.dataset.viewPending, document.documentElement.dataset.sharedView];
     };
-    expect(hold('?view=bars')).toEqual([true, undefined, '1']);
-    expect(hold('?utm_source=x')).toEqual([false, undefined, undefined]);
+    expect(hold('?view=bars')).toEqual([true, 8000, undefined, '1']);
+    expect(hold('?view=bars', '1')).toEqual([true, 8000, undefined, '1']);
+    expect(hold('?utm_source=x')).toEqual([false, 0, undefined, undefined]);
+    // The server draws the chart without Max, so a visitor who keeps it on waits for their own, but not for long.
+    expect(hold('', '1')).toEqual([true, 2000, undefined, '1']);
   });
 
   test('the old Matchups address redirects to Compare', () => {

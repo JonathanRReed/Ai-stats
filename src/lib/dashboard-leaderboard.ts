@@ -61,11 +61,11 @@ export function buildDashboardLeaderboard(
   const topBenchmarkTotals: Record<string, number> = {};
   const cohortAttributionKeys: Record<string, string> = {};
 
-  // AA benchmarks - from the current measured cohort
+  // AA benchmarks - from the current measured cohort, as the page opens: without Max reasoning
   benchmarkConfigs
     .filter((c) => c.source === "aa")
     .forEach(({ key }) => {
-      const families = rankModelFamilies(currentMeasuredModels, key);
+      const families = rankModelFamilies(currentMeasuredModels, key, {withMax:false});
       const allList = families.map((family) => family.best);
       const list = allList.slice(0,5);
       modelFamiliesByBenchmark[key] = families;

@@ -1,28 +1,51 @@
 import {measurementRevision} from '../../scripts/release-json.mjs';
 import {getModelCatalogData} from './model-catalog-data';
+import type {ExplorerModel} from './compare-series';
 import {compactCatalog,expandCatalog,measurementBucket} from './compare-delivery';
 import {expandSelectionToFamilies} from './compare-family-lines';
 import {defaultExplorerSelection} from './compare-catalog';
 import {availableCompareCharts,availableAaMetrics,buildAaBenchmarkSelections,buildComparePresets,selectTokenPriceModels} from './compare-presets';
+import {catalogLevel,hiddenMax} from './max-reasoning';
+import {benchmarkValue} from './compare-presets';
 import {automaticFrontier,AUTOMATIC_SELECTION_POLICY} from './automatic-selection';
 import {leadingLines} from './leading-lines';
+const CHART_VALUES={
+ 'task-cost':(model:ExplorerModel)=>model.aaTaskCost,'cost-intelligence':(model:ExplorerModel)=>model.priceBlended,
+ 'speed-intelligence':(model:ExplorerModel)=>model.outputSpeed,'total-cost':(model:ExplorerModel)=>model.aaEvaluationCost,
+};
+type ScatterChart=keyof typeof CHART_VALUES;
 let cached:ReturnType<typeof load>|undefined;
 async function load(){
  const data=await getModelCatalogData(),records=data.records;
  const revision=measurementRevision(records);
- const frontier=(x:(model:typeof records[number])=>number|undefined|null,direction:'min'|'max'='min')=>automaticFrontier(records,x,direction);
- const taskCost=frontier(model=>model.aaTaskCost),costIntelligence=frontier(model=>model.priceBlended),speedIntelligence=frontier(model=>model.outputSpeed,'max'),totalCost=frontier(model=>model.aaEvaluationCost);
- const suggestedModelIds={ 'task-cost':taskCost.modelIds, 'cost-intelligence':costIntelligence.modelIds, 'speed-intelligence':speedIntelligence.modelIds, 'total-cost':totalCost.modelIds,
-  price:selectTokenPriceModels(records) };
- const leadingModelIds={'task-cost':leadingLines(records,model=>model.aaTaskCost),'cost-intelligence':leadingLines(records,model=>model.priceBlended),
-  'speed-intelligence':leadingLines(records,model=>model.outputSpeed),'total-cost':leadingLines(records,model=>model.aaEvaluationCost)};
+ const charts=Object.keys(CHART_VALUES) as ScatterChart[],price=selectTokenPriceModels(records);
+ const byChart=<T>(value:(chart:ScatterChart)=>T)=>Object.fromEntries(charts.map(chart=>[chart,value(chart)])) as Record<ScatterChart,T>;
+ /** What each chart opens on, from the records it may use. */
+ const selections=(rowsFor:(measure:string)=>typeof records)=>{
+  const frontiers=byChart(chart=>automaticFrontier(rowsFor(chart),CHART_VALUES[chart],chart==='speed-intelligence'?'max':'min'));
+  return {
+   suggestedModelIds:{...byChart(chart=>frontiers[chart].modelIds),price},
+   leadingModelIds:byChart(chart=>leadingLines(rowsFor(chart),CHART_VALUES[chart])),
+   suggestionFrontierCounts:byChart(chart=>({total:frontiers[chart].totalFrontierModels,truncated:frontiers[chart].truncated})),
+   aaBenchmarkSelections:buildAaBenchmarkSelections(rowsFor),
+  };
+ };
+ const withMax=selections(()=>records);
+ // The Max records each chart and benchmark leaves out until "Max reasoning" is on.
+ const hidden=new Map([...charts.map(chart=>[chart,(model:typeof records[number])=>typeof model.intelligence==='number'&&typeof CHART_VALUES[chart](model)==='number'] as const),
+  ...Object.keys(withMax.aaBenchmarkSelections).map(metric=>[metric,(model:typeof records[number])=>typeof benchmarkValue(model,metric)==='number'] as const)]
+  .map(([measure,measured])=>[measure as string,hiddenMax(records,catalogLevel(measured))]));
+ const without=selections(measure=>records.filter(model=>!hidden.get(measure)?.has(model)));
+ const maxRecords=records.filter(model=>[...hidden.values()].some(set=>set.has(model)));
+ const withoutMax={...without,presets:buildComparePresets(records,measure=>records.filter(model=>!hidden.get(measure)?.has(model))),records:maxRecords.map(model=>model.id),
+  hidden:Object.fromEntries([...hidden].map(([measure,set])=>[measure,maxRecords.flatMap((model,index)=>set.has(model)?[index]:[])]))};
  const catalog=compactCatalog(records);
  // Seed the page with the same family lines the explorer selects on load, so nothing reflows after hydration.
- const defaultModelIds=suggestedModelIds['task-cost'].length?expandSelectionToFamilies(expandCatalog(catalog),[...suggestedModelIds['task-cost'],...leadingModelIds['task-cost']]):defaultExplorerSelection(records);
+ const opening=[...without.suggestedModelIds['task-cost'],...without.leadingModelIds['task-cost']],hiddenOnOpening=new Set([...hidden.get('task-cost')!].map(model=>model.id));
+ const defaultModelIds=opening.length?expandSelectionToFamilies(expandCatalog(catalog).filter(model=>!hiddenOnOpening.has(model.id)),opening):defaultExplorerSelection(records);
  const chunks=new Map<string,typeof records>();
  for(const model of records){const bucket=measurementBucket(model.id);const rows=chunks.get(bucket)??[];rows.push(model);chunks.set(bucket,rows);}
- const suggestionFrontierCounts={'task-cost':taskCost,'cost-intelligence':costIntelligence,'speed-intelligence':speedIntelligence,'total-cost':totalCost};
- const delivery={automaticSelectionPolicy:AUTOMATIC_SELECTION_POLICY,frontierPolicy:'compatible-cohort-frontier.v1' as const,revision,catalog,presets:buildComparePresets(records),charts:availableCompareCharts(records),aaMetrics:availableAaMetrics(records),aaBenchmarkSelections:buildAaBenchmarkSelections(records),suggestedModelIds,leadingModelIds,suggestionFrontierCounts:Object.fromEntries(Object.entries(suggestionFrontierCounts).map(([key,value])=>[key,{total:value.totalFrontierModels,truncated:value.truncated}]))};
+ const delivery={automaticSelectionPolicy:AUTOMATIC_SELECTION_POLICY,frontierPolicy:'compatible-cohort-frontier.v1' as const,revision,catalog,presets:buildComparePresets(records),charts:availableCompareCharts(records),aaMetrics:availableAaMetrics(records),...withMax,withoutMax};
  return {data,delivery,defaultModelIds,initialModels:records.filter(model=>defaultModelIds.includes(model.id)),chunks};
 }
 export const getCompareDelivery=()=>cached??=load().catch(error=>{cached=undefined;throw error;});

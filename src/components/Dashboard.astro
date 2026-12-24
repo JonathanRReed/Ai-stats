@@ -9,6 +9,7 @@ import ScrollToTop from "./ScrollToTop.astro";
 import {modelBrowserTableColumns,selectBrowserModels} from "../lib/model-browser";
 import CatalogCoverage from "./CatalogCoverage.astro";
 import { displayName } from "../lib/model-name-parts";
+import { hiddenMax, recordLevel, withoutMax } from "../lib/max-reasoning";
 import { getDataFreshness } from "../lib/data-freshness";
 import TaskWorkbench from "./TaskWorkbench.astro";
 import { buildReasoningHighlights } from "../lib/reasoning-highlights";
@@ -43,9 +44,13 @@ const {
 const { epochModels } = catalog.epoch;
 const publicPoliBenchSnapshot = await getPublicPoliBenchSnapshot();
 const dailyUsage = await getUsagePageData();
-const benchmarkSnapshotModels = selectBenchmarkSnapshotModels(currentMeasuredModels);
+const withoutMaxIndex = withoutMax(currentMeasuredModels, recordLevel((model) => model.aa_intelligence_index !== null));
+const benchmarkSnapshotModels = selectBenchmarkSnapshotModels(withoutMaxIndex);
+const benchmarkSnapshotModelsWithMax = selectBenchmarkSnapshotModels(currentMeasuredModels);
+const hiddenTaskModels = hiddenMax(currentMeasuredModels, recordLevel(() => true));
 const workbenchModels = currentMeasuredModels.map((model) => ({
   id: model.id,
+  ...(hiddenTaskModels.has(model) ? { hiddenMax: true as const } : {}),
   label: displayName(model.name ?? model.id),
   provider: model.company_name ?? model.creator_name ?? "Unknown provider",
   inputPrice: model.price_1m_input_tokens,
@@ -124,7 +129,7 @@ for (const [cohortKey, attributionKey] of Object.entries(leaderboard.cohortAttri
     <CohortNotice />
     <LastVisitStrip models={currentMeasuredModels} />
     <section id="stats-overview" class="stats-section" aria-label="Overview">
-      <IntelligenceOverview models={currentMeasuredModels} leaders={benchmarkSnapshotModels} />
+      <IntelligenceOverview models={currentMeasuredModels} leaders={benchmarkSnapshotModels} leadersWithMax={benchmarkSnapshotModelsWithMax} />
     </section>
     <section id="stats-benchmarks" class="stats-section" aria-label="Benchmarks">
       <LeaderboardSection leaderboard={leaderboard} dataUrl={leaderboardAsset.url} benchmarkAttributions={benchmarkAttributions} catalogRecords={catalog.records} />

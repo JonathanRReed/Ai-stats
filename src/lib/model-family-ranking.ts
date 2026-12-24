@@ -1,3 +1,4 @@
+import { withoutMax } from './max-reasoning';
 import { modelDisplayFacets } from './model-name';
 
 export type RankableModel = {
@@ -31,12 +32,12 @@ const score = (model: RankableModel, metric: string): number | null => {
 export function rankModelFamilies<T extends RankableModel>(
   models: T[],
   metric: string,
-  options: { limit?: number; query?: string; reasoning?: string[]; higherIsBetter?: boolean; mode?: "families" | "variants" } = {},
+  options: { limit?: number; query?: string; reasoning?: string[]; higherIsBetter?: boolean; mode?: "families" | "variants"; withMax?: boolean } = {},
 ): RankedModelFamily<T>[] {
   const query = normalized(options.query);
   const reasoning = new Set((options.reasoning ?? []).map(normalized));
   const groups = new Map<string, RankedModelFamily<T>>();
-  const eligible = models.flatMap((model) => {
+  const measured = models.flatMap((model) => {
     if (model.current_source_member === false) return [];
     const name = String(model.name ?? "").trim();
     const facets = modelDisplayFacets(name);
@@ -48,6 +49,7 @@ export function rankModelFamilies<T extends RankableModel>(
     if (query && ![name, provider, facets.family].some((value) => normalized(value).includes(query))) return [];
     return [{ model, source, provider, family: facets.family, effort, key, value: score(model, metric) }];
   }).filter((row) => row.value !== null);
+  const eligible = options.withMax ?? true ? measured : withoutMax(measured, (row) => ({ model: row.key, level: row.effort }));
 
   const compare = (a: number, b: number) => (options.higherIsBetter === false ? a - b : b - a);
   eligible.forEach((row) => {

@@ -131,8 +131,18 @@ jobs:
           bun scripts/publish-aa-membership.mjs --input .tmp/intelligence-input.json
           bun scripts/refresh-public-catalogs.mjs --publish --input .tmp/public-catalog-candidates.json
           bun scripts/sync-openrouter-usage.mjs --publish --file .tmp/openrouter-usage-candidate.json
+      # Every build, preview and local server reads this copy, so none of them reads the database (src/lib/site-data.ts).
+      # The steps below read it too.
+      - name: Save the data the site is built from
+        id: site_data
+        continue-on-error: true
+        env:
+          PUBLIC_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.PUBLIC_SUPABASE_ANON_KEY }}
+        run: bun scripts/save-site-data.ts --output .tmp/site-data.bin
       - name: Verify promoted source selection and release manifest
         env:
+          AI_STATS_SITE_DATA: .tmp/site-data.bin
           PUBLIC_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.PUBLIC_SUPABASE_ANON_KEY }}
         run: |
@@ -143,6 +153,7 @@ jobs:
         id: daily_deals
         continue-on-error: true
         env:
+          AI_STATS_SITE_DATA: .tmp/site-data.bin
           PUBLIC_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.PUBLIC_SUPABASE_ANON_KEY }}
         run: bun scripts/save-daily-deals.mjs
@@ -156,12 +167,22 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: bun scripts/publish-app-release.mjs --directory .tmp/app-release --publish
+      - name: Attach the site data to its release
+        id: site_data_release
+        if: steps.site_data.outcome == 'success' && github.ref_name == 'main'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bun scripts/publish-site-data.mjs --input .tmp/site-data.bin
+      - name: Report unsaved site data
+        if: steps.site_data.outcome == 'failure' || steps.site_data_release.outcome == 'failure'
+        run: echo '::warning::The site data was not saved. Builds keep the copy from the last refresh, and the pages show its dates.'
       - name: Publish only the verified public snapshots
         if: github.ref_name == 'main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git add -- public/data/epoch-benchmark-snapshot.json public/data/polibench-snapshot.json public/data/source-manifest.json public/data/aa-pages.json public/data/change-history.json public/data/publisher-benchmarks src/data/daily-deals.json
+          git add -- public/data/epoch-benchmark-snapshot.json public/data/polibench-snapshot.json public/data/source-manifest.json public/data/aa-pages.json public/data/change-history.json public/data/publisher-benchmarks src/data/daily-deals.json src/data/site-data.json
           if git diff --cached --quiet; then exit 0; fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'

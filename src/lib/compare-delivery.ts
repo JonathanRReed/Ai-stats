@@ -9,9 +9,22 @@ type CompactRow=[string,string,number,number,boolean|null,string|null,string|nul
 export type ModelMeasures={intelligence:number|null;cost:number|null;speed:number|null};
 type CompactMeasures=[row:number,intelligence:number|null,cost:number|null,speed:number|null];
 export type CompactCatalog={providers:string[];rows:CompactRow[];browseRanks?:BrowseRanks;measures?:CompactMeasures[]};
-export type CompareDelivery={automaticSelectionPolicy?:string;frontierPolicy?:'compatible-cohort-frontier.v1';suggestedModelIds?:Partial<Record<CompareChart,string[]>>;
+/** What the page opens on, per chart and benchmark. */
+type Selections=Pick<CompareDelivery,'suggestedModelIds'|'leadingModelIds'|'suggestionFrontierCounts'|'aaBenchmarkSelections'|'presets'>;
+/** The same without Max, and the Max records each chart or benchmark leaves out, as places in `records`. */
+export type WithoutMax=Selections&{records:string[];hidden:Record<string,number[]>};
+export type CompareDelivery={withoutMax?:WithoutMax;automaticSelectionPolicy?:string;frontierPolicy?:'compatible-cohort-frontier.v1';suggestedModelIds?:Partial<Record<CompareChart,string[]>>;
  /** The best record of each leading model line (leading-lines.ts). Opened beside the Pareto line, never drawn as part of it. */
  leadingModelIds?:Partial<Record<CompareChart,string[]>>;suggestionFrontierCounts?:Partial<Record<CompareChart,{total:number;truncated:boolean}>>;aaBenchmarkSelections?:Record<string,{current:string[];historical:string[]}>;assetBase?:string;benchmarkBase?:string;catalog:CompactCatalog;revision:string;presets:ComparePreset[];charts:Array<{id:CompareChart;label:string}>;aaMetrics:Array<[string,string]>};
+/** The delivery as the "Max reasoning" button leaves it: everything the page opens on, chosen without Max. */
+export const leaveOutMax=(delivery:CompareDelivery):CompareDelivery=>{
+ if(!delivery.withoutMax)return delivery;
+ const {suggestedModelIds,leadingModelIds,suggestionFrontierCounts,aaBenchmarkSelections,presets}=delivery.withoutMax;
+ return {...delivery,suggestedModelIds,leadingModelIds,suggestionFrontierCounts,aaBenchmarkSelections,presets};
+};
+/** The Max records one chart or AA benchmark leaves out. */
+export const hiddenMaxIds=(delivery:CompareDelivery|undefined,measure:string):Set<string>=>
+ new Set((delivery?.withoutMax?.hidden[measure]??[]).map(index=>delivery!.withoutMax!.records[index]));
 const finite=(value:unknown):value is number=>typeof value==='number'&&Number.isFinite(value);
 const metricKeys=['intelligence','coding','priceInput','priceOutput','priceBlended','outputSpeed','latency','aaTaskCost','aaEvaluationCost','aaTaskSeconds','aaTaskTokens'] as const;
 export function compactCatalog(models:ExplorerModel[]):CompactCatalog{

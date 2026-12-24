@@ -4,6 +4,7 @@ import { parseCompareState } from './compare-state';
 import {expandSelectionToFamilies} from './compare-family-lines';
 import {compareIndexVersions} from './index-version';
 import {leadingLines} from './leading-lines';
+import {catalogLevel,hiddenMax} from './max-reasoning';
 
 export const OVERVIEW_METRICS = ['task-cost', 'cost-intelligence'] as const;
 export type OverviewMetric = typeof OVERVIEW_METRICS[number];
@@ -64,15 +65,26 @@ export function overviewSuggestions(models:ExplorerModel[],metric:OverviewMetric
   return [...new Set([...automaticFrontier(rows,cost).modelIds,...leadingLines(rows,cost)])];
 }
 
-export function buildOverviewInitial(models:ExplorerModel[],metric=defaultOverviewMetric(models),selection?:string[]){
+/** The Max records this chart leaves out until "Max reasoning" is on. */
+export function overviewHiddenMax(models:ExplorerModel[],metric:OverviewMetric,cohort:string):Set<ExplorerModel>{
+ const cost=(model:ExplorerModel)=>metric==='task-cost'?model.aaTaskCost:model.priceBlended;
+ return hiddenMax(models,catalogLevel(model=>model.indexVersion===cohort&&typeof model.intelligence==='number'&&typeof cost(model)==='number'));
+}
+/** The Pareto line and the leading models, each with its reasoning levels: the same rule as Explore. */
+export const overviewSelection=(models:ExplorerModel[],metric:OverviewMetric,cohort:string,provider=''):string[]=>
+ expandSelectionToFamilies(models,overviewSuggestions(models,metric,cohort,provider));
+
+export function buildOverviewInitial(models:ExplorerModel[],metric=defaultOverviewMetric(models)){
  const cohorts=overviewCohorts(models);
  const cohort=cohorts[0]??UNKNOWN_VERSION;
- const selectedIds=selection??(cohort===UNKNOWN_VERSION?[]:expandSelectionToFamilies(models,overviewSuggestions(models,metric,cohort)));
- const selected=new Set(selectedIds);
+ const hidden=overviewHiddenMax(models,metric,cohort);
+ const select=(rows:ExplorerModel[])=>cohort===UNKNOWN_VERSION?[]:overviewSelection(rows,metric,cohort);
+ const selectedIds=select(models.filter(model=>!hidden.has(model))),selectedWithMax=select(models);
+ const selected=new Set([...selectedIds,...selectedWithMax]);
  const cohortModels=models.filter(model=>model.source==='aa'&&model.current===true&&
   (cohort===UNKNOWN_VERSION?!isKnownVersion(model.indexVersion):model.indexVersion===cohort));
  return {
-  models:models.filter(model=>selected.has(model.id)),metric,cohorts,selectedIds,
+  models:models.filter(model=>selected.has(model.id)),metric,cohorts,selectedIds,selectedWithMax,
   providers:[...new Set(cohortModels.map(model=>model.provider??'Unknown provider'))].sort((a,b)=>a.localeCompare(b)),
   withMeasure:cohortModels.filter(model=>metric==='task-cost'?typeof model.aaTaskCost==='number'&&model.aaTaskCost>0:typeof model.priceBlended==='number').length,
   cohortSize:cohortModels.length,
