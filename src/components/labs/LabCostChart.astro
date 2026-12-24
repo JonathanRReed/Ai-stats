@@ -34,10 +34,12 @@ const money = (value: number) => `$${formatChartNumber(value)}`;
 /** A phone has no room for a word every name on the chart starts with. */
 const firstWords = new Set(chart.lines.map((line) => line.family.split(" ")[0]));
 const shortName = (family: string) => narrow && chart.lines.length > 1 && firstWords.size === 1 ? family.replace(/^\S+ (?=\S*[^\W\d])/, "") : family;
+/** The axis and the figures beside it, so no name lands on them. */
+const axis = [geometry.left, geometry.left / 2].map((cx) => [{ cx, cy: geometry.top }, { cx, cy: geometry.bottom }]);
 const labels = lineLabels(chart.lines.map((line) => {
   const path = line.points.filter((point) => point.reasoning !== "none").map((point) => position.get(point.id)!);
   return { name: line.family, shown: shortName(line.family), end: position.get([...line.points].sort((a, b) => b.x - a.x)[0].id)!, path };
-}), geometry.points, width, narrow ? 6.4 : 6.8, geometry.bottom);
+}), geometry.points, width, narrow ? 6.4 : 6.8, geometry.bottom, axis);
 const unnamed = chart.lines.filter((line) => !labels.some(({ name }) => name === line.family));
 const hollow = points.some((point) => point.reasoning === "none") && points.some((point) => point.reasoning !== "none");
 const total = points.length;
