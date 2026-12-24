@@ -136,7 +136,7 @@ export default function PlaceGame({ data, day, archive, url, next, end }: Props)
       </div>
       <div className="play-side">
         <div className="play-round-head">
-          <h2 className="play-game-name" data-game="place">{archive ? 'Archive releases' : `Releases #${puzzleNumber(day)}`}</h2>
+          <h2 className="play-game-name" data-game="place">{`Place the release #${puzzleNumber(day)}`}</h2>
           <Blocks marks={status.marks} size="lg" />
         </div>
         <section className="play-brief">

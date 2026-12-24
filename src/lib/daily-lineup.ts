@@ -52,6 +52,18 @@ export function judge(line: Release[], card: Release, gap: number): Placed {
   return { mark: off === 0 ? 'hit' : Math.abs(off) === 1 ? 'near' : 'miss', off, home: line.filter((item) => byDate(item, card) < 0).length };
 }
 
+/**
+ * How far out the last pick was, worked out again from what was saved. Null when a card has left the data,
+ * or its dates have changed and the pick no longer earns the mark it was given.
+ */
+export function lastOff(byKey: ReadonlyMap<string, Release>, { keys, picks, marks }: { keys: string[]; picks: number[]; marks: BlockMark[] }): number | null {
+  const cards = keys.slice(0, marks.length + 1).map((key) => byKey.get(key));
+  const card = cards.pop(), pick = picks.at(-1);
+  if (pick === undefined || !card || cards.some((item) => !item)) return null;
+  const { off, mark } = judge(lineOf(cards as Release[]), card, pick);
+  return mark === marks.at(-1) ? off : null;
+}
+
 /* Dealing ----------------------------------------------------------------- */
 /** Sizes, cut-down versions and one-purpose models. Few people could date one, so a day leaves them out. */
 const SIDE_MODEL = /\d(?:\.\d+)?[BM]\b|\b(?:nano|micro|lite|small|tiny|vl|omni|coder?|codex|vision|multimodal|voice|saba|mamba|nemo|cascade|speciale|terminus|exp|law|instant|v\d)\b|\d\.?\d?V\b/i;
@@ -218,10 +230,13 @@ export function lineupFact(pool: Release[], card: Release, format: { index: (val
   if (!last) return null;
   const age = `${card.lab} had ${last.name} out ${elapsed(daysBetween(last.date, card.date))} before`;
   if (quiet.has(plainName(card.name))) return `${age}.`;
-  if (last.index !== null && card.index !== null) return `${age}. Its Index is ${format.index(last.index)}, and ${card.name} is at ${format.index(card.index)}.`;
+  if (last.index !== null && card.index !== null) {
+    const [from, to] = [format.index(last.index), format.index(card.index)];
+    return from === to ? `${age}. Both are at Index ${to}.` : `${age}. Its Index is ${from}, this one’s is ${to}.`;
+  }
   if (last.price !== null && card.price !== null) {
     const [from, to] = [format.price(last.price), format.price(card.price)];
-    return from === to ? `${age}. Both list at ${to} per 1M tokens.` : `${age}. It lists at ${from} per 1M tokens, and ${card.name} at ${to}.`;
+    return from === to ? `${age}. Both list at ${to} per 1M tokens.` : `${age}. It lists at ${from} per 1M tokens, this one at ${to}.`;
   }
   return `${age}.`;
 }

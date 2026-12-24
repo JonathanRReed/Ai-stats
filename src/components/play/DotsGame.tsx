@@ -265,7 +265,7 @@ export default function DotsGame({ data, day, archive, url, active, next, end }:
   const status = dotsStatus(play), over = dotsOver(play);
   return <div ref={root} className="play-anchor">
     <DotsBoard key="daily" data={data} play={play} active={active} onChange={change} takeFocus={false}
-      title={over ? (archive ? 'Archive dots' : `Six names, six dots #${puzzleNumber(day)}`) : TITLE}
+      title={over ? `Six names, six dots #${puzzleNumber(day)}` : TITLE}
       ending={() => <>
         {end ? <p className="play-set-line">{end.line}</p> : null}
         <ResultActions result={archive ? null : dailyResultText('dots', day, status, url)} next={next} end={end}

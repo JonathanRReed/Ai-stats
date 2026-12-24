@@ -11,7 +11,7 @@ import { feel } from './juice';
 import { useCountUp } from './use-play';
 
 /** A held or doubled Enter must not skip the reveal it just asked for. */
-const GUARD_MS = 350;
+const GUARD_MS = 250;
 
 /** The chart of one release: what was out before it, the pick, and where it landed. */
 export function PlaceChart({ data, target, locked, value, hinted, fresh, others, onPick, onScale }: {
@@ -24,15 +24,15 @@ export function PlaceChart({ data, target, locked, value, hinted, fresh, others,
   const mates = useMemo(() => (hinted ? earlierFromLab(data.candidates, target) : []), [hinted, data.candidates, target]);
   const axis = AXIS_LABELS[data.axis];
   // The hint puts the lab's earlier releases on the chart; only the strongest few are named.
-  const lab: ChartMark[] = mates.map((item, index) => ({ id: item.key, x: item.cost, y: item.index, label: index < 2 ? `${item.family} ${formatIndex(item.index)}` : undefined, tone: 'known' }));
+  const lab: ChartMark[] = mates.map((item, index) => ({ id: item.key, x: item.cost, y: item.index, label: index < 2 ? item.family : undefined, value: formatIndex(item.index), tone: 'known' }));
   const rest = (others ?? []).flatMap(({ target: model, pick }): ChartMark[] => [
     { id: `pick-${model.key}`, x: model.cost, y: pick, tone: 'ghost-pick' },
     { id: `ghost-${model.key}`, x: model.cost, y: model.index, tone: 'ghost-answer' },
   ]);
   const marks: ChartMark[] = locked === null
-    ? [...lab, ...(value === null || value === undefined ? [] : [{ id: 'pending', x: target.cost, y: value, label: `Your pick ${formatIndex(value)}`, tone: 'pending' as const }])]
-    : [...rest, ...lab, { id: 'pending', x: target.cost, y: locked, label: `Your pick ${formatIndex(locked)}`, tone: 'pending' },
-      { id: 'answer', x: target.cost, y: target.index, label: `${target.family} ${formatIndex(target.index)}`, tone: 'answer', from: fresh ? { y: locked } : undefined }];
+    ? [...lab, ...(value === null || value === undefined ? [] : [{ id: 'pending', x: target.cost, y: value, label: 'Your pick', value: formatIndex(value), tone: 'pending' as const }])]
+    : [...rest, ...lab, { id: 'pending', x: target.cost, y: locked, label: 'Your pick', value: formatIndex(locked), tone: 'pending' },
+      { id: 'answer', x: target.cost, y: target.index, label: target.family, value: formatIndex(target.index), tone: 'answer', from: fresh ? { y: locked } : undefined }];
   const marked = new Set(mates.map((item) => item.pointId));
   const label = `${earlier.length} models released before ${formatDay(target.release) ?? 'this one'}, plotted by ${axis.short} and AA Intelligence Index. A dashed line marks ${target.family}'s ${axis.short}, ${formatMoney(target.cost)}.` +
     (locked === null ? '' : ` Your pick: Index ${formatIndex(locked)}. Actual: ${formatIndex(target.index)}.`);

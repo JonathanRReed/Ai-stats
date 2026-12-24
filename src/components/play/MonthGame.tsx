@@ -140,7 +140,7 @@ export default function MonthGame({ data, day, archive, url, next, end }: Props)
       </div>
       <div className="play-side">
         <div className="play-round-head">
-          <h2 className="play-game-name" data-game="month">{archive ? 'Archive dates' : `Dates #${puzzleNumber(day)}`}</h2>
+          <h2 className="play-game-name" data-game="month">{`Guess the month #${puzzleNumber(day)}`}</h2>
           <Blocks marks={status.marks} size="lg" />
         </div>
         <section className="play-brief">

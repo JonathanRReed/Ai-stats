@@ -21,7 +21,7 @@ type Phase = 'ask' | 'reveal' | 'right' | 'over';
 /** How long a right answer stays on screen before the next pair. */
 const HOLD_MS = 800;
 /** A tap meant for "Higher" can arrive after the buttons have turned into "Play again". */
-const RESTART_GUARD_MS = 450;
+const RESTART_GUARD_MS = 300;
 const BEST_KEY = 'stats:streak';
 
 type Run = {

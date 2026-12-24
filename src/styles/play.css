@@ -310,6 +310,7 @@ html[data-play-hash="endless"] .play-root:not([data-ready]) .play-modes button.i
 .play-pending-cross { stroke: var(--ink-0); stroke-width: 1.5; }
 .play-mark.is-guess { animation: play-fade-in var(--dur-base) var(--play-ease-out); }
 .play-mark-label { font: 600 12px var(--font-sans); fill: var(--ink-0); paint-order: stroke; stroke: var(--surface-0); stroke-width: 4px; stroke-linejoin: round; }
+.play-label-value { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .play-mark-label.is-answer { fill: var(--signal-text); font-size: 13px; }
 .play-mark-label.is-pending, .play-mark-label.is-guess { fill: var(--ink-1); font-weight: 500; }
 /* The dot lands: it travels to its value while the number counts up, then rings. */
@@ -447,7 +448,7 @@ html[data-play-hash="endless"] .play-root:not([data-ready]) .play-modes button.i
 
 /* Place the release -------------------------------------------------------- */
 .play-side .play-brief h3 { font-size: var(--text-xl); }
-.play-brief p { margin: 0; color: var(--ink-1); font-size: var(--text-sm); line-height: var(--leading-normal); }
+.play-brief p:not(.play-set-line) { margin: 0; color: var(--ink-1); font-size: var(--text-sm); line-height: var(--leading-normal); }
 .play-brief strong { color: var(--ink-0); font-weight: 500; }
 .play-brief.is-revealed h3 { color: color-mix(in srgb, var(--lab) 85%, var(--ink-0)) !important; }
 .play-place-controls { display: grid; gap: var(--space-2); }
@@ -676,10 +677,10 @@ html[data-play-hash="endless"] .play-root:not([data-ready]) .play-modes button.i
   .play-game.is-place .play-side, .play-game.is-place .play-stage { display: contents; }
   .play-game.is-place .play-round-head, .play-game.is-place .play-brief { order: -1; }
   .play-game.is-place .play-chart { --chart-h: clamp(13rem, 27svh, 20rem); }
-  .play-game.is-dots:not(.is-total) .play-chart { --chart-h: clamp(11rem, 23svh, 17rem); }
+  .play-game.is-dots .play-chart { --chart-h: clamp(11rem, 23svh, 17rem); }
   .play-game.is-dots:not(.is-place) { gap: var(--space-2); }
   .play-game.is-dots:not(.is-total):not(.is-place) .play-side { gap: var(--space-2); }
-  .play-game.is-dots:not(.is-total) .play-chart-note { display: none; }
+  .play-game.is-dots .play-chart-note { display: none; }
   .play-game.is-dots.is-total .play-result-actions { order: 0; }
   .dots-line { min-height: 2rem; }
   .dots-slots button, .dots-names button { min-height: 2.75rem; }
@@ -708,7 +709,7 @@ html[data-play-hash="endless"] .play-root:not([data-ready]) .play-modes button.i
   .play-modes { gap: 0; }
   .play-set, .play-more { gap: 3px; }
   .play-modes button { padding: 7px 3px 5px; }
-  .play-set { grid-template-columns: repeat(3, minmax(max-content, 1fr)); }
+  .play-set { grid-template-columns: repeat(3, auto); }
   .play-set button { grid-template-columns: minmax(0, 1fr); grid-template-areas: "name" "blocks"; justify-items: center; gap: 3px; min-height: 2.875rem; }
   .play-mode-name { font-size: var(--text-xs); letter-spacing: -0.01em; }
   .play-set .play-mode-state { grid-area: blocks; justify-self: center; }
@@ -778,10 +779,11 @@ html[data-play-hash="endless"] .play-root:not([data-ready]) .play-modes button.i
 }
 /* Short phones: trim the chart so both answers stay on screen. */
 @media (max-width: 860px) and (max-height: 740px) {
-  .play-hl-chart { --chart-h: 9rem; }
-  .play-hl .play-card-value { height: 2.25rem; }
+  .play-hl-chart { --chart-h: 8.25rem; }
+  .play-hl .play-card-value { height: 2rem; }
+  .play-hl .play-answer { height: 3.25rem; }
   .play-card-lab { display: none; }
-  .play-game.is-place .play-chart { --chart-h: 9rem; }
+  .play-game.is-place .play-chart { --chart-h: 8.5rem; }
   .play-game.is-place .play-hint-text { display: none; }
   .play-print-who { height: calc(var(--text-lg) * 1.2 + 1.5rem); }
   .play-print h3 { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

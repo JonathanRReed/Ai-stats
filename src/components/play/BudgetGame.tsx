@@ -136,7 +136,7 @@ export default function BudgetGame({ data, day, archive, url, active, next, end 
     <div className="bud-day">
       <div className="bud-day-side">
         <div className="play-round-head">
-          <h2 className="play-game-name" data-game="budget">{archive ? 'Archive hands' : `Under budget #${puzzleNumber(day)}`}</h2>
+          <h2 className="play-game-name" data-game="budget">{`Under budget #${puzzleNumber(day)}`}</h2>
           <Blocks marks={status.marks} size="lg" />
         </div>
         <section className="play-brief">
