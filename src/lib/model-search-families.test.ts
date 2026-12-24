@@ -8,12 +8,12 @@ const opus = [
   page('Claude Opus 5.5 (Xhigh, Default Fallback)', 58),
 ];
 
-test('one family per model, best variant first, with the shared qualifier said once', () => {
+test('one family per model, best variant first, without the note every record carries', () => {
   const [family] = groupFamilies(opus).pages;
   expect(family.family).toBe('Claude Opus 5.5');
   expect(family.lab).toBe('Anthropic');
   expect(family.source).toBeNull();
-  expect(family.shared).toBe('Default Fallback');
+  expect(family.shared).toBe('');
   expect(family.variants.map((v) => v.tag)).toEqual(['Max', 'Extra high', 'Low']);
   expect(family.best).toBe(59);
 });

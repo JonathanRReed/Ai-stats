@@ -1,4 +1,5 @@
 import type { ModelSearchEntry } from './model-search-index';
+import { isNoise } from './model-name-parts';
 import { modelDisplayFacets, qualifierParts, reasoningRank, sharedQualifiers } from './model-name';
 
 export type FamilyVariant = {
@@ -12,7 +13,7 @@ export type ModelFamily = {
   lab: string;
   /** Named only for records from a source with no model page. */
   source: string | null;
-  /** Qualifier every variant carries, said once for the family, e.g. "Default Fallback". */
+  /** Qualifier every variant carries, said once for the family, e.g. "Preview". */
   shared: string;
   /** Best first: highest AA Index, then highest reasoning effort. */
   variants: FamilyVariant[];
@@ -40,7 +41,7 @@ function build(key: string, entries: ModelSearchEntry[]): ModelFamily {
     family,
     lab: labOf(first),
     source: hasModelPage(first) ? null : sourceOf(first),
-    shared: shared.join(', '),
+    shared: shared.filter((part) => !isNoise(part)).join(', '),
     variants: sorted.map((entry, index) => ({
       entry,
       tag: sorted.length === 1

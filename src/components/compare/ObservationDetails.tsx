@@ -1,4 +1,5 @@
 import type {SeriesPoint,CompareSeries} from '../../lib/compare-series';
+import {reasoningLabel} from '../../lib/compare-family-lines';
 import {formatChartNumber} from '../../lib/compare-geometry';
 import {conditionText,formatCount,formatUsd,reportedCost} from '../../lib/measure-format';
 const KIND:Record<string,string>={ci95:'95% CI',stderr:'Standard error',sd:'Standard deviation'};
@@ -49,7 +50,7 @@ export default function ObservationDetails({point,series,pinned,onPin,onClose,fl
     {pinned&&onCompare?<button type="button" className="observation-compare" aria-pressed={comparing} onClick={onCompare}>{comparing?'Now select a second point':'Compare with another point'}</button>:null}
     <div className="observation-source-link">{receipt.sourceUrl?<a href={receipt.sourceUrl} target="_blank" rel="noreferrer">{receipt.source} ↗</a>:receipt.source}</div>
     <details className="observation-receipt"><summary>Measurement details</summary><dl>
-      <div><dt>Reasoning label</dt><dd>{point.reasoning}</dd></div>
+      <div><dt>Reasoning label</dt><dd>{reasoningLabel(point.reasoning)}</dd></div>
       {receipt.indexVersion?<div><dt>Index version</dt><dd>{receipt.indexVersion}</dd></div>:null}
       <div><dt>Observed</dt><dd>{receipt.observedAt?.slice(0,10)??'Not recorded'}</dd></div>
       {receipt.fetchedAt?<div><dt>Retrieved</dt><dd>{receipt.fetchedAt.slice(0,10)}</dd></div>:null}

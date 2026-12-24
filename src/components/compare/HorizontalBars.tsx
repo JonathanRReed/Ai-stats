@@ -65,7 +65,7 @@ export default function HorizontalBars({series,points,scale,activeId,onPreview,o
     return <div key={row.x} className="hbars-row" data-family={member.family} style={{'--bars':row.members.length} as CSSProperties}>
      {mark?<img className={'hbars-mark lab-mark'+(mark.mono?' is-mono':'')} src={mark.src} alt="" width="14" height="14"/>:
       <svg className="hbars-mark hbars-dot" viewBox="0 0 7 7" width="7" height="7" aria-hidden="true"><circle cx="3.5" cy="3.5" r="3.5" fill={color}/></svg>}
-     <span className="bar-identity" aria-label={identity(member)} title={identity(member)}>{wordsKeptWhole(row.label.replace(', Default Fallback)',')'))}</span>
+     <span className="bar-identity" aria-label={identity(member)} title={identity(member)}>{wordsKeptWhole(row.label)}</span>
      <div className="hbars-plot">
       <svg>
        {row.members.map((member,index)=>{const point=layout.points.find(item=>item.id===member.id)!,span=whisker(point),

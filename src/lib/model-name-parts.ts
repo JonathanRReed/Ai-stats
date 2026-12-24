@@ -19,6 +19,7 @@ const STEPS: Record<string, number> = { minimal: 1, low: 2, medium: 3, high: 4, 
  * records apart. Epoch AI writes "unknown" where the level was not recorded, which is a missing value.
  */
 const NOISE = /^(default fallback|unknown( thinking)?)$/i;
+export const isNoise = (part: string): boolean => NOISE.test(part);
 /** Epoch AI and some publishers word the same levels differently: "High reasoning", "no thinking", "none". */
 const NO_REASONING = /^(non-reasoning|no thinking|none)$/i;
 const REASONING = /^(reasoning|thinking)$/i;

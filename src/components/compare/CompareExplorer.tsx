@@ -13,7 +13,7 @@ import {catalogMeasures,compactCatalog,expandCatalog,createMeasurementLoader,typ
 import {toggleCompareFamilySelection,type FamilyBrowseSort} from '../../lib/compare-families';
 import {browseRankingFor} from '../../lib/compare-browse-rank';
 import {frontierReferenceDisplayCount,shouldShowFrontierReference} from '../../lib/compare-frontier-reference';
-import {expandSelectionToFamilies} from '../../lib/compare-family-lines';
+import {expandSelectionToFamilies,reasoningLabel} from '../../lib/compare-family-lines';
 import {parseViewOptions,writeViewOptions,DEFAULT_VIEW_OPTIONS,type CompareViewOptions} from '../../lib/compare-view-options';
 import {blendAxis,matchScores,parseScoreCsv,BLEND_MEASURES} from '../../lib/compare-custom-axis';
 import {bestUnderBudget,dominators,newestDate,releasedBy,releaseMonths,stalenessTier} from '../../lib/chart-overlays';
@@ -351,7 +351,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
       if(!held)bySource.set(receipt.source,{url:receipt.sourceUrl,date});else if(date>held.date)held.date=date;}
     return [...bySource].map(([source,{url,date}],index)=><span key={source}>{index?', ':''}{url?<a href={url} target="_blank" rel="noreferrer">{source}</a>:source}{date?' '+date:''}</span>);},[series.points]);
   const exactTableRows=useMemo(()=>displayed.points.map(point=><tr key={point.id} data-active={pinned===point.id}><th scope="row"><button type="button" onClick={()=>setPinned(point.id)}>{point.label}</button></th>
-    <td>{displayed.referenceIds.has(point.id)?'Pareto reference':'Selected'}</td><td>{point.reasoning}</td><td>{series.kind==='scatter'?formatChartNumber(point.x):point.series}</td><td>{formatChartNumber(point.y)} {point.unit}</td>
+    <td>{displayed.referenceIds.has(point.id)?'Pareto reference':'Selected'}</td><td>{reasoningLabel(point.reasoning)}</td><td>{series.kind==='scatter'?formatChartNumber(point.x):point.series}</td><td>{formatChartNumber(point.y)} {point.unit}</td>
     {epochSlug?<td>{point.receipt.conditions?Object.entries(point.receipt.conditions).map(([key,value])=>key+': '+value).join(' · '):'Not recorded'}</td>:null}
     <td>{point.receipt.sourceUrl?<a href={point.receipt.sourceUrl} target="_blank" rel="noreferrer">{point.receipt.source}</a>:point.receipt.source}</td>
     <td>{point.receipt.observedAt?.slice(0,10)??'Not recorded'}</td></tr>),[displayed,pinned,series.kind,epochSlug]);

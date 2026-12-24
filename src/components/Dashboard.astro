@@ -8,6 +8,7 @@ import Footer from "./Footer.astro";
 import ScrollToTop from "./ScrollToTop.astro";
 import {modelBrowserTableColumns,selectBrowserModels} from "../lib/model-browser";
 import CatalogCoverage from "./CatalogCoverage.astro";
+import { displayName } from "../lib/model-name-parts";
 import { getDataFreshness } from "../lib/data-freshness";
 import TaskWorkbench from "./TaskWorkbench.astro";
 import { buildReasoningHighlights } from "../lib/reasoning-highlights";
@@ -45,7 +46,7 @@ const dailyUsage = await getUsagePageData();
 const benchmarkSnapshotModels = selectBenchmarkSnapshotModels(currentMeasuredModels);
 const workbenchModels = currentMeasuredModels.map((model) => ({
   id: model.id,
-  label: model.name,
+  label: displayName(model.name ?? model.id),
   provider: model.company_name ?? model.creator_name ?? "Unknown provider",
   inputPrice: model.price_1m_input_tokens,
   outputPrice: model.price_1m_output_tokens,

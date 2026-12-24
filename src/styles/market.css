@@ -95,6 +95,8 @@
   .market-jump a { display: inline-flex; align-items: center; }
   .route-row { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); padding-block: var(--space-3); }
   .route-axis-row { display: none; }
+  /* A 44px target without moving the names. */
+  .route-name a { padding-block: 0.7rem; margin-block: -0.7rem; }
   .route-mobile-title { display: block; font-size: 11px; color: var(--ink-2); }
 }
 
