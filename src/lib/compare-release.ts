@@ -49,6 +49,8 @@ export function readCompareRelease(value:unknown):CompareReleaseManifest{
    if(!COMPARE_CHARTS.includes(chart as typeof COMPARE_CHARTS[number])||!Array.isArray(list)||list.length>(value.schemaVersion===RELEASE_SCHEMA?100:8)||new Set(list).size!==list.length||!list.every(id=>typeof id==='string'&&compactRows.some(row=>row[0]===id&&row[4]===true&&(chart==='price'?Boolean(Number(row[9])&1):row[3]===0&&Boolean(Number(row[9])&2)))))throw new Error('Invalid suggested model selection');
   }
  }
+ if(delivery.leadingModelIds!==undefined&&(!object(delivery.leadingModelIds)||!Object.entries(delivery.leadingModelIds).every(([chart,list])=>
+  (FRONTIER_CHARTS as readonly string[]).includes(chart)&&Array.isArray(list)&&list.length<=20&&new Set(list).size===list.length&&list.every(id=>typeof id==='string'&&ids.has(id)))))throw new Error('Invalid leading model selection');
  if(value.schemaVersion===RELEASE_SCHEMA){
   if(delivery.frontierPolicy!=='compatible-cohort-frontier.v1')throw new Error('Current releases require a compatible frontier policy');
   const suggestions=delivery.suggestedModelIds;

@@ -96,6 +96,7 @@ export const getComparePageData=memoizeBuildRead(async()=>{
   delivery:{
    revision:delivery.revision,charts:delivery.charts,aaMetrics:[],
    suggestedModelIds:{[state.chart]:delivery.suggestedModelIds?.[state.chart]},
+   leadingModelIds:{[state.chart]:delivery.leadingModelIds?.[state.chart]},
    suggestionFrontierCounts:{[state.chart]:delivery.suggestionFrontierCounts?.[state.chart]},
    presets:delivery.presets.map(preset=>({...preset,modelIds:[]})),
    catalog:{providers:catalog.providers,rows:catalog.rows.filter(([id])=>selected.has(id)||shownModels.has(id))},

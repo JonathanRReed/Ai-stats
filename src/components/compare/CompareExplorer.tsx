@@ -54,8 +54,8 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   // What "Clear selection" removed, so one press puts it back.
   const [cleared,setCleared]=useState<{modelIds:string[];missingModelIds:string[]}|null>(null);
   const defaultChart=charts.some(chart=>chart.id==='task-cost')?'task-cost':'cost-intelligence';
-  // Scatter views open on the Pareto line plus every reasoning level of the families on it.
-  const suggestedFor=(chart:CompareChart)=>{const ids=delivery?.suggestedModelIds?.[chart];return ids&&SCATTER_CHARTS.includes(chart)?expandSelectionToFamilies(models,ids):ids;};
+  // Scatter views open on the Pareto line and the leading model lines, each with its reasoning levels.
+  const suggestedFor=(chart:CompareChart)=>{const ids=delivery?.suggestedModelIds?.[chart];return ids&&SCATTER_CHARTS.includes(chart)?expandSelectionToFamilies(models,[...ids,...delivery?.leadingModelIds?.[chart]??[]]):ids;};
   const defaultIdsFor=(chart:CompareChart,metric:string,history:boolean)=>chart==='benchmark'?delivery?.aaBenchmarkSelections?.[metric]?.[history?'historical':'current']??defaultModelIds:suggestedFor(chart)??defaultModelIds;
   // Keep server render and hydration byte-for-byte aligned; saved URL state is
   // applied by the mount effect below after React hydrates this default tree.
@@ -248,7 +248,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
     const ids=chart==='benchmark'?(epochSlug?benchmarkStartingSelection(models,observations,state.scoreMetricKey).modelIds:
       delivery?.aaBenchmarkSelections?.[state.metricId]?.[state.includeHistory?'historical':'current']??selectAaBenchmarkModels(measuredModels,state.metricId,8,state.includeHistory)):
       suggestedFor(chart);
-    if(ids){update({chart,modelIds:ids,missingModelIds:[]},true);setPresetDescription(SCATTER_CHARTS.includes(chart)?'Automatic selection: every reasoning level of the models on the Pareto line. Free models are left out.':'Automatic selection. Free models are left out.');}
+    if(ids){update({chart,modelIds:ids,missingModelIds:[]},true);setPresetDescription(SCATTER_CHARTS.includes(chart)?'Automatic selection: the models on the Pareto line and the strongest current models. Free models are left out.':'Automatic selection. Free models are left out.');}
   };
   const changeChart=(chart:CompareChart)=>{if(!catalogReady)return;if(customSelection.current){update({chart});return;}if(chart==='benchmark'){const metric='aa_intelligence_index';const ids=delivery?.aaBenchmarkSelections?.[metric]?.[state.includeHistory?'historical':'current']??selectAaBenchmarkModels(measuredModels,metric,8,state.includeHistory);update({chart,metricId:metric,modelIds:ids,missingModelIds:[]},true);return;}if(delivery?.suggestedModelIds?.[chart])chooseSuggested(chart);else update({chart});};
   // Phones swap the tab row for a menu; arrows and a sideways swipe on the heading move one view at a time.
@@ -292,12 +292,13 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
     const {update:u,state:s}=actionsRef.current;
     u({reasoningEfforts:value==='all'?[]:s.reasoningEfforts.includes(value)?s.reasoningEfforts.filter(reason=>reason!==value):[...s.reasoningEfforts,value]});
   },[]);
-  const selectorProps=useMemo(()=>({preview:pickerPreview,models:visibleModels,selected:state.modelIds,suggestedIds:delivery?.suggestedModelIds?.[state.chart]??EMPTY_SUGGESTED_IDS,
+  const suggestedSelection=useMemo(()=>suggestedFor(state.chart)??EMPTY_SUGGESTED_IDS,[delivery,models,state.chart]);
+  const selectorProps=useMemo(()=>({preview:pickerPreview,models:visibleModels,selected:state.modelIds,suggestedIds:suggestedSelection,
     browseOrder:browseRanking.keys,browseBasis:browseRanking.basis,browseSort,onBrowseSort:setBrowseSort,includeHistory:state.includeHistory,chart:state.chart,metricId:state.metricId,
     onHistory:onSelectorHistory,reasoningEfforts:state.reasoningEfforts,query:familyQuery,onQuery:setFamilyQuery,
     presets,onReset:onSelectorReset,onUndoClear:cleared?onSelectorUndoClear:undefined,onSuggested:onSelectorSuggested,selectionNotice:presetDescription,
     onPreset:onSelectorPreset,onToggleFamily:onSelectorToggleFamily,onToggle:onSelectorToggle,onReasoning:onSelectorReasoning}),[
-    pickerPreview,visibleModels,state.modelIds,delivery,state.chart,browseRanking.keys,browseRanking.basis,browseSort,state.includeHistory,state.metricId,
+    pickerPreview,visibleModels,state.modelIds,suggestedSelection,state.chart,browseRanking.keys,browseRanking.basis,browseSort,state.includeHistory,state.metricId,
     onSelectorHistory,state.reasoningEfforts,familyQuery,presets,onSelectorReset,cleared,onSelectorUndoClear,onSelectorSuggested,presetDescription,
     onSelectorPreset,onSelectorToggleFamily,onSelectorToggle,onSelectorReasoning]);
   const chooseMeasured=()=>update(benchmarkStartingSelection(visibleModels,observations.filter(row=>!state.conditionKey||epochConditionKey(row.conditions, row.sourceKey)===state.conditionKey),state.scoreMetricKey),true);
