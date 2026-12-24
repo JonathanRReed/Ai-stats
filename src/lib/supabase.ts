@@ -120,6 +120,8 @@ export type AaModel = AaAdditionalMetrics & {
   price_1m_blended_3_to_1: number | null;
   price_1m_input_tokens: number | null;
   price_1m_output_tokens: number | null;
+  /** Artificial Analysis lists $0, which it also uses where it has no price. The prices above are then null. */
+  price_listed_as_zero?: boolean;
   median_output_tokens_per_second: number | null;
   median_time_to_first_token_seconds: number | null;
   median_time_to_first_answer_token: number | null;

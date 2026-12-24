@@ -3,7 +3,9 @@
  * Shared by the model pages, the per-model JSON endpoints, the sitemap, and
  * llms-full.txt so every surface describes the same rows.
  */
-import { enrichModelsWithPublicCatalogData, getPublicCatalogModels } from './supabase';
+import { withReviewedRoutes } from './catalog-bindings';
+import { enrichModelsWithPublicCatalogData, fetchOpenRouterEndpointSummaries, getPublicCatalogModels } from './supabase';
+import { OPENROUTER_IDS } from './usage-identities';
 import { getModelCatalogData } from './model-catalog-data';
 import { getPublicPoliBenchSnapshot } from './polibench-snapshot';
 import { buildModelPageRecords, type ModelPageRecord } from './model-pages';
@@ -15,13 +17,17 @@ const load = async (): Promise<ModelPageRecord[]> => {
     getPublicPoliBenchSnapshot(),
   ]);
   const {currentAaModels:baseModels,epoch:epochEvidence}=catalog;
-  const models = enrichModelsWithPublicCatalogData(baseModels, publicCatalogs, catalog.bindings);
+  const bindings = withReviewedRoutes(catalog.bindings, baseModels, OPENROUTER_IDS);
+  const matched = new Set(Object.values(bindings).map((binding) => binding.openrouter));
+  const routed = publicCatalogs.openRouterModels.filter((row) => matched.has(row.openrouter_id));
+  const openRouterEndpointSummaries = await fetchOpenRouterEndpointSummaries(routed, routed.length);
+  const models = enrichModelsWithPublicCatalogData(baseModels, { ...publicCatalogs, openRouterEndpointSummaries }, bindings);
   return buildModelPageRecords(models, {
     epochBenchmarks: epochEvidence.epochBenchmarks,
     epochRuns: epochEvidence.epochRuns,
     publisherRuns: catalog.publishers.runs,
     poliBench,
-    verifiedBindings:catalog.bindings,
+    verifiedBindings:bindings,
   });
 };
 

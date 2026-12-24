@@ -63,6 +63,7 @@ function Loaded({data,options,onOptions,csvRef}:Omit<Props,'url'>&{data:TaskData
    </div>
    <div className="task-notes">
     {refusal?<p>{refusal}</p>:null}
+    {merging?<p>1× is the middle model among those measured by two or more sources.</p>:null}
     {merging&&TASK_MERGE[metric]==='rough'?<p>These sources often disagree, so treat this as rough.</p>:null}
     {merging&&leftOut(sources,merge.sources)?<p>{leftOut(sources,merge.sources)}</p>:null}
    </div>

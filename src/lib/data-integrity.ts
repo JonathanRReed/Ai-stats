@@ -43,7 +43,16 @@ const toNonnegativePrice=(value:unknown):number|null=>{
  const metric=parseFiniteMetricValue(value);return metric!==null&&metric>=0?metric:null;
 };
 
-export const normalizeAaOperationalMetrics = (model: AaModel): AaModel => {
+/** Artificial Analysis sends $0 for models it has no price for, paid ones such as Grok 3 mini included. */
+const listsZeroPrice = (model: AaModel): boolean => {
+  const prices = [model.price_1m_input_tokens, model.price_1m_output_tokens, model.price_1m_blended_3_to_1].map(toNonnegativePrice);
+  return prices.includes(0) && !prices.some((price) => price !== null && price > 0);
+};
+
+export const normalizeAaOperationalMetrics = (row: AaModel): AaModel => {
+  const model: AaModel = listsZeroPrice(row)
+    ? { ...row, price_1m_input_tokens: null, price_1m_output_tokens: null, price_1m_blended_3_to_1: null, price_listed_as_zero: true }
+    : row;
   const inputPrice = toNonnegativePrice(model.price_1m_input_tokens);
   const outputPrice = toNonnegativePrice(model.price_1m_output_tokens);
   const nativeBlendedPrice = toNonnegativePrice(

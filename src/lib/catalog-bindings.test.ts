@@ -1,5 +1,5 @@
 import {expect,test} from 'bun:test';
-import {buildVerifiedBindings,enrichVerifiedCatalog} from './catalog-bindings';
+import {buildVerifiedBindings,enrichVerifiedCatalog,withReviewedRoutes} from './catalog-bindings';
 import type {AaModel,ModelAliasRow,IntelligenceSourceRow,PublicCatalogModels} from './supabase';
 const aa={id:'aa-id',slug:'model-high',name:'Model (High)',creator_name:'Lab'} as AaModel;
 const sources=[{id:1,source_key:'artificial-analysis'},{id:2,source_key:'openrouter'}] as IntelligenceSourceRow[];
@@ -21,6 +21,11 @@ test('ambiguous routes, weak claims and duplicate AA slugs cannot become verifie
  expect(buildVerifiedBindings([aa],[native,link,{...link,source_model_key:'lab/model'}],sources)).toEqual({});
  expect(buildVerifiedBindings([aa],[native,{...link,confidence:0.5}],sources)).toEqual({});
  expect(buildVerifiedBindings([aa,{...aa,id:'other'}],[native,link],sources)).toEqual({});
+});
+test('a reviewed name reaches every level of its model, exactly, and never replaces a registry association',()=>{
+ const models=[aa,{...aa,id:'low',name:'Model (Low)'},{...aa,id:'near',name:'Model 2 (High)'}];
+ expect(withReviewedRoutes({low:{openrouter:'lab/registry',litellm:'x'}},models,{Model:'lab/model'})).toEqual({
+  'aa-id':{openrouter:'lab/model'},low:{openrouter:'lab/registry',litellm:'x'}});
 });
 test('unverified previously-enriched fields do not survive a rebuild',()=>{
  const old={...aa,openrouter_id:'wrong/model',litellm_model_id:'wrong',hf_model_id:'wrong'};
