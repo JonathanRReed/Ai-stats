@@ -6,13 +6,29 @@ const silent = (_url: string, init: RequestInit) => new Promise<Response>((_, re
   const stop = () => reject(init.signal!.reason);
   if (init.signal!.aborted) stop(); else init.signal!.addEventListener('abort', stop);
 });
+/** Sends one piece every 20 ms, as a slow connection does. After null, nothing more comes. */
+const drip = (pieces: (string | null)[]) => async (_url: string, init: RequestInit) => new Response(new ReadableStream<Uint8Array>({
+  async start(body) {
+    init.signal!.addEventListener('abort', () => { try { body.error(init.signal!.reason); } catch { /* already sent */ } });
+    for (const piece of pieces) {
+      if (piece === null) return;
+      await Bun.sleep(20);
+      body.enqueue(new TextEncoder().encode(piece));
+    }
+    body.close();
+  },
+}));
 const nameOf = (request: Promise<unknown>) => request.then(() => 'answered', (error: Error) => error.name);
 
 test('a connection that never answers ends as a failure, not as an endless wait', async () => {
   expect(await nameOf(fetchPageJson('/x.json', undefined, { limitMs: 5, fetchImpl: silent }))).toBe('TimeoutError');
   // A body that stops halfway is the same thing to a visitor.
-  const half = (_url: string, init: RequestInit) => Promise.resolve({ ok: true, json: () => silent('', init) } as unknown as Response);
-  expect(await nameOf(fetchPageJson('/x.json', undefined, { limitMs: 5, fetchImpl: half }))).toBe('TimeoutError');
+  expect(await nameOf(fetchPageJson('/x.json', undefined, { limitMs: 20, fetchImpl: drip(['{"a":', null]) }))).toBe('TimeoutError');
+});
+test('a slow download that keeps arriving is never cut off, however long it takes', async () => {
+  const pieces = ['{"a":', ...'123456789012', '}'], started = performance.now();
+  expect(await fetchPageJson<{ a: number }>('/x.json', undefined, { limitMs: 200, fetchImpl: drip(pieces) })).toEqual({ a: 123456789012 });
+  expect(performance.now() - started).toBeGreaterThan(200);
 });
 test('leaving the view is told apart from a failure', async () => {
   const leaving = new AbortController(), request = nameOf(fetchPageJson('/x.json', leaving.signal, { fetchImpl: silent }));
@@ -28,7 +44,7 @@ test('an answer comes back whole, and an error page does not pass for data', asy
 test('no chart asks for data without a time limit', async () => {
   for (const file of ['use-page-data.ts', 'compare-delivery.ts', '../components/compare/CompareExplorer.tsx']) {
     const code = await Bun.file(new URL(file, import.meta.url)).text();
-    for (const [call] of code.matchAll(/(?<![\w.])fetch\((?:[^()]|\([^()]*\))*\)/g)) expect(call).toContain('AbortSignal.timeout(');
+    for (const [call] of code.matchAll(/(?<![\w.])fetch\((?:[^()]|\([^()]*\))*\)/g)) expect(`${file}: ${call}`).toBe('');
   }
 });
 
