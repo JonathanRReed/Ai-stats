@@ -96,17 +96,36 @@ export const overviewLevels=(models:readonly ExplorerModel[],metric:OverviewMetr
 
 /** Whether one index version has anything to show against this measure. */
 export const overviewHas=(models:ExplorerModel[],metric:OverviewMetric,cohort:string)=>cohort!==UNKNOWN_VERSION&&buildOverviewSeries(models,metric,cohort).points.length>0;
+/** The current models of one index version, and those of them without a time per task. */
+export function overviewUntimed(models:readonly ExplorerModel[],cohort:string){
+ const scored=models.filter(model=>model.source==='aa'&&model.current===true&&model.indexVersion===cohort&&typeof model.intelligence==='number');
+ return {total:scored.length,models:scored.filter(model=>recordedSeconds(model.aaTaskSeconds)===null).map(({id,name})=>({id,name}))};
+}
+/** What one horizontal axis opens on, for the default levels and for Max on. */
+export type OverviewOpening={selectedIds:string[];selectedWithMax:string[];levels:ReturnType<typeof overviewLevels>};
+/**
+ * What Home's chart needs to draw each axis, at the default levels and with Max on, before the rest of the catalog is
+ * there: the models it opens on and those its Pareto line runs through.
+ */
 export function buildOverviewInitial(models:ExplorerModel[],metric=defaultOverviewMetric(models)){
  const cohorts=overviewCohorts(models);
  const cohort=cohorts[0]??UNKNOWN_VERSION;
- const hidden=overviewHidden(models,metric,cohort);
- const select=(rows:ExplorerModel[])=>cohort===UNKNOWN_VERSION?[]:overviewSelection(rows,metric,cohort);
- const selectedIds=select(models.filter(model=>!hidden.has(model))),selectedWithMax=select(models);
- const selected=new Set([...selectedIds,...selectedWithMax]);
+ const needed=new Set<string>();
+ const open=(axis:OverviewMetric):OverviewOpening=>{
+  const hidden=overviewHidden(models,axis,cohort),shown=models.filter(model=>!hidden.has(model));
+  const select=(rows:ExplorerModel[])=>{
+   if(cohort===UNKNOWN_VERSION)return [];
+   const ids=overviewSelection(rows,axis,cohort);
+   for(const id of [...ids,...overviewLine(rows,axis,cohort)])needed.add(id);
+   return ids;
+  };
+  return {selectedIds:select(shown),selectedWithMax:select(models),levels:overviewLevels(models,axis,cohort)};
+ };
+ const openings=Object.fromEntries(OVERVIEW_METRICS.map(axis=>[axis,open(axis)])) as Record<OverviewMetric,OverviewOpening>;
  const cohortModels=models.filter(model=>model.source==='aa'&&model.current===true&&
   (cohort===UNKNOWN_VERSION?!isKnownVersion(model.indexVersion):model.indexVersion===cohort));
  return {
-  models:models.filter(model=>selected.has(model.id)),metric,cohorts,selectedIds,selectedWithMax,levels:overviewLevels(models,metric,cohort),
+  models:models.filter(model=>needed.has(model.id)),metric,cohorts,openings,untimed:overviewUntimed(models,cohort),
   providers:[...new Set(cohortModels.map(model=>model.provider??'Unknown provider'))].sort((a,b)=>a.localeCompare(b)),
   withMeasure:cohortModels.filter(model=>metric==='task-cost'?typeof model.aaTaskCost==='number'&&model.aaTaskCost>0:typeof model.priceBlended==='number').length,
   cohortSize:cohortModels.length,

@@ -5,6 +5,9 @@ import OverviewExplorer from "./compare/OverviewExplorer";
 import LatestModelsStrip from "./LatestModelsStrip.astro";
 import RecentModelReleases from "./RecentModelReleases.astro";
 import { LEVELS_DRAWN } from "../lib/max-reasoning-setting";
+import { OVERVIEW_METRICS } from "../lib/overview-series";
+import { KEPT_VIEW, viewName, type ChartView } from "../lib/first-press";
+import firstPress from "../generated/first-press.js?raw";
 import "../styles/max-reasoning.css";
 
 interface Props {
@@ -15,14 +18,20 @@ interface Props {
 
 const { models, leaders, leadersWithMax } = Astro.props;
 const {overviewInitial,overviewAsset,catalog}=await getDashboardPageData();
+// A drawing of each view but the one the chart opens on, for a press before its script runs (first-press.ts).
+const available={'task-cost':overviewInitial.costAvailable,'task-time':overviewInitial.timeAvailable,'cost-intelligence':true};
+const views=OVERVIEW_METRICS.filter(metric=>available[metric]).flatMap(metric=>(['log','linear'] as const).map((scale):ChartView=>({metric,scale})))
+  .filter(({metric,scale})=>metric!==overviewInitial.metric||scale!=='log');
 ---
 
 <section class="intelligence-overview" aria-label="Model intelligence and cost overview">
   <div class="overview-chart-lead max-pair">
+    <script is:inline set:html={KEPT_VIEW} />
     <OverviewExplorer client:load initial={overviewInitial} catalogUrl={overviewAsset.url} timeReadAt={catalog.aaPagesReadAt} />
     <div class="max-still"><OverviewExplorer still initial={overviewInitial} catalogUrl={overviewAsset.url} timeReadAt={catalog.aaPagesReadAt} /></div>
   </div>
-  <script is:inline set:html={LEVELS_DRAWN} />
+  {views.map(view=><template data-view={viewName(view)}><OverviewExplorer view={view} initial={overviewInitial} catalogUrl={overviewAsset.url} timeReadAt={catalog.aaPagesReadAt} /></template>)}
+  <script is:inline set:html={LEVELS_DRAWN + ";" + firstPress} />
   <RecentModelReleases models={models} />
   <LatestModelsStrip models={leaders} modelsWithMax={leadersWithMax} />
 </section>
@@ -30,5 +39,7 @@ const {overviewInitial,overviewAsset,catalog}=await getDashboardPageData();
 <style>
   .intelligence-overview{display:grid;gap:var(--stats-gap,2.5rem);min-width:0}
   .overview-chart-lead{min-width:0}
-  .overview-chart-lead>astro-island{display:block;min-width:0}
+  .overview-chart-lead>astro-island,.overview-chart-lead>:global(.first-press){display:block;min-width:0}
+  /* A ready drawing on screen, in place of the chart's own (first-press.ts). */
+  :global(html:not([data-max],[data-off])) .overview-chart-lead[data-view]>astro-island,:global(html:is([data-max],[data-off])) .overview-chart-lead>:global(.first-press){display:none}
 </style>

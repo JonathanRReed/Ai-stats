@@ -8,7 +8,9 @@ class FakeElement extends EventTarget {
     super(); Object.assign(this, set); parent?.children.push(this);
   }
   hasAttribute(name: string) { return name in this.attributes; }
-  get previousElementSibling(): FakeElement | undefined { const all = this.parent?.children ?? []; return all[all.indexOf(this) - 1]; }
+  getAttribute(name: string) { return name === 'class' ? this.className : this.attributes[name] ?? null; }
+  get parentElement() { return this.parent; }
+  querySelector(selector: string): FakeElement | null { return this.children.find((child) => child.matches(selector)) ?? null; }
   matches(selector: string): boolean {
     return selector.split(',').some((one) => {
       const [, tag, role, name, not] = /^([\w-]*)(?:\[([\w-]+)(?:="\w+")?\])?(?:\.([\w-]+))?(?::not\(\.([\w-]+)\))?$/.exec(one)!, classes = this.className.split(' ');
@@ -62,6 +64,35 @@ test('a tap on the still drawing reaches the same button of the live one', () =>
   const pair = new FakeElement('div'), island = new FakeElement('astro-island', pair, { attributes: { ssr: '' } });
   const live = new FakeElement('button', island, { className: 'axis' }), still = new FakeElement('div', pair, { className: 'max-still' });
   tap(new FakeElement('button', still, { className: 'axis' }));
+  wake(island);
+  expect(live.presses).toBe(1);
+});
+
+// A press on an axis swaps the drawing under the finger, so an impatient visitor taps two elements that are one button.
+test('taps on a drawing that stands in wait until it is gone, and two for one button count once', () => {
+  const pair = new FakeElement('div'), island = new FakeElement('astro-island', pair, { attributes: { ssr: '' } });
+  const live = new FakeElement('button', island, { className: 'pareto' }), ready = new FakeElement('div', pair, { className: 'first-press' });
+  const frames: Array<() => void> = [];
+  globalThis.requestAnimationFrame = (run) => frames.push(() => run(0));
+  tap(live);
+  tap(new FakeElement('button', ready, { className: 'pareto' }));
+  wake(island);
+  frames.shift()!();
+  expect(live.presses).toBe(0);
+  pair.children.pop();
+  frames.shift()!();
+  expect(live.presses).toBe(1);
+  expect(frames).toHaveLength(0);
+});
+
+test('a tap on a point of a ready drawing reaches that point of the live chart', () => {
+  const pair = new FakeElement('div'), island = new FakeElement('astro-island', pair, { attributes: { ssr: '' } });
+  const ready = new FakeElement('div', pair, { className: 'first-press' }), point = (id: string, within: FakeElement) => new FakeElement('g', within, { attributes: { role: 'button', 'data-point': id } });
+  point('a', island);
+  tap(point('b', ready));
+  // The live chart draws the pressed view before it wakes the taps, with points it did not have.
+  const live = point('b', island);
+  pair.children.pop();
   wake(island);
   expect(live.presses).toBe(1);
 });
