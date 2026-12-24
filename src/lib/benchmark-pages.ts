@@ -183,6 +183,11 @@ export function bestScoreSteps(runs: BenchmarkRun[], higherIsBetter: boolean, mi
 
 /** Scale for bars: percent runs from 0 to 100, other units from 0 (or the lowest value) to the highest. */
 export function cohortScale(runs: BenchmarkRun[]): { min: number; max: number } {
+  if (runs.length && runs.every((run) => run.unit === 'percent')) {
+    // A percent stays between 0 and 100 however wide its interval is. Only a score outside them moves the scale.
+    const values = runs.map((run) => run.value);
+    return { min: Math.min(0, ...values), max: Math.max(100, ...values) };
+  }
   // The same spread the whiskers draw: a standard error first, then the published bounds or half-width.
   const bounds = runs.map((run) => {
     const { low, high, halfWidth } = run.uncertainty ?? {};
@@ -192,9 +197,6 @@ export function cohortScale(runs: BenchmarkRun[]): { min: number; max: number } 
   });
   const highs = bounds.map((bound) => bound.high);
   const lows = bounds.map((bound) => bound.low);
-  if (runs.length && runs.every((run) => run.unit === 'percent')) {
-    return { min: Math.min(0, ...lows), max: Math.max(100, ...highs) };
-  }
   const max = highs.length ? Math.max(...highs) : 1;
   const min = Math.min(0, ...lows);
   return { min, max: max > min ? max : min + 1 };

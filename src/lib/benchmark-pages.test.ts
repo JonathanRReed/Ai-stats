@@ -78,6 +78,14 @@ test("the bar scale widens only for a spread the whiskers draw", () => {
   expect(scale({ uncertainty: { kind: "ci95", halfWidth: 40 } })).toBe(1540);
 });
 
+test("an interval never takes a percent scale below 0 or over 100, and its own numbers stay as published", () => {
+  const [cohort] = buildCohorts([run("a", "A", 0, { uncertainty: { kind: "ci95", low: -0.29, high: 1 } }), run("b", "B", 99, { stderr: 2 })], () => true);
+  expect([cohort.scaleMin, cohort.scaleMax]).toEqual([0, 100]);
+  expect(cohort.runs.find((row) => row.id === "a")!.uncertainty!.low).toBe(-0.29);
+  // A score that really is below 0 still fits.
+  expect(buildCohorts([run("c", "C", -31, { unit: "native" }), run("d", "D", 50, { unit: "native" })], () => true)[0].scaleMin).toBe(-31);
+});
+
 test("the step line only records new bests, dated by release then evaluation date", () => {
   const steps = bestScoreSteps([
     run("a", "A", 40, { releaseDate: "2024-01-01" }),
