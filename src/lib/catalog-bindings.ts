@@ -32,7 +32,7 @@ export function buildVerifiedBindings(models:AaModel[],aliases:ModelAliasRow[],s
 export function withReviewedRoutes(bindings:VerifiedBindings,models:Pick<AaModel,'id'|'name'>[],reviewed:Readonly<Record<string,string>>):VerifiedBindings{
  const result={...bindings};
  for(const {id,name} of models){
-  const title=modelTitle(modelNameParts(name));
+  const title=modelTitle(modelNameParts(name??''));
   if(!result[id]?.openrouter&&Object.hasOwn(reviewed,title))result[id]={...result[id],openrouter:reviewed[title]};
  }
  return result;
