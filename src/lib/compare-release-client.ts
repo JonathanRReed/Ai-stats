@@ -4,13 +4,19 @@ import {hasBrowseRankContract} from './compare-browse-rank';
 export type ReleaseCandidate={revision:string;manifest:CompareReleaseManifest};
 type Fetcher=(url:string,init?:RequestInit)=>Promise<Response>;
 export const shouldApplyRelease=(firstCheck:boolean,interacted:boolean)=>firstCheck&&!interacted;
-/** A release on its way in. `asked`: the visitor pressed Refresh for it. */
-export type NextRelease={release:ReleaseCandidate;asked:boolean};
-/** A new release starts from the default view and fetches its own numbers, so it is drawn out of sight beside the one in view. */
-export const releaseDrawings=(shown:ReleaseCandidate,next:NextRelease|null)=>
- [{release:shown,waiting:false},...(next&&next.release.revision!==shown.revision?[{release:next.release,waiting:true}]:[])];
-/** Once drawn it takes over, unless the visitor has started using the one in view. Then it is only offered. */
-export const takesOver=(next:NextRelease,interacted:boolean)=>next.asked||!interacted;
+/** One drawing of a release. `asked`: the visitor pressed Refresh for it. `view`: the address it was drawn from. `id`: a new one starts again. `settled`: it has drawn once. */
+export type ReleaseDrawing={release:ReleaseCandidate;asked:boolean;view:string;id:number;settled?:boolean};
+/** A new release starts from the address and fetches its own numbers, so it is drawn out of sight beside the one in view. */
+export const releaseDrawings=(shown:ReleaseDrawing,next:ReleaseDrawing|null)=>[{...shown,waiting:false},...(next?[{...next,waiting:true}]:[])];
+/**
+ * What to do with a new release once it has drawn. One nobody asked for is only offered if the visitor has started using
+ * the chart in view, or if its numbers failed. A view changed since it started is drawn again, so the latest choice always
+ * comes along. Failed numbers never take the place of a chart, and an open model picker is not closed under the visitor.
+ */
+export const onceDrawn=(next:ReleaseDrawing,now:{interacted:boolean;view:string;failed:boolean;choosing:boolean}):'offer'|'redraw'|'failed'|'wait'|'show'=>
+ !next.asked&&(now.interacted||now.failed)?'offer':now.view!==next.view?'redraw':now.failed?'failed':now.choosing?'wait':'show';
+/** How long a new release may take to draw before the visitor can try again. What did arrive is kept by the browser. */
+export const DRAWING_LIMIT=20000;
 /**
  * A live release may replace the rendered one only if it satisfies the same client contract:
  * the current schema, the current browse-rank policy, the part that carries the time chart, data generated no earlier than the

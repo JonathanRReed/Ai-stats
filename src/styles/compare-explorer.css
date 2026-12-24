@@ -438,8 +438,23 @@ html[data-embed] .compare-page{padding:12px 14px}
 .compare-noscript{color:var(--ink-2);font-size:13px}
 .omitted-log-list{margin:5px 0 5px 18px;padding:0}
 .omitted-log-list li{margin:2px 0}
-.release-refresh{display:flex;justify-content:flex-end;margin:.5rem 0}
-.release-refresh button{min-height:44px;padding:.5rem .8rem;border:1px solid var(--line-1);border-radius:var(--radius-md);background:var(--surface-1);color:var(--ink-0);cursor:pointer}
+/* Takes no room, so nothing moves when it appears: it sits beside the "Explore" heading, level with the buttons on the right. */
+.release-refresh{position:relative;height:0;z-index:5}
+.release-refresh button{position:absolute;left:9.5rem;top:calc(max(34px,1.15*clamp(1.75rem,3vw,2.25rem))/2);transform:translateY(-50%);min-height:34px;padding:0 11px;border:1px solid var(--ink-3);border-radius:var(--radius-md);background:var(--surface-1);color:var(--ink-0);font-size:13px;white-space:nowrap;cursor:pointer}
+.release-refresh button:hover{background:var(--surface-2)}
+.release-refresh button[aria-disabled="true"]{cursor:progress;color:var(--ink-2)}
+@media(max-width:900px){.release-refresh button{top:22px;min-height:44px}}
+@media(pointer:coarse){.release-refresh button{min-height:44px}}
+/* No room beside the heading: it fills the strip between the site header and the heading, and a touch on the heading's top edge counts. */
+@media(max-width:700px){
+  .release-refresh button{left:-4px;top:auto;bottom:0;transform:none;min-height:0;height:24px;padding:0 4px;border:0;background:none;line-height:1;text-decoration:underline;text-underline-offset:3px}
+  .release-refresh button:focus-visible{outline-offset:-2px}
+  .release-refresh button::after{content:"";position:absolute;left:0;top:100%;width:min(100%,6rem);height:10px}
+}
+/* The chart-only view has no heading and no strip, so there it keeps a line of its own. */
+html[data-embed] .release-refresh:has(button){height:auto;margin:.5rem 0}
+html[data-embed] .release-refresh button{position:relative;inset:auto;transform:none;min-height:34px}
+html[data-embed] .release-refresh button::after{content:none}
 
 /* Disclosure rows draw their own chevron because a flex summary drops the native marker. */
 .compare-explorer :is(.explorer-methodology,.explorer-data,.overview-model-picker,.overview-methodology,.overview-excluded,.overview-exact-data,.observation-receipt)>summary{list-style:none;gap:10px}

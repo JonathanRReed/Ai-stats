@@ -78,6 +78,6 @@ html:not([data-off]) .bl-table .at-levels,html[data-off] .bl-table tr[data-drawn
 @media(max-width:760px){.chart-controls>.level-tools{margin-left:-8px}.compare-page .chart-controls>.level-tools .max-toggle{margin-left:0}}
 /* A chart holds the default and Max on. For any other choice it is out of sight until it is drawn, with what it counts. */
 :is(html[data-off]:not([data-chart-live]) .chart-hold,.chart-hold[data-wait]){position:relative;visibility:hidden}
-:is(html[data-off]:not([data-chart-live]),:root:has(.chart-hold:is([data-wait],[data-lost]))) :is(.chart-notes,.source-strip,.desktop-family-rail,.explorer-data,.overview-exact-data){visibility:hidden}
+:is(html[data-off]:not([data-chart-live]),.compare-explorer:has(.chart-hold:is([data-wait],[data-lost]))) :is(.chart-notes,.source-strip,.desktop-family-rail,.explorer-data,.overview-exact-data){visibility:hidden}
 :is(html[data-off]:not([data-chart-live]) .chart-hold,.chart-hold[data-wait])::after{content:"Loading the chart for your levels";visibility:visible;position:absolute;left:0;top:1rem;white-space:nowrap;font:400 var(--text-sm)/1.4 var(--font-sans);color:var(--ink-1);animation:level-wait 1ms .6s both}
 .plot-empty-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
