@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import {
-  advantage, benchmarkMeasure, changeText, columnBar, columnScale, duelRow, DUEL_MEASURES, leadOf, leadText, measureValues, ratioScale, RIVAL_MEASURES, tradeOff,
+  advantage, answerWait, benchmarkMeasure, changeText, columnBar, columnScale, duelRow, DUEL_MEASURES, leadOf, leadText, measureValues, ratioScale, RIVAL_MEASURES, tradeOff,
 } from './compare-measures';
 
 const [index, cost, seconds, speed] = RIVAL_MEASURES;
@@ -77,4 +77,18 @@ test('bars share one line, and the longest on each side reaches the edge', () =>
   expect(columnScale([null]).span).toBe(0);
   expect(ratioScale([2, 3])).toBe(10);
   expect(duelRow(cost, 131, 1, ratioScale([131])).share).toBe(1);
+});
+
+test('waits are compared on the first word of the answer, never on the first token', () => {
+  const speed = (first: number | null, answer: number | null) => [
+    { key: 'median_time_to_first_token_seconds', value: first }, { key: 'median_time_to_first_answer_token', value: answer },
+  ];
+  const measure = DUEL_MEASURES.find(({ key }) => key === 'answer')!;
+  const opus = answerWait(speed(150.58, 150.58)), deepSeek = answerWait(speed(0.95, 32.41));
+  expect([opus, deepSeek]).toEqual([150.58, 32.41]);
+  expect(duelRow(measure, opus, deepSeek, 10)).toMatchObject({ a: '2.5 min', b: '32 s', side: 'b', text: '4.6× quicker' });
+  // With only a first token known there is no wait and no ratio.
+  expect(answerWait(speed(0.95, null))).toBeNull();
+  expect(answerWait(speed(0.95, 0))).toBeNull();
+  expect(duelRow(measure, opus, answerWait(speed(0.95, null)), 10)).toMatchObject({ b: null, side: null, text: null });
 });

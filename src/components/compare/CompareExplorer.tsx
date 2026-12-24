@@ -316,7 +316,8 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   const ownSelection=customSelection.current&&!timelineOn;
   useEffect(()=>onLevelPress(()=>{if(customSelection.current)pressed.current??=actionsRef.current.leftOut;}),[]);
   useEffect(()=>{
-    if(!levelsReady||(epochSlug&&!observations.length))return;
+    // Not before the address has been read for these levels: on Back and Forward the levels come first, and the selection is still the last one.
+    if(!levelsReady||readFor!==applied||(epochSlug&&!observations.length))return;
     const was=pressed.current;pressed.current=null;
     if(!ownSelection)return;
     if(!was){
@@ -330,8 +331,8 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
     }
     const edit=editSelection({selected:state.modelIds,models,was,out:leftOut,taken:taken.current,rowOf,includeHistory:state.includeHistory});
     if(edit.changed)update({modelIds:edit.modelIds});
-    taken.current=edit.taken;setUnfit(edit.unfit?{count:edit.unfit,ids:edit.modelIds}:null);
-  },[applied,leftOut,levelsReady,ownSelection,state.modelIds]);
+    taken.current=edit.taken;setUnfit(edit.unfit?{count:edit.unfit,ids:edit.changed?edit.modelIds:state.modelIds}:null);
+  },[applied,readFor,leftOut,levelsReady,ownSelection,state.modelIds]);
   // Nothing for the button to do: a benchmark that ran no Max, or a view where it stands for nothing lower.
   const maxPressed=still||(catalogReady?maxState(off,levelRows):false);
   const maxRecords=useMemo(()=>epochSlug?hiddenRuns(models,viewRows):new Set([chosenFor(state.chart),measure].flatMap(name=>[...hiddenMaxIds(fullDelivery,name)])),[epochSlug,models,viewRows,fullDelivery,state.chart,measure]);

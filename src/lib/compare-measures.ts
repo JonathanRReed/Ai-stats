@@ -25,6 +25,10 @@ const wait = (seconds: number): string =>
 const contextSize = (tokens: number): string =>
   tokens >= 1e6 ? `${Number((tokens / 1e6).toFixed(2))}M` : tokens >= 1e3 ? `${Math.round(tokens / 1e3)}k` : String(tokens);
 
+/** What `answerWait` is called on every page that compares it. */
+export const ANSWER_WAIT_LABEL = 'Answer starts in';
+export const ANSWER_WAIT_NOTE = 'An answer starts at its first word, after any reasoning.';
+
 const INDEX: Measure = { key: 'index', label: 'AA Index', kind: 'points', best: 'high', format: formatPoints };
 const COST: Measure = { key: 'cost', label: 'Cost per task', kind: 'ratio', best: 'low', word: 'cheaper', format: (v) => taskCost(v)! };
 const SECONDS: Measure = { key: 'seconds', label: 'Time per task', kind: 'ratio', best: 'low', word: 'quicker', format: (v) => taskTime(v)! };
@@ -36,7 +40,7 @@ export const RIVAL_MEASURES = [INDEX, COST, SECONDS, SPEED, price('price', 'Pric
 /** The rows at the top of a pair page. */
 export const DUEL_MEASURES: readonly Measure[] = [
   INDEX, COST, SECONDS, SPEED, price('input', 'Input, $/1M'), price('output', 'Output, $/1M'),
-  { key: 'ttft', label: 'First token', kind: 'ratio', best: 'low', word: 'quicker', format: wait },
+  { key: 'answer', label: ANSWER_WAIT_LABEL, kind: 'ratio', best: 'low', word: 'quicker', format: wait },
   { key: 'context', label: 'Context window', kind: 'ratio', best: 'high', word: 'larger', format: contextSize },
 ];
 export const benchmarkMeasure = (key: string, label: string, scale: 'points' | 'percent'): Measure =>
@@ -50,6 +54,12 @@ export type MeasureValues = Record<'index' | 'cost' | 'seconds' | 'speed' | 'inp
 const known = (value: number | null | undefined): number | null => (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null);
 /** A recorded cost, time or speed of zero sits beside real token use, so it is unreported and never "free" or "instant". */
 const positive = (value: number | null | undefined): number | null => known(value) || null;
+/**
+ * Seconds from the request to the first word of the answer, reasoning included. The first token is never used instead:
+ * for a third of the models it is only the start of the visible reasoning, and the answer comes much later.
+ */
+export const answerWait = (speed: readonly { key: string; value: number | null }[]): number | null =>
+  positive(speed.find((metric) => metric.key === 'median_time_to_first_answer_token')?.value);
 export const measureValues = (record: SourceValues): MeasureValues => ({
   index: known(record.intelligence), cost: positive(record.aaTaskCost), seconds: positive(record.aaTaskSeconds), speed: positive(record.outputSpeed),
   input: known(record.priceInput), output: known(record.priceOutput), price: known(record.priceBlended),

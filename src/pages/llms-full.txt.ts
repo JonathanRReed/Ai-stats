@@ -51,7 +51,7 @@ export const GET: APIRoute = async () => {
     '',
     'How to read this file:',
     '- Prices are US dollars per one million tokens as published by Artificial Analysis. OpenRouter route prices are listed separately when they differ.',
-    '- Speed values are Artificial Analysis measurements: output tokens per second and time to first token in seconds.',
+    '- Speed values are Artificial Analysis measurements: output tokens per second, and seconds to the first token and to the first answer token. For some models the first token is only the start of the reasoning, so compare waits on the answer token.',
     '- Artificial Analysis accuracy scores are percentages and its indexes run from 0 to 100. Epoch AI and experimental runs use the published scale.',
     '- Each model has a page and a JSON document with the same values. Cite the page URL.',
     '- No combined score, ranking, or recommendation is implied. Compare models on the measurements you care about.',
