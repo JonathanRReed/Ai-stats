@@ -85,18 +85,25 @@ const pageSchema = {
     )}
 
     <!-- Critical theme background and @font-face declarations inline so pages never flash white
-         or block on an external fonts.css request when switching pages. -->
+         or block on an external fonts.css request when switching pages. Each upright face has a small
+         file with the characters these pages use (scripts/fonts/subset.sh). A page that needs any other
+         character also fetches the full one. -->
     <style is:inline>
       html{background:#090b0d;color:#f2f1ea;color-scheme:dark}
       html[data-theme="light"],html.light{background:#efede8;color:#131416;color-scheme:light}
-      @font-face{font-family:"Nebula Sans";src:url("/fonts/nebula-sans/NebulaSans-Book.woff2") format("woff2");font-weight:400;font-style:normal;font-display:optional}
+      @font-face{font-family:"Nebula Sans";src:url("/fonts/nebula-sans/NebulaSans-Book-latin.woff2") format("woff2");font-weight:400;font-style:normal;font-display:optional;unicode-range:U+0020-007E,U+00A0-00FF,U+2009,U+2013,U+2014,U+2018-201E,U+2020,U+2022,U+2026,U+2032,U+2033,U+2039,U+203A,U+20AC,U+2122,U+2190-2193,U+2212,U+2248,U+2260,U+2264,U+2265}
+      @font-face{font-family:"Nebula Sans";src:url("/fonts/nebula-sans/NebulaSans-Book.woff2") format("woff2");font-weight:400;font-style:normal;font-display:optional;unicode-range:U+0-1F,U+7F-9F,U+100-2008,U+200A-2012,U+2015-2017,U+201F,U+2021,U+2023-2025,U+2027-2031,U+2034-2038,U+203B-20AB,U+20AD-2121,U+2123-218F,U+2194-2211,U+2213-2247,U+2249-225F,U+2261-2263,U+2266-10FFFF}
       @font-face{font-family:"Nebula Sans";src:url("/fonts/nebula-sans/NebulaSans-BookItalic.woff2") format("woff2");font-weight:400;font-style:italic;font-display:swap}
-      @font-face{font-family:"Nebula Sans";src:url("/fonts/nebula-sans/NebulaSans-Medium.woff2") format("woff2");font-weight:500;font-style:normal;font-display:optional}
-      @font-face{font-family:"Nebula Sans";src:url("/fonts/nebula-sans/NebulaSans-Semibold.woff2") format("woff2");font-weight:600;font-style:normal;font-display:optional}
-      @font-face{font-family:"Nebula Sans";src:url("/fonts/nebula-sans/NebulaSans-Bold.woff2") format("woff2");font-weight:700;font-style:normal;font-display:optional}
+      @font-face{font-family:"Nebula Sans";src:url("/fonts/nebula-sans/NebulaSans-Medium-latin.woff2") format("woff2");font-weight:500;font-style:normal;font-display:optional;unicode-range:U+0020-007E,U+00A0-00FF,U+2009,U+2013,U+2014,U+2018-201E,U+2020,U+2022,U+2026,U+2032,U+2033,U+2039,U+203A,U+20AC,U+2122,U+2190-2193,U+2212,U+2248,U+2260,U+2264,U+2265}
+      @font-face{font-family:"Nebula Sans";src:url("/fonts/nebula-sans/NebulaSans-Medium.woff2") format("woff2");font-weight:500;font-style:normal;font-display:optional;unicode-range:U+0-1F,U+7F-9F,U+100-2008,U+200A-2012,U+2015-2017,U+201F,U+2021,U+2023-2025,U+2027-2031,U+2034-2038,U+203B-20AB,U+20AD-2121,U+2123-218F,U+2194-2211,U+2213-2247,U+2249-225F,U+2261-2263,U+2266-10FFFF}
+      @font-face{font-family:"Nebula Sans";src:url("/fonts/nebula-sans/NebulaSans-Semibold-latin.woff2") format("woff2");font-weight:600;font-style:normal;font-display:optional;unicode-range:U+0020-007E,U+00A0-00FF,U+2009,U+2013,U+2014,U+2018-201E,U+2020,U+2022,U+2026,U+2032,U+2033,U+2039,U+203A,U+20AC,U+2122,U+2190-2193,U+2212,U+2248,U+2260,U+2264,U+2265}
+      @font-face{font-family:"Nebula Sans";src:url("/fonts/nebula-sans/NebulaSans-Semibold.woff2") format("woff2");font-weight:600;font-style:normal;font-display:optional;unicode-range:U+0-1F,U+7F-9F,U+100-2008,U+200A-2012,U+2015-2017,U+201F,U+2021,U+2023-2025,U+2027-2031,U+2034-2038,U+203B-20AB,U+20AD-2121,U+2123-218F,U+2194-2211,U+2213-2247,U+2249-225F,U+2261-2263,U+2266-10FFFF}
+      @font-face{font-family:"Nebula Sans";src:url("/fonts/nebula-sans/NebulaSans-Bold-latin.woff2") format("woff2");font-weight:700;font-style:normal;font-display:optional;unicode-range:U+0020-007E,U+00A0-00FF,U+2009,U+2013,U+2014,U+2018-201E,U+2020,U+2022,U+2026,U+2032,U+2033,U+2039,U+203A,U+20AC,U+2122,U+2190-2193,U+2212,U+2248,U+2260,U+2264,U+2265}
+      @font-face{font-family:"Nebula Sans";src:url("/fonts/nebula-sans/NebulaSans-Bold.woff2") format("woff2");font-weight:700;font-style:normal;font-display:optional;unicode-range:U+0-1F,U+7F-9F,U+100-2008,U+200A-2012,U+2015-2017,U+201F,U+2021,U+2023-2025,U+2027-2031,U+2034-2038,U+203B-20AB,U+20AD-2121,U+2123-218F,U+2194-2211,U+2213-2247,U+2249-225F,U+2261-2263,U+2266-10FFFF}
       @font-face{font-family:"Nebula Sans";src:url("/fonts/nebula-sans/NebulaSans-BoldItalic.woff2") format("woff2");font-weight:700;font-style:italic;font-display:swap}
       @font-face{font-family:"Nebula Sans Fallback";src:local("Arial");size-adjust:98%;ascent-override:92%;descent-override:22%}
-      @font-face{font-family:"JetBrains Mono";src:url("/fonts/jetbrains-mono/JetBrainsMono-Variable.woff2") format("woff2");font-weight:100 800;font-style:normal;font-display:optional}
+      @font-face{font-family:"JetBrains Mono";src:url("/fonts/jetbrains-mono/JetBrainsMono-Variable-latin.woff2") format("woff2");font-weight:100 800;font-style:normal;font-display:optional;unicode-range:U+0020-007E,U+00A0-00FF,U+2009,U+2013,U+2014,U+2018-201E,U+2020,U+2022,U+2026,U+2032,U+2033,U+2039,U+203A,U+20AC,U+2122,U+2190-2193,U+2212,U+2248,U+2260,U+2264,U+2265}
+      @font-face{font-family:"JetBrains Mono";src:url("/fonts/jetbrains-mono/JetBrainsMono-Variable.woff2") format("woff2");font-weight:100 800;font-style:normal;font-display:optional;unicode-range:U+0-1F,U+7F-9F,U+100-2008,U+200A-2012,U+2015-2017,U+201F,U+2021,U+2023-2025,U+2027-2031,U+2034-2038,U+203B-20AB,U+20AD-2121,U+2123-218F,U+2194-2211,U+2213-2247,U+2249-225F,U+2261-2263,U+2266-10FFFF}
       @font-face{font-family:"JetBrains Mono";src:url("/fonts/jetbrains-mono/JetBrainsMono-Variable-Italic.woff2") format("woff2");font-weight:100 800;font-style:italic;font-display:swap}
     </style>
     <!-- Hold first paint until the whole header is parsed, so its buttons never arrive late. -->
@@ -140,12 +147,12 @@ const pageSchema = {
     </script>
 
     <!-- Ecosystem type, self-hosted (cached immutably via _headers) -->
-    <link rel="preload" href="/fonts/nebula-sans/NebulaSans-Book.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="/fonts/nebula-sans/NebulaSans-Medium.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="/fonts/nebula-sans/NebulaSans-Semibold.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="/fonts/nebula-sans/NebulaSans-Bold.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/nebula-sans/NebulaSans-Book-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/nebula-sans/NebulaSans-Medium-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/nebula-sans/NebulaSans-Semibold-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/nebula-sans/NebulaSans-Bold-latin.woff2" as="font" type="font/woff2" crossorigin />
     {preloadMono && (
-      <link rel="preload" href="/fonts/jetbrains-mono/JetBrainsMono-Variable.woff2" as="font" type="font/woff2" crossorigin />
+      <link rel="preload" href="/fonts/jetbrains-mono/JetBrainsMono-Variable-latin.woff2" as="font" type="font/woff2" crossorigin />
     )}
 
     <!-- SEO Meta Tags -->
