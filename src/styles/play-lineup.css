@@ -4,8 +4,13 @@
 .play-page { --play-game-lineup: #7fc79a; }
 :root[data-theme="light"] .play-page, html.light .play-page { --play-game-lineup: #2a6b45; }
 [data-game="lineup"] { --game: var(--play-game-lineup); }
+/* The blank frame a link to this game opens on, as play.css does it for the others. */
+html[data-play-hash="lineup"] .play-panel[data-frame="lineup"] { display: block; }
+html[data-play-hash="lineup"] .play-root:has(> [data-frame="lineup"]) > [data-frame="pairs"] { display: none; }
+html[data-play-hash="lineup"] .play-root:not([data-ready]) .play-modes button[data-game="lineup"] { z-index: 1; background: var(--surface-2); border-color: var(--ink-2); color: var(--ink-0); box-shadow: inset 0 3px 0 var(--game), inset 0 -2px 0 var(--ink-0); }
+html[data-play-started] .play-panel[data-frame] .lu { visibility: hidden; }
 
-.lu { --place: 3rem; --half: calc(var(--place) / 2); --slide: 190ms var(--play-ease-out); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+.lu { --place: 3rem; --half: calc(var(--place) / 2); --slide: 190ms var(--play-ease-out); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); scroll-margin-top: calc(var(--header-h) + var(--space-1)); }
 .lu p { margin: 0; }
 .lu-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--control-h); }
 .lu-head h2 { margin: 0; font-size: var(--text-lg); font-weight: 600; color: var(--ink-0); white-space: nowrap; }
@@ -24,6 +29,8 @@
 .lu-table { position: relative; display: grid; grid-template-columns: 4.25rem minmax(0, 1fr); align-items: center; height: calc(var(--places) * var(--place)); user-select: none; -webkit-user-select: none; }
 .lu-table.is-open { cursor: pointer; }
 .lu-line { grid-column: 2; position: relative; margin: 0; padding: var(--half) 0; list-style: none; }
+.lu.is-over .lu-line { padding: 0; }
+.lu-card, .lu-slot { scroll-margin: calc(var(--header-h) + var(--space-2)) var(--space-3) 11.5rem; }
 .lu-card { height: var(--place); padding: 2px 0; transform: translateY(calc(var(--shift) * var(--place))); }
 .lu-line.is-parted .lu-card { transition: transform var(--slide); }
 .lu-face {
@@ -88,13 +95,17 @@
 .lu.is-dragging { cursor: grabbing; }
 .lu-place { height: 4.75rem; padding: 0; }
 
-/* The result, where the hand was. */
-.lu-result { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); min-height: 10rem; padding-top: var(--space-2); border-top: 1px solid var(--line-1); }
-.lu-result .lu-note { min-height: 0; }
+/* The result, where the hand was: score, what next, then what the last card taught. */
+.lu-result { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); min-height: 10rem; }
+.lu-result .lu-note { order: 1; min-height: 0; }
 .lu-result .lu-note:empty { display: none; }
-.lu-score { display: grid; gap: var(--space-1); }
-.lu-score h3 { margin: 0; }
-.lu-tight { font-size: var(--text-sm); color: var(--ink-1); }
+.lu-result .play-stats-inline { order: 2; }
+.lu-score { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 2px var(--space-4); }
+.lu-score h3 { grid-row: span 3; margin: 0; font-size: 3.5rem; font-weight: 600; line-height: 1; letter-spacing: -0.04em; color: var(--ink-0); white-space: nowrap; }
+.lu-score h3:focus { outline: none; }
+.lu-score h3 small { font-family: var(--font-sans); font-size: var(--text-sm); font-weight: 400; letter-spacing: 0; color: var(--ink-2); }
+.lu-score > :not(h3) { grid-column: 2; }
+.lu-tight { font-size: var(--text-sm); line-height: var(--leading-snug); color: var(--ink-1); }
 
 /* Motion ------------------------------------------------------------------- */
 .lu-hand.is-dealt { animation: lu-deal 240ms var(--play-ease-out) 120ms backwards; }
@@ -110,6 +121,17 @@
 .lu-card.is-sent-home .lu-face { animation: lu-sent 1100ms linear; }
 @keyframes lu-sent { 0%, 60% { border-color: var(--bad); box-shadow: 0 0 0 1px var(--bad), var(--shadow-1); } }
 .lu-card.is-fresh .lu-face .play-blocks { animation: play-stamp 180ms var(--play-ease-out) 420ms backwards; }
+
+/* A landed card's thread is drawn once the card is where it belongs, and the others wait for the wrong one to leave. */
+.lu-threads path.is-fresh { stroke-dasharray: 1; animation: lu-thread 420ms var(--play-ease-out) 80ms backwards; }
+.lu.is-correcting .lu-threads path { transition: d 460ms cubic-bezier(0.45, 0, 0.15, 1) 260ms; }
+.lu.is-correcting .lu-threads path.is-fresh { animation-delay: 700ms; }
+
+/* The finished line answers from its oldest card to its newest. */
+.lu.is-finished .lu-face { animation: lu-bow 420ms var(--play-ease-out) calc(var(--i) * 55ms) backwards; }
+.lu.is-finished .lu-threads path { stroke-dasharray: 1; animation: lu-thread 520ms var(--play-ease-out) calc(var(--i, 0) * 55ms) backwards; }
+@keyframes lu-bow { 35% { transform: translateY(-5px); border-color: var(--lab); background-color: color-mix(in srgb, var(--lab) 30%, var(--surface-1)); } }
+@keyframes lu-thread { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 
 @media (min-width: 1024px) {
   .lu { --place: max(6.5rem, 100cqw / var(--places)); --tall: 11rem; container-type: inline-size; }
@@ -139,14 +161,20 @@
   .lu-tick { top: -3px; left: var(--at); right: auto; margin: 0 0 0 -2.5px; }
   .lu-claim { top: 0; bottom: auto; height: 5px; width: auto; left: var(--from); right: var(--to); transition: left var(--slide), right var(--slide); }
 
-  .lu-tray { position: static; grid-template-columns: minmax(0, 1fr) 22rem minmax(0, 1fr); align-items: start; gap: var(--space-5); margin: 0; padding: var(--space-4) 0 0; border-top: 0; }
-  .lu-note { grid-column: auto; min-height: 6rem; font-size: var(--text-sm); line-height: 1.45; }
-  .lu-hand, .lu-place { height: 6rem; }
-  .lu-hand .lu-name { font-size: var(--text-lg); }
-  .lu-place { width: 9rem; }
+  /* In hand the card has the shape it will have on the line, a little larger. */
+  .lu-tray { position: static; grid-template-columns: minmax(0, 1fr) 10.5rem minmax(0, 1fr); align-items: center; gap: var(--space-6); margin: 0; padding: 0; border-top: 0; }
+  .lu-note { grid-column: auto; max-width: 26rem; min-height: 0; font-size: var(--text-base); line-height: 1.5; }
+  .lu-note .lu-ask { font-size: var(--text-lg); line-height: 1.4; }
+  .lu-note span { display: block; }
+  .lu-hand { grid-template: "mark" 1.75rem "name" minmax(0, 1fr) "lab" auto "date" auto / minmax(0, 1fr); align-items: start; align-content: stretch; height: 13rem; padding: var(--space-4) var(--space-3) var(--space-2) var(--space-4); background: linear-gradient(180deg, color-mix(in srgb, var(--lab) 28%, var(--surface-2)), var(--surface-2) 50%); }
+  .lu-hand::before { inset: 0 0 auto; width: auto; height: 5px; }
+  .lu-hand .lu-name { font-size: var(--text-lg); -webkit-line-clamp: 4; }
+  .lu-hand .lu-lab { display: grid; }
+  .lu-hand .lu-date { padding-top: 2px; border-top: 1px solid var(--line-1); }
+  .lu-place { justify-self: start; width: 9rem; height: 3.5rem; }
   .lu-result { grid-template-columns: minmax(0, 1fr) minmax(20rem, 26rem); column-gap: var(--space-6); align-items: start; }
-  .lu-result .lu-note, .lu-result .lu-score { grid-column: 1; }
   .lu-result .play-result-actions { grid-area: 1 / 2 / 3 / 3; }
+  .lu-result .lu-note, .lu-result .play-stats-inline { grid-column: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {

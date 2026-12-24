@@ -123,11 +123,11 @@ function Daily({ data, day, archive, url, active, next, end, onEndless }: Props 
   const note = <Note pool={pool} line={line} last={last} off={off} card={card} />;
   return <>
     <Live line={line} last={last} off={off} card={card} fresh={play.marks.length > dealt.marks.length} />
-    <LineupBoard span={span} line={line} marks={markOf} card={card} onPlace={place} active={active} note={done && ended && !finishedHere ? null : note}
+    <LineupBoard span={span} line={line} marks={markOf} card={card} onPlace={place} active={active} finished={finishedHere} note={done && ended && !finishedHere ? null : note}
       head={<>
         <h2 className={ended ? 'play-game-name' : undefined} data-game="lineup">{ended ? (archive ? `Archive line #${puzzleNumber(day)}` : `Line #${puzzleNumber(day)}`) : `${archive ? 'Archive card' : 'Card'} ${Math.min(play.marks.length + (card ? 1 : 0), total)} of ${total}`}</h2>
         <Blocks marks={status.marks} current={ended ? undefined : play.marks.length} size="lg" />
-        {ended || archive ? null : <button type="button" className="play-text-button" onClick={onEndless}>Endless</button>}
+        {ended || archive ? null : <button type="button" className="play-text-button" onClick={onEndless}>Endless line</button>}
       </>}
       result={ended ? <>
         <section className="lu-score">
@@ -137,7 +137,7 @@ function Daily({ data, day, archive, url, active, next, end, onEndless }: Props 
           {tight ? <p className="lu-tight">Tightest call: <b style={labStyle(tight.card.name, tight.card.lab)}>{tight.card.name}</b>, {elapsed(tight.days)} from {tight.neighbour.name}.</p> : null}
         </section>
         <ResultActions result={archive ? null : dailyResultText('lineup', day, status, url)} next={next} end={end}>
-          {archive ? null : <button type="button" className={`eco-btn ${next || end?.share ? 'eco-btn-secondary' : 'eco-btn-primary'}`} onClick={onEndless}>Play endless</button>}
+          {archive ? null : <button type="button" className={`eco-btn ${next || end?.share ? 'eco-btn-secondary' : 'eco-btn-primary'}`} onClick={onEndless}>Endless line</button>}
         </ResultActions>
         {!archive && stats?.played ? <Stats rows={[['Days played', String(stats.played)], ['Average', (stats.right / stats.played).toFixed(1)], ['Best day', String(stats.best)]]} /> : null}
       </> : null} />
@@ -204,7 +204,7 @@ function Endless({ data, url, active, onDaily }: Props & { onDaily: () => void }
   const off = pick === null ? null : lastOff(byKey, run.keys.slice(0, run.marks.length + 1), pick);
   return <>
     <Live line={line} last={last} off={off} card={card} fresh={pick !== null} />
-    <LineupBoard key={run.seed} span={span} line={line} marks={markOf} card={card} onPlace={place} active={active}
+    <LineupBoard key={run.seed} span={span} line={line} marks={markOf} card={card} onPlace={place} active={active} finished={ended}
       note={<Note pool={pool} line={line} last={last} off={off} card={card} />}
       head={<>
         <h2 tabIndex={-1}>Endless line</h2>

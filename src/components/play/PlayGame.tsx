@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { utcDayIndex, type GameData } from '../../lib/daily-game';
-import { MONTH_ROUNDS } from '../../lib/daily-month';
+import { MONTH_ROUNDS, timelineFor } from '../../lib/daily-month';
 import { DAILY_IDS, DAILY_NAMES, PLACE_ROUNDS, todayShareText, type DailyId } from '../../lib/daily-set';
 import { streakLine, type SetStreak } from '../../lib/daily-streak';
 import { parseBest } from '../../lib/higher-lower';
 import DailyPairsGame from './DailyPairsGame';
 import GuessGame, { GuessFrame } from './GuessGame';
 import HigherLowerGame from './HigherLowerGame';
+import { LineupFrame } from './LineupBoard';
 import LineupGame from './LineupGame';
 import MonthGame from './MonthGame';
 import MonthRound from './MonthRound';
@@ -140,6 +141,7 @@ export default function PlayGame({ data, url }: Props) {
         <MonthRound {...INERT} pool={releasePool(data)} target={null} title={`Date 1 of ${MONTH_ROUNDS}`}
           progress={{ marks: Array.from({ length: MONTH_ROUNDS }, () => null), current: 0 }} />
       </div></div> : null}
+      {monthAvailable ? <div className="play-panel" data-frame="lineup"><div className="play-anchor"><LineupFrame span={timelineFor(releasePool(data))} /></div></div> : null}
       <div className="play-panel" data-frame="endless"><HigherLowerGame data={data} url={url} active={false} frame /></div>
       <div className="play-frames-end" hidden />
     </> : null}

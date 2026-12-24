@@ -54,7 +54,7 @@ export function judge(line: Release[], card: Release, gap: number): Placed {
 
 /* Dealing ----------------------------------------------------------------- */
 /** Sizes, cut-down versions and one-purpose models. Few people could date one, so a day leaves them out. */
-const SIDE_MODEL = /\d(?:\.\d+)?[BM]\b|\b(?:nano|micro|lite|tiny|vl|omni|coder?|codex|vision|multimodal|voice|saba|mamba|nemo|cascade|speciale|terminus|exp|law|instant|v\d)\b|\d\.?\d?V\b/i;
+const SIDE_MODEL = /\d(?:\.\d+)?[BM]\b|\b(?:nano|micro|lite|small|tiny|vl|omni|coder?|codex|vision|multimodal|voice|saba|mamba|nemo|cascade|speciale|terminus|exp|law|instant|v\d)\b|\d\.?\d?V\b/i;
 export const isHeadline = (release: Release): boolean => !SIDE_MODEL.test(release.name);
 /** The labs a day opens on: the first six of MONTH_LABS, the ones most people can place. */
 const OPENING_LABS = new Set(MONTH_LABS.slice(0, 6));
@@ -189,18 +189,18 @@ export function gapSentence(line: Release[], card: Release): string {
   return parts.length ? `${card.name} came out ${parts.join(' and ')}.` : '';
 }
 /**
- * One more true thing about the card, or null: what its lab already had out, and how the Index or
- * the price moved from that release to this one. Only numbers recorded for both are compared.
+ * One more true thing about the card, or null: what its lab already had out, and the two
+ * releases' Index or price as listed now. Only numbers recorded for both are compared.
  */
 export function lineupFact(pool: Release[], card: Release, format: { index: (value: number) => string; price: (value: number) => string }): string | null {
   const earlier = pool.filter((item) => item.lab === card.lab && item.date < card.date);
   const last = earlier.at(-1);
   if (!last) return null;
   const age = `${card.lab} had ${last.name} out ${elapsed(daysBetween(last.date, card.date))} before`;
-  if (last.index !== null && card.index !== null) return `${age}. The Index went from ${format.index(last.index)} to ${format.index(card.index)}.`;
+  if (last.index !== null && card.index !== null) return `${age}. Its Index is ${format.index(last.index)}, and ${card.name} is at ${format.index(card.index)}.`;
   if (last.price !== null && card.price !== null) {
     const [from, to] = [format.price(last.price), format.price(card.price)];
-    return from === to ? `${age}, at the same ${to} per 1M tokens.` : `${age}. The price went from ${from} to ${to} per 1M tokens.`;
+    return from === to ? `${age}. Both list at ${to} per 1M tokens.` : `${age}. It lists at ${from} per 1M tokens, and ${card.name} at ${to}.`;
   }
   return `${age}.`;
 }

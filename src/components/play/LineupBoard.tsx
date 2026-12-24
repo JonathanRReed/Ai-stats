@@ -55,6 +55,8 @@ type Props = {
   note: ReactNode;
   /** Takes the hand's place when the game is over. */
   result: ReactNode;
+  /** The game ended on this screen, so the finished line takes a bow. */
+  finished: boolean;
   active: boolean;
 };
 
@@ -70,7 +72,7 @@ function Card({ release, mark, fresh, index, shift, link }: { release: Release; 
     <div className="lu-face">
       <LabMark lab={release.lab} name={release.name} className="lu-mark" />
       <p className="lu-name">{link && release.path ? <a href={release.path}>{release.name}</a> : release.name}</p>
-      {release.price !== null ? <p className="lu-price">{formatMoney(release.price)}</p> : null}
+      {release.price !== null ? <p className="lu-price">{formatMoney(release.price)}<small> /1M</small></p> : null}
       <p className="lu-date"><span><b>{day}</b> <i>{year}</i></span></p>
       {mark ? <><Blocks marks={[mark]} /><span className="sr-only">{mark === 'hit' ? 'Placed right.' : 'Placed wrong.'}</span></> : null}
     </div>
@@ -78,7 +80,7 @@ function Card({ release, mark, fresh, index, shift, link }: { release: Release; 
 }
 
 /** Each card's thread to its true date, and the stretch of time the open gap covers. */
-function Ruler({ span, line, places, gap }: { span: Timeline; line: Release[]; places: number; gap: number | null }) {
+function Ruler({ span, line, places, gap, fresh }: { span: Timeline; line: Release[]; places: number; gap: number | null; fresh?: string }) {
   const start = (places - line.length - 1) / 2;
   const cardAt = (index: number) => ((start + index + 1 + (gap === null ? 0 : index < gap ? -0.5 : 0.5)) / places) * 100;
   const dateAt = (date: string) => shareOfSpan(date, span) * 100;
@@ -87,7 +89,7 @@ function Ruler({ span, line, places, gap }: { span: Timeline; line: Release[]; p
   const threads = (down: boolean) => <svg className={down ? 'lu-threads is-down' : 'lu-threads is-across'} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
     {line.map((item, index) => {
       const a = cardAt(index).toFixed(2), b = dateAt(item.date).toFixed(2);
-      return <path key={item.key} style={labStyle(item.name, item.lab)} pathLength={1} d={down ? `M100 ${a}C45 ${a} 55 ${b} 0 ${b}` : `M${a} 0C${a} 55 ${b} 45 ${b} 100`} />;
+      return <path key={item.key} className={item.key === fresh ? 'is-fresh' : undefined} style={{ ...labStyle(item.name, item.lab), '--i': index } as CSSProperties} pathLength={1} d={down ? `M100 ${a}C45 ${a} 55 ${b} 0 ${b}` : `M${a} 0C${a} 55 ${b} 45 ${b} 100`} />;
     })}
   </svg>;
   return <div className="lu-ruler" aria-hidden="true">
@@ -105,7 +107,7 @@ function Ruler({ span, line, places, gap }: { span: Timeline; line: Release[]; p
   </div>;
 }
 
-export default function LineupBoard({ span, line, marks, card, onPlace, head, note, result, active }: Props) {
+export default function LineupBoard({ span, line, marks, card, onPlace, head, note, result, finished, active }: Props) {
   const [gap, setGap] = useState<number | null>(null);
   const [dragging, setDragging] = useState(false);
   const [landing, setLanding] = useState<Landing | null>(null);
@@ -122,12 +124,14 @@ export default function LineupBoard({ span, line, marks, card, onPlace, head, no
   /** Set from the drop until the next card has arrived. One drop, one answer. */
   const busy = useRef(false);
   const before = useRef<{ cards: Map<string, DOMRect>; slot: DOMRect | null } | null>(null);
+  const settled = useRef(line.length > 1);
   const drag = useRef<{ id: number; x: number; y: number; grabX: number; grabY: number; atX: number; atY: number; moving: boolean; left: boolean; frame: number } | null>(null);
   const timers = useRef<number[]>([]);
   useEffect(() => () => { timers.current.forEach((timer) => window.clearTimeout(timer)); if (drag.current) cancelAnimationFrame(drag.current.frame); }, []);
   const wait = (run: () => void, ms: number) => { timers.current.push(window.setTimeout(run, ms)); };
 
-  const places = Math.max(PLACES, line.length + 1);
+  // One place more than there are cards while a gap can still open; none to spare once the line is finished.
+  const places = Math.max(PLACES, line.length + (card ? 1 : 0));
   const choose = useCallback((next: number | null) => {
     if (open.current === next) return;
     open.current = next;
@@ -138,7 +142,9 @@ export default function LineupBoard({ span, line, marks, card, onPlace, head, no
   /* Landing --------------------------------------------------------------- */
   const commit = (carried = false) => {
     const target = open.current;
-    if (target === null || busy.current || !card) return;
+    if (busy.current || !card) return;
+    // Nothing chosen yet: the line answers, so the press is not met with silence.
+    if (target === null) { feel('small', list.current); return; }
     const show = onPlace(target);
     if (!show) return;
     busy.current = true;
@@ -189,7 +195,11 @@ export default function LineupBoard({ span, line, marks, card, onPlace, head, no
     }
     if (item) {
       feel(hit ? 'medium' : 'miss', hit ? item.querySelector('.lu-face') : null);
-      item.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+      const behavior = prefersReducedMotion() ? 'auto' : 'smooth';
+      // Play has started: on a phone the whole table moves up into view, once.
+      if (!settled.current && !across()) root.current!.scrollIntoView({ block: 'start', behavior });
+      else item.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior });
+      settled.current = true;
     }
   }, [landing]);
 
@@ -307,11 +317,11 @@ export default function LineupBoard({ span, line, marks, card, onPlace, head, no
   const spoken = gap === null ? 'Not placed yet'
     : [gap ? `after ${line[gap - 1].name}, ${formatDay(line[gap - 1].date)}` : '', gap < line.length ? `before ${line[gap].name}, ${formatDay(line[gap].date)}` : ''].filter(Boolean).join(' and ');
 
-  return <div ref={root} className={`lu${dragging ? ' is-dragging' : ''}${card ? '' : ' is-over'}`} style={{ '--places': places, '--cards': line.length } as CSSProperties}>
+  return <div ref={root} className={`lu${dragging ? ' is-dragging' : ''}${card ? '' : ' is-over'}${finished ? ' is-finished' : ''}${gap === null && landing && landing.mark !== 'hit' ? ' is-correcting' : ''}`} style={{ '--places': places, '--cards': line.length } as CSSProperties}>
     <div className="lu-head">{head}</div>
     <div className="lu-scroll">
       <div ref={table} className={`lu-table${card ? ' is-open' : ''}`} onClick={click} onPointerMove={hover}>
-        <Ruler span={span} line={line} places={places} gap={gap} />
+        <Ruler span={span} line={line} places={places} gap={gap} fresh={landing?.key} />
         {card && line.length === 1 && gap === null ? <><span className="lu-hint is-before" aria-hidden="true">Before</span><span className="lu-hint is-after" aria-hidden="true">After</span></> : null}
         <ol ref={list} className={`lu-line${gap === null ? '' : ' is-parted'}`} aria-label="The line, oldest first">
           {line.map((item, index) => <Card key={item.key} release={item} index={index} mark={marks.get(item.key) ?? null} link={!card}
@@ -334,5 +344,14 @@ export default function LineupBoard({ span, line, marks, card, onPlace, head, no
       </div>
       <button type="button" className="eco-btn eco-btn-primary lu-place" aria-disabled={gap === null} onClick={() => commit()}>Place it</button>
     </div> : <div ref={tray} className="lu-result"><div className="lu-note">{note}</div>{result}</div>}
+  </div>;
+}
+
+/** The table before the browser knows the day: the same boxes, empty. */
+export function LineupFrame({ span }: { span: Timeline }) {
+  return <div className="lu" style={{ '--places': PLACES, '--cards': 0 } as CSSProperties}>
+    <div className="lu-head"><h2>Card 1 of {LINEUP_CARDS}</h2><Blocks marks={Array.from({ length: LINEUP_CARDS }, () => null)} current={0} size="lg" /><span /></div>
+    <div className="lu-scroll"><div className="lu-table"><Ruler span={span} line={[]} places={PLACES} gap={null} /></div></div>
+    <div className="lu-tray"><div className="lu-note" /><div className="lu-seat"><div className="lu-hand" /></div><span className="eco-btn eco-btn-primary lu-place" aria-disabled="true">Place it</span></div>
   </div>;
 }
