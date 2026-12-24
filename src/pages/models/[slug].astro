@@ -169,8 +169,10 @@ const close = (a: number | null, b: number | null) => a !== null && b !== null &
 const openRouterMatchesAa =
   close(aaPrice("price_1m_input_tokens"), record.pricing.find((m) => m.key === "openrouter_prompt_price_1m")?.value ?? null) &&
   close(aaPrice("price_1m_output_tokens"), record.pricing.find((m) => m.key === "openrouter_completion_price_1m")?.value ?? null);
+// Nor beside a real route: the list price can pair two sellers and undercut the cheapest route anyone can buy.
+const hasRoute = record.pricing.some((m) => m.key === "openrouter_endpoint_prompt_price_1m" && m.value !== null);
 const routePricing = published(
-  record.pricing.filter((m) => m.source !== "Artificial Analysis" && !(openRouterMatchesAa && m.key.startsWith("openrouter_") && !m.key.includes("endpoint"))),
+  record.pricing.filter((m) => m.source !== "Artificial Analysis" && !((openRouterMatchesAa || hasRoute) && m.key.startsWith("openrouter_") && !m.key.includes("endpoint"))),
 );
 const allMeasures = [...record.pricing, ...record.speed, ...record.context, ...record.benchmarks, ...record.indexes];
 
