@@ -1,4 +1,5 @@
 import {describe,expect,test} from 'bun:test';
+import {readFileSync} from 'node:fs';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {createElement} from 'react';
 import LevelsNotice from '../components/compare/LevelsNotice';
@@ -61,5 +62,9 @@ describe('the levels of a chart',()=>{
   const none=renderToStaticMarkup(createElement(LevelsNotice,{off:new Set(LEVEL_ROWS)}));
   expect(none).toContain('Every level is off');expect(none).toContain('data-levels-default');expect(none).not.toContain('Try again');
   expect(renderToStaticMarkup(createElement(LevelsNotice,{off:new Set(LEVEL_ROWS),onRetry:()=>{}}))).toContain('Try again');
+ });
+ test('a tick box keeps its size in a toolbar that styles its own inputs',()=>{
+  const box=/\.levels-panel input\{([^}]*)\}/.exec(readFileSync('src/styles/levels.css','utf8'))![1];
+  for(const rule of ['width:15px','height:15px','min-height:0','margin:0','padding:0'])expect(box.split(';')).toContain(rule);
  });
 });

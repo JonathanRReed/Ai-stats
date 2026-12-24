@@ -791,7 +791,11 @@ html[data-embed] .compare-cohort-notice{display:none}
   .explorer-workspace .chart-toolbar{column-gap:6px}
   .compare-explorer .explorer-workspace .scale-buttons button{padding:0 6px}
 }
+@media(max-width:374px){
+  .chart-layers{margin-left:-3px}
+  .compare-explorer .chart-layers :is(.toggle-check,.axis-menu>summary){padding:0 3px}
+}
 @media(max-width:350px){
   .compare-explorer .explorer-workspace .scale-buttons button{padding:0 4px}
-  .compare-explorer .chart-layers :is(.toggle-check,.axis-menu>summary){gap:5px;padding:0 3px;font-size:12px}
+  .compare-explorer .chart-layers :is(.toggle-check,.axis-menu>summary){gap:5px;font-size:12px}
 }

@@ -13,9 +13,10 @@
 .levels-panel>label small{display:block;margin-bottom:3px;font-size:11px;line-height:12px;color:var(--ink-2)}
 .levels-panel svg{grid-column:3;overflow:visible;fill:var(--ink-1)}
 .levels-panel svg .level-rest{fill:var(--line-1)}
-.levels-panel input{appearance:none;box-sizing:border-box;width:15px;height:15px;margin:0;border:1px solid var(--ink-3);border-radius:3px;background:transparent center/11px 11px no-repeat;cursor:pointer}
+/* Every size is set here, because the lists' toolbar and other places style their own inputs. */
+.levels-panel input{appearance:none;box-sizing:border-box;width:15px;height:15px;min-height:0;margin:0;padding:0;border:1px solid var(--ink-3);border-radius:3px;background:transparent center/11px 11px no-repeat;cursor:pointer}
 .levels-panel :is(input,button){scroll-margin-block:14px}
-.levels-panel input:checked{border-color:var(--signal);background-color:var(--signal);background-image:var(--tick)}
+.levels-panel input:checked:is(*,:hover){border-color:var(--signal);background-color:var(--signal);background-image:var(--tick)}
 .levels-panel input:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .levels-panel>label:not(:has(:checked)){color:var(--ink-2)}
 .levels-panel>label:not(:has(:checked)) svg{opacity:.5}
