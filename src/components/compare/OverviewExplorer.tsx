@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { logOmissions, logOmissionHeading, type ExplorerModel } from '../../lib/compare-series';
-import { buildOverviewSeries, overviewHas, overviewHiddenMax, overviewSelection, overviewObservationDate, retainAvailableProvider, UNKNOWN_VERSION, type OverviewInitial, type OverviewMetric } from '../../lib/overview-series';
+import { buildOverviewSeries, overviewHas, overviewHiddenMax, overviewLine, overviewSelection, overviewObservationDate, retainAvailableProvider, UNKNOWN_VERSION, type OverviewInitial, type OverviewMetric } from '../../lib/overview-series';
 import ComparisonChart from './ComparisonChart';
 import ObservationDetails from './ObservationDetails';
 import {compareFamilyKey} from '../../lib/compare-families';
@@ -9,7 +9,9 @@ import {useMaxShown} from '../../lib/use-max-reasoning';
 import MaxReasoningButton from '../MaxReasoningButton';
 import {usePageData} from '../../lib/use-page-data';
 import {useFamilyLink} from '../../lib/use-family-link';
-import {TASK_TIME,TASK_TIME_METHOD} from '../../lib/compare-task-time';
+import {displayedComparisonPoints} from '../../lib/compare-displayed-points';
+import {droppedNote,lineOutside} from '../../lib/compare-same-models';
+import {TASK_TIME,TASK_TIME_DETAIL,TASK_TIME_METHOD,TASK_TIME_METHOD_URL,recordedSeconds} from '../../lib/compare-task-time';
 
 import '../../styles/compare-explorer.css';
 import {displayName} from '../../lib/model-name-parts';
@@ -71,14 +73,20 @@ export default function OverviewExplorer({initial,catalogUrl,timeReadAt=null}: P
   const selectedSet=useMemo(()=>new Set(selectedIds),[selectedIds]);
   const plotRows=useMemo(()=>showAllMeasured?cohortRows.filter(model=>!provider||(model.provider??'Unknown provider')===provider):cohortRows.filter(model=>selectedSet.has(model.id)&&(!provider||(model.provider??'Unknown provider')===provider)),[showAllMeasured,cohortRows,provider,selectedSet]);
   const series = useMemo(() => buildOverviewSeries(plotRows,metric,cohort,scale), [plotRows,metric,cohort,scale]);
+  // The line of every measured model, when it runs through some that this chart does not open on.
+  const reference=useMemo(()=>{if(!showPareto||showAllMeasured)return undefined;
+    const line=new Set(lineOutside(overviewLine(models,metric,cohort,provider),suggestedIds));
+    return line.size?buildOverviewSeries(models.filter(model=>line.has(model.id)),metric,cohort,scale):undefined;},[showPareto,showAllMeasured,models,metric,cohort,provider,suggestedIds,scale]);
+  const displayed=useMemo(()=>displayedComparisonPoints(series,reference??null),[series,reference]);
+  const dropped=useMemo(()=>droppedNote(metric,plotRows),[metric,plotRows]);
   // The chart receives every measured record (it drops only nonplottable geometry itself), so an
   // all-zero Log view says "Nothing to plot on Log" instead of "no measurements selected".
   const frontierFiltered = useMemo(() => series.points.filter(point => !frontierOnly ||
-    Object.values(series.frontierGroups).some(ids => ids.includes(point.id))), [series,frontierOnly]);
+    Object.values((reference??series).frontierGroups).some(ids => ids.includes(point.id))), [series,reference,frontierOnly]);
   const visibleSeries = useMemo(() => {const ids=new Set(frontierFiltered.map(point=>point.id));
     return {...series,frontierGroups:showPareto?series.frontierGroups:{},points:frontierFiltered,omittedFromLog:series.omittedFromLog.filter(point=>ids.has(point.id))};}, [series,frontierFiltered,showPareto]);
   const omitted = useMemo(() => logOmissions(series.omittedFromLog, series.kind), [series]);
-  const pointById = useMemo(() => new Map(series.points.map(point => [point.id, point])), [series]);
+  const pointById = useMemo(() => new Map(displayed.points.map(point => [point.id, point])), [displayed]);
   const active = pointById.get(pinned ?? activeId ?? '') ?? null;
   const source=series.points[0]?.receipt;
   const linkedFamily=useFamilyLink(active?.family??null);
@@ -88,14 +96,16 @@ export default function OverviewExplorer({initial,catalogUrl,timeReadAt=null}: P
   const comparisonUrl = useCallback((id:string) => `/explore?${new URLSearchParams({chart:metric,m:id,metric:'aa_intelligence_index',scale:series.scale}).toString()}`,[metric,series.scale]);
   const handlePin = useCallback((id:string)=>setPinned(current=>current===id?null:id),[]);
   const handleShowLinear = useCallback(()=>setScale('linear'),[]);
-  const exactTableRows = useMemo(()=>series.points.map(point=><tr key={point.id} data-active={pinned===point.id}>
-    <th scope="row"><button type="button" onClick={()=>{setPinned(point.id);setActiveId(point.id);}}>{point.label}</button><a className="overview-compare-link" href={comparisonUrl(point.modelId)} rel="nofollow">Chart</a></th>
+  const exactTableRows = useMemo(()=>displayed.points.map(point=><tr key={point.id} data-active={pinned===point.id}>
+    <th scope="row"><button type="button" onClick={()=>{setPinned(point.id);setActiveId(point.id);}}>{point.label}</button>{displayed.referenceIds.has(point.id)?' (Pareto line only)':''}<a className="overview-compare-link" href={comparisonUrl(point.modelId)} rel="nofollow">Chart</a></th>
     <td>{modelById.get(point.modelId)?.provider??'Unknown provider'}</td><td>{point.receipt.indexVersion??'Unknown'}</td><td>{String(point.x)}</td><td>{String(point.y)}</td>
     <td>{dateLabel(point.receipt.observedAt)}</td><td>{point.receipt.sourceUrl?<a href={point.receipt.sourceUrl} target="_blank" rel="noreferrer">{point.receipt.source}</a>:point.receipt.source}</td>
-  </tr>),[series.points,pinned,comparisonUrl,modelById]);
+  </tr>),[displayed,pinned,comparisonUrl,modelById]);
   const excludedItems = useMemo(()=>series.excluded.map(item=><li key={item.modelId}>{displayName(modelById.get(item.modelId)?.name??item.modelId)}: {item.reason}</li>),[series.excluded,modelById]);
   const pickerItems = useMemo(()=>remaining?matchingRows.slice(0,40).map(model=><li key={model.id}><label><input type="checkbox" checked={selectedSet.has(model.id)} onChange={()=>{setChosenIds(selectedSet.has(model.id)?selectedIds.filter(id=>id!==model.id):[...selectedIds,model.id]);setShowAllMeasured(false);}}/>{displayName(model.name)} · {model.provider??'Unknown provider'}</label></li>):null,[remaining,matchingRows,selectedSet,selectedIds]);
 
+  const untimed=useMemo(()=>{if(metric!==TASK_TIME)return null;const scored=everyLevel.filter(model=>model.source==='aa'&&model.current===true&&model.indexVersion===cohort&&typeof model.intelligence==='number');
+    return {total:scored.length,models:scored.filter(model=>recordedSeconds(model.aaTaskSeconds)===null)};},[metric,everyLevel,cohort]);
   const chooseMetric=(next:OverviewMetric)=>{setMetric(next);setActiveId(null);setPinned(null);};
   return <section className="overview-explorer compare-explorer" data-max-drawn={maxOn||undefined} aria-label="Models by AA Intelligence Index and what a task takes">
     <header className="overview-chart-heading">
@@ -119,8 +129,9 @@ export default function OverviewExplorer({initial,catalogUrl,timeReadAt=null}: P
       <ul className="omitted-log-list" aria-label="Records not plotted on Log">{omitted.slice(0,12).map(item=><li key={item.id}>{item.label}: {item.valueLabel}</li>)}</ul>
       {omitted.length>12?<p>{omitted.length-12} more are listed in the exact chart data.</p>:null}
       <button type="button" className="scale-notice-action" onClick={()=>setScale('linear')}>Show all on Linear</button></div>:null}
+    {dropped?<ul className="chart-notes" aria-live="polite"><li>{dropped.text}</li></ul>:null}
     <div className="overview-chart-wrap" onKeyDown={event=>{if(event.key==='Escape'){setPinned(null);setActiveId(null);}}}>
-      <ComparisonChart series={visibleSeries} labels={showLabels} endpointLane compact activeId={active?.id??null} linkedFamily={linkedFamily} onPreview={setActiveId}
+      <ComparisonChart series={visibleSeries} referenceFrontier={reference} labels={showLabels} endpointLane compact activeId={active?.id??null} linkedFamily={linkedFamily} onPreview={setActiveId}
         onPin={handlePin} svgRef={svg} onShowLinear={handleShowLinear}/>
       {pinned?<ObservationDetails series={series} point={active} pinned={Boolean(pinned)} onPin={()=>setPinned(pinned?null:active?.id??null)} onClose={()=>{setPinned(null);setActiveId(null);}}/>:null}
     </div>
@@ -150,7 +161,13 @@ export default function OverviewExplorer({initial,catalogUrl,timeReadAt=null}: P
     {metric==='task-cost'?<details className="overview-methodology"><summary>How AA task cost is measured</summary>
       <p>A weighted average across AA’s Intelligence Index tasks, including input, cache, reasoning and answer tokens. It is a benchmark measure, not a prediction of what a real prompt costs.</p>
     </details>:null}
-    <details className="overview-exact-data"><summary>Exact data, {series.points.length.toLocaleString('en-US')} records</summary>
+    {metric===TASK_TIME?<details className="overview-methodology"><summary>How AA time per task is measured</summary>
+      <p><a href={TASK_TIME_METHOD_URL} target="_blank" rel="noreferrer">Artificial Analysis</a> gives it as {TASK_TIME_METHOD}. {TASK_TIME_DETAIL}</p>
+    </details>:null}
+    {untimed?.models.length?<details className="overview-exact-data"><summary>No time for {untimed.models.length} of {untimed.total} current models</summary>
+      <ul>{untimed.models.map(model=><li key={model.id}>{displayName(model.name)}</li>)}</ul>
+    </details>:null}
+    <details className="overview-exact-data"><summary>Exact data, {displayed.points.length.toLocaleString('en-US')} records</summary>
       <div className="exact-table-scroll"><table><caption className="sr-only">{series.yLabel} against {series.xLabel}</caption>
         <thead><tr><th scope="col">Model record</th><th scope="col">Provider</th><th scope="col">Index version</th><th scope="col">{series.xLabel}</th><th scope="col">Intelligence Index</th><th scope="col">Observed</th><th scope="col">Source</th></tr></thead>
         <tbody>{exactTableRows}</tbody>

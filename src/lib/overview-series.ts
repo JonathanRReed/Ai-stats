@@ -4,6 +4,7 @@ import { parseCompareState } from './compare-state';
 import {expandSelectionToFamilies} from './compare-family-lines';
 import {compareIndexVersions} from './index-version';
 import {leadingLines} from './leading-lines';
+import {modelsFrom} from './compare-same-models';
 import {recordedSeconds} from './compare-task-time';
 import {catalogLevel,hiddenMax} from './max-reasoning';
 
@@ -63,16 +64,26 @@ export function overviewObservationDate(models: ExplorerModel[], cohort: string)
 }
 
 
+const cohortOf=(models:ExplorerModel[],cohort:string,provider:string)=>
+ models.filter(model=>model.indexVersion===cohort&&(!provider||(model.provider??'Unknown provider')===provider));
+const measured=(metric:OverviewMetric)=>(model:ExplorerModel)=>typeof model.intelligence==='number'&&typeof measureOf(metric)(model)==='number';
+/** The measure whose models this one opens on: cost, for all three, whenever any of these records has one. */
+const openedBy=(rows:ExplorerModel[],metric:OverviewMetric)=>modelsFrom(metric,rows.some(measured('task-cost'))) as OverviewMetric;
+/** The measure's own Pareto line, which can run through models the chart does not open on. */
+export const overviewLine=(models:ExplorerModel[],metric:OverviewMetric,cohort:string,provider=''):string[]=>
+ automaticFrontier(cohortOf(models,cohort,provider),measureOf(metric)).modelIds;
 export function overviewSuggestions(models:ExplorerModel[],metric:OverviewMetric,cohort:string,provider=''):string[]{
-  const rows=models.filter(model=>model.indexVersion===cohort&&(!provider||(model.provider??'Unknown provider')===provider));
-  const measure=measureOf(metric);
+  const rows=cohortOf(models,cohort,provider),measure=measureOf(openedBy(rows,metric));
   return [...new Set([...automaticFrontier(rows,measure).modelIds,...leadingLines(rows,measure)])];
 }
 
 /** The Max records this chart leaves out until "Max reasoning" is on. */
 export function overviewHiddenMax(models:ExplorerModel[],metric:OverviewMetric,cohort:string):Set<ExplorerModel>{
- const measure=measureOf(metric);
- return hiddenMax(models,catalogLevel(model=>model.indexVersion===cohort&&typeof model.intelligence==='number'&&typeof measure(model)==='number'));
+ const hiddenBy=(by:OverviewMetric)=>hiddenMax(models,catalogLevel(model=>model.indexVersion===cohort&&measured(by)(model)));
+ const from=openedBy(cohortOf(models,cohort,''),metric),hidden=hiddenBy(from);
+ // The models this chart opens on decide first, so a Max level they keep is not taken away here.
+ if(from!==metric)for(const model of hiddenBy(metric))if(!measured(from)(model))hidden.add(model);
+ return hidden;
 }
 /** The Pareto line and the leading models, each with its reasoning levels: the same rule as Explore. */
 export const overviewSelection=(models:ExplorerModel[],metric:OverviewMetric,cohort:string,provider=''):string[]=>

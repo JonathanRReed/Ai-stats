@@ -11,14 +11,16 @@ import {formatChartNumber} from '../../lib/compare-geometry';
 import {seriesCsv,downloadText,downloadChartPng,downloadChartSvg,copyChartSvg,chartOnlyUrl,chartExportCaption} from '../../lib/compare-export';
 import {availableCompareCharts,availableAaMetrics,selectAaBenchmarkModels,buildComparePresets,canonicalChartMenu,COMPARE_VIEW_LABELS} from '../../lib/compare-presets';
 import {catalogMeasures,compactCatalog,expandCatalog,createMeasurementLoader,hiddenMaxIds,leaveOutMax,type CompareDelivery} from '../../lib/compare-delivery';
-import {TASK_TIME,TASK_TIME_METHOD,recordedSeconds,withTaskTime} from '../../lib/compare-task-time';
+import {TASK_TIME,TASK_TIME_DETAIL,TASK_TIME_METHOD,TASK_TIME_METHOD_URL,recordedSeconds,withTaskTime} from '../../lib/compare-task-time';
+import {choosesByCost,droppedNote,lineOutside,modelsFrom,openingModels} from '../../lib/compare-same-models';
+import {displayName} from '../../lib/model-name-parts';
 import {hiddenMaxRuns} from '../../lib/benchmark-suggestions';
 import {keepMax,maxShown,setMaxShown} from '../../lib/max-reasoning-setting';
 import {useMaxShown} from '../../lib/use-max-reasoning';
 import {compareFamilyKey,toggleCompareFamilySelection,type FamilyBrowseSort} from '../../lib/compare-families';
 import {browseRankingFor} from '../../lib/compare-browse-rank';
 import {frontierReferenceDisplayCount,shouldShowFrontierReference} from '../../lib/compare-frontier-reference';
-import {expandSelectionToFamilies,reasoningLabel} from '../../lib/compare-family-lines';
+import {reasoningLabel} from '../../lib/compare-family-lines';
 import {parseViewOptions,writeViewOptions,DEFAULT_VIEW_OPTIONS,type CompareViewOptions} from '../../lib/compare-view-options';
 import {blendAxis,matchScores,parseScoreCsv,BLEND_MEASURES} from '../../lib/compare-custom-axis';
 import {bestUnderBudget,dominators,newestDate,releasedBy,releaseMonths,stalenessTier} from '../../lib/chart-overlays';
@@ -61,7 +63,8 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   const [cleared,setCleared]=useState<{modelIds:string[];missingModelIds:string[]}|null>(null);
   const defaultChart=charts.some(chart=>chart.id==='task-cost')?'task-cost':'cost-intelligence';
   // Scatter views open on the Pareto line and the leading model lines, each with its reasoning levels.
-  const suggestedFor=(chart:CompareChart)=>{const ids=delivery?.suggestedModelIds?.[chart];if(!ids||!SCATTER_CHARTS.includes(chart))return ids;const left=maxOn?null:hiddenMaxIds(fullDelivery,chart);return expandSelectionToFamilies(left?.size?models.filter(model=>!left.has(model.id)):models,[...ids,...delivery?.leadingModelIds?.[chart]??[]]);};
+  const chosenFor=(chart:CompareChart)=>modelsFrom(chart,choosesByCost(delivery));
+  const suggestedFor=(chart:CompareChart)=>openingModels(chart,fullDelivery,models,maxOn);
   const defaultIdsFor=(chart:CompareChart,metric:string,history:boolean)=>chart==='benchmark'?delivery?.aaBenchmarkSelections?.[metric]?.[history?'historical':'current']??defaultModelIds:suggestedFor(chart)??defaultModelIds;
   // Keep server render and hydration byte-for-byte aligned; saved URL state is
   // applied by the mount effect below after React hydrates this default tree.
@@ -118,10 +121,11 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   const scatterView=SCATTER_CHARTS.includes(state.chart);
   // The Max records this view leaves out. A benchmark's runs carry their levels in their names, so those are read here.
   const maxRecords=useMemo(()=>epochSlug?hiddenMaxRuns(models,observations.filter(row=>(!state.scoreMetricKey||epochScoreKey(row)===state.scoreMetricKey)&&(!state.conditionKey||epochConditionKey(row.conditions,row.sourceKey)===state.conditionKey))):
-    hiddenMaxIds(fullDelivery,state.chart==='benchmark'?state.metricId:state.chart),[epochSlug,models,observations,state.scoreMetricKey,state.conditionKey,fullDelivery,state.chart,state.metricId]);
+    new Set([chosenFor(state.chart),state.chart==='benchmark'?state.metricId:state.chart].flatMap(measure=>[...hiddenMaxIds(fullDelivery,measure)])),[epochSlug,models,observations,state.scoreMetricKey,state.conditionKey,fullDelivery,state.chart,state.metricId]);
   const leftOut=maxOn?undefined:maxRecords;
   const byTaskSource=state.chart==='task-sources'&&Boolean(taskSourcesUrl);
-  const frontierReferenceIds=customSelection.current&&scatterView?delivery?.suggestedModelIds?.[state.chart]??EMPTY_SUGGESTED_IDS:EMPTY_SUGGESTED_IDS;
+  const ownLine=scatterView?delivery?.suggestedModelIds?.[state.chart]??EMPTY_SUGGESTED_IDS:EMPTY_SUGGESTED_IDS;
+  const frontierReferenceIds=useMemo(()=>customSelection.current?ownLine:lineOutside(ownLine,state.modelIds),[ownLine,state.modelIds]);
   const frontierCoverage=delivery?.suggestionFrontierCounts?.[state.chart];
   const selectedIdSet=useMemo(()=>new Set(state.modelIds),[state.modelIds]);
   const failedIdSet=useMemo(()=>new Set(failedMeasurementIds),[failedMeasurementIds]);
@@ -278,7 +282,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
     const ids=chart==='benchmark'?(epochSlug?benchmarkStartingSelection(models,observations,state.scoreMetricKey,maxOn).modelIds:
       delivery?.aaBenchmarkSelections?.[state.metricId]?.[state.includeHistory?'historical':'current']??selectAaBenchmarkModels(measuredModels,state.metricId,8,state.includeHistory)):
       suggestedFor(chart);
-    if(ids){update({chart,modelIds:ids,missingModelIds:[]},true);setPresetDescription(SCATTER_CHARTS.includes(chart)?'Automatic selection: the models on the Pareto line and the strongest current models. Free models are left out.':'Automatic selection. Free models are left out.');}
+    if(ids){update({chart,modelIds:ids,missingModelIds:[]},true);setPresetDescription(chosenFor(chart)!==chart?'Automatic selection: the same models as Cost per task. Free models are left out.':SCATTER_CHARTS.includes(chart)?'Automatic selection: the models on the Pareto line and the strongest current models. Free models are left out.':'Automatic selection. Free models are left out.');}
   };
   const changeChart=(chart:CompareChart)=>{if(!catalogReady)return;if(customSelection.current){update({chart});return;}if(chart==='benchmark'){const metric='aa_intelligence_index';const ids=delivery?.aaBenchmarkSelections?.[metric]?.[state.includeHistory?'historical':'current']??selectAaBenchmarkModels(measuredModels,metric,8,state.includeHistory);update({chart,metricId:metric,modelIds:ids,missingModelIds:[]},true);return;}if(delivery?.suggestedModelIds?.[chart])chooseSuggested(chart);else update({chart});};
   // Phones swap the tab row for a menu; arrows and a sideways swipe on the heading move one view at a time.
@@ -389,7 +393,13 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
     {epochSlug?<td>{point.receipt.conditions?Object.entries(point.receipt.conditions).map(([key,value])=>key+': '+value).join(' · '):'Not recorded'}</td>:null}
     <td>{point.receipt.sourceUrl?<a href={point.receipt.sourceUrl} target="_blank" rel="noreferrer">{point.receipt.source}</a>:point.receipt.source}</td>
     <td>{point.receipt.observedAt?.slice(0,10)??'Not recorded'}</td></tr>),[displayed,pinned,series.kind,epochSlug]);
-  const excludedItems=useMemo(()=>series.excluded.map((item,index)=><li key={item.modelId+index}>{modelById.get(item.modelId)?.name??item.modelId}: {item.reason}</li>),[series.excluded,modelById]);
+  // A chart that shares its models with another names the ones it cannot draw. The timeline picks its own models.
+  const dropped=useMemo(()=>timelineOn?null:droppedNote(state.chart,measuredModels.filter(model=>selectedIdSet.has(model.id)&&model.current!==false)),[timelineOn,state.chart,measuredModels,selectedIdSet]);
+  const excluded=useMemo(()=>series.excluded.filter(item=>!dropped?.named.has(item.modelId)),[series.excluded,dropped]);
+  const excludedItems=useMemo(()=>excluded.map((item,index)=><li key={item.modelId+index}>{modelById.get(item.modelId)?.name??item.modelId}: {item.reason}</li>),[excluded,modelById]);
+  // Every current model with a score, and which of them have no time to plot.
+  const untimed=useMemo(()=>{if(state.chart!==TASK_TIME)return null;const scored=models.filter(model=>model.source==='aa'&&model.current===true&&typeof listMeasures.get(model.id)?.intelligence==='number');
+    return {total:scored.length,models:scored.filter(model=>listMeasures.get(model.id)!.seconds===undefined)};},[state.chart,models,listMeasures]);
   const onChartShowLinear=useCallback(()=>actionsRef.current.update({scale:'linear'}),[]);
   const onChartBudget=useCallback((value:number)=>updateOptions({budget:Number(value.toPrecision(4))}),[]);
   const chartOverlays=useMemo(()=>({budget:costAxis?options.budget:null,budgetBestId:budgetBest?.id??null,budgetBestLabel:budgetBest?.label,onBudget:onChartBudget,budgetLabel:budgetText,valueLines:costAxis&&options.valueLines,sizeBySpeed:options.sizeBySpeed,
@@ -418,6 +428,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   const togglePlay=()=>{if(playing){setPlaying(false);return;}
     if(months.indexOf(asOfMonth??'')>=months.length-1)updateOptions({asOf:months[0]});setPlaying(true);};
   const chartNotes=[
+    dropped?.text??null,
     budgetBest?`Under ${budgetText(options.budget!)} (${series.xLabel}), the highest ${series.yLabel} shown is ${budgetBest.label} at ${formatChartNumber(budgetBest.y)}.`:
       costAxis&&options.budget!==null?`Nothing shown costs ${budgetText(options.budget)} or less. Drag the budget line right.`:null,
     costAxis&&options.valueLines&&view==='chart'?'Each value line joins points with the same score per dollar.':null,
@@ -512,7 +523,8 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
       <div className="source-strip"><span>{sourceLinks.length?<>Source: {sourceLinks}</>:'No measurements selected'}</span>
         {state.chart===TASK_TIME?<span className="time-method">Time is {TASK_TIME_METHOD}{delivery?.taskTime?.readAt?`, read ${formatDay(delivery.taskTime.readAt.slice(0,10))}`:''}</span>:null}
         {series.omittedFromLog.length?<span>{series.omittedFromLog.length} omitted on Log</span>:null}
-        {series.excluded.length?<details><summary>{series.excluded.length} selected {series.excluded.length===1?'record has':'records have'} no value here</summary><ul>{excludedItems}</ul></details>:null}</div>
+        {untimed?.models.length?<details><summary>No time for {untimed.models.length} of {untimed.total} current models</summary><ul>{untimed.models.map(model=><li key={model.id}>{displayName(model.name)}</li>)}</ul></details>:null}
+        {excluded.length?<details><summary>{excluded.length} selected {excluded.length===1?'record has':'records have'} no value here</summary><ul>{excludedItems}</ul></details>:null}</div>
     </div><div className="desktop-family-rail" inert={!catalogReady}><ModelSelector {...selectorProps}/></div></div>}
     {embed?<p className="embed-credit"><a href="/explore" target="_blank" rel="noopener" onClick={event=>{const url=new URL(window.location.href);url.searchParams.delete('embed');event.currentTarget.href=url.href;}}>AI Stats</a> · sources and exact data on the full page</p>:null}
     <details className="explorer-methodology"><summary>Sources and calculations</summary>
@@ -520,7 +532,8 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
       <p>Merged first takes out how costly each source’s own tasks are, using the models the sources share. 1× is the middle model among those measured by two or more sources. The range runs from the lowest source to the highest after that adjustment.</p>
       <p>Models and reasoning levels are matched by a reviewed list of names. A name that is not on it stays apart, with one source.</p></>:<>
       <p>Task cost is Artificial Analysis’s weighted average cost across its Intelligence Index tasks, including input, cache, reasoning and answer tokens. It is a benchmark measure, not a real-world task price. Total evaluation cost is AA’s separate spend on the complete evaluation. Neither comes from token price.</p>
-      <p>Time per task is Artificial Analysis’s average for one Intelligence Index task: the output tokens a model writes, divided by its output speed. It is worked out and not clocked, so it leaves out waiting for the first token and running tools.</p>
+      <p>Time per task is <a href={TASK_TIME_METHOD_URL} target="_blank" rel="noreferrer">Artificial Analysis’s own figure</a>, {TASK_TIME_METHOD}. {TASK_TIME_DETAIL}</p>
+      <p>The cost, time and token price charts open on the same models: the Pareto line for cost per task and the strongest current models.</p>
       <p>Blended price weights input and output tokens 3:1. Missing values are excluded and listed. A recorded zero stays zero.</p>
       <p>Automatic selections and Pareto lines leave out free models and zero-cost points. Free models stay in search and the Free text routes preset. A model is on the Pareto line when no other model scores at least as high for less, or higher for the same cost. On the speed and time charts, faster takes the place of cheaper. Pareto lines compare records on the same AA index version and timing settings.</p>
       </>}

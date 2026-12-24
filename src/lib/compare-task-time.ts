@@ -5,8 +5,11 @@ import type {CompareChart} from './compare-state';
 export const TASK_TIME='task-time' satisfies CompareChart;
 /** The axis label of the time chart. Files keep the seconds; the page writes them as a time. */
 export const TASK_TIME_LABEL='Seconds / AA Index task';
-/** Artificial Analysis works the time out and does not clock it, so this goes wherever the chart goes. */
-export const TASK_TIME_METHOD='output tokens divided by output speed';
+/** Artificial Analysis' own words for how it gets the time, from the chart on its Models page. It goes wherever ours goes. */
+export const TASK_TIME_METHOD='output tokens divided by end-to-end output speed';
+export const TASK_TIME_METHOD_URL='https://artificialanalysis.ai/models';
+/** What that speed covers, from the definitions on the same page. */
+export const TASK_TIME_DETAIL='A weighted average across the Intelligence Index tasks. End-to-end output speed counts reasoning tokens and covers the whole request, from sending it to the last token, so the wait for the first token is part of the time.';
 export const isTimeLabel=(label:string)=>label===TASK_TIME_LABEL;
 /** A recorded time of zero sits beside real token use, so it is unreported and never "instant". */
 export const recordedSeconds=(value:unknown):number|null=>typeof value==='number'&&Number.isFinite(value)&&value>0?value:null;
