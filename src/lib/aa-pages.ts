@@ -10,7 +10,7 @@ export type AaPageRecord = {
   id: string; name: string;
   /** Absent from a snapshot saved before this was read. The next daily read adds it. */
   contextWindowTokens?: number | null;
-  /** AA's weighted averages per Intelligence Index task. Its seconds are output tokens divided by output speed, not a clocked run. */
+  /** AA's weighted averages per Intelligence Index task. Its seconds are a calculation, not a clocked run: see TASK_TIME_METHOD (compare-task-time.ts). */
   secondsPerTask: number | null; inputTokensPerTask: number | null; outputTokensPerTask: number | null; reasoningTokensPerTask: number | null;
 };
 export type AaPagesSnapshot = { fetchedAt: string; sourceUrls: string[]; records: AaPageRecord[] };

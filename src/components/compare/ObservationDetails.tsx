@@ -1,6 +1,8 @@
 import type {SeriesPoint,CompareSeries} from '../../lib/compare-series';
 import {reasoningLabel} from '../../lib/compare-family-lines';
 import {formatChartNumber} from '../../lib/compare-geometry';
+import {axisValue,axisWords} from '../../lib/compare-axis';
+import {isTimeLabel,timeGap} from '../../lib/compare-task-time';
 import {conditionText,formatCount,formatUsd,reportedCost} from '../../lib/measure-format';
 const KIND:Record<string,string>={ci95:'95% CI',stderr:'Standard error',sd:'Standard deviation'};
 const unitName=(unit:string)=>unit.charAt(0).toUpperCase()+unit.slice(1);
@@ -25,6 +27,7 @@ const midpoint=(values:number[],log:boolean)=>{
 export default function ObservationDetails({point,series,pinned,onPin,onClose,floating=false,beatenBy,onInspect,onCompare,comparing=false}:Props){
   if(!point)return null;
   const receipt=point.receipt;
+  const timed=isTimeLabel(series.xLabel);
   const horizontalValue=series.kind==='bars'?point.y:point.x;
   const anchorX=horizontalValue>midpoint(series.points.map(row=>series.kind==='bars'?row.y:row.x),series.scale==='log')?'left':'right';
   const anchorY=series.kind==='bars'?(point.x>midpoint(series.points.map(row=>row.x),false)?'top':'bottom'):
@@ -39,11 +42,11 @@ export default function ObservationDetails({point,series,pinned,onPin,onClose,fl
       {point.samples?<div><dt>{unitName(point.samples.unit)}</dt><dd>{formatCount(point.samples.count)}</dd></div>:null}
       {reportedCost(point.costUsdPerTask)!==undefined?<div><dt>Cost per task</dt><dd>{formatUsd(point.costUsdPerTask!)}</dd></div>:null}
       {reportedCost(point.costUsdTotal)!==undefined?<div><dt>Total cost</dt><dd>{formatUsd(point.costUsdTotal!)}</dd></div>:null}
-      {series.kind==='scatter'?<div><dt>{series.xLabel}</dt><dd>{formatChartNumber(point.x)}</dd></div>:null}</dl>
+      {series.kind==='scatter'?<div><dt>{timed?axisWords(series.xLabel).title:series.xLabel}</dt><dd>{timed?axisValue(point.x,series.xLabel):formatChartNumber(point.x)}</dd></div>:null}</dl>
     {beatenBy&&point.cohortKey?<div className="observation-beaten">
       {beatenBy.length?<><p>{beatenBy.length} shown {beatenBy.length===1?'record beats':'records beat'} it on both measures:</p>
         <ul>{beatenBy.slice(0,3).map(other=><li key={other.id}>{onInspect?<button type="button" onClick={()=>onInspect(other.id)}>{other.label}</button>:other.label}
-          <span>{formatChartNumber(Math.abs(other.y-point.y))} {other.y===point.y?'equal':'higher'}, {formatChartNumber(Math.abs(other.x-point.x))} {other.x===point.x?'equal':series.higherXIsBetter?'faster':'cheaper'}</span></li>)}</ul>
+          <span>{formatChartNumber(Math.abs(other.y-point.y))} {other.y===point.y?'equal':'higher'}, {timed?timeGap(Math.abs(other.x-point.x)):formatChartNumber(Math.abs(other.x-point.x))} {other.x===point.x?'equal':timed?'quicker':series.higherXIsBetter?'faster':'cheaper'}</span></li>)}</ul>
         {beatenBy.length>3?<p>and {beatenBy.length-3} more, outlined on the chart.</p>:null}</>:
         <p>Nothing shown beats it on both measures.</p>}
     </div>:null}

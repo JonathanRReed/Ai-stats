@@ -16,6 +16,7 @@ test('the redrawn line holds the same real models as before, on cost, token pric
  expect(chosen('task-cost')).toEqual(PARETO_BEFORE.cost);
  expect(chosen('cost-intelligence')).toEqual(PARETO_BEFORE.price);
  expect(Object.values(paretoFrontiers(seconds,'min')).flat()).toEqual(PARETO_BEFORE.time);
+ expect(chosen('task-time')).toEqual(PARETO_BEFORE.time);
 });
 test('model pages hold the same models too, apart from any with a recorded cost of zero',()=>{
  const on=(measure:'task'|'blended')=>[...positionPopulations(models.map(toPositionRecord),measure).values()].flatMap(paretoIds);
