@@ -3,6 +3,7 @@ import Layout from "../components/Layout.astro";
 import Header from "../components/Header.astro";
 import Footer from "../components/Footer.astro";
 import ScrollToTop from "../components/ScrollToTop.astro";
+import { DISCLOSURE_DATE_MODIFIED } from "../lib/site-pages";
 import "../styles/static-pages.css";
 
 const title = "AI Stats Subprocessor Disclosure | Model Data Dashboard";
@@ -10,7 +11,7 @@ const description =
   "Subprocessor disclosure for AI Stats, including Cloudflare Pages hosting, Supabase public data caching, and browser-local comparison workflows.";
 ---
 
-<Layout title={title} description={description} preloadMono={false}>
+<Layout title={title} description={description} dateModified={DISCLOSURE_DATE_MODIFIED} preloadMono={false}>
   <Header currentPage="subprocessors" />
   <main id="main-content" class="eco-container page-main static-page">
     <header class="page-head static-hero">
@@ -23,7 +24,7 @@ const description =
         <h2 id="subprocessors-infra-heading"><a href="#subprocessors-infra-heading">Current infrastructure</a></h2>
         <div class="static-prose">
           <p>
-            AI Stats is hosted on Cloudflare Pages. Cloudflare may process routine request metadata, such as IP address, user agent, request time, requested URL, and security signals, to deliver and protect the site.
+            AI Stats is hosted on Cloudflare Pages. Cloudflare may process routine request metadata, such as IP address, user agent, request time, requested URL, and security signals, to deliver and protect the site. It also runs Cloudflare Web Analytics, which counts visits and measures page speed.
           </p>
           <p>
             Supabase is used for public model-data caching and sync workflows. The cached records are public model, provider, benchmark, pricing, route, context, and source metadata used to render comparison pages.
@@ -50,10 +51,10 @@ const description =
         <h2 id="subprocessors-future-heading"><a href="#subprocessors-future-heading">Future changes</a></h2>
         <div class="static-prose">
           <p>
-            If AI Stats later adds accounts, hosted workspaces, payments, private saved comparisons, analytics beyond basic delivery health, or user-submitted model data, this disclosure should be updated before those services receive production traffic.
+            If AI Stats later adds accounts, hosted workspaces, payments, private saved comparisons, any other analytics, or user-submitted model data, this disclosure should be updated before those services receive production traffic.
           </p>
           <p>
-            Questions about subprocessors or data handling can be sent through the <a href="/contact">AI Stats contact page</a>. This disclosure was last updated on June 19, 2026.
+            Questions about subprocessors or data handling can be sent through the <a href="/contact">AI Stats contact page</a>. This disclosure was last updated on December 24, 2026.
           </p>
         </div>
       </section>

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { SITE_PAGES, collectExtraRoutes } from './site-pages';
+import { DISCLOSURE_DATE_MODIFIED, SITE_PAGES, collectExtraRoutes } from './site-pages';
 
 const weekly = { changefreq: 'weekly' as const, priority: '0.6' };
 
@@ -10,6 +10,17 @@ describe('SITE_PAGES', () => {
       expect(paths).toContain(path);
     }
     expect(new Set(paths).size).toBe(paths.length);
+  });
+
+  test('both disclosures name Web Analytics and carry one revision date', async () => {
+    const shown = new Date(DISCLOSURE_DATE_MODIFIED).toLocaleDateString('en-US', { timeZone: 'UTC', dateStyle: 'long' });
+    for (const path of ['/privacy', '/subprocessors']) {
+      expect(SITE_PAGES.find((page) => page.path === path)?.dateModified).toBe(DISCLOSURE_DATE_MODIFIED);
+      const source = await Bun.file(new URL(`../pages${path}.astro`, import.meta.url)).text();
+      expect(source).toContain('dateModified={DISCLOSURE_DATE_MODIFIED}');
+      expect(source).toContain('Cloudflare Web Analytics');
+      if (path === '/subprocessors') expect(source).toContain(`last updated on ${shown}`);
+    }
   });
 });
 

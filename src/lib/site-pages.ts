@@ -19,6 +19,9 @@ import {
 /** Last editorial revision date for pages that are not data-driven. */
 export const STATIC_PAGE_DATE_MODIFIED = '2026-07-16';
 
+/** Last revision of the two disclosures, Privacy and Subprocessors. */
+export const DISCLOSURE_DATE_MODIFIED = '2026-12-24';
+
 export type SitePage = {
   /** Path as it appears in the canonical URL. */
   path: string;
@@ -29,6 +32,8 @@ export type SitePage = {
    * src/lib/data-freshness.ts instead of STATIC_PAGE_DATE_MODIFIED.
    */
   dataDriven?: boolean;
+  /** The page's own revision date, when it is newer than STATIC_PAGE_DATE_MODIFIED. The page passes the same date to Layout.astro. */
+  dateModified?: string;
 };
 
 /**
@@ -51,8 +56,8 @@ export const SITE_PAGES: SitePage[] = [
   { path: CHANGES_PATH, changefreq: 'weekly', priority: '0.6', dataDriven: true },
   { path: PLAY_PATH, changefreq: 'weekly', priority: '0.5', dataDriven: true },
   { path: '/contact', changefreq: 'monthly', priority: '0.5' },
-  { path: '/privacy', changefreq: 'yearly', priority: '0.5' },
-  { path: '/subprocessors', changefreq: 'yearly', priority: '0.5' },
+  { path: '/privacy', changefreq: 'yearly', priority: '0.5', dateModified: DISCLOSURE_DATE_MODIFIED },
+  { path: '/subprocessors', changefreq: 'yearly', priority: '0.5', dateModified: DISCLOSURE_DATE_MODIFIED },
 ];
 
 /** One data-driven detail page another module lists (a lab, a benchmark, a matchup). */
