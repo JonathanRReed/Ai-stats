@@ -41,8 +41,13 @@ export default function BudgetGame({ data, day, archive, url, active, next, end 
   // This component only renders in the browser once the day is known, so storage is safe to read here.
   const [play, setPlay] = useState<BudgetPlay>(() => loadBudget(data, day, archive));
   const [stats, setStats] = useState<BudgetStats | null>(() => readJson<BudgetStats | null>('stats:budget', null, isBudgetStats));
-  const [free, setFree] = useState<FreeDeal | null>(null);
+  /** A reload in the middle of the endless deal goes back to it, for as long as its day lasts. */
+  const [free, setFree] = useState<FreeDeal | null>(() => {
+    const stored = archive ? null : readJson<FreeDeal | null>(FREE_KEY, null, isFreeDeal);
+    return stored?.open === day ? stored : null;
+  });
   const [chosen, setChosen] = useState(0);
+  const [moved, setMoved] = useState(false);
   const [finishedHere, setFinishedHere] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const total = useRef<HTMLHeadingElement>(null);
@@ -66,6 +71,7 @@ export default function BudgetGame({ data, day, archive, url, active, next, end 
   const change = (to: (hand: BudgetHand) => BudgetHand) => save({ ...play, hands: play.hands.map((hand, index) => (index === play.at ? to(hand) : hand)) });
   const moveOn = () => {
     if (play.at + 1 >= play.hands.length) setFinishedHere(true);
+    setMoved(true);
     save({ ...play, at: play.at + 1 });
     announceStore();
     showRound(root.current);
@@ -76,15 +82,21 @@ export default function BudgetGame({ data, day, archive, url, active, next, end 
     feel(totalMoment(playPercent(play.hands), 100), total.current);
   }, [done, finishedHere, free, play.hands]);
 
-  const keepFree = (deal: FreeDeal | null) => {
-    if (deal) writeStore(FREE_KEY, JSON.stringify(deal), false);
-    setFree(deal);
+  const keepFree = (deal: FreeDeal) => {
+    const kept = { ...deal, open: archive ? null : day };
+    writeStore(FREE_KEY, JSON.stringify(kept), false);
+    setFree(kept);
+  };
+  const closeFree = () => {
+    if (free) writeStore(FREE_KEY, JSON.stringify({ ...free, open: null }), false);
+    setFree(null);
   };
   const openFree = () => {
     const stored = readJson<FreeDeal | null>(FREE_KEY, null, isFreeDeal);
     const hand = stored ? null : freeHand(deck, 1);
-    if (stored) setFree(stored);
+    if (stored) keepFree(stored);
     else if (hand) keepFree({ hand, number: 1, total: 0 });
+    setMoved(true);
     showRound(root.current);
   };
   const nextFree = () => {
@@ -101,8 +113,8 @@ export default function BudgetGame({ data, day, archive, url, active, next, end 
     const average = finished ? Math.round((free.total + (over ? handPercent(free.hand) : 0)) / finished) : null;
     const set = (to: (hand: BudgetHand) => BudgetHand) => keepFree({ ...free, hand: to(free.hand) });
     return <div ref={root} className="play-anchor">
-      <BudgetBoard key={`free-${free.number}`} hand={free.hand} title={`Endless hand ${free.number}`} active={active} paths={paths}
-        aside={<span className="bud-aside">{average === null ? null : <span>Average {average}%</span>}<button type="button" className="play-text-button" onClick={() => setFree(null)}>Back to the daily</button></span>}
+      <BudgetBoard key={`free-${free.number}`} hand={free.hand} title={`Endless hand ${free.number}`} active={active} paths={paths} takeFocus={moved}
+        aside={<span className="bud-aside">{average === null ? null : <span>Average {average}%</span>}<button type="button" className="play-text-button" onClick={closeFree}>Back to the daily</button></span>}
         onMove={(move: BudgetMove) => set((hand) => playCard(hand, move))} onBank={() => set(bankHand)} onward={{ label: 'Deal again', go: nextFree }} />
     </div>;
   }
@@ -112,7 +124,7 @@ export default function BudgetGame({ data, day, archive, url, active, next, end 
     const hand = play.hands[play.at];
     return <div ref={root} className="play-anchor">
       <BudgetBoard key={`${day}-${play.at}`} hand={hand} title={`${archive ? 'Archive hand' : 'Hand'} ${play.at + 1} of ${play.hands.length}`} marks={status.marks} current={play.at} active={active}
-        intro={play.at === 0} paths={paths} onMove={(move) => change((current) => playCard(current, move))} onBank={() => change(bankHand)}
+        intro={play.at === 0} paths={paths} takeFocus={moved} onMove={(move) => change((current) => playCard(current, move))} onBank={() => change(bankHand)}
         onward={{ label: play.at + 1 >= play.hands.length ? 'See your total' : 'Next hand', go: moveOn }} />
     </div>;
   }

@@ -7,7 +7,7 @@
 }
 .bud-head { grid-area: head; min-height: 2rem; }
 .bud-aside { display: flex; align-items: center; gap: var(--space-4); font-size: var(--text-sm); color: var(--ink-1); font-variant-numeric: tabular-nums; }
-.bud-money { grid-area: money; display: grid; align-content: center; gap: var(--space-3); min-width: 0; }
+.bud-money { grid-area: money; display: grid; align-content: start; gap: var(--space-3); min-width: 0; }
 .bud-stage { grid-area: stage; min-width: 0; }
 .bud-actions { grid-area: actions; display: grid; grid-template-columns: 1fr 1.6fr; gap: var(--space-2); }
 .bud-hand { grid-area: hand; display: grid; align-content: start; gap: var(--space-2); min-width: 0; }
@@ -15,10 +15,10 @@
 /* The meter --------------------------------------------------------------- */
 .bud-meter { display: grid; gap: var(--space-2); }
 .bud-left { display: flex; align-items: baseline; gap: var(--space-2); margin: 0; min-height: 2.5rem; font-size: var(--text-sm); color: var(--ink-1); }
-.bud-left strong { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 2.25rem; font-weight: 600; letter-spacing: -0.04em; line-height: 1.1; color: var(--ink-0); transform-origin: left center; border-radius: var(--radius-md); }
+.bud-left strong { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 3rem; font-weight: 600; letter-spacing: -0.04em; line-height: 1.1; color: var(--ink-0); transform-origin: left center; border-radius: var(--radius-md); }
 .bud-meter.is-near .bud-left strong { color: var(--play-streak); }
 .bud-meter.is-bust .bud-left strong { color: var(--bad); }
-.bud-bar { position: relative; height: 3.25rem; overflow: hidden; border: 1px solid var(--line-1); border-radius: var(--radius-md); background: linear-gradient(90deg, var(--surface-2) 80%, transparent 80%), repeating-linear-gradient(-45deg, var(--bad-soft) 0 5px, transparent 5px 10px), var(--surface-1); }
+.bud-bar { position: relative; height: 5.5rem; overflow: hidden; border: 1px solid var(--line-1); border-radius: var(--radius-md); background: linear-gradient(90deg, var(--surface-2) 80%, transparent 80%), repeating-linear-gradient(-45deg, var(--bad-soft) 0 5px, transparent 5px 10px), var(--surface-1); }
 /* A purchase runs in from where the last one ended. */
 .bud-fill { position: absolute; inset-block: 0; border-right: 2px solid var(--surface-0); background: linear-gradient(180deg, color-mix(in srgb, var(--lab) 88%, white), var(--lab) 22%, color-mix(in srgb, var(--lab) 78%, black)); transform-origin: left center; animation: bud-run var(--bud-run) var(--bud-ease) backwards; }
 @keyframes bud-run { from { transform: scaleX(0); } to { transform: none; } }
@@ -34,10 +34,10 @@
 @keyframes bud-snap { 0% { transform: none; } 35% { transform: rotate(30deg); } 65% { transform: rotate(8deg); } 100% { transform: rotate(14deg); } }
 
 /* The prices still hidden, on one row whatever the hand holds. */
-.bud-prices { display: grid; grid-template-columns: repeat(var(--n, 6), minmax(0, 1fr)); gap: 3px; min-height: 1.75rem; margin: 0; padding: 0; list-style: none; }
-.bud-prices li:not(.sr-only) { display: grid; place-items: center; height: 1.75rem; border: 1px solid var(--line-1); border-radius: var(--radius-sm); font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: var(--text-sm); letter-spacing: -0.03em; color: var(--ink-0); transition: opacity var(--dur-base), border-color var(--dur-base), background-color var(--dur-base); }
+.bud-prices { display: grid; grid-template-columns: repeat(var(--n, 6), minmax(0, 1fr)); gap: 3px; min-height: 2.25rem; margin: 0; padding: 0; list-style: none; }
+.bud-prices li:not(.sr-only) { display: grid; place-items: center; height: 2.25rem; border: 1px solid var(--line-1); border-radius: var(--radius-sm); font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: var(--text-sm); letter-spacing: -0.03em; color: var(--ink-0); transition: opacity var(--dur-base), border-color var(--dur-base), background-color var(--dur-base); }
 .bud-prices li.is-over { border-color: var(--bad); background: var(--bad-soft); color: var(--bad); }
-.bud-prices li.is-gone { border-color: transparent; color: var(--ink-3); text-decoration: line-through; opacity: 0.55; }
+.bud-prices li.is-gone { border-color: transparent; color: var(--ink-3); text-decoration: line-through; opacity: 0.75; }
 
 /* The card ----------------------------------------------------------------- */
 .bud-stage { display: grid; gap: var(--space-2); }
@@ -93,17 +93,19 @@
 .bud-hand-head p { margin: 0; font-size: var(--text-sm); color: var(--ink-1); }
 .bud-hand-head strong { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: var(--text-xl); font-weight: 600; color: var(--ink-0); }
 .bud-bank:disabled { visibility: hidden; }
-.bud-bank[aria-disabled="true"] { cursor: default; }
+.bud-bank[aria-disabled="true"] { cursor: default; opacity: 1; }
 .bud-tray { display: grid; grid-template-columns: repeat(var(--n, 6), minmax(0, 1fr)); gap: 3px; margin: 0; padding: 0; list-style: none; }
-.bud-slot { position: relative; display: grid; justify-items: center; align-content: center; gap: 2px; height: 4.75rem; border: 1px solid var(--line-1); border-radius: var(--radius-md); background: var(--surface-1); }
-.bud-slot b { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: var(--text-base); font-weight: 600; line-height: 1.1; color: var(--ink-0); }
-.bud-slot small { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 0.6875rem; letter-spacing: -0.04em; line-height: 1.1; color: var(--ink-1); }
+.bud-slot { position: relative; display: grid; justify-items: center; align-content: center; gap: 2px; height: 9.5rem; padding: var(--space-2); border: 1px solid var(--line-1); border-radius: var(--radius-md); background: var(--surface-1); }
+.bud-slot-name { display: grid; align-content: center; height: 3.75rem; overflow: hidden; font-size: var(--text-xs); font-weight: 600; line-height: 1.2; text-align: center; overflow-wrap: anywhere; color: var(--ink-0); }
+.bud-slot-name em { font-style: normal; font-weight: 400; color: var(--ink-1); }
+.bud-slot b { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: var(--text-xl); font-weight: 600; line-height: 1.1; color: var(--ink-0); }
+.bud-slot small { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: var(--text-xs); letter-spacing: -0.04em; line-height: 1.1; color: var(--ink-1); }
 .bud-slot .bud-mark { width: 1rem; height: 1rem; }
 .bud-slot.is-down { background: repeating-linear-gradient(45deg, var(--surface-2) 0 4px, var(--surface-1) 4px 8px); }
 .bud-slot.is-current { border: 1px dashed var(--signal); background: transparent; }
 .bud-slot.is-take { border-color: var(--lab); background: color-mix(in srgb, var(--lab) 20%, var(--surface-1)); box-shadow: inset 0 3px 0 var(--lab); }
 .bud-slot.is-pass { border-color: var(--line-0); background: transparent; }
-.bud-slot.is-pass > :not(small) { opacity: 0.5; }
+.bud-slot.is-pass > :not(small) { opacity: 0.68; }
 .bud-slot.is-pass small { color: var(--ink-2); }
 
 /* A bust lets go of the hand. */
@@ -119,7 +121,7 @@
 .bud-recap > .bud-table { grid-column: 2; grid-row: 1 / span 2; }
 .bud-verdict { display: grid; gap: var(--space-4); min-width: 0; }
 .bud-score { display: flex; align-items: baseline; gap: var(--space-2); margin: 0; font-size: var(--text-base); color: var(--ink-1); }
-.bud-score strong { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 3.25rem; font-weight: 600; letter-spacing: -0.05em; line-height: 1; color: var(--ink-0); border-radius: var(--radius-md); }
+.bud-score strong { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 3.25rem; font-weight: 600; letter-spacing: -0.035em; line-height: 1; color: var(--ink-0); border-radius: var(--radius-md); }
 .bud-score.is-perfect strong { color: var(--play-streak); }
 .bud-score.is-bust strong { font-family: var(--font-sans); font-weight: 700; letter-spacing: -0.03em; color: var(--bad); }
 .bud-lesson { margin: calc(var(--space-2) * -1) 0 0; font-size: var(--text-sm); color: var(--ink-0); }
@@ -138,13 +140,13 @@
 .bud-onward { display: grid; }
 
 .bud-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
-.bud-table thead th { padding: 0 var(--space-2) var(--space-1); font-size: var(--text-xs); font-weight: 400; text-align: right; color: var(--ink-2); white-space: nowrap; }
+.bud-table thead th { padding: 0 var(--space-2) var(--space-1); font-size: var(--text-xs); font-weight: 400; line-height: 1.5; vertical-align: bottom; text-align: right; color: var(--ink-2); white-space: nowrap; }
 .bud-table :is(td, thead th):nth-child(-n + 2) { width: 2.25rem; padding-inline: 0; text-align: center; }
 .bud-table .is-name { text-align: left; font-weight: 400; }
 .bud-table tbody tr { border-top: 1px solid var(--line-0); }
-.bud-table tbody :is(td, th) { height: 2.75rem; padding: 0 var(--space-2); vertical-align: middle; }
+.bud-table tbody :is(td, th) { height: 2.75rem; padding: var(--space-1) var(--space-2); vertical-align: middle; }
 .bud-table tbody td { font-family: var(--font-mono); font-variant-numeric: tabular-nums; text-align: right; color: var(--ink-0); }
-.bud-table .is-name { line-height: 1.25; }
+.bud-table tbody .is-name { line-height: 1.25; }
 .bud-table a { text-underline-offset: 3px; }
 .bud-table small { display: block; font-size: var(--text-xs); color: var(--ink-2); }
 .bud-recap.is-fresh tbody tr { animation: play-fade-in 200ms var(--play-ease-out) calc(var(--order) * 45ms) backwards; }
@@ -157,7 +159,8 @@
 /* The day's three hands ------------------------------------------------------ */
 .bud-day { display: grid; grid-template-columns: minmax(19rem, 23rem) minmax(0, 1fr); gap: var(--space-6); align-items: start; }
 .bud-day-side, .bud-day-main { display: grid; gap: var(--space-4); min-width: 0; }
-.bud-day .play-total { display: flex; align-items: baseline; gap: var(--space-2); margin: 0 0 var(--space-2); font-size: 3.25rem; font-weight: 600; letter-spacing: -0.05em; line-height: 1; }
+.bud-day .play-total { display: flex; align-items: baseline; gap: var(--space-2); margin: 0 0 var(--space-2); font-size: 3.25rem; font-weight: 600; letter-spacing: -0.035em; line-height: 1; }
+.bud-day .bud-score strong { font-size: 2rem; }
 .bud-day .play-total small { font-size: var(--text-base); font-weight: 400; letter-spacing: 0; color: var(--ink-1); }
 .bud-day .play-total:focus { outline: none; }
 .bud-hands { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -174,7 +177,12 @@
   .bud-left strong { font-size: 1.75rem; }
   .bud-meter { gap: var(--space-1); }
   .bud-bar { height: 2.5rem; }
-  .bud-prices li:not(.sr-only) { font-size: 0.6875rem; }
+  .bud-prices { min-height: 1.75rem; }
+  .bud-prices li:not(.sr-only) { height: 1.75rem; font-size: 0.6875rem; }
+  .bud-slot { height: 4.75rem; padding: 0; }
+  .bud-slot-name { display: none; }
+  .bud-slot b { font-size: var(--text-base); }
+  .bud-slot small { font-size: 0.6875rem; }
   .bud-stage { margin-top: var(--space-1); }
   .bud-card { min-height: 0; padding: var(--space-3); }
   .bud-name { font-size: var(--text-xl); }

@@ -142,7 +142,7 @@ function drawMany(pen: Pen, rows: PictureRow[]): void {
     const size = 34, step = Math.min(size + 9, 520 / row.marks.length);
     row.marks.forEach((mark, at) => square(pen, mark, MARGIN + 36 + at * step, middle + 18, size));
     const score = fitted(pen, row.score, 330, 92, (at) => `600 ${at}px ${MONO}`, -0.05);
-    text(pen, row.score, PICTURE_WIDTH - MARGIN, middle + score.size * 0.36, score.font, INK.ink, 'right', score.spacing);
+    text(pen, row.score, PICTURE_WIDTH - MARGIN + score.spacing, middle + score.size * 0.36, score.font, INK.ink, 'right', score.spacing);
   });
 }
 

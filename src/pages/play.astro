@@ -8,6 +8,7 @@ import { getModelPageRecords } from "../lib/model-pages-data";
 import { SITE_ORIGIN } from "../lib/model-pages";
 import { buildGameData, GAME_POOL_SIZE } from "../lib/daily-game-data";
 import { GAME_EPOCH, MAX_GUESSES, PLACE_FALLOFF, placementScore } from "../lib/daily-game";
+import { budgetDeck, dollars, HAND_COUNT, MIN_CENTS, MIN_DECK } from "../lib/budget-game";
 import { PLAY_PATH } from "../lib/site-routes";
 import { MONTH_FALLOFF, MONTH_LABS, missingLabs, monthScore, unpackReleases } from "../lib/daily-month";
 
@@ -19,6 +20,7 @@ const data = buildGameData(catalog.records, catalog.aaModels, new Map(pages.map(
 const url = SITE_ORIGIN + PLAY_PATH;
 const pool = unpackReleases(data.releases ?? ""), releases = pool.length;
 for (const lab of missingLabs(pool)) console.warn(`[play] No releases from ${lab}. Has Artificial Analysis renamed it? See MONTH_LABS.`);
+const hasBudget = budgetDeck(data).length >= MIN_DECK;
 const dataDate = data.dataDate
   ? new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(data.dataDate + "T00:00:00Z"))
   : null;
@@ -26,7 +28,7 @@ const dataDate = data.dataDate
 
 <Layout
   title="AI model games: higher or lower and daily puzzles | AI Stats"
-  description="Four daily puzzles on real AI model data: higher or lower, a mystery dot to name, releases to place and release months to guess."
+  description="Five daily puzzles on real AI model data: higher or lower, a mystery dot to name, releases to place, release months to guess and a budget to spend."
   dateModified={data.dataDate ?? undefined}>
   <Header currentPage="play" />
   {/* Before first paint: which game the link names (or was played last), whether this browser has played before,
@@ -67,6 +69,7 @@ const dataDate = data.dataDate
         <li><strong>Name the dot.</strong> Find the model behind the copper dot in {MAX_GUESSES} guesses. Hot, warm, cool and cold say how near each guess sits on the chart.</li>
         {data.placeable.length ? <li><strong>Place the release.</strong> Pick where five releases landed on the Index. A release scores 1,000 within one point, then 1,000 × e<sup>−(miss − 1) ÷ {PLACE_FALLOFF}</sup>, so 3 points off is {placementScore(3)} and 10 off is {placementScore(10)}.</li> : null}
         {releases ? <li><strong>Guess the month.</strong> Date five releases, spread from the oldest to the newest. A guess scores 1,000 within a month, then 1,000 × e<sup>−(months off − 1) ÷ {MONTH_FALLOFF}</sup>, so 3 months off is {monthScore(3)} and a year off is {monthScore(12)}.</li> : null}
+        {hasBudget ? <li><strong>Under budget.</strong> Models come up one at a time, and you take or pass on each before you see its cost per task. Every price in the hand is listed, so you can work out what's left. Go over the budget and the hand scores 0, so you can stop whenever you like and keep what you took. Your score is your Index total as a share of the best total that budget could buy, averaged over {HAND_COUNT} hands. Costs under {dollars(MIN_CENTS)} are left out.</li> : null}
         <li><strong>Shared results.</strong> ◆ is a bullseye, ■ right or close, ▣ near and □ a miss. They never name a model.</li>
         <li><strong>Endless.</strong> Higher or lower until your first miss, with a hint every 5 right. "Challenge a friend" sends a link with your pairs and your score to beat.</li>
         <li>You can replay the last 14 days from the day menu. Archive and practice rounds don't count, and your stats stay in this browser.</li>

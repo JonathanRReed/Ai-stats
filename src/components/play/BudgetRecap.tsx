@@ -1,6 +1,6 @@
 /** The end of a hand: every price face up, and the best hand the budget could have bought beside yours. */
 import type { CSSProperties, ReactNode } from 'react';
-import { bestHand, budgetLabel, dollars, effortLabel, handPercent, handPoints, isBust, spentCents, takenCards, wouldHaveFit, type BudgetCard, type BudgetHand } from '../../lib/budget-game';
+import { bestHand, budgetLabel, dollars, effortLabel, handPercent, handPoints, ifStopped, isBust, spentCents, takenCards, wouldHaveFit, type BudgetCard, type BudgetHand } from '../../lib/budget-game';
 import { formatIndex, labStyle } from './play-utils';
 import { useCountUp } from './use-play';
 
@@ -16,7 +16,7 @@ export default function BudgetRecap({ hand, fresh = false, paths, children }: Pr
   const best = bestHand(hand.cards, hand.budget), mine = takenCards(hand), bust = isBust(hand), percent = handPercent(hand);
   const shown = Math.round(useCountUp(percent, fresh));
   const bestCards = best.picks.map((index) => hand.cards[index]);
-  const fitting = wouldHaveFit(hand);
+  const fitting = wouldHaveFit(hand), stopped = ifStopped(hand);
   const rows = hand.cards.map((card, index) => ({ card, taken: hand.moves[index] === 'take', best: best.picks.includes(index) }))
     .sort((a, b) => a.card.cents - b.card.cents || b.card.index - a.card.index);
 
@@ -25,7 +25,8 @@ export default function BudgetRecap({ hand, fresh = false, paths, children }: Pr
       <p className={`bud-score${bust ? ' is-bust' : percent === 100 ? ' is-perfect' : ''}`}>
         {bust ? <><strong>Bust</strong> scores 0</> : <><strong>{shown}%</strong> {percent === 100 ? 'the best hand' : 'of the best hand'}</>}
       </p>
-      {fitting ? <p className="bud-lesson">{fitting.family}{fitting.effort ? ` (${effortLabel(fitting.effort).toLowerCase()})` : ''} at {dollars(fitting.cents)} would have fit.</p> : null}
+      {fitting ? <p className="bud-lesson">{fitting.family}{fitting.effort ? ` (${effortLabel(fitting.effort).toLowerCase()})` : ''} at {dollars(fitting.cents)} would have fit.</p>
+        : stopped ? <p className="bud-lesson">Stopping at {stopped.points} would have scored {stopped.percent}%.</p> : null}
       <dl className="bud-versus">
         <div className={bust ? 'is-void' : undefined}><dt>You</dt><dd><Stack cards={mine} of={Math.max(best.points, handPoints(mine))} /><b>{handPoints(mine)}</b><span>{dollars(spentCents(hand))}</span></dd></div>
         <div><dt>Best</dt><dd><Stack cards={bestCards} of={Math.max(best.points, handPoints(mine))} /><b>{best.points}</b><span>{dollars(best.cents)}</span></dd></div>
@@ -43,7 +44,7 @@ export default function BudgetRecap({ hand, fresh = false, paths, children }: Pr
             <td><i className={`bud-pick is-best${inBest ? ' is-on' : ''}`} aria-hidden="true" /><span className="sr-only">{inBest ? 'Yes' : 'No'}</span></td>
             <th scope="row" className="is-name">{path ? <a className="play-lab-name" href={path}>{card.family}</a> : <span className="play-lab-name">{card.family}</span>}{card.effort ? <small>{effortLabel(card.effort)}</small> : null}</th>
             <td>{formatIndex(card.index)}</td>
-            <td >{dollars(card.cents)}</td>
+            <td>{dollars(card.cents)}</td>
           </tr>;
         })}
       </tbody>

@@ -208,6 +208,14 @@ export function wouldHaveFit(hand: BudgetHand): BudgetCard | null {
     .sort((a, b) => b.index - a.index || a.cents - b.cents)[0] ?? null;
 }
 
+/** After a bust: what stopping one card sooner would have kept, and scored. Null when nothing was held yet. */
+export function ifStopped(hand: BudgetHand): { points: number; percent: number } | null {
+  if (!isBust(hand)) return null;
+  const held = { ...hand, moves: hand.moves.slice(0, -1), banked: true };
+  const points = handPoints(takenCards(held));
+  return points > 0 ? { points, percent: handPercent(held) } : null;
+}
+
 /** A finished hand as a share of the best one, in whole percent. 100 is kept for the best hand itself. */
 export function handPercent(hand: BudgetHand): number {
   if (isBust(hand)) return 0;
@@ -240,10 +248,11 @@ export const isBudgetHand = (value: unknown): value is BudgetHand => isRecord(va
 export const isBudgetPlay = (value: unknown): value is BudgetPlay => isRecord(value) &&
   Array.isArray(value.hands) && value.hands.length > 0 && value.hands.length <= HAND_COUNT && value.hands.every(isBudgetHand) &&
   Number.isInteger(value.at) && (value.at as number) >= 0 && value.hands.every((hand, index) => index >= (value.at as number) || isOver(hand));
-/** The endless deal after the day's hands. `total` adds up the finished ones. */
-export type FreeDeal = { hand: BudgetHand; number: number; total: number };
+/** The endless deal after the day's hands. `total` adds up the finished ones; `open` is the day it was left on screen. */
+export type FreeDeal = { hand: BudgetHand; number: number; total: number; open?: number | null };
 export const isFreeDeal = (value: unknown): value is FreeDeal => isRecord(value) && isBudgetHand(value.hand) &&
-  Number.isInteger(value.number) && (value.number as number) > 0 && typeof value.total === 'number' && Number.isFinite(value.total);
+  Number.isInteger(value.number) && (value.number as number) > 0 && typeof value.total === 'number' && Number.isFinite(value.total) &&
+  (value.open === undefined || value.open === null || Number.isInteger(value.open));
 
 export type BudgetStats = { days: number; total: number; best: number; busts: number; perfect: number; lastDay: number | null };
 export const emptyBudgetStats = (): BudgetStats => ({ days: 0, total: 0, best: 0, busts: 0, perfect: 0, lastDay: null });

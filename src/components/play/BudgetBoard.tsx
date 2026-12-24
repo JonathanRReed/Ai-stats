@@ -110,6 +110,7 @@ function Tray({ hand, current }: { hand: BudgetHand; current: number }) {
       return <li key={card.id} className={`bud-slot is-${move}`} style={labStyle(card.family, card.lab)} title={`${cardName(card)}, ${move === 'take' ? 'taken' : 'passed'}`}>
         <span className="sr-only">{cardName(card)}, {move === 'take' ? 'taken' : 'passed'}, Index </span>
         <LabMark card={card} />
+        <span className="bud-slot-name" aria-hidden="true">{card.family}{card.effort ? <em>{effortLabel(card.effort)}</em> : null}</span>
         <b>{formatIndex(card.index)}</b>
         <small>{dollars(card.cents)}</small>
       </li>;
@@ -127,6 +128,8 @@ type Props = {
   /** The rule, said once to a player who has not moved yet. */
   intro?: boolean;
   aside?: ReactNode;
+  /** True when the player came here from the last hand, whose button is gone. */
+  takeFocus?: boolean;
   onMove: (move: BudgetMove) => void;
   onBank: () => void;
   onward: { label: string; go: () => void };
@@ -135,7 +138,7 @@ type Props = {
 };
 
 /** Give it a key per hand: what is on screen starts from the moves already stored. */
-export default function BudgetBoard({ hand, title, marks, current, active, intro, aside, onMove, onBank, onward, paths }: Props) {
+export default function BudgetBoard({ hand, title, marks, current, active, intro, aside, takeFocus, onMove, onBank, onward, paths }: Props) {
   /** The card whose price is being turned over. Its move is already saved. */
   const [reveal, setReveal] = useState<{ index: number; phase: Phase } | null>(null);
   /** True once this visit has played a card, so nothing moves on a reload. */
@@ -218,6 +221,9 @@ export default function BudgetBoard({ hand, title, marks, current, active, intro
     ], { duration: 300, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
   }, [reveal]);
 
+  const [arrived] = useState(takeFocus);
+  useEffect(() => { if (arrived) followFocus(root.current, controls.current); }, [arrived]);
+
   const wasOver = useRef(over);
   useEffect(() => {
     if (!over || wasOver.current) return;
@@ -253,12 +259,14 @@ export default function BudgetBoard({ hand, title, marks, current, active, intro
   useGameKeys({ active, controls, onKey });
 
   const cardsLeft = hand.cards.length - index - 1;
+  // The move is saved before the price turns, so this hand's square waits for the end or it would give a bust away.
+  const shownMarks = marks?.map((mark, at) => (at === current && !over ? null : mark));
   const odds = bustOdds(board);
 
   return <div ref={root} className={`bud${over ? ' is-over' : ''}${bust && (over || turned) ? ' is-bust' : ''}`}>
     <div className="play-round-head bud-head">
       <h2 className={over ? 'play-game-name' : undefined} data-game={over ? 'budget' : undefined}>{title}</h2>
-      {marks ? <Blocks marks={marks} current={current} size="lg" /> : aside}
+      {shownMarks ? <Blocks marks={shownMarks} current={current} size="lg" /> : aside}
     </div>
 
     <div className="bud-money">
