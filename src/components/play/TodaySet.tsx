@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { dayDate, formatCountdown, MAX_GUESSES, msUntilNextUtcDay, puzzleNumber } from '../../lib/daily-game';
+import { LINEUP_CARDS } from '../../lib/daily-lineup';
 import { MONTH_ROUNDS } from '../../lib/daily-month';
-import { archiveDays, DAILY_IDS, DAILY_NAMES, PAIR_COUNT, PLACE_ROUNDS, type DailyId, type DailyStatus } from '../../lib/daily-set';
+import { HAND_COUNT } from '../../lib/budget-game';
+import { archiveDays, DAILY_IDS, DAILY_NAMES, DAILY_SHORT, PAIR_COUNT, PLACE_ROUNDS, type DailyId, type DailyStatus } from '../../lib/daily-set';
 import { daysToFreeze, FREEZE_MAX, type SetStreak } from '../../lib/daily-streak';
 import Blocks from './Blocks';
 import { CopyResult } from './ResultActions';
@@ -16,6 +18,8 @@ const LENGTH: Record<DailyId, { text: string; steps: number }> = {
   name: { text: `${MAX_GUESSES} guesses`, steps: MAX_GUESSES },
   place: { text: `${PLACE_ROUNDS} releases`, steps: PLACE_ROUNDS },
   month: { text: `${MONTH_ROUNDS} dates`, steps: MONTH_ROUNDS },
+  lineup: { text: `${LINEUP_CARDS} cards`, steps: LINEUP_CARDS },
+  budget: { text: `${HAND_COUNT} hands`, steps: HAND_COUNT },
 };
 
 function Countdown() {
@@ -109,7 +113,7 @@ export default function TodaySet({ modes, mode, onMode, today, day, onDay, statu
         if (id === 'endless') {
           return <button key={id} type="button" className="is-endless" aria-pressed={mode === id} onClick={() => onMode(id)}>
             <span className="play-mode-name">Endless</span>
-            <span className="play-mode-state">{endlessBest ? `Best ${endlessBest}` : 'No limit'}</span>
+            <span className="play-mode-state">{endlessBest ? <><span className="is-word">Best </span><b>{endlessBest}</b></> : <><span className="is-word">No limit</span><span className="is-glyph" aria-hidden="true">∞</span></>}</span>
           </button>;
         }
         const status = statuses[id];
@@ -117,7 +121,8 @@ export default function TodaySet({ modes, mode, onMode, today, day, onDay, statu
         // A finished game that never hit gets no tick.
         const lost = id === 'name' && state === 'done' && !status!.marks.includes('hit');
         return <button key={id} type="button" data-game={id} className={`is-${state}${lost ? ' is-lost' : ''}`} aria-pressed={mode === id} onClick={() => onMode(id)}>
-          <span className="play-mode-name">{DAILY_NAMES[id]}</span>
+          {/* A phone shows the short name; a screen reader always hears the whole one. */}
+          <span className="play-mode-name"><span className="is-full">{DAILY_NAMES[id]}</span><span className="is-short" aria-hidden="true">{DAILY_SHORT[id]}</span></span>
           <span className="play-mode-state">
             {state === 'done' ? <>{lost ? null : <span aria-hidden="true">✓ </span>}<span className="sr-only">, done, </span>{status!.score}</> : state === 'playing' ? <><span className="sr-only">, in progress, </span>{status!.score}</> : LENGTH[id].text}
           </span>

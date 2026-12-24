@@ -3,7 +3,7 @@
  * holds; a comparison with nothing recorded behind it is never made. Claims about "nothing" and
  * "cheapest" look at every plotted record, not only at each family's strongest one.
  */
-import type { GameCandidate, GameData } from './daily-game';
+import type { GameCandidate, GameData, GamePoint } from './daily-game';
 import { formatPoints } from './format-utils';
 import { shownCost } from './higher-lower';
 
@@ -16,8 +16,23 @@ const atEffort = (effort?: string) => (effort ? ` ${EFFORT_WORDS[effort] ?? `at 
 /** The share of the pool that is slower. Only a figure near either end is worth saying. */
 const STANDOUT = 0.85;
 
+type FactData = Pick<GameData, 'axis' | 'points' | 'candidates' | 'reserve'>;
+/** Every record that scores as high for a visibly lower cost, the nearest score first. */
+function cheaperRecords(data: FactData, model: GameCandidate): GamePoint[] {
+  // A record drawn at the same cost is no cheaper to a reader, whatever the hidden digits say.
+  return data.points.filter((point) => point.id !== model.pointId && point.y >= model.index && point.x > 0 && point.x < model.cost && shownCost(point.x) !== shownCost(model.cost))
+    // The nearest score makes the plainest comparison, and keeps one bargain from being every answer's lesson.
+    .sort((a, b) => a.y - b.y || a.x - b.x);
+}
+const rivalIn = (data: FactData, cheaper: GamePoint[], model: GameCandidate): GamePoint | undefined => {
+  const named = new Set([...data.candidates, ...(data.reserve ?? [])].map((item) => item.key));
+  return cheaper.find((point) => named.has(point.family) && model.cost / point.x >= 2);
+};
+/** The other record a fact about `model` may print the cost of, so a game that hides costs can leave it out. */
+export const factRival = (data: FactData, model: GameCandidate): GamePoint | undefined => rivalIn(data, cheaperRecords(data, model), model);
+
 /** One sentence about `model`, the most striking one its numbers support. */
-export function factFor(data: Pick<GameData, 'axis' | 'points' | 'candidates' | 'reserve'>, model: GameCandidate): string {
+export function factFor(data: FactData, model: GameCandidate): string {
   const pool = data.candidates, unit = data.axis === 'task-cost' ? 'per task' : 'per 1M tokens';
   const others = pool.filter((item) => item.key !== model.key);
   const named = new Map([...pool, ...(data.reserve ?? [])].map((item) => [item.key, item]));
@@ -27,12 +42,9 @@ export function factFor(data: Pick<GameData, 'axis' | 'points' | 'candidates' | 
     ? `${model.family} shares the highest Index here with ${level.length === 1 ? level[0].family : `${level.length} others`}.`
     : `${model.family} has the highest Index of the ${pool.length} models here.`;
 
-  // A record drawn at the same cost is no cheaper to a reader, whatever the hidden digits say.
-  const cheaper = data.points.filter((point) => point.id !== model.pointId && point.y >= model.index && point.x > 0 && point.x < model.cost && shownCost(point.x) !== shownCost(model.cost))
-    // The nearest score makes the plainest comparison, and keeps one bargain from being every answer's lesson.
-    .sort((a, b) => a.y - b.y || a.x - b.x);
+  const cheaper = cheaperRecords(data, model);
   if (!cheaper.length) return `Nothing here scores as high as ${model.family} for less.`;
-  const rival = cheaper.find((point) => named.has(point.family) && model.cost / point.x >= 2);
+  const rival = rivalIn(data, cheaper, model);
   if (rival) {
     return `${named.get(rival.family)!.family} scores ${formatPoints(rival.y)}${atEffort(rival.effort)} for ${shownCost(rival.x)} ${unit}.`;
   }
