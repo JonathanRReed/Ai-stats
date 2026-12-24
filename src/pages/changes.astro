@@ -5,51 +5,73 @@ import Header from "../components/Header.astro";
 import Footer from "../components/Footer.astro";
 import ScrollToTop from "../components/ScrollToTop.astro";
 import PhoneFold from "../components/PhoneFold.astro";
+import LabKey from "../components/LabKey.astro";
+import ModelLabel from "../components/models/ModelLabel.astro";
 import { getChangeLog, CHANGE_WINDOW_DAYS } from "../lib/change-log-load";
-import { CHANGE_KIND_LABELS, type ChangeKind } from "../lib/change-log";
+import type { ChangeKind } from "../lib/change-log";
+import { formatPoints } from "../lib/format-utils";
+import { formatUsd } from "../lib/measure-format";
+import { displayLevel, modelNameParts } from "../lib/model-name-parts";
 import { pageJsonLd } from "../lib/market-data";
 import { SITE_ORIGIN } from "../lib/model-pages";
 import { AUTHOR_REF } from "../lib/author";
 import { CHANGES_PATH } from "../lib/site-routes";
+import "../styles/data-table.css";
 import "../styles/changes.css";
-import LabKey from "../components/LabKey.astro";
 
 export const prerender = true;
 
 const log = await getChangeLog();
-const dateFormatter = new Intl.DateTimeFormat("en-US", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
-const dayFormatter = new Intl.DateTimeFormat("en-US", { weekday: "short", year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
-const timeFormatter = new Intl.DateTimeFormat("en-US", { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "UTC" });
-const asDate = (value: string) => new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00Z` : value);
-const formatDate = (value: string | null) => value ? dateFormatter.format(asDate(value)) : "Not recorded";
-const formatTime = (value: string | null | undefined) => value ? `${timeFormatter.format(asDate(value))} UTC` : "Not recorded";
+const thisYear = log.window.end.slice(0, 4);
+const format = (options: Intl.DateTimeFormatOptions) => (value: string) =>
+  new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC", ...options, ...(value.startsWith(thisYear) ? {} : { year: "numeric" }) }).format(new Date(value));
+const shortDay = format({}), longDay = format({ weekday: "short" });
+const count = (value: number, one: string, many = `${one}s`) => `${value.toLocaleString("en-US")} ${value === 1 ? one : many}`;
 
-const count = (kind: ChangeKind) => log.entries.filter((entry) => entry.kind === kind);
-const revisedScores = count("score-revised").reduce((sum, entry) => sum + (entry.items?.length ?? 0), 0);
-const readouts = [
-  { label: "Models released", value: count("model-release").length },
-  { label: "Models added", value: count("model-added").length },
-  { label: "Scores revised", value: revisedScores },
-  { label: "New benchmark results", value: log.summaries.reduce((sum, item) => sum + item.firstRecorded, 0) },
+const modelCount = (models: Array<{ newLevel: boolean }>) => {
+  const levels = models.filter((model) => model.newLevel).length, whole = models.length - levels;
+  return [whole ? count(whole, "model") : null, levels ? count(levels, "model with a new level", "models with a new level") : null].filter(Boolean).join(", ");
+};
+
+const kinds: Array<{ kind: ChangeKind; label: string }> = [
+  { kind: "models", label: "Models" },
+  { kind: "results", label: "New results" },
+  { kind: "revisions", label: "Revised scores" },
+  { kind: "ratings", label: "Ratings" },
 ];
-const unavailable = log.summaries.filter((item) => !item.available);
+/** Two tables of the same shape: a score its source corrected, and a rating that moves at every update. */
+const scoreTables = [
+  { kind: "revisions", heading: "Revised scores", more: "more revised score" },
+  { kind: "ratings", heading: "Ratings moved", more: "more rating" },
+] as const;
+/** Some sources put the level in a field of its own ("Codex CLI, max"). It draws the same way as a level in the name; the rest is the setup. */
+const rowLabel = (row: { name: string; detail: string | null }) => {
+  const parts = modelNameParts(row.name);
+  if (!row.detail) return { parts, setup: "" };
+  if (parts.effort) return { parts, setup: displayLevel(row.detail) };
+  const { effort, effortStep, qualifiers } = modelNameParts(`x (${row.detail})`);
+  return { parts: { ...parts, effort, effortStep }, setup: qualifiers.join(", ") };
+};
+const unknown = kinds.filter(({ kind }) => log.counts[kind] === null);
 
-const title = "What changed: new models and revised benchmark scores | AI Stats";
-const description = `What changed on AI Stats in the last ${CHANGE_WINDOW_DAYS} days: model releases, new benchmark results and revised scores, by day, with sources.`;
+/** The Index axis every model row shares. */
+const indexTop = Math.ceil(Math.max(10, ...log.days.flatMap((day) => day.models.map((model) => model.index ?? 0))) / 10) * 10;
+/** Days shown open. A phone starts with the newest two. */
+const OPEN_DAYS = 7, PHONE_OPEN_DAYS = 2;
+/** Benchmarks shown per day, and rows shown when one is opened, before the rest is left to a press or to the benchmark's page. */
+const BENCHMARK_LEAD = 8, ROW_LIMIT = 12;
+
+const title = "What changed: new models, new results and revised scores | AI Stats";
+const description = `New AI models, new benchmark results with their rank, and revised scores from the last ${CHANGE_WINDOW_DAYS} days, by day.`;
 const pageUrl = `${SITE_ORIGIN}${CHANGES_PATH}`;
 const jsonLd = JSON.stringify({
   "@context": "https://schema.org",
   "@graph": pageJsonLd({ url: pageUrl, name: "What changed", datasets: [{
     id: "log", name: "AI Stats change log", description,
-    isBasedOn: ["https://artificialanalysis.ai/", "https://epoch.ai/benchmarks", ...log.sourceUrls],
-    dateModified: log.updated.slice(0, 10), variables: ["Model release date", "First observation date", "Benchmark score before", "Benchmark score after", "Snapshot retrieval time"],
+    isBasedOn: ["https://artificialanalysis.ai/", "https://epoch.ai/benchmarks"],
+    dateModified: log.updated.slice(0, 10), variables: ["Model release date", "First observation date", "Benchmark score", "Rank on first result", "Benchmark score before", "Benchmark score after"],
   }] }, SITE_ORIGIN, AUTHOR_REF),
 });
-/** Days shown open, and entries shown per day before the rest fold away. */
-const OPEN_DAYS = 7;
-/** A phone starts with the newest days open and closes the rest of the week. */
-const PHONE_OPEN_DAYS = 2;
-const DAY_LEAD = 10;
 ---
 
 <Layout title={title} description={description} dateModified={log.updated.slice(0, 10)}>
@@ -59,121 +81,149 @@ const DAY_LEAD = 10;
   </Fragment>
   <Header currentPage="changes" />
 
-  <main id="main-content" class="eco-container page-main changes-page">
+  <main id="main-content" class="eco-container page-main changes-page" data-show="all">
     <header class="page-head changes-hero">
       <h1>What changed</h1>
-      <p class="page-lede">{formatDate(log.window.start)} to {formatDate(log.window.end)}, newest first.</p>
-      <dl class="changes-readouts">
-        {readouts.map((item) => <div><dt>{item.label}</dt><dd>{item.value.toLocaleString("en-US")}</dd></div>)}
-      </dl>
-      <p class="changes-links"><a href={`${CHANGES_PATH}.xml`} rel="nofollow">Atom feed</a><a href="#method">How this log is built</a></p>
+      <p><span>{shortDay(log.window.start)} to {shortDay(log.window.end)}</span><a href={`${CHANGES_PATH}.xml`} rel="nofollow">Atom feed</a></p>
     </header>
 
-    {unavailable.length ? (
-      <p class="changes-warning" role="status">Snapshot history was not available for {unavailable.map((item) => item.name).join(", ")} in this build. {unavailable[0].reason} New results and score revisions from those sources are missing below.</p>
-    ) : null}
-
-    <section class="changes-log" aria-labelledby="log-heading">
-      <div class="changes-heading">
-        <h2 id="log-heading">Changes by day</h2>
-        {log.days.length > OPEN_DAYS && (
-          <select aria-label="Jump to a day" id="change-date">
-            <option value="">Jump to a day</option>
-            {log.days.map(group => <option value={`day-${group.date}`}>{formatDate(group.date)}</option>)}
-          </select>
-        )}
+    <div class="cl-bar list-tools needs-js">
+      <div class="list-switch" role="group" aria-label="Show">
+        <button type="button" data-kind="all" aria-pressed="true">All</button>
+        {kinds.map(({ kind, label }) => log.counts[kind] === null ? null : <button type="button" data-kind={kind} aria-pressed="false">{label} <span>{log.counts[kind]?.toLocaleString("en-US")}</span></button>)}
       </div>
-      {log.days.length ? log.days.map((group, dayIndex) => {
-        // A quarter of a year of entries is far too long to read as one page: the latest week is open,
-        // older days open on request, and a busy day shows its first entries with the rest one step away.
-        const entryItem = (entry: (typeof group.entries)[number]) => (
-              <li class={`changes-entry kind-${entry.kind}`}>
-                <span class={`changes-tag kind-${entry.kind}`}>{CHANGE_KIND_LABELS[entry.kind]}</span>
-                <div class="changes-entry-body">
-                  <p class="changes-entry-title">{entry.lab ? <LabKey provider={entry.lab} /> : null}{entry.href ? <a href={entry.href}>{entry.title}</a> : entry.title}</p>
-                  {entry.kind === "source-refresh" ? (
-                    <details class="changes-revisions">
-                      <summary>Which sources</summary>
-                      <p class="changes-entry-summary">{entry.summary}</p>
-                    </details>
-                  ) : <p class="changes-entry-summary">{entry.summary}</p>}
-                  {entry.items?.length ? (
-                    <details class="changes-revisions">
-                      <summary>Before and after ({entry.items.length.toLocaleString("en-US")})</summary>
-                      <div class="changes-table-scroll"><table>
-                        <thead><tr><th scope="col">Model and measurement</th><th scope="col" class="num">Before</th><th scope="col" class="num">After</th><th scope="col">Before retrieved</th><th scope="col">After retrieved</th></tr></thead>
-                        <tbody>{entry.items.map((item) => <tr>
-                          <th scope="row">{item.label}</th><td class="num">{item.before}</td><td class="num">{item.after}</td>
-                          <td>{formatTime(item.beforeDate)}</td><td>{formatTime(item.afterDate)}</td>
-                        </tr>)}</tbody>
-                      </table></div>
-                    </details>
-                  ) : null}
-                  <p class="changes-entry-source">Source: {entry.sourceUrl ? <a href={entry.sourceUrl} rel="noopener noreferrer">{entry.source}</a> : entry.source}</p>
-                </div>
-              </li>
-        );
-        const lead = group.entries.slice(0, DAY_LEAD), rest = group.entries.slice(DAY_LEAD);
-        return (
-        <details class="changes-day" id={`day-${group.date}`} open={dayIndex < OPEN_DAYS} data-fold={dayIndex >= PHONE_OPEN_DAYS && dayIndex < OPEN_DAYS ? "" : undefined}>
-          <summary><h3><time datetime={group.date}>{dayFormatter.format(asDate(group.date))}</time> <span>{group.entries.length} {group.entries.length === 1 ? "entry" : "entries"}</span></h3></summary>
-          <ul class="changes-entries">{lead.map(entryItem)}</ul>
-          {rest.length ? (
-            <details class="changes-more">
-              <summary>{rest.length} more {rest.length === 1 ? "entry" : "entries"} on this day</summary>
-              <ul class="changes-entries">{rest.map(entryItem)}</ul>
-            </details>
+      <select id="change-date" aria-label="Jump to a day">
+        <option value="">Jump to a day</option>
+        {log.days.map((group) => <option value={`day-${group.date}`} data-kinds={kinds.filter(({ kind }) => group[kind].length).map(({ kind }) => kind).join(" ")}>{longDay(group.date)}</option>)}
+      </select>
+    </div>
+
+    {unknown.length ? <p class="cl-unknown" role="status">New results, revised scores and ratings could not be read for this version of the page. Only models are listed.</p>
+      : log.behindSince ? <p class="cl-unknown" role="status">New results, revised scores and ratings are listed up to {shortDay(log.behindSince)}.</p> : null}
+
+    <section class="cl-days" aria-label="Changes by day">
+      {log.days.map((group, dayIndex) => (
+        <details class="cl-day" id={`day-${group.date}`} data-kinds={kinds.filter(({ kind }) => group[kind].length).map(({ kind }) => kind).join(" ")}
+          open={dayIndex < OPEN_DAYS} data-fold={dayIndex >= PHONE_OPEN_DAYS && dayIndex < OPEN_DAYS ? "" : undefined}>
+          <summary>
+            <h2><time datetime={group.date}>{longDay(group.date)}</time></h2>
+            {group.models.length ? <span data-kind="models">{modelCount(group.models)}</span> : null}
+            {group.results.length ? <span data-kind="results">{count(group.results.reduce((sum, item) => sum + item.rows.length, 0), "new result")}</span> : null}
+            {group.revisions.length ? <span data-kind="revisions">{count(group.revisions.reduce((sum, item) => sum + item.rows.length, 0), "revised score")}</span> : null}
+            {group.ratings.length ? <span data-kind="ratings">{count(group.ratings.reduce((sum, item) => sum + item.rows.length, 0), "rating moved", "ratings moved")}</span> : null}
+          </summary>
+
+          {group.models.length ? (
+            <table class="dt cl-table cl-models" data-kind="models">
+              <thead><tr><th scope="col">Models</th><th scope="col" class="n">Index</th><th scope="col">Levels</th><th scope="col" class="n">Blended, per 1M</th><th scope="col" class="n">Tokens/s</th></tr></thead>
+              <tbody>{group.models.map((model) => (
+                <tr>
+                  <th scope="row"><LabKey provider={model.provider} family={model.name} />{model.path ? <a href={model.path}>{model.name}</a> : model.name}{model.newLevel ? <em>{model.levels.length > 1 ? "New levels" : "New level"}</em> : null}<small>{model.provider}{model.added ? <>, {model.releaseDate ? `released ${shortDay(model.releaseDate)}` : "no release date"}</> : null}</small></th>
+                  <td class="n cl-index">{model.index === null ? null : <><span class="cl-range" style={`--lab-top:${indexTop}`} aria-hidden="true">{model.levels.map((level) => level.index === null ? null : <i style={`--v:${level.index}`} />)}</span><b>{formatPoints(model.index)}</b></>}</td>
+                  <td class="cl-levels">{model.levels.length === 1 && !model.levels[0].name ? null : <ul>{model.levels.map((level) => <li>{level.path ? <a href={level.path}>{level.name ?? "Default"}</a> : level.name ?? "Default"}{level.index === null ? null : <b>{formatPoints(level.index)}</b>}</li>)}</ul>}</td>
+                  <td class="n" data-unit="per 1M">{model.price === null ? null : formatUsd(model.price)}</td>
+                  <td class="n" data-unit="tokens/s">{model.speed === null ? null : formatPoints(model.speed)}</td>
+                </tr>
+              ))}</tbody>
+            </table>
           ) : null}
+
+          {group.results.length ? (
+            <div class="cl-block" data-kind="results">
+              <table class="dt cl-table cl-results">
+                <thead><tr><th scope="col">New results</th><th scope="col">Best new entry</th><th scope="col" class="n">Score</th><th scope="col" class="n">Rank on arrival</th></tr></thead>
+                {group.results.map((item, index) => (
+                  <tbody class={index >= BENCHMARK_LEAD ? "is-rest" : undefined}>{item.rows.slice(0, ROW_LIMIT).map((row) => ({ ...row, ...rowLabel(row) })).map((row, rowIndex) => (
+                    <tr class={rowIndex ? "is-more" : undefined}>
+                      {rowIndex ? <td class="cl-gap" /> : <th scope="row">{item.path ? <a href={item.path}>{item.benchmark}</a> : item.benchmark}{item.newBenchmark ? <em>New benchmark</em> : null}{item.benchmark.includes(item.source) ? null : <small>{item.source}</small>}</th>}
+                      <td class="cl-model"><LabKey provider={row.lab} family={row.parts.model} /><ModelLabel parts={row.parts} />{row.setup ? <small>{row.setup}</small> : null}{!rowIndex && item.rows.length > 1 ? <label class="cl-more"><input type="checkbox" aria-label={`Show ${count(item.rows.length - 1, "more result")} on ${item.benchmark}`} /><span>{item.rows.length - 1} more</span></label> : null}</td>
+                      <td class="n">{row.score}</td>
+                      <td class="n cl-rank"><b data-top={row.rank <= 3 ? "" : undefined}>{row.rank}</b> of {row.of}</td>
+                    </tr>
+                  ))}{item.rows.length > ROW_LIMIT ? <tr class="is-more"><td class="cl-gap" /><td class="cl-left" colspan="3">{item.path ? <a href={item.path}>{item.rows.length - ROW_LIMIT} more on the benchmark's page</a> : `${item.rows.length - ROW_LIMIT} more`}</td></tr> : null}</tbody>
+                ))}
+              </table>
+              {group.results.length > BENCHMARK_LEAD ? <label class="show-rest"><input type="checkbox" /><span class="if-off">Show {count(group.results.length - BENCHMARK_LEAD, "more benchmark")}</span><span class="if-on">Show fewer</span></label> : null}
+            </div>
+          ) : null}
+
+          {scoreTables.map(({ kind, heading, more }) => group[kind].length ? (
+            <div class="cl-block" data-kind={kind}>
+              <table class="dt cl-table cl-revisions">
+                <thead><tr><th scope="col">{heading}</th><th scope="col">Largest change</th><th scope="col" class="n">Old</th><th scope="col" class="n">New</th><th scope="col" class="n">Change</th></tr></thead>
+                {group[kind].map((item, index) => (
+                  <tbody class={index >= BENCHMARK_LEAD ? "is-rest" : undefined}>{item.rows.slice(0, ROW_LIMIT).map((row) => ({ ...row, ...rowLabel(row) })).map((row, rowIndex) => (
+                    <tr class={rowIndex ? "is-more" : undefined}>
+                      {rowIndex ? <td class="cl-gap" /> : <th scope="row">{item.path ? <a href={item.path}>{item.benchmark}</a> : item.benchmark}{item.benchmark.includes(item.source) ? null : <small>{item.source}</small>}</th>}
+                      <td class="cl-model"><LabKey provider={row.lab} family={row.parts.model} /><ModelLabel parts={row.parts} />{row.setup ? <small>{row.setup}</small> : null}{!rowIndex && item.rows.length > 1 ? <label class="cl-more"><input type="checkbox" aria-label={`Show ${count(item.rows.length - 1, more)} on ${item.benchmark}`} /><span>{item.rows.length - 1} more</span></label> : null}</td>
+                      <td class="n cl-old">{row.before}</td><td class="n cl-new">{row.after}</td><td class="n cl-change">{row.change}</td>
+                    </tr>
+                  ))}{item.rows.length > ROW_LIMIT ? <tr class="is-more"><td class="cl-gap" /><td class="cl-left" colspan="4">{item.rows.length - ROW_LIMIT} smaller changes</td></tr> : null}</tbody>
+                ))}
+              </table>
+              {group[kind].length > BENCHMARK_LEAD ? <label class="show-rest"><input type="checkbox" /><span class="if-off">Show {count(group[kind].length - BENCHMARK_LEAD, "more benchmark")}</span><span class="if-on">Show fewer</span></label> : null}
+            </div>
+          ) : null)}
         </details>
-        );
-      }      ) : <p class="changes-empty">No recorded change falls inside this window.</p>}
+      ))}
     </section>
 
-    <details class="changes-method" id="method">
-      <summary><h2>How this log is built</h2></summary>
-      <ul class="changes-method-list">
-        <li><strong>Model released.</strong> The release date Artificial Analysis records. Models outside the current cohort are listed without a link.</li>
-        <li><strong>Model added.</strong> A model released before this window, or with no release date, that AI Stats first observed inside it. AI Stats began observing the Artificial Analysis feed on {formatDate(log.observationStart)}; models first seen that day are not listed as added.</li>
-        <li><strong>New results recorded.</strong> A model with its first result on a benchmark in a snapshot, absent from every earlier snapshot of that source. The date is when the snapshot was retrieved, not when the evaluation ran.</li>
-        <li><strong>Scores revised.</strong> The stored score changed between two consecutive snapshots. An Epoch result is matched on benchmark, model, version, metric, unit and conditions, so a change of unit or conditions is a different measurement, not a revision. A publisher result is matched on the publisher's own system ID and benchmark version. Revised scores show both values and both retrieval times.</li>
-        <li><strong>Result evaluated.</strong> A result whose source records an evaluation date inside the window. {log.evaluatedTotal.toLocaleString("en-US")} results in the current data carry an evaluation date at all.</li>
-        <li><strong>Sources retrieved.</strong> Snapshot retrievals per day, from committed snapshots and from each other source's latest receipt.</li>
-      </ul>
-      <p class="changes-note"><strong>Price changes are not listed.</strong> AI Stats stores only current prices.</p>
-      <div class="changes-table-scroll"><table class="changes-history">
-        <caption>Committed snapshot history read for this build</caption>
-        <thead><tr><th scope="col">Source</th><th scope="col" class="num">Versions read</th><th scope="col">Comparison base</th><th scope="col">Latest</th><th scope="col" class="num">Revisions</th><th scope="col" class="num">New results</th></tr></thead>
-        <tbody>{log.summaries.map((item) => <tr>
-          <th scope="row">{item.name}</th>
-          <td class="num">{item.available ? item.versions : "Not available"}</td>
-          <td>{formatTime(item.baseline)}</td><td>{formatTime(item.latest)}</td>
-          <td class="num">{item.revisions}</td><td class="num">{item.firstRecorded}</td>
-        </tr>)}</tbody>
-      </table></div>
-    </details>
+    <footer class="cl-foot">
+      <p>Models, Index, price and speed: <a href="https://artificialanalysis.ai/" rel="noopener noreferrer">Artificial Analysis</a>. Results: <a href="https://epoch.ai/benchmarks" rel="noopener noreferrer">Epoch AI</a> (CC BY) and the publisher named on each benchmark.</p>
+      <details id="method">
+        <summary>How this log is built</summary>
+        <ul>
+          <li>A model is listed on the release date Artificial Analysis gives. One released before {shortDay(log.window.start)}, or with no date, is listed on the day AI Stats first saw it{log.observationStart ? ` (it started watching on ${new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(log.observationStart))})` : ""}.</li>
+          <li>Price and speed belong to the level with the best Index.</li>
+          <li>A result is new on the day AI Stats first read it from the source. Its rank is its place on that day, counting each model and level once.</li>
+          <li>A score is revised when the source changes the number for the same model, settings and benchmark version.</li>
+          <li>An arena or Elo rating is worked out again for every model at each update, so its moves are counted apart from revised scores.</li>
+          <li>Price changes are not listed, because AI Stats keeps only current prices.</li>
+        </ul>
+        {log.sources ? (
+          <table class="dt">
+            <thead><tr><th scope="col">Source</th><th scope="col">Read since</th><th scope="col">Last read</th></tr></thead>
+            <tbody>{log.sources.map((source) => <tr><th scope="row">{source.name}</th><td>{shortDay(source.first)}</td><td>{shortDay(source.last)}</td></tr>)}</tbody>
+          </table>
+        ) : null}
+      </details>
+    </footer>
   </main>
 
   <script>
-    const dates = document.querySelector<HTMLSelectElement>("#change-date");
-    dates?.addEventListener("change", () => {
-      const day = document.getElementById(dates.value);
+    const page = document.querySelector<HTMLElement>(".changes-page")!;
+    const buttons = [...page.querySelectorAll<HTMLButtonElement>(".cl-bar button")];
+    const dates = document.querySelector<HTMLSelectElement>("#change-date")!;
+    const openDay = (id: string) => {
+      const day = document.getElementById(id);
       if (!(day instanceof HTMLDetailsElement)) return;
       day.open = true;
-      location.hash = day.id;
       day.querySelector("summary")?.focus({ preventScroll: true });
       day.scrollIntoView({ block: "start" });
+    };
+    const show = (kind: string) => {
+      if (!buttons.some((button) => button.dataset.kind === kind)) kind = "all";
+      page.dataset.show = kind;
+      buttons.forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.kind === kind)));
+      for (const option of dates.options) option.hidden = option.disabled = kind !== "all" && Boolean(option.value) && !option.dataset.kinds?.split(" ").includes(kind);
+      // These lists are short, so they read best with every day open.
+      if (kind === "models" || kind === "revisions" || kind === "ratings") page.querySelectorAll<HTMLDetailsElement>(`.cl-day[data-kinds~="${kind}"]`).forEach((day) => { day.open = true; });
+    };
+    page.querySelector(".cl-bar")!.addEventListener("click", (event) => {
+      const kind = (event.target as Element).closest<HTMLElement>("button")?.dataset.kind;
+      if (!kind) return;
+      show(kind);
+      const url = new URL(location.href);
+      if (kind === "all") url.searchParams.delete("show"); else url.searchParams.set("show", kind);
+      history.replaceState(history.state, "", url);
+    });
+    dates.addEventListener("change", () => {
+      if (!dates.value) return;
+      history.replaceState(history.state, "", `#${dates.value}`);
+      openDay(dates.value);
       dates.value = "";
     });
-    // The method sits in a closed disclosure, so a link to it has to open it.
-    const openMethod = () => {
-      const method = document.getElementById("method");
-      if (location.hash === "#method" && method instanceof HTMLDetailsElement) {
-        method.open = true;
-        method.scrollIntoView({ block: "start" });
-      }
-    };
-    window.addEventListener("hashchange", openMethod);
-    openMethod();
+    show(new URLSearchParams(location.search).get("show") ?? "all");
   </script>
 
   <PhoneFold />

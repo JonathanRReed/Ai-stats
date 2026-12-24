@@ -23,7 +23,7 @@ const NO_LAB='var(--ink-3)';
  * Steps follow sorted key order, so a model keeps its shade when the selection is reordered.
  */
 export function usageLabColors(modelKeys:readonly string[]):Map<string,string>{
- const result=new Map<string,string>([['other','#636c78'],['unselected','#90979e']]);
+ const result=new Map<string,string>([['other','var(--usage-outside)'],['unselected','var(--usage-rest)']]);
  const seen=new Map<string,number>();
  for(const key of [...new Set(modelKeys)].filter(key=>key!=='other'&&key!=='unselected').sort().slice(0,8)){
   const lab=labFromOpenRouterSlug(key);

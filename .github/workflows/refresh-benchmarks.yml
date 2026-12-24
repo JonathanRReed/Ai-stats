@@ -28,6 +28,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
+          # The change history compares every saved snapshot, so this job needs all of them.
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -93,6 +95,14 @@ jobs:
       - name: Read Artificial Analysis task measurements
         continue-on-error: true
         run: bun scripts/collect-aa-pages.mjs
+      # Cloudflare builds from a shallow clone, so the What changed page reads this file instead of git.
+      - name: Record new results and revised scores
+        id: change_history
+        continue-on-error: true
+        run: bun scripts/build-change-history.ts
+      - name: Report an unwritten change history
+        if: steps.change_history.outcome == 'failure'
+        run: echo '::warning::The change history was not updated. The What changed page keeps the last one and says how far it goes.'
       # Verify blocks a bad dependency on every push. Here it only warns, so a new advisory
       # in a build tool cannot stop the public data from updating.
       - name: Audit dependencies
@@ -151,7 +161,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git add -- public/data/epoch-benchmark-snapshot.json public/data/polibench-snapshot.json public/data/source-manifest.json public/data/aa-pages.json public/data/publisher-benchmarks src/data/daily-deals.json
+          git add -- public/data/epoch-benchmark-snapshot.json public/data/polibench-snapshot.json public/data/source-manifest.json public/data/aa-pages.json public/data/change-history.json public/data/publisher-benchmarks src/data/daily-deals.json
           if git diff --cached --quiet; then exit 0; fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'

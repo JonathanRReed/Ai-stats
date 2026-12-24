@@ -12,6 +12,8 @@ Epoch may omit its former `epoch_capabilities_index.csv`. In that case, model id
 
 The workflow reads the official Epoch archive, updates the shared Supabase tables, imports the current OpenRouter catalog and checked PoliBench snapshot into normalized observations, and validates a complete app-data release. The checked Epoch and PoliBench snapshots plus their source manifest are committed. Cloudflare's Git integration publishes that commit.
 
+The `/changes` page and its Atom feed read score revisions and new results from `public/data/change-history.json`. Cloudflare builds from a shallow clone, which cannot compare snapshot versions, so the refresh job checks out the full history and runs `bun scripts/build-change-history.ts` before the tests. A missing or damaged file is shown as unknown on the page. To rebuild it by hand, run the same command in a full clone and commit the file.
+
 Use `bun run test` locally and in CI. It enables Bun's per-file isolation, because API adapter tests replace the database module and must not leak that replacement into freshness tests.
 
 Required repository secrets are `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `PUBLIC_SUPABASE_ANON_KEY`. The service key is scoped to ingestion and publication steps. Data compilation and frontend builds use the existing public anonymous key.

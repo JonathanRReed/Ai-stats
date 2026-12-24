@@ -1,4 +1,4 @@
-.usage-module{margin:2.5rem 0;padding:1.5rem 0;border-top:1px solid var(--line-1,#333);color:var(--ink-0,#eee);font-family:inherit}
+.usage-module{--usage-rest:color-mix(in srgb,var(--ink-3) 42%,var(--surface-0));--usage-outside:color-mix(in srgb,var(--ink-3) 20%,var(--surface-0));margin:2.5rem 0;padding:1.5rem 0;border-top:1px solid var(--line-1,#333);color:var(--ink-0,#eee);font-family:inherit}
 .usage-heading{display:flex;justify-content:space-between;align-items:center;gap:1rem 1.5rem;flex-wrap:wrap}
 .usage-heading h2,.usage-unavailable h2{font-size:clamp(1.4rem,2.5vw,2rem);font-weight:650;margin:0 0 .3rem}
 .usage-heading p,.usage-settings p,.usage-source{color:var(--ink-2,#999);font-size:var(--text-xs,.75rem);line-height:1.6}
@@ -10,13 +10,15 @@
 .usage-module button[aria-pressed=true]{background:var(--surface-3,#222);color:var(--ink-0,#eee);box-shadow:inset 0 -2px 0 var(--signal,#d88662)}
 .usage-module button:focus-visible,.usage-module summary:focus-visible,.usage-module input:focus-visible{outline:2px solid var(--focus,#d88662);outline-offset:2px}
 .usage-selection-actions button{border:1px solid var(--line-1,#444);border-radius:var(--radius-md,6px)}
-.usage-settings{display:flex;justify-content:space-between;gap:1rem;align-items:center;margin:.75rem 0}
+.usage-settings{display:flex;justify-content:space-between;gap:1rem;align-items:start;margin:.75rem 0}
+.usage-settings>p{margin:0}
 .usage-settings details{max-width:min(100%,32rem);font-size:var(--text-sm,.875rem)}
 .usage-settings label{display:grid;gap:.3rem;font-size:var(--text-xs,.75rem);color:var(--ink-2,#999)}
 .usage-settings input[type=search]{display:block;width:100%;min-height:var(--home-control-h,36px);margin:0 0 .5rem;padding:0 .75rem;background:var(--surface-1,#181818);color:var(--ink-0,#eee);border:1px solid var(--line-1,#444);border-radius:var(--radius-md,6px);font:inherit;font-size:var(--text-sm,.875rem)}
 .usage-selection-actions{display:flex;gap:.5rem}
 .usage-model-list{max-height:15rem;overflow:auto;display:grid;gap:.4rem;padding:.5rem 0}
 .usage-model-list label{display:flex;gap:.6rem;overflow-wrap:anywhere;align-items:start;font-size:var(--text-sm,.875rem);color:var(--ink-1,#ccc)}
+.usage-model-list small,.usage-data th small{display:block;font-family:var(--font-mono,monospace)}
 .usage-model-list input{accent-color:var(--signal,#d88662);margin-top:.25rem}
 .usage-visualization{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,290px);gap:24px;align-items:start}
 .usage-visualization .usage-chart-scroll{min-width:0}
@@ -59,10 +61,15 @@
 .usage-source time{font-family:var(--font-mono,monospace);font-variant-numeric:tabular-nums}
 /* Stale or failed refresh is an evidence state: gold, with the text saying which. */
 .usage-warning{margin:0 0 .75rem;font-size:var(--text-sm,.875rem);color:var(--warn,#d0a85a)}
-.usage-readouts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin:0 0 1rem;border-block:1px solid var(--line-0,#222)}
-.usage-readouts>div{display:grid;gap:.2rem;padding:.7rem 1rem .7rem 0;min-width:0}
-.usage-readouts dt{font-size:var(--text-xs,.75rem);color:var(--ink-2,#999)}
-.usage-readouts dd{margin:0;font:500 var(--text-lg,1.125rem) var(--font-mono,monospace);font-variant-numeric:tabular-nums;color:var(--ink-0,#eee)}
+.usage-movers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem 2.5rem;margin:0 0 1rem;padding:.75rem 0;border-block:1px solid var(--line-0,#222)}
+.usage-movers h3{margin:0 0 .2rem;font-size:var(--text-xs,.75rem);font-weight:500;color:var(--ink-2,#999)}
+.usage-movers ul{list-style:none;margin:0;padding:0}
+.usage-movers li{display:flex;align-items:center;gap:.5rem;min-height:28px;font-size:var(--text-sm,.875rem);color:var(--ink-0,#eee)}
+.usage-movers li span{min-width:0;overflow-wrap:anywhere}
+.usage-movers b{margin-left:auto;padding-left:.5rem;font:500 .8125rem var(--font-mono,monospace);white-space:nowrap}
+.usage-movers i,.usage-ranked-model i{width:10px;height:10px;flex:none;border-radius:2px}
+.usage-movers i:not([data-plotted]),.usage-ranked-model:not([aria-pressed=true]) i{box-shadow:inset 0 0 0 1px var(--ink-3,#666)}
+.usage-trend{display:block;width:120px;max-width:none;height:20px;margin-left:auto;fill:var(--ink-2,#999)}
 .usage-ranked{margin:1.25rem 0 0;display:grid;gap:.5rem}
 .usage-ranked h3{margin:0;font-size:var(--text-base,1rem);font-weight:650}
 .usage-ranked p{margin:0;color:var(--ink-2,#999);font-size:var(--text-xs,.75rem);line-height:1.6}
@@ -77,28 +84,29 @@
 .usage-ranked th:last-child,.usage-ranked td:last-child{padding-right:calc(var(--control-h,44px) + 1.75rem)}
 .usage-ranked tbody th{font:500 var(--text-xs,.75rem) var(--font-mono,monospace);color:var(--ink-1,#ccc);overflow-wrap:anywhere}
 .usage-ranked-model{display:flex;min-width:12rem}
-.usage-ranked-model i{flex:none}
 .usage-ranked td{font-family:var(--font-mono,monospace);white-space:nowrap}
 .usage-ranked tbody tr:last-child th,.usage-ranked tbody tr:last-child td{border-bottom:1px solid var(--line-0,#222)}
 @media(max-width:900px){.usage-visualization{grid-template-columns:minmax(0,1fr);gap:12px}.usage-visualization .usage-inspector{padding:12px 0;border-left:0;border-top:1px solid var(--line-1,#444)}.usage-visualization .usage-inspector dl{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px}}
-@media(max-width:600px){.usage-readouts{grid-template-columns:repeat(2,minmax(0,1fr))}.usage-module{margin:1.5rem 0}.usage-heading{gap:.8rem}.usage-settings{display:block}.usage-inspector dl{grid-template-columns:1fr}.usage-controls{gap:.4rem}.usage-module button{padding:0 .5rem}.usage-controls button{font-size:.8125rem}.usage-source{font-size:.7rem}.usage-visualization .usage-inspector dl{grid-template-columns:1fr}}
-/* Phones: two lines a model. The name and its share, then the days ranked and the change. The first five show until asked. */
-.usage-module .usage-ranked-more{display:none}
+@media(max-width:600px){.usage-module{margin:1.5rem 0}.usage-heading{gap:.8rem}.usage-settings{display:block}.usage-inspector dl{grid-template-columns:1fr}.usage-controls{gap:.4rem}.usage-module button{padding:0 .5rem}.usage-controls button{font-size:.8125rem}.usage-source{font-size:.7rem}.usage-visualization .usage-inspector dl{grid-template-columns:1fr}}
+.usage-module .usage-ranked-more{justify-self:start;min-height:44px;padding:0;background:none;color:var(--ink-1,#ccc);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line-1,#444)}
+/* Phones: the name, its trend and its latest share on one line, then the average and the change. */
 @media(max-width:600px){
+.usage-movers{grid-template-columns:minmax(0,1fr)}
 .usage-ranked table{min-width:0;display:block}
 .usage-ranked :is(thead,tbody){display:block}
 .usage-ranked thead tr{display:flex;justify-content:space-between}
 .usage-ranked thead th:nth-child(n){width:auto;padding:0 0 .35rem}
-.usage-ranked thead th:nth-child(n+3){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.usage-ranked tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 .75rem;align-items:center;padding:.15rem 0 .5rem;border-top:1px solid var(--line-0,#222)}
-.usage-ranked-scroll:not([data-all]) tbody tr:nth-child(n+6){display:none}
+.usage-ranked thead th:is(:nth-child(2),:nth-child(n+4)){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.usage-ranked tbody tr{display:grid;grid-template-columns:minmax(0,1fr) 72px 5.6rem;gap:0 .75rem;align-items:center;padding:.15rem 0 .5rem;border-top:1px solid var(--line-0,#222)}
 .usage-ranked tbody :is(th,td):nth-child(n),.usage-ranked tbody tr:last-child :is(th,td){display:block;width:auto;border:0;padding:0;white-space:normal}
-.usage-ranked tbody td:nth-child(n+3){font-size:var(--text-xs,.75rem);color:var(--ink-2,#999)}
-/* These two labels live here so the page's HTML doesn't repeat them on every row. They match the column headings. */
-.usage-ranked tbody td:nth-child(3){text-align:left;padding-left:1.6rem}
-.usage-ranked tbody td:nth-child(3)::after{content:" days ranked"}
-.usage-ranked tbody td:nth-child(4):not(.is-text)::before{content:"Change "}
-.usage-module .usage-ranked-more{display:inline-flex;justify-self:start;min-height:44px;padding:0;background:none;color:var(--ink-1,#ccc);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line-1,#444)}
+.usage-module .usage-ranked-model{min-width:0}
+.usage-ranked tbody td:nth-child(n+4){font-size:var(--text-xs,.75rem);color:var(--ink-2,#999)}
+/* These labels live here so the page's HTML doesn't repeat them on every row. They match the column headings. */
+.usage-ranked tbody td:nth-child(4){text-align:left;padding-left:1.15rem}
+.usage-ranked tbody td:nth-child(4)::before{content:"Average "}
+.usage-ranked tbody td:is(:nth-child(3),:nth-child(5)){white-space:nowrap}
+.usage-ranked tbody td:nth-child(5){grid-column:2/-1}
+.usage-ranked tbody td:nth-child(5)::before{content:"Points "}
 }
 @media(pointer:coarse){.usage-model-list label{min-height:44px;align-items:center}}
 
@@ -107,9 +115,7 @@
 .usage-module button:disabled{cursor:default;opacity:.55}
 .usage-module .usage-ranked-model{align-items:center;gap:.5rem;max-width:100%;text-align:left;overflow-wrap:anywhere;background:none;box-shadow:none;color:var(--ink-1);padding:0 .25rem 0 0;font:500 var(--text-sm,.875rem) var(--font-sans,inherit);min-height:32px}
 .usage-module .usage-ranked-model[aria-pressed=true]{background:none;box-shadow:none;color:var(--ink-0)}
-.usage-ranked-model i{width:10px;height:10px;border-radius:2px}
-.usage-ranked-model:not([aria-pressed=true]) i{box-shadow:inset 0 0 0 1px var(--ink-3,#666)}
 .usage-module small{font-size:var(--text-xs,.75rem);font-weight:400;color:var(--ink-2,#999)}
 .usage-ranked-model:enabled:hover span{text-decoration:underline;text-underline-offset:3px}
 .usage-module .usage-ranked-model:focus-visible,.usage-controls button:focus-visible{outline-offset:-2px}
-@media(max-width:900px){.usage-module .usage-ranked-model{min-height:44px}}
+@media(max-width:900px){.usage-trend{width:72px}.usage-ranked-model{min-width:9rem}.usage-ranked :is(th,td){padding-inline:.5rem}.usage-ranked thead th:nth-child(4){white-space:normal}.usage-module .usage-ranked-model{min-height:44px}}

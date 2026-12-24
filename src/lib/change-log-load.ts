@@ -1,97 +1,64 @@
 /**
- * Build-time assembly of the change log. Reads only the existing loaders and the committed
- * history of public/data; one promise per build so /changes and /changes.xml agree.
+ * Build-time assembly of the change log from the existing loaders and the committed change history.
+ * One promise per build so /changes and /changes.xml agree.
  */
 import {getModelPageRecords} from './model-pages-data';
 import {getModelCatalogData} from './model-catalog-data';
-import {getDataFreshness} from './data-freshness';
+import {getBenchmarkPageData} from './benchmark-pages-data';
 import {PUBLISHER_NAMES} from './publisher-evidence';
-import {diffHistory, type HistoryDiff} from './change-log-diff';
-import {EPOCH_SNAPSHOT_FILE, epochVersion, publisherSnapshotFile, publisherVersion, readFileHistory} from './change-log-history';
-import {
-  changeWindow, evaluationEntries, firstRecordedEntries, groupByDay, modelEntries, refreshEntries, revisionEntries,
-  type ChangeEntry, type EvaluatedRun, type Retrieval, type SourceInfo,
-} from './change-log';
+import {readChangeHistory} from './change-history';
+import {changeCounts, changeWindow, groupByDay, modelChanges, ratingChanges, resultChanges, revisionChanges, type Changes, type ChangeNames} from './change-log';
 
 export const CHANGE_WINDOW_DAYS = 90;
 
-export type HistorySummary = {source: string; name: string; available: boolean; reason: string | null; versions: number; baseline: string | null; latest: string | null; revisions: number; firstRecorded: number};
-
 async function load(now = new Date()) {
   const window = changeWindow(now, CHANGE_WINDOW_DAYS);
-  const historyStart = new Date(`${window.start}T00:00:00Z`);
-  const [records, catalog, freshness] = await Promise.all([getModelPageRecords(), getModelCatalogData(), getDataFreshness()]);
+  const [records, catalog, benchmarks, history] = await Promise.all([getModelPageRecords(), getModelCatalogData(), getBenchmarkPageData(), readChangeHistory()]);
 
-  const sources: Record<string, SourceInfo> = {'epoch-ai': {name: 'Epoch AI', url: 'https://epoch.ai/benchmarks'}};
-  for (const snapshot of catalog.publishers.snapshots) sources[snapshot.sourceKey] = {name: PUBLISHER_NAMES[snapshot.sourceKey] ?? snapshot.sourceKey, url: snapshot.sourceUrl};
-  for (const source of freshness.sources) sources[source.sourceKey] ??= {name: source.displayName, url: null};
-
-  // Committed snapshot history: Epoch and each original publisher, diffed per source.
-  const tracked = [
-    {source: 'epoch-ai', read: () => readFileHistory(EPOCH_SNAPSHOT_FILE, historyStart, epochVersion)},
-    ...Object.keys(PUBLISHER_NAMES).map((key) => ({source: key, read: () => readFileHistory(publisherSnapshotFile(key), historyStart, (raw) => publisherVersion(raw, key))})),
-  ];
-  const histories = await Promise.all(tracked.map(async (item) => {
-    const history = await item.read();
-    return {source: item.source, history, diff: diffHistory(history.versions) as HistoryDiff};
-  }));
-
-  // Models: release date from the AA record, first observation from AI Stats' ingestion.
-  const firstSeenDays = catalog.aaModels.map((model) => model.first_seen?.slice(0, 10)).filter((value): value is string => Boolean(value)).sort();
-  const observationStart = firstSeenDays[0] ?? null;
-  // Every AA row, including ones outside the current cohort (no model page): new releases often land there first.
-  const pages = new Map(records.map((record) => [record.id, record]));
-  const seenSlugs = new Set<string>();
-  const models = catalog.aaModels.filter((model) => {
-    const key = model.slug ?? model.id;
-    if (seenSlugs.has(key)) return false;
-    seenSlugs.add(key);
-    return true;
-  }).map((model) => {
-    const page = pages.get(model.id);
+  const observed = catalog.aaModels.map((model) => model.first_seen?.slice(0, 10)).filter((value): value is string => Boolean(value)).sort();
+  const pages = new Map(records.map((record) => [record.id, record.path]));
+  const measured = new Map(catalog.records.map((record) => [record.id, record]));
+  const models = modelChanges(catalog.aaModels.map((model) => {
+    const record = measured.get(model.id);
     return {
-      id: model.id, name: page?.name ?? model.name ?? model.slug ?? model.id,
-      provider: page?.provider ?? model.company_name ?? model.creator_name ?? 'Unknown provider', path: page?.path ?? null,
-      releaseDate: model.source_metadata?.release_date ?? null, firstSeen: model.first_seen ?? null,
-      sourceUrl: model.slug ? `https://artificialanalysis.ai/models/${encodeURIComponent(model.slug)}` : 'https://artificialanalysis.ai/',
+      id: model.id, name: model.name ?? model.slug ?? model.id, provider: model.company_name ?? model.creator_name ?? 'Unknown lab', path: pages.get(model.id) ?? null,
+      releaseDate: model.source_metadata?.release_date ?? null, firstSeen: model.first_seen ?? null, current: record?.current ?? null,
+      index: record?.intelligence ?? null, price: record?.priceBlended ?? null, speed: record?.outputSpeed ?? null,
     };
-  });
+  }), window, observed[0] ?? null);
 
-  const evaluated: EvaluatedRun[] = catalog.benchmarks.epochRuns.filter((run) => run.evaluation_date).map((run) => ({
-    id: run.id, benchmarkSlug: run.benchmark_slug ?? run.benchmark_id, benchmarkName: run.benchmark_name ?? run.benchmark_id, model: run.model_version,
-    evaluationDate: run.evaluation_date ?? null, source: run.source_key && sources[run.source_key] ? sources[run.source_key] : sources['epoch-ai'],
-  }));
-
-  // Retrievals: every committed snapshot, plus the latest receipt of sources whose history is not committed.
-  const committed = new Set(tracked.map((item) => item.source));
-  const retrievals: Retrieval[] = [
-    ...histories.flatMap((item) => item.diff.refreshes),
-    ...freshness.sources.filter((source) => !committed.has(source.sourceKey))
-      .map((source) => ({source: source.sourceKey, fetchedAt: (source.fetchedAt ?? source.lastObservedAt)?.toISOString() ?? ''}))
-      .filter((item) => item.fetchedAt),
-  ];
-
-  const entries: ChangeEntry[] = [
-    ...modelEntries(models, window, observationStart),
-    ...histories.flatMap((item) => revisionEntries(item.diff.revisions, window, sources)),
-    ...histories.flatMap((item) => firstRecordedEntries(item.diff.firstRecorded, window, sources)),
-    ...evaluationEntries(evaluated, window),
-    ...refreshEntries(retrievals, window, sources),
-  ];
-
-  const summaries: HistorySummary[] = histories.map(({source, history, diff}) => ({
-    source, name: sources[source]?.name ?? source, available: history.available, reason: history.reason, versions: diff.versions,
-    baseline: diff.baseline, latest: diff.refreshes.at(-1)?.fetchedAt ?? null,
-    revisions: diff.revisions.filter((item) => item.afterFetchedAt.slice(0, 10) >= window.start).length,
-    firstRecorded: diff.firstRecorded.filter((item) => item.fetchedAt.slice(0, 10) >= window.start).reduce((sum, item) => sum + item.count, 0),
-  }));
+  const benchmarkPages = new Map(benchmarks.map((page) => [page.slug, page]));
+  const epochModels = new Map(catalog.epoch.epochModels.map((model) => [model.model_version, model]));
+  const publisherLabs = new Map(catalog.publishers.models.map((model) => [model.family, model.provider && model.provider !== 'Unknown' ? model.provider : null]));
+  const names: ChangeNames = {
+    benchmark: (slug) => benchmarkPages.get(slug) ?? null,
+    model: (key) => {
+      const epoch = epochModels.get(key), name = epoch?.display_name ?? epoch?.model_name;
+      return name ? {name, lab: epoch?.organization ?? null} : publisherLabs.has(key) ? {name: key, lab: publisherLabs.get(key) ?? null} : null;
+    },
+    source: (key) => key === 'epoch-ai' ? 'Epoch AI' : PUBLISHER_NAMES[key] ?? key,
+  };
+  const changes: Changes = {
+    models,
+    results: history && resultChanges(history.sources, window, names),
+    revisions: history && revisionChanges(history.sources, window, names),
+    ratings: history && ratingChanges(history.sources, window, names),
+  };
+  const days = groupByDay(changes);
 
   return {
-    window, entries, days: groupByDay(entries), summaries, observationStart,
-    sourceUrls: [...new Set(Object.values(sources).map((source) => source.url).filter((url): url is string => Boolean(url)))],
-    evaluatedTotal: evaluated.length,
-    updated: entries.map((entry) => entry.timestamp).sort().at(-1) ?? now.toISOString(),
+    window, days, counts: changeCounts(changes), observationStart: observed[0] ?? null,
+    sources: history?.sources.map((source) => ({name: names.source(source.source), first: source.firstFetchedAt, last: source.lastFetchedAt})) ?? null,
+    /** The last day the history covers, when the snapshots in this build are newer than it. */
+    behindSince: history && historyBehind(history.sources.map((source) => source.lastFetchedAt), catalog.epoch.fetchedAt ?? null),
+    updated: days.flatMap((group) => [...group.models, ...group.results, ...group.revisions, ...group.ratings]).map((item) => item.timestamp).sort().at(-1) ?? now.toISOString(),
   };
+}
+
+/** The history's newest day when a snapshot was fetched on a later one, else null. */
+export function historyBehind(fetched: string[], snapshot: string | null): string | null {
+  const last = [...fetched].sort().at(-1)?.slice(0, 10) ?? null;
+  return last && snapshot && snapshot.slice(0, 10) > last ? last : null;
 }
 
 let cached: ReturnType<typeof load> | undefined;

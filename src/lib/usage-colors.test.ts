@@ -28,7 +28,7 @@ test('lab shades are stable when the selection is reordered, and aggregates keep
  const keys=['openai/gpt-6.2-astra','openai/gpt-6.2-astra-mini','anthropic/claude-opus-5.5'];
  expect(usageLabColors(keys)).toEqual(usageLabColors([...keys].reverse()));
  const colors=usageLabColors(keys);
- expect(colors.get('other')).toBe('#636c78');expect(colors.get('unselected')).toBe('#90979e');
+ expect(colors.get('other')).toBe('var(--usage-outside)');expect(colors.get('unselected')).toBe('var(--usage-rest)');
  expect(colors.get('anthropic/claude-opus-5.5')).toBe('var(--compare-family-1)');
 });
 test('a key with no author part gets a neutral grey and an unlisted author hashes on its own name',()=>{

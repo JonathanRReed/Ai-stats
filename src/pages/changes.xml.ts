@@ -6,9 +6,9 @@ import { CHANGES_PATH } from '../lib/site-routes';
 
 export const prerender = true;
 
-/** Atom feed of /changes: the same entries, newest first, without routine retrieval receipts. */
+/** Atom feed of /changes: the same entries, newest first. */
 export const GET: APIRoute = async () => {
   const log = await getChangeLog();
-  const body = atomFeed(log.entries, { origin: SITE_ORIGIN, pagePath: CHANGES_PATH, feedPath: `${CHANGES_PATH}.xml`, updated: log.updated });
+  const body = atomFeed(log.days, { origin: SITE_ORIGIN, pagePath: CHANGES_PATH, feedPath: `${CHANGES_PATH}.xml`, updated: log.updated });
   return new Response(body, { headers: { 'Content-Type': 'application/atom+xml; charset=utf-8' } });
 };

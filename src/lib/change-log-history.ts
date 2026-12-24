@@ -1,14 +1,12 @@
 /**
- * Build-time reader for the committed history of the public snapshot files. The scheduled
- * refresh job commits public/data/*.json on every successful run, so each commit is a dated
- * version of what AI Stats published. Reads use plain `git log` and `git show`; nothing is written.
- *
- * A shallow checkout has no history: the reader then says so instead of inventing one.
+ * Reader for the committed history of the public snapshot files. The scheduled refresh job commits
+ * public/data/*.json on every successful run, so each commit is a dated version of what AI Stats
+ * published. Only scripts/build-change-history.ts uses it, in a full clone. Nothing is written.
  */
 import {execFileSync, spawn} from 'node:child_process';
 import type {HistoryRun, HistoryVersion} from './change-log-diff';
 import {PUBLISHER_NAMES} from './publisher-evidence';
-import {publisherSettings} from './epoch-observations';
+import {benchmarkHigherIsBetter, publisherSettings} from './epoch-observations';
 
 export const EPOCH_SNAPSHOT_FILE = 'public/data/epoch-benchmark-snapshot.json';
 export const publisherSnapshotFile = (key: string) => `public/data/publisher-benchmarks/${key}.json`;
@@ -17,6 +15,14 @@ type Json = Record<string, unknown>;
 const object = (value: unknown): Json | null => value && typeof value === 'object' && !Array.isArray(value) ? value as Json : null;
 const text = (value: unknown): string | null => typeof value === 'string' && value.trim() ? value.trim() : null;
 const finite = (value: unknown): number | null => typeof value === 'number' && Number.isFinite(value) ? value : null;
+
+/** Epoch's columns that say how a model was run. Shots, versions and organizations are left out. */
+const EPOCH_SETUP = ['Agent', 'Harness', 'Scaffold', 'Reasoning effort', 'Reasoning level', 'Tools', 'Tool setting'];
+/** What the row was run with, leaving out what its name already says. */
+const detail = (name: string, values: unknown[]): string | null => {
+  const said = name.toLowerCase();
+  return [...new Set(values.map(text).filter((value): value is string => value !== null && value.toLowerCase() !== 'default' && !said.includes(value.toLowerCase())))].join(', ') || null;
+};
 
 /** One Epoch snapshot file as dated runs. Returns null for a file that is not a snapshot. */
 export function epochVersion(raw: unknown): HistoryVersion | null {
@@ -33,8 +39,10 @@ export function epochVersion(raw: unknown): HistoryVersion | null {
     const row = object(item);
     const slug = text(row?.benchmark_slug) ?? text(row?.benchmark_id), model = text(row?.model_version);
     if (!row || !slug || !model) continue;
+    const conditions = object(row.conditions);
     runs.push({benchmarkSlug: slug, benchmarkName: text(row.benchmark_name) ?? names.get(slug) ?? slug, model, score: finite(row.score),
-      unit: text(row.score_unit), version: text(row.benchmark_version), metric: text(row.score_metric), conditions: object(row.conditions)});
+      unit: text(row.score_unit), version: text(row.benchmark_version), metric: text(row.score_metric), conditions,
+      detail: detail(model, EPOCH_SETUP.map((key) => conditions?.[key])), higherIsBetter: benchmarkHigherIsBetter({benchmarkSlug: slug})});
   }
   return {source: 'epoch-ai', fetchedAt, runs};
 }
@@ -52,20 +60,20 @@ export function publisherVersion(raw: unknown, sourceKey: string): HistoryVersio
   for (const item of data.records) {
     const row = object(item), model = text(row?.modelId) ?? text(row?.label), systemId = text(row?.systemId);
     if (!row || !model || !systemId) continue;
-    runs.push({benchmarkSlug: slug, benchmarkName: name, model, modelLabel: text(row.label) ?? undefined, score: finite(row.score), unit: text(row.unit), version,
-      metric: text(row.metric), publisherIdentity: [sourceKey, version, systemId], conditions: publisherSettings(object(row.conditions), sourceKey)});
+    const conditions = object(row.conditions), label = text(row.label);
+    runs.push({benchmarkSlug: slug, benchmarkName: name, model, modelLabel: label ?? undefined, score: finite(row.score), unit: text(row.unit), version,
+      metric: text(row.metric), publisherIdentity: [sourceKey, version, systemId], conditions: publisherSettings(conditions, sourceKey),
+      detail: detail(label ?? model, [conditions?.agent, conditions?.reasoningEffort]), higherIsBetter: row.higherIsBetter !== false});
   }
   return {source: sourceKey, fetchedAt, runs};
 }
 
-export type GitHistory = {available: boolean; reason: string | null; versions: HistoryVersion[]; commits: number};
-
 const git = (args: string[], cwd: string) => execFileSync('git', args, {cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore']});
 
-/** Blob ids of a file per commit, newest first, from one `git log --raw` call. */
-const blobIds = (args: string[], file: string, cwd: string): string[] =>
-  git(['log', '--no-abbrev', '--raw', '--format=', ...args, '--', file], cwd).split('\n')
-    .map((line) => line.match(/^:\d+ \d+ [0-9a-f]+ ([0-9a-f]+) [AM]/)?.[1]).filter((id): id is string => Boolean(id) && !/^0+$/.test(id as string));
+/** Blob ids of a file, one per commit that wrote it, oldest first. */
+const blobIds = (file: string, cwd: string): string[] =>
+  git(['log', '--no-abbrev', '--raw', '--format=', '--', file], cwd).split('\n')
+    .map((line) => line.match(/^:\d+ \d+ [0-9a-f]+ ([0-9a-f]+) [AM]/)?.[1]).filter((id): id is string => Boolean(id)).reverse();
 
 /** Stream blobs through one `git cat-file --batch` process, handing each to `each` as it completes. */
 function readBlobs(ids: string[], cwd: string, each: (content: Buffer | null) => void): Promise<void> {
@@ -98,35 +106,17 @@ function readBlobs(ids: string[], cwd: string, each: (content: Buffer | null) =>
   });
 }
 
-/**
- * Committed versions of one file from `since` onward, plus the last version before it as the
- * comparison base. Identical blobs are read once.
- */
-export async function readFileHistory(file: string, since: Date, adapt: (raw: unknown) => HistoryVersion | null, cwd = process.cwd()): Promise<GitHistory> {
-  try {
-    if (git(['rev-parse', '--is-shallow-repository'], cwd).trim() === 'true') {
-      return {available: false, reason: 'This build ran in a shallow checkout, so the committed history of the snapshot files is not available.', versions: [], commits: 0};
-    }
-    const iso = since.toISOString();
-    const ids = [...blobIds(['-n', '1', `--until=${iso}`], file, cwd), ...blobIds([`--since=${iso}`], file, cwd).reverse()];
-    const unique = [...new Set(ids)];
-    // Each distinct blob is read once, in the order requested, then replayed in commit order. Only a
-    // version identical to the one right before it is dropped, so a change that was later reverted
-    // (A, B, A) still ends on A instead of leaving B as the latest state.
-    const parsed: Array<HistoryVersion | null> = [];
-    await readBlobs(unique, cwd, (content) => {
-      try {
-        parsed.push(content ? adapt(JSON.parse(content.toString('utf8'))) : null);
-      } catch { parsed.push(null); /* an unparsable historical file is skipped, not guessed at */ }
-    });
-    const byId = new Map(unique.map((id, index) => [id, parsed[index] ?? null]));
-    const versions: HistoryVersion[] = [];
-    ids.forEach((id, index) => {
-      const version = byId.get(id);
-      if (version && id !== ids[index - 1]) versions.push(version);
-    });
-    return {available: ids.length > 0, reason: ids.length ? null : 'No committed versions of this file were found.', versions, commits: ids.length};
-  } catch {
-    return {available: false, reason: 'Git history could not be read in this build.', versions: [], commits: 0};
+/** Every committed version of one file, oldest first. Identical blobs are read once. Throws in a shallow clone, which has no history to read. */
+export async function readFileHistory(file: string, adapt: (raw: unknown) => HistoryVersion | null, cwd = process.cwd()): Promise<HistoryVersion[]> {
+  if (git(['rev-parse', '--is-shallow-repository'], cwd).trim() === 'true') {
+    throw new Error('This is a shallow clone, so the snapshot history is not here. Run git fetch --unshallow first.');
   }
+  const ids = [...new Set(blobIds(file, cwd))], versions: HistoryVersion[] = [];
+  await readBlobs(ids, cwd, (content) => {
+    try {
+      const version = content && adapt(JSON.parse(content.toString('utf8')));
+      if (version) versions.push(version);
+    } catch { /* an unparsable historical file is skipped, not guessed at */ }
+  });
+  return versions;
 }
