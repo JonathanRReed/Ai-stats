@@ -16,7 +16,7 @@ test('selected-day inspector ranks measured model traffic and separates aggregat
  const inspector=html.slice(html.indexOf('<aside'),html.indexOf('</aside>'));
  expect(inspector.indexOf('title="lab/b"')).toBeLessThan(inspector.indexOf('title="lab/a"'));
  expect(inspector.indexOf('title="lab/a"')).toBeLessThan(inspector.indexOf('title="lab/missing"'));
- expect(inspector.indexOf('title="lab/missing"')).toBeLessThan(inspector.indexOf('Unselected ranked models'));
+ expect(inspector.indexOf('title="lab/missing"')).toBeLessThan(inspector.indexOf('Other ranked models'));
  expect(inspector).toContain('Not ranked');
  expect(inspector).toContain('40.00%');
  expect(inspector).toContain('title="200"');

@@ -95,9 +95,9 @@ const jsonLd = JSON.stringify({
       {jumps.length > 1 ? (
         <nav class="market-jump" aria-label="On this page">
           {jumps.map((view) => <a href={`#${view.id}`}>{view.jump}</a>)}
-          <a href={CHANGES_PATH}>What changed</a>
         </nav>
       ) : null}
+      <p class="market-changes"><a href={CHANGES_PATH}>See what changed, day by day</a></p>
     </header>
 
     {usageScore.points.length ? (

@@ -106,11 +106,41 @@ test('deferred history preserves the default view and restores the 90-day view',
  const restored={...recent,rows:[...history,...recent.rows]};
  expect(view.buildUsageSeries(restored,90,selected,'volume')).toEqual(view.buildUsageSeries(full,90,selected,'volume'));
 });
-test('an OpenRouter id reads as lab, name and build, and an id with no build date keeps its whole name',()=>{
- expect(view.usageModelName('deepseek/deepseek-v4.1-flash-20261017','2026')).toEqual({lab:'deepseek',name:'deepseek-v4.1-flash',build:'Oct 17'});
- expect(view.usageModelName('meta/muse-ember-1.1-20251208:free','2026')).toEqual({lab:'meta',name:'muse-ember-1.1:free',build:'Dec 8, 2025'});
- expect(view.usageModelName('openai/gpt-6-luna','2026')).toEqual({lab:'openai',name:'gpt-6-luna',build:null});
- // Eight digits that are no calendar day stay in the name.
- expect(view.usageModelName('lab/a-20261399','2026')).toEqual({lab:'lab',name:'a-20261399',build:null});
- expect(view.usageModelName('plain','2026')).toEqual({lab:'',name:'plain',build:null});
+test('a readable name needs one exact catalog match; every other id keeps its raw form',()=>{
+ const catalog=[{openrouter_id:'deepseek/deepseek-v4.1-flash-1017',canonical_slug:'deepseek/deepseek-v4.1-flash-20261017',name:'DeepSeek: DeepSeek V4.1 Flash 1017'},
+  {openrouter_id:'deepseek/deepseek-v4.1-flash-1017:free',canonical_slug:'deepseek/deepseek-v4.1-flash-20261017',name:'DeepSeek: DeepSeek V4.1 Flash 1017 (free)'},
+  {openrouter_id:'lab/one',canonical_slug:'lab/twice',name:'Lab: One'},{openrouter_id:'lab/two',canonical_slug:'lab/twice',name:'Lab: Two'},
+  {openrouter_id:'lab/known',canonical_slug:'lab/known-20261001',name:'Lab: Known Preview'}];
+ const names=view.usageNames(['deepseek/deepseek-v4.1-flash-20261017','deepseek/deepseek-v4.1-flash-20261017:free','deepseek/deepseek-v4.1-flash','lab/twice','lab/known-20261001'],catalog,{'Known 1':'lab/known'});
+ expect(names).toEqual({
+  'deepseek/deepseek-v4.1-flash-20261017':{name:'DeepSeek V4.1 Flash 1017',lab:'DeepSeek'},
+  'deepseek/deepseek-v4.1-flash-20261017:free':{name:'DeepSeek V4.1 Flash 1017 (free)',lab:'DeepSeek'},
+  'lab/known-20261001':{name:'Known 1',lab:'Lab'},
+ });
+});
+/** Fifty ranked models on both days, the smallest at 10 tokens of 10,000. `late` only makes the last day. */
+const fullDay=(date:string,late:number)=>[
+ ...Array.from({length:late?49:50},(_,index)=>({date,modelPermaslug:`lab/m${index}`,totalTokens:String(10+index)})),
+ ...(late?[{date,modelPermaslug:'lab/late',totalTokens:String(late)}]:[]),
+];
+const pad=(rows:Array<{date:string;modelPermaslug:string;totalTokens:string}>)=>[...rows,{date:rows[0].date,modelPermaslug:'other',totalTokens:String(10_000-rows.reduce((sum,row)=>sum+Number(row.totalTokens),0))}];
+test('a model that enters a full top 50 rose by at least the gap to that day\'s smallest share, never from zero',()=>{
+ const rows=[...pad(fullDay('2026-10-01',0)),...pad(fullDay('2026-10-02',3300))];
+ const summary=view.buildUsageSummary({...week,endDate:'2026-10-02',missingDays:[],rows},7,Infinity);
+ const late=summary.rows.find(row=>row.key==='lab/late')!;
+ expect(late.changePp).toBeNull();
+ expect(late.changeAtLeastPp).toBeCloseTo(33-.1,4);
+ const {rising}=view.usageMovers(summary.rows);
+ expect(rising[0]).toMatchObject({key:'lab/late',atLeast:true});
+});
+test('a short day gives no bound, so the change stays unknown and the model is no mover',()=>{
+ const summary=view.buildUsageSummary(week,30,Infinity);
+ expect(summary.rows.find(row=>row.key==='lab/c')).toMatchObject({changePp:null,changeAtLeastPp:null,daily:[null,10,null,50]});
+ expect(view.usageMovers(summary.rows)).toEqual({rising:[],falling:[{key:'lab/a',pp:-20,atLeast:false}]});
+});
+test('large token counts read in words',()=>{
+ expect(view.tokenWords(1_132_700_000_000_000n)).toBe('1.13 quadrillion');
+ expect(view.tokenWords(38_120_000_000_000n)).toBe('38.1 trillion');
+ expect(view.tokenWords(539_700_000_000n)).toBe('540 billion');
+ expect(view.tokenWords(950n)).toBe('950');
 });

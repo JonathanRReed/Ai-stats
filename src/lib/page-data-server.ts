@@ -7,7 +7,8 @@ import {AA_BENCHMARK_ATTRIBUTION,getEpochBenchmarkAttribution} from './benchmark
 import {getModelCatalogData} from './model-catalog-data';
 import {isCurrentMeasuredModel} from './model-spotlight';
 import {getOpenRouterUsageSnapshot} from './openrouter-usage-server';
-import {packUsageSnapshot,usageModels,splitUsageHistory} from './openrouter-usage';
+import {packUsageSnapshot,usageModels,usageNames,splitUsageHistory} from './openrouter-usage';
+import {OPENROUTER_IDS} from './usage-identities';
 import {buildOverviewInitial} from './overview-series';
 import {enrichModelsWithPublicCatalogData,getPublicCatalogModels} from './supabase';
 import {memoizeBuildRead} from './build-read';
@@ -59,11 +60,12 @@ export const getDashboardPageData=memoizeBuildRead(async()=>{
 });
 
 export const getUsagePageData=memoizeBuildRead(async()=>{
- const data=await getOpenRouterUsageSnapshot();
- if(!data?.snapshot)return {packed:null,models:[],receipt:null,history:null};
+ const [data,catalogs]=await Promise.all([getOpenRouterUsageSnapshot(),getPublicCatalogModels()]);
+ if(!data?.snapshot)return {packed:null,models:[],names:{},receipt:null,history:null};
+ const models=usageModels(data.snapshot);
  const {recent,history}=splitUsageHistory(data.snapshot);
  return {
-  packed:packUsageSnapshot(recent),models:usageModels(data.snapshot),receipt:data.receipt,
+  packed:packUsageSnapshot(recent),models,names:usageNames(models,catalogs.openRouterModels,OPENROUTER_IDS),receipt:data.receipt,
   history:history.length?pageDataAsset('usage',history):null,
  };
 });
