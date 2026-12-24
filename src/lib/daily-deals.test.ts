@@ -39,6 +39,8 @@ test('a saved day deals exactly what the rules dealt on the data it was saved fr
 test('a saved day plays and scores as it was dealt after its numbers are corrected and its models leave', () => {
   const before = data, after = dataForDay(page(corrected), TODAY), deal = dealFor(page(corrected), TODAY);
   expect(deal).toEqual(asked);
+  // The newest data's date is not the day a saved puzzle's numbers are from.
+  expect([after.dataDate, dataForDay(corrected, TODAY).dataDate]).toEqual([null, '2026-12-09']);
   const was = candidatesByKey(before), is = candidatesByKey(after);
   // Higher or lower: the right answer and the values printed.
   for (const { left, right, question } of deal.pairs) {

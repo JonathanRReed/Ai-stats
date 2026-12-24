@@ -216,7 +216,8 @@ export function dataForDay(data: GameData, day: number): GameData {
     ...opened.releases.map((item): Release => ({ ...item, index: null, price: null, speed: null, path: null, ...numbersOf(listed.get(item.key)) }))]
     .sort((a, b) => a.date.localeCompare(b.date) || a.key.localeCompare(b.key));
   const view: GameData = {
-    axis: opened.axis, indexVersion: opened.indexVersion, dataDate: data.dataDate, points: opened.points, candidates, reserve,
+    // The file does not record the day its numbers were read, and today's date would be a wrong one.
+    axis: opened.axis, indexVersion: opened.indexVersion, dataDate: null, points: opened.points, candidates, reserve,
     placeable: placeablePool(candidates, opened.points).map((model) => model.key), releases: packReleases(releases),
     dealt: opened.deal, known: [...now.values()].filter((model) => !held.has(model.key)),
   };
