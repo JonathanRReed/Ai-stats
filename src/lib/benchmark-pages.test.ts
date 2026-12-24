@@ -10,7 +10,9 @@ import {
   makeRun,
   type BenchmarkRun,
 } from "./benchmark-pages";
-import { aaPageRuns, epochBenchmarkFacts, epochBenchmarkName, epochPageRuns } from "./benchmark-pages-data";
+import { withRecordedLevel } from "./epoch-model-display-name";
+import { modelNameParts } from "./model-name-parts";
+import { aaPageRuns, epochBenchmarkFacts, epochBenchmarkName, epochPageRuns, lastReadBeforeFailing } from "./benchmark-pages-data";
 import type { PublisherSnapshot } from "./publisher-evidence";
 import type { EpochBenchmark, EpochBenchmarkRun } from "./supabase";
 import type { ExplorerModel } from "./compare-series";
@@ -186,7 +188,29 @@ test("publisher page facts disclose an unhealthy refresh beside its snapshot dat
     observedAt: null, records: [],
   };
   expect(epochBenchmarkFacts(terminal, { ...snapshot, fetchedAt: "2026-11-30T13:39:30.574Z", refreshStatus: "failed" })).toContainEqual({
-    label: "Source status", value: "Refresh is failing. Last successful fetch was 2026-11-30.",
+    label: "Source status", value: "Not refreshed since Nov 30, 2026. Later reads failed.",
   });
   expect(epochBenchmarkFacts(terminal, snapshot)).toEqual([{ label: "Version", value: "4.1.0" }]);
+});
+
+test("a benchmark page dates its last read only once the source has failed for over 48 hours", () => {
+  const snapshot = { schemaVersion: 1, sourceKey: "apex-agents", benchmarkVersion: "v1.1", sourceUrl: "https://example.com/", observedAt: null, records: [],
+    fetchedAt: "2026-11-30T13:39:30.574Z" } as PublisherSnapshot;
+  const failed = (lastAttemptAt?: string) => lastReadBeforeFailing({ ...snapshot, refreshStatus: "failed", ...(lastAttemptAt ? { lastAttemptAt } : {}) });
+  expect(failed("2026-12-24T16:20:46.595Z")).toBe("2026-11-30");
+  expect(failed("2026-12-02T13:39:30.574Z")).toBeNull();
+  expect(failed()).toBeNull();
+  expect(lastReadBeforeFailing(snapshot)).toBeNull();
+  expect(lastReadBeforeFailing()).toBeNull();
+});
+
+test("Epoch AI's level comes from the record's ID when its display name leaves it out", () => {
+  const level = (name: string, id: string) => modelNameParts(withRecordedLevel(name, id));
+  expect(level("Claude Opus 4.8", "claude-opus-4-8_high")).toMatchObject({ model: "Claude Opus 4.8", effort: "High" });
+  expect(level("Claude Opus 4.8", "claude-opus-4-8_none").effort).toBe("Non-reasoning");
+  expect(level("Claude Opus 4", "claude-opus-4-20250514_16K").effort).toBe("16k thinking");
+  expect(level("Gemini 2.5 Pro Preview (Jun 2025)", "gemini-2.5-pro-preview-06-05_32K")).toMatchObject({ effort: "32k thinking", qualifiers: ["Jun 2025"] });
+  expect(withRecordedLevel("GPT-5.2 (xhigh)", "gpt-5.2_xhigh")).toBe("GPT-5.2 (xhigh)");
+  // A level that was not recorded, and an ID that ends in a model size, add nothing.
+  for (const id of ["claude-opus-4-8_unknown", "claude-opus-4-8", "Llama-3_8B"]) expect(withRecordedLevel("Name", id)).toBe("Name");
 });

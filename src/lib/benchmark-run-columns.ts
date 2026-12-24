@@ -4,7 +4,8 @@
  * A missing value stays missing: nothing here substitutes zero.
  */
 import { formatScore, formatStderr, type BenchmarkRun } from './benchmark-pages';
-import { formatCount, formatDuration, formatTokens, formatUsd, number, reportedCost } from './measure-format';
+import { conditionParts, formatCount, formatDuration, formatTokens, formatUsd, number, reportedCost } from './measure-format';
+import { levelIsNamed } from './model-name-parts';
 
 export { conditionParts, conditionText } from './measure-format';
 
@@ -83,6 +84,24 @@ export function spreadSummary(runs: BenchmarkRun[]): { kinds: Kind[]; label: str
   return kinds.length === 1
     ? { kinds, label: KIND_LABEL[kinds[0]], definition: KIND_DEFINITION[kinds[0]], count }
     : { kinds, label: 'Mixed', definition: 'Each run shows its own kind of spread', count };
+}
+
+// Test conditions -----------------------------------------------------------------------------
+
+const LEVEL_KEYS = ['reasoningEffort', 'configuration'];
+
+/** The settings every run in a list shares, said once, and what is left to say on each row. */
+export function splitConditions(runs: BenchmarkRun[]): { shared: string | null; own: (run: BenchmarkRun) => string | null } {
+  const first = runs[0]?.conditions ?? {};
+  const same = new Set(runs.length > 1 ? Object.keys(first).filter((key) => runs.every((run) => run.conditions?.[key] === first[key])) : []);
+  const text = (run: BenchmarkRun, keep: (key: string) => boolean) => {
+    const { shown } = conditionParts(Object.fromEntries(Object.entries(run.conditions ?? {}).filter(([key]) => keep(key))));
+    return shown.map(({ label, value }) => `${label} ${value}`).join(', ') || null;
+  };
+  return {
+    shared: same.size ? text(runs[0], (key) => same.has(key)) : null,
+    own: (run) => { const named = levelIsNamed(run); return text(run, (key) => !same.has(key) && !(named && LEVEL_KEYS.includes(key))); },
+  };
 }
 
 // Samples -------------------------------------------------------------------------------------
