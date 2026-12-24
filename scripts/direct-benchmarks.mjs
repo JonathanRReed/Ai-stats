@@ -225,24 +225,26 @@ export function normalizeWeirdML(payload,fetchedAt){
   sourceUrl:'https://htihle.github.io/assets/data/weirdml_v3.json',records:nonempty(records)};
 }
 
+/** Releases whose schema and weighting were reviewed. Each keeps its own version, so scores never mix. */
+const POSTTRAINBENCH_VERSIONS=['v1.2','v1.3'];
 /** Use the publisher's weighted aggregate; never substitute historical v1.1. */
 export function normalizePostTrainBench(payload,revision,fetchedAt,metadata=new Map()){
- if(payload?.resultsVersion!=='v1.2'||!Array.isArray(payload.benchmarkKeys)||!payload.benchmarkKeys.length||!payload.benchmarkWeights||!payload.aggregatedScores)throw new Error('Unsupported PostTrainBench source schema');
- commit(revision);const fetched=timestamp(fetchedAt);
+ if(!POSTTRAINBENCH_VERSIONS.includes(payload?.resultsVersion)||!Array.isArray(payload.benchmarkKeys)||!payload.benchmarkKeys.length||!payload.benchmarkWeights||!payload.aggregatedScores)throw new Error('Unsupported PostTrainBench source schema');
+ commit(revision);const fetched=timestamp(fetchedAt),version=payload.resultsVersion;
  const weights=payload.benchmarkKeys.map(key=>payload.benchmarkWeights[key]);
  if(weights.some(value=>!finite(value)||value<0)||Math.abs(weights.reduce((a,b)=>a+b,0)-1)>1e-8)throw new Error('Invalid PostTrainBench weighting');
  const records=Object.entries(payload.aggregatedScores).map(([modelId,result])=>{
   if(!text(modelId)||!finite(result.avg)||result.avg<0||result.avg>100||!Number.isSafeInteger(result.n)||result.n<1)throw new Error('Invalid PostTrainBench result');
   const {name,agent,reasoningEffort,fallback,provenanceNote}=metadata.get(modelId)??{};
-  return {systemId:'posttrainbench:v1.2:'+modelId,modelId,label:name??modelId,benchmarkSlug:'posttrainbench',benchmarkVersion:'v1.2',
+  return {systemId:'posttrainbench:'+version+':'+modelId,modelId,label:name??modelId,benchmarkSlug:'posttrainbench',benchmarkVersion:version,
    metric:'Weighted aggregate',unit:'percent',score:result.avg,higherIsBetter:true,
    conditions:{benchmarkWeights:JSON.stringify(payload.benchmarkWeights),...(agent?{agent}:{}),
     ...(reasoningEffort?{reasoningEffort}:{}),...(fallback?{fallback}:{})},provenanceNote,runs:result.n,
    standardDeviation:finite(result.std)?result.std:null,evaluatedAt:null,
    sourceUrl:'https://posttrainbench.com/',sourceCommit:revision};
  });
- return {schemaVersion:1,sourceKey:'posttrainbench',fetchedAt:fetched,observedAt:null,benchmarkVersion:'v1.2',
-  sourceUrl:'https://github.com/aisa-group/posttrainbench-website/blob/'+revision+'/scores-v1.2.json',records:nonempty(records)};
+ return {schemaVersion:1,sourceKey:'posttrainbench',fetchedAt:fetched,observedAt:null,benchmarkVersion:version,
+  sourceUrl:'https://github.com/aisa-group/posttrainbench-website/blob/'+revision+'/scores-'+version+'.json',records:nonempty(records)};
 }
 export const publisherContentHash=snapshot=>createHash('sha256').update(JSON.stringify({sourceKey:snapshot.sourceKey,benchmarkVersion:snapshot.benchmarkVersion,records:snapshot.records})).digest('hex');
 
@@ -372,7 +374,7 @@ const TERMINAL_DATASET_REF='5';
 const TERMINAL_BOARD='4-1-0';
 const TERMINAL_VERSION='4.1.0';
 const TERMINAL_BOARD_ID='947c0b13-1d0f-43e0-bd7b-7e5d8c16187a';
-export const TERMINAL_BENCH_URL='https://hub.harborframework.com/orgs/terminal-bench/datasets/terminal-bench/'+TERMINAL_DATASET_REF+'?leaderboard='+TERMINAL_BOARD+'&tab=leaderboard';
+export const TERMINAL_BENCH_URL='https://hub.harborframework.com/orgs/terminal-bench/datasets/terminal-bench/'+TERMINAL_DATASET_REF+'/leaderboard?leaderboard='+TERMINAL_BOARD;
 
 export function normalizeTerminalBench(view,fetchedAt){
  if(view?.org!=='terminal-bench'||view.name!=='terminal-bench'||view.canSeeHidden!==false||
@@ -566,7 +568,14 @@ export const ARENA_BOARDS={
  'lmarena-vision':{config:'vision_style_control',path:'chat/vision'},
 };
 
-export function normalizeArena(rows,sourceKey,fetchedAt){
+/** Arena sometimes lists one name twice with different ratings. Neither can be told apart, so neither is kept. */
+const ARENA_AMBIGUOUS_LIMIT=5;
+export function normalizeArena(published,sourceKey,fetchedAt){
+ const listed=new Map();
+ for(const row of published)listed.set(row.model_name,(listed.get(row.model_name)??0)+1);
+ const ambiguous=[...listed].filter(([,count])=>count>1).map(([name])=>name);
+ if(ambiguous.length>ARENA_AMBIGUOUS_LIMIT)throw new Error('Arena lists '+ambiguous.length+' names more than once; review before updating');
+ const rows=published.filter(row=>listed.get(row.model_name)===1);
  const benchmarkVersion='style-controlled',sourceUrl='https://arena.ai/leaderboard/'+ARENA_BOARDS[sourceKey].path;
  const dates=new Set(rows.map(row=>row.leaderboard_publish_date));
  if(dates.size!==1)throw new Error('Arena rows span different publication dates');
