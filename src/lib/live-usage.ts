@@ -1,5 +1,6 @@
 import type { ComponentProps } from 'react';
 import type OpenRouterUsage from '../components/OpenRouterUsage';
+import { loadOrReload, readJson } from './lost-files';
 
 /** Far enough ahead that the controls usually work by the time the chart is on screen. */
 const AHEAD = '600px';
@@ -12,15 +13,12 @@ export function bindLiveUsage(): void {
   const start = async () => {
     if (failed) failed.hidden = true;
     try {
-      const [props, { createElement, useEffect }, { hydrateRoot }, { default: Usage }] = await Promise.all([
-        fetch(url).then((response) => {
-          if (!response.ok) throw new Error('Usage data unavailable');
-          return response.json() as Promise<ComponentProps<typeof OpenRouterUsage>>;
-        }),
+      const [props, { createElement, useEffect }, { hydrateRoot }, { default: Usage }] = await loadOrReload('usage', () => Promise.all([
+        readJson<ComponentProps<typeof OpenRouterUsage>>(url),
         import('react'),
         import('react-dom/client'),
         import('../components/OpenRouterUsage'),
-      ]);
+      ]));
       const Live = () => {
         useEffect(() => {
           host.removeAttribute('ssr');

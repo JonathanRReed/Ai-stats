@@ -261,6 +261,7 @@ const primaryBenchmark = (
     type TaskPreset,
   } from "../lib/model-intelligence";
   import { formatPoints } from "../lib/format-utils";
+  import { keepOverReload, loadOrReload, readJson, withinLimit } from "../lib/lost-files";
   import { maxShown, onMaxChange } from "../lib/max-reasoning-setting";
 
   import type { TaskModel } from "../lib/page-data-server";
@@ -301,14 +302,12 @@ const primaryBenchmark = (
   /** Undefined until the section has been opened and the file read. */
   let everyModel: TaskModel[] | undefined;
   let request: Promise<void> | undefined;
-  /** Rejects when the file cannot be read. The next call asks again. */
-  const loadModels = (): Promise<void> => request ??= fetch(root?.dataset.models ?? "")
-    .then((response) => {
-      if (!response.ok) throw new Error("Task data unavailable");
-      return response.json();
-    })
-    .then((models: TaskModel[]) => { everyModel = models; })
+  /** Rejects when the file cannot be read in time. The next call asks again. */
+  const loadModels = (): Promise<void> => request ??= withinLimit(readJson<TaskModel[]>(root?.dataset.models ?? ""))
+    .then((models) => { everyModel = models; })
     .catch((error) => { request = undefined; throw error; });
+  /** Reasoning shows results that are already on the page. */
+  const needsModels = () => getPreset().id !== "reasoning";
   const weightedKeysFor = (preset: TaskPreset): string[] =>
     Object.keys(preset.weights).filter((key) => preset.weights[key] > 0);
 
@@ -410,10 +409,11 @@ const primaryBenchmark = (
     if (failed) failed.hidden = true;
     text(status, "Updating comparison");
     try {
-      // Reasoning shows results that are already on the page.
-      if (getPreset().id !== "reasoning") await loadModels();
+      if (needsModels()) await loadOrReload("tasks", loadModels, needsModels);
       renderShortlist();
     } catch {
+      // The visitor chose Reasoning while the file was on its way.
+      if (!needsModels()) { renderShortlist(); return; }
       frame.setAttribute("aria-busy", "false");
       if (loading) loading.hidden = true;
       // The rows on screen answer the previous choice, so they go.
@@ -442,6 +442,18 @@ const primaryBenchmark = (
     loadModels().catch(() => {});
   });
   followMax();
+  // If the page had to reload to find a file, the open section and its choice come back. A value may no longer be on offer.
+  const left = keepOverReload("tasks", () => (section?.open ? JSON.stringify([presetSelect?.value, budgetSelect?.value]) : null));
+  if (left !== null) {
+    if (section) section.open = true;
+    let values: unknown;
+    try { values = JSON.parse(left); } catch { /* not ours */ }
+    [presetSelect, budgetSelect].forEach((select, index) => {
+      const value = Array.isArray(values) ? values[index] : undefined;
+      if (select && [...select.options].some((option) => option.value === value)) select.value = value;
+    });
+    void scheduleRender();
+  }
   form?.addEventListener("reset", () => {
     // The fields hold their first values once this event is over.
     window.setTimeout(() => {
