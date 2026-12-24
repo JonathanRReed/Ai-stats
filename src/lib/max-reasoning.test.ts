@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'bun:test';
-import { benchmarkLead, leaveOutMaxRuns } from './benchmark-leaders';
+import { benchmarkLead } from './benchmark-leaders';
+import { boardAtLevels } from './benchmark-level-leads';
 import { hiddenMaxRuns } from './benchmark-suggestions';
 import type { LeaderRow } from './benchmark-pages';
-import { catalogLevel, hiddenMax, namedLevel, recordLevel, runLevel, withoutMax } from './max-reasoning';
+import { catalogLevel, hiddenMax, namedLevel, recordLevel, runLevel, runResult, withoutMax } from './max-reasoning';
+import { DEFAULT_OFF } from './levels';
 import { rankModelFamilies } from './model-family-ranking';
 import type { ExplorerModel } from './compare-series';
 
@@ -50,6 +52,11 @@ describe('benchmark runs without Max', () => {
     expect(runLevel({ name: 'Claude Opus 5.6 (high)', reasoning: 'unknown' })).toEqual({ model: 'claude opus 5.6', level: 'high' });
     expect(runLevel({ name: 'Claude Opus 5.6', reasoning: 'max' })).toEqual({ model: 'claude opus 5.6', level: 'max' });
   });
+  it('gives a run the level its row shows beside the name', () => {
+    const level = (modelName: string, conditions: Record<string, string> | null = null) => runResult({ modelName, conditions }).level;
+    expect([level('A', { reasoningEffort: 'adaptive/max' }), level('A', { configuration: 'xHigh' }), level('A (none)'), level('A (low)', { reasoningEffort: 'high' })]).toEqual(['max', 'xhigh', 'none', 'low']);
+    expect([level('Claude Fable 5.1 Max Effort'), level('A (unknown thinking)'), level('A'), level('A (16k thinking)')]).toEqual(['max', null, null, '16k thinking']);
+  });
   it('leaves out only the Max runs this benchmark has a lower level for', () => {
     const run = (id: string, name: string, reasoning = 'unknown') => ({ id: `publisher:${id}`, source: 'publisher', sourceModelId: id, name, reasoning, current: true });
     const catalog = [run('a-max', 'A · max', 'max'), run('a-high', 'A · high', 'high'), run('b-max', 'B · max', 'max'), run('b-high', 'B · high', 'high')];
@@ -58,7 +65,7 @@ describe('benchmark runs without Max', () => {
   });
   it('names the next leader, and the same one when nothing lower was run', () => {
     const board = (...rows: [string, number][]) => ({ leaderboard: rows.map(([modelName, value]) => ({ modelName, value, lab: 'Lab', unit: 'points', conditions: null, releaseDate: null }) as unknown as LeaderRow) });
-    const lead = (cohort: ReturnType<typeof board>) => benchmarkLead(leaveOutMaxRuns(cohort))!.leader.modelName;
+    const lead = (cohort: ReturnType<typeof board>) => benchmarkLead(boardAtLevels(cohort))!.leader.modelName;
     expect(lead(board(['A (Max)', 70], ['B (High)', 65], ['A (High)', 60]))).toBe('B (High)');
     expect(lead(board(['A (Max)', 70], ['B (High)', 65]))).toBe('A (Max)');
   });
@@ -71,6 +78,6 @@ describe('ranks without Max', () => {
   ];
   it('ranks every model by the level that is left, and drops nobody', () => {
     expect(rankModelFamilies(rows, 'score').map((family) => family.best.id)).toEqual(['a-max', 'b', 'c']);
-    expect(rankModelFamilies(rows, 'score', { withMax: false }).map((family) => family.best.id)).toEqual(['b', 'a-high', 'c']);
+    expect(rankModelFamilies(rows, 'score', { off: DEFAULT_OFF }).map((family) => family.best.id)).toEqual(['b', 'a-high', 'c']);
   });
 });

@@ -3,34 +3,46 @@ import type {AaModel} from '../lib/supabase';
 import {buildExplorerCatalog} from '../lib/compare-catalog';
 import {reasoningLabel} from '../lib/compare-family-lines';
 import {compareRecordHref} from '../lib/model-identity';
-import {recentModelReleases} from '../lib/recent-models';
+import {releaseFamily,releaseOrder} from '../lib/recent-models';
 import {formatIndex} from '../lib/format-utils';
 import LabKey from './LabKey.astro';
 import {displayName} from '../lib/model-name-parts';
-import {catalogLevel,hiddenMax} from '../lib/max-reasoning';
-interface Props {models:AaModel[]}
-const {models}=Astro.props;
+import {catalogLevel,levelTags} from '../lib/max-reasoning';
+import {DEFAULT_OFF,levelList,levelOpeners,levelPicks,levelsOffSentence} from '../lib/levels';
+import {LEVELS_DRAWN} from '../lib/max-reasoning-setting';
+import '../styles/levels.css';
+/** `file`: only the rows, for the page's file of every other choice of levels (home-level-rows.astro). */
+interface Props {models:AaModel[];file?:boolean}
+const {models,file=false}=Astro.props;
 const identities=new Map(buildExplorerCatalog(models,[]).map(model=>[model.id,model]));
-const hidden=new Set([...hiddenMax([...identities.values()],catalogLevel(model=>typeof model.intelligence==='number'))].map(model=>model.id));
 const candidates=models.map(model=>({id:model.id,name:model.name,family:identities.get(model.id)?.family??model.name??model.id,
  provider:model.company_name??model.creator_name??'Unknown provider',releaseDate:model.source_metadata?.release_date??null,
  current:model.current_source_member??null,score:model.aa_intelligence_index,taskCost:identities.get(model.id)?.aaTaskCost??null}));
-const releases=recentModelReleases(candidates.filter(model=>!hidden.has(model.id))),withMax=recentModelReleases(candidates);
-/** The order is by date, so only a model whose best level is Max needs a second version. */
-const versions:{model:typeof releases[number];shown?:string}[]=releases.flatMap((model,index)=>withMax[index]?.id===model.id?[{model}]:[{model,shown:'without-max'},...(withMax[index]?[{model:withMax[index],shown:'with-max'}]:[])]);
+const tags=levelTags([...identities.values()],catalogLevel(()=>true),model=>typeof model.intelligence==='number');
+const tag=({id}:typeof candidates[number])=>{const model=identities.get(id);return model?tags.get(model)??'':'';};
+const LIMIT=6,ordered=releaseOrder(candidates);
+/** The list as it opens, and the rows other choices of levels can need: the page's two, or the file's every one. */
+const releases=levelList(ordered,tag,releaseFamily,LIMIT),spare=(file?levelPicks:levelOpeners)(ordered,tag,releaseFamily,LIMIT);
 const dateFormat=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
 /** The level the score was measured at, when the record names one. */
 const level=(id:string)=>{const reasoning=identities.get(id)?.reasoning;return !reasoning||reasoning==='unknown'?null:reasoningLabel(reasoning);};
 ---
-{releases.length>0?<section class="recent-releases" aria-labelledby="recent-release-heading">
- <header><h2 id="recent-release-heading">Latest releases</h2><span>Intelligence Index, <a href="https://artificialanalysis.ai/" target="_blank" rel="noreferrer">Artificial Analysis</a></span></header>
- <ul>{versions.map(({model,shown})=><li class={shown} data-family={model.family}><a href={compareRecordHref(model.id,'benchmark',false,'aa_intelligence_index')} rel="nofollow" title={displayName(model.name??model.id)}>
+{(()=>{
+ const row=(model:typeof releases[number])=><li data-family={model.family} data-l={tag(model)} data-of={releaseFamily(model)}><a href={compareRecordHref(model.id,'benchmark',false,'aa_intelligence_index')} rel="nofollow" title={displayName(model.name??model.id)}>
   <strong><LabKey provider={model.provider} family={model.family} />{model.family}</strong>
   <b>{typeof model.score==='number'&&Number.isFinite(model.score)?formatIndex(model.score):<span class="release-missing">No score</span>}</b>
   <span><time datetime={model.releaseDate!}>{dateFormat.format(new Date(model.releaseDate!))}</time><em>{model.provider}</em></span>
   {level(model.id)?<small>{level(model.id)}</small>:null}
- </a></li>)}</ul>
-</section>:null}
+ </a></li>;
+ const none=(why='')=><li data-none class="levels-empty"><span data-why>{why}</span><button type="button" data-again hidden>Try again</button><button type="button" data-levels-default>Back to default</button></li>;
+ const rows=<template data-rows="releases">{spare.map(row)}{none()}</template>;
+ if(file||!spare.length)return file?rows:null;
+ return <section class="recent-releases" aria-labelledby="recent-release-heading">
+  <header><h2 id="recent-release-heading">Latest releases</h2><span>Intelligence Index, <a href="https://artificialanalysis.ai/" target="_blank" rel="noreferrer">Artificial Analysis</a></span></header>
+  <ul data-pick={LIMIT} data-rows="releases">{rows}{releases.length?releases.map(row):none(levelsOffSentence(DEFAULT_OFF))}</ul>
+  <script is:inline set:html={LEVELS_DRAWN} />
+ </section>;
+})()}
 <style>
 .recent-releases{min-width:0;display:grid;gap:10px}
 .recent-releases>header{display:flex;justify-content:space-between;align-items:baseline;gap:4px 12px;flex-wrap:wrap}

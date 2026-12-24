@@ -2,9 +2,13 @@
 
 import { expect, test } from "bun:test";
 import type { AaModel } from "./supabase";
+import { LEVEL_ROWS, levelList, levelPicks, type LevelRow } from "./levels";
+import { levelTags, recordLevel, withLevels } from "./max-reasoning";
 import {
   isCurrentMeasuredModel,
   selectBenchmarkSnapshotModels,
+  snapshotLab,
+  snapshotOrder,
 } from "./model-spotlight";
 
 const model = (
@@ -126,4 +130,18 @@ test("a new top-scoring model is not replaced by an older model with more teleme
 
 test("the intelligence-ranked leading strip excludes records without an Intelligence Index",()=>{
  const codingOnly=model("coding-only","Lab","2026-08-30",{aa_intelligence_index:null});expect(isCurrentMeasuredModel(codingOnly)).toBe(true);expect(selectBenchmarkSnapshotModels([codingOnly])).toEqual([]);
+});
+
+test("each lab's row settles a tied score among the levels still on, for every choice of levels", () => {
+  const seen = new Date().toISOString();
+  const names = ["Non-reasoning", "Low", "Medium", "High", "Xhigh", "Max", "Persistent"];
+  const models = ["OpenAI", "Anthropic", "Google", "Kimi"].flatMap((lab, at) => names.filter((_, level) => (level * 3 + at) % 4).map((level, index) =>
+    model(`${lab}-${level}`, lab, "2026-10-01T00:00:00Z", { name: `${lab} One (${level})`, last_seen: seen, aa_intelligence_index: 50 + (index + at) % 2,
+      source_metadata: { index_cost: { cost_per_task: { total_cost: 9 - index } } } } as Partial<AaModel>)));
+  const read = recordLevel<AaModel>(() => true), tags = levelTags(models, read), tag = (row: AaModel) => tags.get(row)!;
+  const picks = levelPicks(snapshotOrder(models), tag, snapshotLab, 3);
+  for (let bits = 0; bits < 2 ** LEVEL_ROWS.length; bits++) {
+    const off = new Set<LevelRow>(LEVEL_ROWS.filter((_, index) => bits & (1 << index)));
+    expect(levelList(picks, tag, snapshotLab, 3, off).map(({ id }) => id)).toEqual(selectBenchmarkSnapshotModels(withLevels(models, read, off), 3).map(({ id }) => id));
+  }
 });

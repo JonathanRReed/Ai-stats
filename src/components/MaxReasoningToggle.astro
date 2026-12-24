@@ -1,17 +1,9 @@
 ---
 /**
- * The "Max reasoning" button for a section whose rows are plain HTML. The script finds it by [data-max-toggle].
+ * The "Max reasoning" button for a section whose rows are plain HTML. MAX_BOOT, inline in <head>, runs it.
  */
+import { LEVELS_DRAWN } from "../lib/max-reasoning-setting";
 import "../styles/max-reasoning.css";
 ---
-<button type="button" class="toggle-check max-toggle" data-max-toggle aria-label="Max reasoning, Benchmaxxed" aria-pressed="false"><span class="max-toggle-label"><span>Max reasoning</span><span>Benchmaxxed</span></span></button>
-<script is:inline>if(document.documentElement.dataset.max)document.currentScript.previousElementSibling.setAttribute("aria-pressed","true")</script>
-<script>
-  import { maxShown, onMaxChange, setMaxShown } from "../lib/max-reasoning-setting";
-  const buttons = [...document.querySelectorAll<HTMLButtonElement>("[data-max-toggle]")];
-  const show = () => buttons.forEach((button) => button.setAttribute("aria-pressed", String(maxShown())));
-  buttons.forEach((button) => button.addEventListener("click", () => setMaxShown(!maxShown())));
-  onMaxChange(show);
-  show();
-  buttons.forEach((button) => { button.dataset.live = ""; });
-</script>
+<button type="button" class="toggle-check max-toggle" data-max-toggle aria-label="Max reasoning, Benchmaxxed" aria-pressed="false"><span class="max-toggle-label">Max reasoning<small>Benchmaxxed</small></span></button>
+<script is:inline set:html={LEVELS_DRAWN} />

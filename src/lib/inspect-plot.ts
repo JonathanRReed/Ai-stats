@@ -2,12 +2,14 @@ import "../styles/inspect-plot.css";
 
 // One tab stop per plot. Sort in reading order so even coincident points are reachable.
 function inspect(svg: SVGSVGElement) {
-  const points = Array.from(svg.querySelectorAll<SVGCircleElement | SVGRectElement>("[data-reading]")).map(mark => {
+  // A mark with the class "out" is hidden, for now, by the Levels menu.
+  const read = () => Array.from(svg.querySelectorAll<SVGCircleElement | SVGRectElement>("[data-reading]:not(.out)")).map(mark => {
     const [x, y] = mark instanceof SVGCircleElement
       ? [mark.cx.baseVal.value, mark.cy.baseVal.value]
       : [mark.x.baseVal.value + mark.width.baseVal.value / 2, mark.y.baseVal.value + mark.height.baseVal.value / 2];
     return { x, y, label: mark.dataset.reading! };
   }).sort((a, b) => a.x - b.x || b.y - a.y);
+  let points = read();
   if (!points.length) return;
 
   const axis = svg.querySelector<SVGLineElement>(".plot-axis");
@@ -115,6 +117,14 @@ function inspect(svg: SVGSVGElement) {
     show(Math.max(0, Math.min(points.length - 1, keys[event.key])));
   });
   svg.addEventListener("blur", hide);
+  svg.addEventListener("marks-changed", () => {
+    const next = read();
+    hide();
+    if (!next.length) return;
+    points = next;
+    svg.setAttribute("aria-valuemax", String(points.length));
+    select(0);
+  });
   window.addEventListener("scroll", clearCtm, { passive: true });
   window.addEventListener("resize", () => { clearCtm(); hide(); });
 }
