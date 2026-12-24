@@ -70,6 +70,8 @@ export function readCompareRelease(value:unknown):CompareReleaseManifest{
  // Rank metadata is optional for older v4 releases, but when present it must be a valid,
  // catalog-consistent contract; a malformed rank list never reaches the family browser.
  if(catalog.browseRanks!==undefined)validateBrowseRanks(catalog.browseRanks,expanded);
+ if(catalog.measures!==undefined&&(!Array.isArray(catalog.measures)||new Set(catalog.measures.map(row=>Array.isArray(row)?row[0]:row)).size!==catalog.measures.length||!catalog.measures.every(row=>Array.isArray(row)&&row.length===4&&
+  Number.isInteger(row[0])&&expanded[row[0]]?.source==='aa'&&expanded[row[0]].current===true&&row.slice(1).every(item=>item===null||(typeof item==='number'&&Number.isFinite(item)&&item>0)))))throw new Error('Invalid model list measures');
  for(const bucket of new Set(typed.models.map(model=>measurementBucket(model.id)))){
  const rows=typed.models.filter(model=>measurementBucket(model.id)===bucket);
  validateMeasurementChunk({schemaVersion:1,revision:delivery.revision,bucket,records:rows},String(delivery.revision),bucket,expanded.filter(model=>typed.defaultModelIds.includes(model.id)));

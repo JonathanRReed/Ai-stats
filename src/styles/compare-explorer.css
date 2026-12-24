@@ -35,7 +35,7 @@ html[data-shared-view]:not([data-embed]) .explorer-workspace{min-height:min(calc
 .compare-explorer ::selection{background:var(--signal-soft);color:var(--ink-0)}
 
 /* Title and view tabs ----------------------------------------------- */
-.explorer-title{display:flex;align-items:baseline;margin-bottom:10px;gap:16px}
+.explorer-title{display:flex;align-items:center;margin-bottom:6px;gap:8px}
 .explorer-title h1{font-size:clamp(1.75rem,3vw,2.25rem);line-height:1.15;letter-spacing:-.025em;margin:0;font-weight:700;color:var(--ink-0)}
 .chart-tabs{display:flex;gap:26px;border-bottom:1px solid var(--line-0);margin-bottom:20px;overflow-x: auto;scrollbar-width:none}
 .chart-tabs::-webkit-scrollbar{display:none}
@@ -44,23 +44,25 @@ html[data-shared-view]:not([data-embed]) .explorer-workspace{min-height:min(calc
 /* Each tab is as wide as its bold label, so choosing one does not nudge the others. */
 .chart-tabs button{display:inline-flex;flex-direction:column;align-items:center}
 .chart-tabs button::after{content:attr(data-label);height:0;overflow:hidden;visibility:hidden;font-weight:600}
-.compare-explorer .copy-link{min-width:6rem}
+.compare-explorer .copy-link{min-width:7.25rem}
 .chart-tabs button:hover{background:none;color:var(--ink-0)}
 .mobile-chart-choice,.mobile-chart-row .chart-step{display:none}
 
 /* Workspace --------------------------------------------------------- */
 .explorer-workspace{display:grid;grid-template-columns:minmax(0,1fr)270px;gap:28px;align-items:start}
 .chart-panel{position:relative;min-width:0}
-.chart-toolbar{display:flex;justify-content:space-between;align-items:flex-start;gap:12px 24px;flex-wrap:wrap;margin-bottom:6px}
+.chart-toolbar{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;margin-bottom:8px}
+.chart-name{flex-basis:100%;margin:0;font-size:18px;font-weight:600;line-height:1.3;letter-spacing:-.01em;color:var(--ink-0)}
+.chart-name a{color:inherit;text-decoration:underline;text-decoration-color:var(--line-1);text-underline-offset:4px}
+.chart-name a:hover{text-decoration-color:currentColor}
 .chart-heading{min-width:0;flex:1 1 320px}
 .chart-heading h2{margin:0;font-size:18px;font-weight:600;line-height:1.3;letter-spacing:-.01em;color:var(--ink-0)}
-.chart-heading p{margin:4px 0 0;max-width:62ch;font-size:13px;line-height:1.5;color:var(--ink-2);text-wrap:pretty}
-.chart-heading p a{color:var(--signal-text);text-decoration:none;white-space:nowrap}
-.chart-heading p a:hover{text-decoration:underline;text-underline-offset:3px}
+.chart-actions{display:flex;gap:8px;margin-left:auto}
+.compare-explorer .copy-link{display:inline-flex;align-items:center;justify-content:center;gap:7px}
+.explorer-workspace .chart-controls{justify-content:flex-start}
 .chart-controls{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
 .chart-controls>label{display:flex;align-items:center;gap:8px;color:var(--ink-2);font-size:12px}
 .chart-controls select{max-width:260px;min-width:0}
-.chart-controls-rule{width:1px;height:18px;background:var(--line-1);margin:0 4px}
 .scale-buttons{display:flex;gap:0}
 .scale-buttons button{border-radius:0;min-width:58px}
 .scale-buttons button:first-child{border-radius:var(--radius-md) 0 0 var(--radius-md)}
@@ -84,26 +86,31 @@ html[data-shared-view]:not([data-embed]) .explorer-workspace{min-height:min(calc
 .comparison-plot{min-width:0}
 .plot-grid{stroke:var(--line-0);stroke-width:1;stroke-dasharray:1 4}
 .plot-axis,.plot-tick-mark{stroke:var(--line-1);stroke-width:1}
+.plot-tick[data-under=""]{visibility:hidden}
+@container chart (max-width:600px){.plot-tick[data-under]{visibility:hidden}}
 .plot-tick{fill:var(--ink-2);font-family: var(--font-mono);font-size:11px;font-variant-numeric:tabular-nums}
 .plot-label{fill:var(--ink-1);font:500 12px var(--font-sans)}
 .plot-legend{fill:var(--ink-1);font:11px var(--font-sans)}
 .variant-link{fill:none;stroke-width:1.75;stroke-linejoin:round;stroke-linecap:round;transition:opacity var(--dur-base) var(--ease-standard)}
-.variant-link[data-emphasis="rest"]{opacity:.45}
-.variant-link[data-emphasis="dim"]{opacity:.12}
+.variant-link[data-emphasis="rest"]{opacity:.4}
+.variant-link[data-emphasis="dim"]{opacity:.16}
 .variant-link[data-emphasis="focus"]{stroke-width:2.5}
-.frontier-line,.current-frontier-line,.frontier-key{stroke:var(--ink-0);fill:none;stroke-width:1.75;stroke-dasharray:5 5;stroke-linecap:round}
-.frontier-lines{transition:opacity var(--dur-base) var(--ease-standard)}
-[data-inspecting] .frontier-lines{opacity:.3}
-.current-frontier-mark{fill:none;stroke:var(--ink-0);stroke-width:1.25;opacity:.75;pointer-events:none}
+/* The Pareto line is an edge, not a series: a thin neutral step with a tone below it, and no marks of its own. */
+.frontier-line{stroke:var(--ink-1);fill:none;stroke-width:1.25;stroke-linejoin:miter}
+.frontier-reach{fill:var(--ink-0);fill-opacity:.045;stroke:none}
+.frontier-label{fill:var(--ink-1);font:500 11.5px var(--font-sans);paint-order:stroke;stroke:var(--surface-0);stroke-width:4px;stroke-linejoin:round}
+.frontier-boundary,.frontier-label{pointer-events:none;transition:opacity var(--dur-base) var(--ease-standard)}
+[data-inspecting] :is(.frontier-boundary,.frontier-label){opacity:.55}
 .chart-point{cursor:pointer;outline:none}
-.point-mark{stroke:var(--surface-0);stroke-width:1.5;transition:opacity var(--dur-base) var(--ease-standard)}
-.chart-point.is-frontier .point-mark{stroke:var(--ink-0)}
+.plot-layer .chart-point{pointer-events:none}
+.point-mark{fill:var(--mark);stroke:var(--surface-0);stroke-width:1.5;transition:opacity var(--dur-base) var(--ease-standard)}
+/* Reasoning switched off is an open mark: another way to run the model, off its line of effort levels. */
+.chart-point[data-off] .point-mark{fill:var(--surface-0);stroke:var(--mark);stroke-width:2}
 .chart-point[data-emphasis="rest"] .point-mark{opacity:.55}
-.chart-point[data-emphasis="dim"] .point-mark{opacity:.14}
+.chart-point[data-emphasis="dim"] .point-mark{opacity:.2}
 .chart-point:focus-visible .point-mark,.chart-point.is-active .point-mark{stroke:var(--ink-0);stroke-width:2.25;opacity:1}
 .inspection-ring{fill:none;stroke:var(--signal-text);stroke-width:1.5;pointer-events:none}
 .plot-layer .chart-point:focus-visible .point-mark{stroke:var(--signal-text);stroke-width:3}
-.plot-family-key-item[data-emphasis="focus"] text,.family-endpoint[data-emphasis="focus"] .family-endpoint-label{text-decoration:underline;text-underline-offset:3px}
 .point-guide line{stroke:var(--ink-3);stroke-width:1;stroke-dasharray:2 3}
 .point-label{fill:var(--ink-0);font:600 12px var(--font-sans);paint-order:stroke;stroke:var(--surface-0);stroke-width:4px;stroke-linejoin:round}
 .family-endpoint-leader{opacity:.3;transition:opacity var(--dur-base) var(--ease-standard)}
@@ -113,7 +120,13 @@ html[data-shared-view]:not([data-embed]) .explorer-workspace{min-height:min(calc
 .family-endpoint{cursor:pointer;transition:opacity var(--dur-base) var(--ease-standard)}
 .family-endpoint[data-emphasis="rest"]{opacity:.6}
 .family-endpoint[data-emphasis="dim"]{opacity:.22}
-.family-endpoint-label{font:600 12.5px var(--font-sans)}
+.family-endpoint-label{fill:var(--ink-0);font:500 13px var(--font-sans)}
+.family-endpoint-hit{width:calc(var(--lane) - 4px);rx:3px;fill:transparent}
+.family-endpoint:is(:hover,[data-emphasis="focus"]) .family-endpoint-hit{fill:var(--surface-2)}
+.family-endpoint-value{fill:var(--ink-2);font:12px var(--font-mono);font-variant-numeric:tabular-nums}
+.family-endpoint-value.is-score{fill:var(--ink-0)}
+.family-endpoint-value,.family-endpoint-heads{display:none}
+
 .family-endpoint[data-reference] .family-endpoint-label{font-weight:400;fill:var(--ink-2)}
 .family-endpoint[data-reference] .lab-mark{opacity:.55}
 .lab-mark.is-mono{filter:var(--mark-filter)}
@@ -191,7 +204,7 @@ html[data-shared-view]:not([data-embed]) .explorer-workspace{min-height:min(calc
 .zero-price-note{font-size:13px;color:var(--ink-1);padding:8px 0}
 
 /* Layers, the visitor's own numbers, and the timeline ----------------- */
-.chart-layers{display:flex;align-items:center;gap:2px 4px;flex-wrap:wrap;margin:2px 0 8px -8px}
+.chart-layers{display:flex;align-items:center;gap:2px 4px;flex-wrap:wrap;margin:0 0 0 -8px}
 .toolbar-check{display:inline-flex;align-items:center;gap:8px;cursor:pointer}
 .axis-menu{position:relative}
 .axis-menu>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:6px;min-height:34px;padding:0 10px;border-radius:var(--radius-md);color:var(--ink-1);transition:background var(--dur-fast) var(--ease-standard),color var(--dur-fast) var(--ease-standard)}
@@ -217,23 +230,21 @@ html[data-shared-view]:not([data-embed]) .explorer-workspace{min-height:min(calc
 .axis-menu-file input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}
 .axis-menu-result p{margin:8px 0}
 .chart-notes{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:3px;font-size:12.5px;line-height:1.5;color:var(--ink-1)}
-@media (hover:none){.zoom-hint{display:none}}
-.timeline-bar{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:6px 14px;margin:0 0 8px;padding:10px 0;border-block:1px solid var(--line-0)}
+.timeline-bar{flex:1 1 100%;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:6px 14px;margin:0 0 8px;padding:10px 0;border-block:1px solid var(--line-0)}
 .timeline-bar label{display:block;min-width:0}
 .timeline-bar output{min-width:9.5em;text-align:right;font:500 13px var(--font-mono);color:var(--ink-0)}
 .timeline-bar p{grid-column:1/-1;margin:0;font-size:12px;line-height:1.5;color:var(--ink-2)}
 .timeline-play{min-width:76px}
 
 /* Overlay marks ------------------------------------------------------ */
-.plot-surface{cursor:crosshair}
-.variant-link,.frontier-lines,.family-endpoint-leader,.ghost-frontier,.value-line,.dominance-region,.budget-shade,.point-guide,.zoom-brush{pointer-events:none}
+.plot-surface{width:calc(100% + 16px);height:calc(100% + 16px);cursor:crosshair}
+.plot-surface[data-on]{cursor:pointer}
+.variant-link,.family-endpoint-leader,.ghost-frontier,.value-line,.budget-shade,.point-guide,.zoom-brush{pointer-events:none}
 .value-line line{fill:none;stroke:var(--ink-3);stroke-width:1;stroke-dasharray:1 3}
 .value-line text{fill:var(--ink-2);font:10.5px var(--font-mono)}
-.dominance-region{fill:var(--ink-0);opacity:.05}
 .chart-point[data-beats] .point-mark{opacity:1;stroke:var(--ink-0);stroke-width:1.75}
 .chart-point[data-stale="1"] .point-mark{fill-opacity:.55}
 .chart-point[data-stale="2"] .point-mark{fill-opacity:.3}
-.release-ring{fill:none;stroke:var(--ink-1);stroke-width:1.25;stroke-dasharray:1.5 2.5}
 .callout-ring{fill:none;stroke:var(--signal);stroke-width:1.75}
 .budget-shade{fill:var(--surface-0);opacity:.62}
 .budget-line{stroke:var(--signal);stroke-width:1.5}
@@ -250,10 +261,43 @@ html[data-shared-view]:not([data-embed]) .explorer-workspace{min-height:min(calc
 .family-endpoint:focus-visible,.family-endpoint:hover{opacity:1}
 .family-endpoint:focus-visible .family-endpoint-label,.family-endpoint[aria-pressed="true"] .family-endpoint-label{text-decoration:underline;text-underline-offset:3px}
 
-.point-tip{pointer-events:none}
-.point-tip rect{fill:var(--surface-2);stroke:var(--line-1);stroke-width:1}
-.point-tip-name{fill:var(--ink-0);font:600 12px var(--font-sans)}
-.point-tip-values{fill:var(--ink-1);font:11px var(--font-mono);font-variant-numeric:tabular-nums}
+/* The reading: every measured level of one model, beside the point it belongs to. It never takes the pointer. */
+.point-reading{--w:252px;position:absolute;z-index:4;box-sizing:border-box;width:var(--w);height:var(--h);padding:10px 12px 8px;pointer-events:none;
+  background:var(--surface-2);border:1px solid var(--line-1);border-radius:var(--radius-lg);box-shadow:0 8px 24px rgb(0 0 0/.28);
+  top:clamp(-26px,calc(var(--y) * 100cqh - var(--h) / 2),calc(100cqh - var(--h) + 20px))}
+.point-reading[data-side="right"]{left:calc(var(--x) * 100cqw + 18px)}
+.point-reading[data-side="left"]{left:calc(var(--x) * 100cqw - 18px - var(--w))}
+.point-reading p{display:flex;align-items:baseline;gap:7px;margin:0 0 4px;font-size:13px;line-height:20px;color:var(--ink-0)}
+.point-reading i{width:8px;height:8px;border-radius:50%;flex:none}
+.point-reading strong{min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.point-reading p span{margin-left:auto;flex:none;font-size:11.5px;color:var(--ink-2)}
+.point-reading table{width:calc(100% + 12px);margin:0 -6px;border-collapse:separate;border-spacing:0;font-size:12px;line-height:20px}
+.point-reading :is(th,td){height:20px;padding:0 6px;text-align:right;font-weight:400;white-space:nowrap}
+.point-reading :is(th,td):first-child{text-align:left}
+.point-reading thead th{color:var(--ink-2);font-size:11px}
+.point-reading tbody th{color:var(--ink-1)}
+.point-reading td{font-family:var(--font-mono);font-variant-numeric:tabular-nums;color:var(--ink-1)}
+.point-reading tr[data-on] :is(th,td){background:var(--surface-3);color:var(--ink-0);font-weight:600}
+.point-reading tr[data-on] :first-child{border-radius:4px 0 0 4px}
+.point-reading tr[data-on] :last-child{border-radius:0 4px 4px 0}
+.axis-flag{position:absolute;z-index:3;pointer-events:none;padding:0 5px;border-radius:3px;background:var(--ink-0);color:var(--surface-0);font:500 11px/18px var(--font-mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.axis-flag.is-x{top:calc(100% + 7px);transform:translateX(-50%)}
+.axis-flag.is-y{right:calc(100% + 5px);transform:translateY(-50%)}
+/* The key: every family drawn, best score first, with its two values. Wide charts name them in the lane instead. */
+.family-key{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:0 20px;margin:6px 0 0;padding:0;list-style:none}
+.compare-explorer .family-key button{display:grid;grid-template-columns:8px minmax(0,1fr) auto minmax(52px,auto);align-items:center;gap:8px;width:100%;min-height:44px;padding:0;border:0;border-top:1px solid var(--line-0);border-radius:0;background:none;text-align:left;font-size:13px;color:var(--ink-0)}
+.family-key i{width:8px;height:8px;border-radius:50%}
+.family-key span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.family-key :is(b,small){font:500 12px var(--font-mono);font-variant-numeric:tabular-nums;text-align:right}
+.family-key small{color:var(--ink-2)}
+.family-key button[data-emphasis="dim"]{opacity:.5}
+.compare-explorer .family-key button[data-emphasis="focus"]{background:var(--surface-1)}
+@container chart (min-width:720px){.family-key:not([data-always]){display:none}}
+@container chart (max-width:719.98px){
+  .family-key{grid-template-columns:1fr 1fr;gap:0 16px}
+  .family-key small{display:none}
+  .compare-explorer .family-key button{grid-template-columns:8px minmax(0,1fr) auto;font-size:12.5px}
+}
 .axis-menu-option{min-height:30px;margin-top:6px;font-size:13px;color:var(--ink-1)}
 .axis-menu-option:first-of-type{clear:both}
 
@@ -284,14 +328,13 @@ html[data-shared-view]:not([data-embed]) .explorer-workspace{min-height:min(calc
 /* Embedded, chart-only view ------------------------------------------ */
 html[data-embed] :is(.eco-header,.eco-footer,.eco-skip,.compare-noscript){display:none}
 html[data-embed] .compare-page{padding:12px 14px}
-.compare-explorer[data-embed] :is(.explorer-title,.chart-tabs,.mobile-chart-row,.mobile-chart-choice,.desktop-family-rail,.explorer-methodology,.explorer-data,.export-menu,.zoom-hint){display:none}
+.compare-explorer[data-embed] :is(.explorer-title,.chart-tabs,.mobile-chart-row,.mobile-chart-choice,.desktop-family-rail,.explorer-methodology,.explorer-data,.export-menu){display:none}
 .compare-explorer[data-embed] .explorer-workspace{grid-template-columns:1fr}
 .embed-credit{margin:10px 0 0;font-size:12px;color:var(--ink-2)}
 .embed-credit a{color:var(--signal-text);font-weight:600;text-decoration:none}
 .embed-credit a:hover{text-decoration:underline;text-underline-offset:3px}
 
 /* Inspection -------------------------------------------------------- */
-.inspect-hint{font-size:12px;color:var(--ink-2);margin:6px 0 0}
 .observation-details{position:relative;z-index:1;background:var(--surface-2);border:1px solid var(--line-1);border-radius:var(--radius-lg);padding:14px;width:min(100%,680px);margin:12px 0 0}
 .observation-heading{display:flex;justify-content:space-between;gap:10px;align-items:start}
 .observation-heading strong{font-size:14px;line-height:1.35;max-width:210px}
@@ -336,7 +379,8 @@ html[data-embed] .compare-page{padding:12px 14px}
 .compare-explorer .reference-inspection-note button{min-height:28px;margin-left:6px}
 
 /* Notices and footers ----------------------------------------------- */
-.source-strip{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:14px 0 0;padding-top:12px;border-top:1px solid var(--line-0);font-size:12px;color:var(--ink-2)}
+.source-strip{display:flex;justify-content:space-between;gap:4px 16px;flex-wrap:wrap;margin:10px 0 0;font-size:12px;line-height:1.5;color:var(--ink-2)}
+.source-strip a{color:var(--ink-1);text-underline-offset:3px}
 .source-strip details{position:relative}
 .source-strip summary{cursor:pointer;color:var(--ink-1)}
 .source-strip ul{position:absolute;right:0;bottom:calc(100% + 6px);z-index:5;max-height:230px;width:320px;overflow:auto;margin:0;padding:12px 14px 12px 28px;background:var(--surface-2);border:1px solid var(--line-1);border-radius:var(--radius-lg);scrollbar-width:thin}
@@ -391,7 +435,7 @@ html[data-embed] .compare-page{padding:12px 14px}
 .family-rail-heading h2{font-size:18px;font-weight:600;letter-spacing:-.01em;margin:0;color:var(--ink-0)}
 .family-rail-heading span{font:11px var(--font-mono);color:var(--ink-2);font-variant-numeric:tabular-nums}
 .family-search-label{display:grid;gap:6px;font-size:12px;color:var(--ink-2)}
-.family-search-label input{width:100%;min-height:40px;padding:0 11px;font-size:14px}
+.family-search-label input{width:100%;min-height:34px;padding:0 11px;font-size:14px}
 .family-search-label select{width:100%}
 .reasoning-filters{border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:4px;min-width:0}
 .reasoning-filters legend{font-size:12px;font-weight:600;color:var(--ink-0);margin-bottom:8px;padding:0}
@@ -399,12 +443,11 @@ html[data-embed] .compare-page{padding:12px 14px}
 .compare-explorer .reasoning-filters button:hover{color:var(--ink-0)}
 .compare-explorer .reasoning-filters button[aria-pressed="true"]{background:var(--signal-soft);border-color:transparent;color:var(--ink-0)}
 .family-browser-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px}
-.family-browser-toolbar>.rail-action{grid-column:1/-1;justify-self:start}
 .family-filter-options{position:relative}
 .family-filter-options>summary{cursor:pointer;display:flex;align-items:center;min-height:34px;padding:0 11px;border:1px solid var(--line-1);border-radius:var(--radius-md);color:var(--ink-1);font-size:13px;list-style:none}
 .family-filter-options>summary::-webkit-details-marker{display:none}
 .family-filter-options>summary:hover,.family-filter-options[open]>summary{background:var(--surface-2);color:var(--ink-0)}
-.family-filter-options>div{position:absolute;top:calc(100% + 6px);right:0;z-index:8;width:245px;max-height:320px;overflow:auto;padding:12px;background:var(--surface-2);border:1px solid var(--line-1);border-radius:var(--radius-lg);display:grid;gap:12px}
+.family-filter-options>div{position:absolute;top:calc(100% + 6px);right:0;z-index:8;width:272px;max-height:min(440px,60vh);overflow:auto;padding:14px;background:var(--surface-2);border:1px solid var(--line-1);border-radius:var(--radius-lg);display:grid;gap:12px}
 .history-toggle{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--ink-1);margin:0}
 .browse-order-basis{margin:0;font-size:12px;line-height:1.45;color:var(--ink-2);text-wrap:pretty}
 .family-results-scroll{min-height:0;flex:1;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:var(--line-1) transparent;margin-right:-6px;padding:2px 6px 8px 0;display:flex;flex-direction:column;gap:18px}
@@ -412,29 +455,33 @@ html[data-embed] .compare-page{padding:12px 14px}
 .family-section>h3,.family-section>header h3{display:flex;align-items:baseline;gap:7px;font-size:12px;font-weight:600;color:var(--ink-0);margin:0;padding:0 0 6px}
 .family-section h3 span{font:11px var(--font-mono);font-weight:400;color:var(--ink-2)}
 .family-section>header{display:flex;align-items:center;justify-content:space-between;gap:6px}
-.compare-explorer .family-row{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:4px 8px;margin-left:-8px;width:calc(100% + 8px);text-align:left;border:0;background:transparent;color:var(--ink-2)}
-.compare-explorer .family-row:hover{background:var(--surface-1);color:var(--ink-0)}
+/* One line per family: state, lab, name, then the Index, cost per task and speed of its strongest record. */
+.family-columns,.compare-explorer .family-row,.family-variant{--cols:26px 52px 34px;display:grid;align-items:center;column-gap:8px}
+.family-columns{grid-template-columns:minmax(0,1fr) var(--cols);padding-right:26px;margin-bottom:-8px;font-size:11px;color:var(--ink-2);white-space:nowrap}
+.family-columns b{font-weight:400}
+.family-columns :not(:first-child){justify-self:end}
+.family-entry{position:relative}
+.compare-explorer .family-row{grid-template-columns:10px 14px minmax(0,1fr) var(--cols);width:100%;min-height:32px;padding:0 26px 0 0;text-align:left;border:0;border-radius:4px;background:transparent;color:var(--ink-1);font-size:13px}
+.compare-explorer .family-row>small{grid-column:4/-1;justify-self:end;font-size:11px;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.compare-explorer .family-row:hover,.family-entry[data-lit] .family-row{background:var(--surface-2);color:var(--ink-0)}
 .compare-explorer .family-row[data-selected="true"]{color:var(--ink-0)}
-.family-mark{width:16px;height:16px;flex:none;object-fit:contain;opacity:.55;transition:opacity var(--dur-fast) var(--ease-standard)}
+.family-row strong{font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:is(.family-row,.family-variant)>:is(b,span:not([class])){justify-self:end;font:400 12px var(--font-mono);font-variant-numeric:tabular-nums;color:var(--ink-2)}
+:is(.family-row[data-selected="true"],.family-variant)>b{color:var(--ink-0)}
+.family-mark{width:14px;height:14px;object-fit:contain}
 .family-mark.is-mono{filter:var(--mark-filter)}
-.family-mark-empty{border:1px solid var(--line-1);border-radius:3px}
-.family-row[data-selected="true"] .family-mark,.family-row:hover .family-mark{opacity:1}
-.family-row-copy{display:grid;min-width:0;gap:1px;flex:1}
-.family-row-copy strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13.5px;font-weight:500}
-.family-row[data-selected="true"] .family-row-copy strong{font-weight:600}
-.family-row-copy small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--ink-2)}
-.family-partial{font:11px var(--font-mono);color:var(--ink-2);white-space:nowrap;font-variant-numeric:tabular-nums}
-.family-color-dot{box-sizing:border-box;width:9px;height:9px;border-radius:50%;flex:none;border:1.5px solid var(--ink-3);background:transparent}
+.family-color-dot{box-sizing:border-box;width:10px;height:10px;border-radius:50%;border:1.5px solid var(--ink-3);background:transparent}
 .family-row[data-selected="true"] .family-color-dot{border-color:var(--family-color);background:var(--family-color)}
-.family-variants{margin:0 0 4px 26px}
-.family-variants>summary{list-style:none;cursor:pointer;padding:2px 0 4px;color:var(--ink-2);font-size:11px}
-.family-variants>summary:hover{color:var(--ink-0)}
+.family-row[aria-checked="mixed"] .family-color-dot{background:linear-gradient(90deg,var(--family-color) 50%,transparent 50%)}
+.family-variants>summary{list-style:none;cursor:pointer;position:absolute;top:0;right:0;display:grid;place-items:center;width:24px;height:32px;min-height:0;color:var(--ink-2)}
 .family-variants>summary::-webkit-details-marker{display:none}
-.family-variant-list{display:grid;gap:1px;padding:2px 0 6px}
-.family-variant{display:grid;grid-template-columns:15px minmax(0,1fr);align-items:center;gap:1px 8px;padding:4px 0;font-size:12px;color:var(--ink-1);cursor:pointer}
+.family-variants>summary::after{content:"";width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-1px) rotate(45deg)}
+.family-variants[open]>summary::after{transform:translateY(2px) rotate(225deg)}
+.family-variants>summary:hover{color:var(--ink-0)}
+.family-variant-list{display:grid;padding:0 26px 6px 18px}
+.family-variant{grid-template-columns:15px minmax(0,1fr) var(--cols);min-height:26px;font-size:12px;color:var(--ink-1);cursor:pointer}
 .family-variant input{margin:0}
-.family-variant>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.family-variant small{grid-column:2;font-size:11px;color:var(--ink-2)}
+.family-variant strong{font-weight:400;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .family-empty{margin:2px 0;color:var(--ink-2);font-size:12px;line-height:1.5}
 .family-cap-notice{margin:0;font-size:12px;color:var(--warn)}
 .compare-explorer .rail-action,.compare-explorer .show-all-families{min-height:30px;padding:0 9px;font-size:12px}
@@ -478,6 +525,7 @@ html[data-embed] .compare-page{padding:12px 14px}
 .picker-dialog-heading button{min-height:40px}
 
 @media(min-width:901px){.explorer-workspace{grid-template-columns:minmax(0,1fr)304px}}
+@media(min-width:1240px){.explorer-workspace{grid-template-columns:minmax(0,1fr)344px;gap:24px}}
 @media (max-width: 900px){
   .compare-page{padding-bottom:36px}
   .explorer-workspace{grid-template-columns: 1fr}
@@ -494,21 +542,21 @@ html[data-embed] .compare-page{padding:12px 14px}
   .model-filter-dialog{inset:auto 0 0 0;margin:0;width:100%;max-width:none;height:min(88dvh,760px);max-height:88dvh;border-width:1px 0 0;border-radius:14px 14px 0 0;padding-top:18px}
   .model-filter-dialog::before{content:"";position:absolute;top:7px;left:50%;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:var(--line-1)}
   .model-filter-dialog[open]{animation:picker-rise var(--dur-base) var(--ease-out)}
-  .explorer-title{flex-wrap:wrap;gap:6px 10px}
-  .explorer-title h1{margin-right:auto}
-  .explorer-title .page-lede{order:1;flex-basis:100%}
-  .chart-toolbar{gap:12px}
+  .chart-toolbar{gap:8px 12px}
   .chart-heading{flex-basis:100%}
   .chart-controls{justify-content:flex-start;width:100%}
   .chart-controls>label{width:100%;display:grid;grid-template-columns:88px minmax(0,1fr)}
   .chart-controls select{max-width:100%;width:100%}
-  .chart-controls-rule{display:none}
   .chart-layers{margin-left:-8px}
   .axis-menu-panel{left:0;width:calc(100vw - 28px)}
   .timeline-bar{grid-template-columns:auto minmax(0,1fr)}
   .timeline-bar output{grid-column:1/-1;text-align:left}
   .compare-explorer input[type="number"]{min-height:44px;font-size:16px}
-  .compare-explorer button,.compare-explorer summary,.compare-explorer select,.family-row,.history-toggle{min-height:44px}
+  .compare-explorer :is(button,summary,select),.compare-explorer .family-row,.history-toggle,.family-variant{min-height:44px}
+  .family-variants>summary{width:44px;height:44px}
+  .family-columns,.compare-explorer .family-row{padding-right:44px}
+  .family-variant-list{padding-right:44px}
+  .family-search-label input{min-height:44px}
   .toolbar-check,.axis-menu-slider,.axis-menu-file,.axis-menu-option,.compare-explorer .explorer-data tbody th button{min-height:44px}
   .compare-explorer input[type="search"],.compare-explorer select{font-size:16px}
   .compare-explorer .reasoning-filters button{min-height:44px;padding:0 12px;font-size:13px}
@@ -521,12 +569,15 @@ html[data-embed] .compare-page{padding:12px 14px}
 }
 @media (max-width: 600px){
   /* No intro copy on a phone, so the plot starts higher. Controls wrap rather than scroll out of sight. */
-  .chart-heading p{display:none}
-  .chart-layers{margin-bottom:4px}
+  /* The names under the plot replace the lane here, so there are no labels to turn off. */
+  .labels-toggle{display:none!important}
+  .compare-explorer .copy-link{min-width:44px;padding:0}
+  .copy-link span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .explorer-workspace .chart-controls{display:contents}
+  .compare-explorer .scale-buttons button{min-width:0;padding:0 9px}
   .axis-menu{position:static}
   .axis-menu-panel{left:0;right:0;top:auto;width:auto;margin-top:6px}
   .chart-notes{font-size:12px}
-  .model-filter-dialog .browse-order-basis{display:none}
   .model-filter-dialog .reasoning-filters{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
   .model-filter-dialog .reasoning-filters legend{float:left;width:100%}
   .model-filter-dialog .reasoning-filters button{flex:none}
@@ -556,36 +607,32 @@ html[data-embed] .compare-cohort-notice{display:none}
 /* The frame is drawn once and holds at every width: its height and margins come from here, and the plot
    inside is placed in percentages. ComparisonChart.tsx mirrors the heights in frameHeight() for the lane. */
 .comparison-plot.is-scatter{container:chart/inline-size}
-.plot-canvas{position:relative;height:clamp(500px,50cqw,640px);container:plotcanvas/size;
-  --pl:52px;--pb:66px;--pr:24px;--pt:var(--pt-wide,40px)}
-.comparison-plot.is-scatter>.plot-empty{min-height:clamp(500px,50cqw,640px)}
+.plot-canvas{position:relative;height:clamp(500px,66cqw,640px);container:plotcanvas/size;
+  --pl:52px;--pb:58px;--pr:16px;--pt:34px}
+.comparison-plot.is-scatter>.plot-empty{min-height:clamp(500px,66cqw,640px)}
 .comparison-plot.is-compact>.plot-canvas{height:clamp(440px,50cqw,500px)}
 .comparison-plot.is-compact>.plot-empty{min-height:clamp(440px,50cqw,500px)}
-.plot-canvas[data-lane]{--pr:var(--lane,24px)}
+.plot-canvas[data-lane]{--lane:var(--lane-narrow);--pr:var(--lane)}
 .plot-frame-layer{position:absolute;inset:0;width:100%;height:100%;overflow:visible;display:block}
 .plot-box{position:absolute;left:var(--pl);right:var(--pr);top:var(--pt);bottom:var(--pb);container:plotbox/size}
-.plot-layer,.plot-tip-layer{position:absolute;inset:0;width:100%;height:100%;overflow:visible;display:block}
-.plot-tip-layer{pointer-events:none}
+.plot-layer{position:absolute;inset:0;width:100%;height:100%;overflow:visible;display:block}
 .plot-lane{position:absolute;left:100%;top:0;width:var(--lane,0px);height:100%;overflow:visible;display:block}
 .plot-clip{height:calc(100% + 16px)}
 .plot-right-anchor{transform:translateX(calc(100cqw - var(--pr)))}
 .plot-x-title{transform:translate(calc((100cqw + var(--pl) - var(--pr)) / 2),calc(100cqh - 10px))}
-.plot-family-key:not([data-always]),.key-name-2{display:none}
-.plot-family-key-item{transform:translate(calc(12px + var(--c3) * max(96px,(100cqw - 24px) / 3)),calc(var(--key-y) + var(--r3) * 15px))}
-.plot-family-key-more{transform:translate(calc(100cqw - 12px),calc(var(--key-y) + var(--rows3) * 15px))}
 @container chart (max-width:719.98px){
-  .plot-canvas{--pt:var(--pt-mid,40px)}
-  .plot-canvas[data-lane]{--pr:24px}
+  .plot-canvas[data-lane]{--pr:16px}
   .plot-lane-part,.plot-wide-key{display:none}
-  .plot-family-key:not([data-always]){display:inline}
 }
 @container chart (max-width:599.98px){
-  .comparison-plot.is-scatter>.plot-canvas{height:420px}
-  .comparison-plot.is-scatter>.plot-empty{min-height:420px}
+  .comparison-plot.is-scatter>.plot-canvas{height:380px}
+  .comparison-plot.is-scatter>.plot-empty{min-height:380px}
+  /* No room beside a point on a phone, so the reading sits over or under it. */
+  .point-reading[data-side]{left:clamp(calc(6px - var(--pl)),calc(var(--x) * 100cqw - var(--w) / 2),calc(100cqw + var(--pr) - var(--w) - 2px));
+    top:min(calc(var(--y) * 100cqh + 20px),calc(100cqh + var(--pb) - var(--h)))}
+  .point-reading[data-over]{top:max(calc(0px - var(--pt)),calc(var(--y) * 100cqh - 18px - var(--h)))}
 }
-@container chart (max-width:419.98px){
-  .plot-canvas{--pt:var(--pt-small,40px)}
-  .key-name-3{display:none}.key-name-2{display:inline}
-  .plot-family-key-item{transform:translate(calc(12px + var(--c2) * max(96px,(100cqw - 24px) / 2)),calc(var(--key-y) + var(--r2) * 15px))}
-  .plot-family-key-more{transform:translate(calc(100cqw - 12px),calc(var(--key-y) + var(--rows2) * 15px))}
+@container chart (min-width:820px){
+  .plot-canvas[data-lane]{--lane:var(--lane-wide)}
+  .family-endpoint-value,.family-endpoint-heads{display:inline}
 }

@@ -50,8 +50,9 @@ test('homepage all-zero Log says nothing can be drawn, counts only plottable rec
  const html=renderToStaticMarkup(createElement(OverviewExplorer,{initial:buildOverviewInitial(zeros,'task-cost',['z1','z2']),catalogUrl:'/test.json'}));
  expect(html).toContain('Nothing to plot on Log');
  expect(html).not.toContain('No comparable measurements selected');
- expect(html).toContain('<dt>Plotted for these axes</dt><dd>0</dd>');
- expect(html).toContain('0 of 0 plotted points');
+ // The count that remains names the records; nothing claims a plotted number on an empty chart.
+ expect(html).toContain('Exact data, 2 records');
+ expect(html).not.toContain('class="chart-point');
  expect(html).toContain('2 selected observations are not plotted on Log');
  expect(html).toContain('Zero One: 0');
  expect((html.match(/Show all on Linear/g)??[]).length).toBeGreaterThanOrEqual(2);
@@ -60,7 +61,6 @@ test('homepage all-zero Log says nothing can be drawn, counts only plottable rec
 test('homepage mixed Log counts exclude omitted records',()=>{
  const mixed=[aa('z1','Zero One',70,{aaTaskCost:0,priceBlended:0}),aa('p1','Paid One',60,{aaTaskCost:2,priceBlended:2})];
  const html=renderToStaticMarkup(createElement(OverviewExplorer,{initial:buildOverviewInitial(mixed,'task-cost',['z1','p1']),catalogUrl:'/test.json'}));
- expect(html).toContain('<dt>Plotted for these axes</dt><dd>1</dd>');
- expect(html).toContain('1 of 1 plotted points');
- expect(html).toContain('1 measured record is not plotted on Log.');
+ expect((html.match(/class="chart-point/g)??[]).length).toBe(1);
+ expect(html).toContain('1 selected observation is not plotted on Log');
 });

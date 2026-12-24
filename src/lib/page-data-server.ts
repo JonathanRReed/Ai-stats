@@ -12,7 +12,7 @@ import {buildOverviewInitial} from './overview-series';
 import {enrichModelsWithPublicCatalogData,getPublicCatalogModels} from './supabase';
 import {memoizeBuildRead} from './build-read';
 import {AA_LEADERBOARD_CONFIGS} from './dashboard-leaderboard';
-import {expandCatalog} from './compare-delivery';
+import {expandCatalog,pickCatalogRows} from './compare-delivery';
 import {parseCompareState} from './compare-state';
 import {compareCatalogScope,groupCompareFamilies} from './compare-families';
 import {browseRankingFor} from './compare-browse-rank';
@@ -99,7 +99,7 @@ export const getComparePageData=memoizeBuildRead(async()=>{
    leadingModelIds:{[state.chart]:delivery.leadingModelIds?.[state.chart]},
    suggestionFrontierCounts:{[state.chart]:delivery.suggestionFrontierCounts?.[state.chart]},
    presets:delivery.presets.map(preset=>({...preset,modelIds:[]})),
-   catalog:{providers:catalog.providers,rows:catalog.rows.filter(([id])=>selected.has(id)||shownModels.has(id))},
+   catalog:pickCatalogRows(catalog,id=>selected.has(id)||shownModels.has(id)),
   },
  };
  const catalogAsset=pageDataAsset('compare',{delivery,benchmarks});

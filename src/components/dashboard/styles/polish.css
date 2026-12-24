@@ -1,6 +1,7 @@
 /* Polish layer: one heading scale, hairline sections and quieter toolbars. Sits last so it wins over the rules above. */
 .telemetry-main{--stats-gap:2.5rem;gap:var(--stats-gap)}
 .stats-nav{gap:1.75rem;border-bottom:1px solid var(--line-0);padding-bottom:0;margin-top:calc(var(--stats-gap) * -1 + .5rem)}
+.stats-section:first-of-type{margin-top:calc(var(--stats-gap) * -1 + 1.25rem)}
 .stats-nav a{min-height:44px;padding:0;border-radius:0;border-bottom:2px solid transparent;margin-bottom:-1px;color:var(--ink-2);font-size:var(--text-sm);font-weight:500;transition:color var(--dur-fast) var(--ease-standard),border-color var(--dur-fast) var(--ease-standard)}
 .stats-nav a:hover,.stats-nav a:focus-visible{background:none;color:var(--ink-0);border-bottom-color:var(--ink-3)}
 /* One control size for every homepage section: close to the chart controls on desktop, 44px touch targets at <=900px. */
@@ -75,15 +76,14 @@
 .stats-disclosure{border:0;border-top:1px solid var(--line-0);border-radius:0;background:none}
 .stats-disclosure+.stats-disclosure{margin-top:calc(var(--stats-gap) * -1)}
 .stats-disclosure:last-of-type{border-bottom:1px solid var(--line-0)}
-.stats-disclosure>summary{display:flex;align-items:baseline;gap:.25rem 1rem;flex-wrap:wrap;min-height:60px;padding:1.1rem 2rem 1.1rem 0;position:relative;list-style:none;font-size:var(--text-base);font-weight:600}
+.stats-disclosure>summary{display:flex;align-items:baseline;gap:.25rem 1rem;flex-wrap:wrap;min-height:52px;padding:.8rem 2rem .8rem 0;position:relative;list-style:none;font-size:var(--text-base);font-weight:600}
 .stats-disclosure>summary::-webkit-details-marker{display:none}
-.stats-disclosure>summary small{color:var(--ink-2);font-size:var(--text-sm);font-weight:400}
 .stats-disclosure>summary::after{content:"";position:absolute;right:.35rem;top:50%;width:8px;height:8px;margin-top:-6px;border-right:1.5px solid var(--ink-2);border-bottom:1.5px solid var(--ink-2);transform:rotate(45deg);transition:transform var(--dur-base) var(--ease-standard)}
 .stats-disclosure[open]>summary::after{transform:rotate(-135deg);margin-top:-2px}
 .stats-disclosure>summary:hover::after{border-color:var(--ink-0)}
 .stats-disclosure[open]>summary{border-bottom:0}
 .stats-disclosure-content{padding:.25rem 0 1.75rem}
-@media(max-width:600px){.stats-nav{gap:1.1rem;margin-top:calc(var(--stats-gap) * -1 + .5rem)}.stats-disclosure>summary small{flex-basis:100%}}
+@media(max-width:600px){.stats-nav{gap:1.1rem;margin-top:calc(var(--stats-gap) * -1 + .5rem)}}
 @media(prefers-reduced-motion:reduce){.stats-disclosure>summary::after,.stats-nav a{transition:none}}
 
 /* One quiet disclosure style for every small in-section <summary>: sans, text-sm, a chevron instead of the native triangle. */

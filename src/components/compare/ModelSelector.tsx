@@ -6,6 +6,9 @@ import { labFamilyColor } from '../../lib/family-color';
 import { providerIcon } from '../../lib/provider-icons';
 import { reasoningLabel } from '../../lib/compare-family-lines';
 import type { ComparePreset } from '../../lib/compare-presets';
+import type { ModelMeasures } from '../../lib/compare-delivery';
+import { formatChartNumber } from '../../lib/compare-geometry';
+import { formatUsd } from '../../lib/measure-format';
 
 export type ComparePickerPreview = {
   browseCount: number;
@@ -18,6 +21,8 @@ export type ComparePickerPreview = {
 type Props = {
   preview?: ComparePickerPreview;
   models: ExplorerModel[];
+  /** Index, cost per task and speed by record id, for current Artificial Analysis records. */
+  measures?: ReadonlyMap<string, ModelMeasures>;
   selected: string[];
   suggestedIds: string[];
   includeHistory: boolean;
@@ -44,12 +49,23 @@ type Props = {
   onBrowseSort?: (value: FamilyBrowseSort) => void;
 };
 
+/** The level alone tells this record from its siblings, so the family name need not repeat on every line. */
+const hasOwnLevel = (records: ExplorerModel[], model: ExplorerModel) => Boolean(model.reasoning) && model.reasoning !== 'unknown'
+  && records.filter(other => other.reasoning === model.reasoning).length === 1;
 const sameIds = (a: string[], b: string[]) => a.length === b.length && new Set([...a, ...b]).size === a.length;
+const shown = (value: number | null | undefined, format: (value: number) => string) => value === null || value === undefined ? '–' : format(value);
+/** The three numbers of one record, in the columns the list head names. */
+const numbers = (measure: ModelMeasures | undefined) => <>
+  <b>{shown(measure?.intelligence, formatChartNumber)}</b>
+  <span>{shown(measure?.cost, formatUsd)}</span>
+  <span>{shown(measure?.speed, value => formatChartNumber(Math.round(value)))}</span>
+</>;
 const reasoningLevels = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'unknown'];
 
 function ModelSelector({
   preview,
   models,
+  measures,
   selected,
   suggestedIds,
   includeHistory,
@@ -130,40 +146,38 @@ function ModelSelector({
     const selectionState = familySelectionState(group);
     const wouldExceedLimit = selectionState !== true && selected.length + addingCount > 100;
     const mark = providerIcon(group.provider, group.family);
+    // A family is shown by its strongest record, with what that record costs and how fast it runs.
+    const best = group.records.map(model => measures?.get(model.id)).filter(measure => measure !== undefined)
+      .sort((a, b) => (b.intelligence ?? 0) - (a.intelligence ?? 0) || (a.cost ?? Infinity) - (b.cost ?? Infinity))[0];
     const nameCounts = new Map<string, number>();
     group.records.forEach(model => nameCounts.set(model.name, (nameCounts.get(model.name) ?? 0) + 1));
 
     return (
-      <div className="family-entry" key={group.key}>
+      <div className="family-entry" key={group.key} data-family={group.family}>
         <button
           type="button"
           role="checkbox"
           aria-checked={selectionState}
           className="family-row"
           disabled={selectionState !== true && wouldExceedLimit}
-          title={wouldExceedLimit ? 'This family would exceed the 100-record selection limit' : undefined}
+          title={wouldExceedLimit ? 'This family would exceed the 100-record selection limit' : `${group.provider} · ${EXPLORER_SOURCE_LABELS[group.source]}`}
           data-selected={group.selectedIds.length > 0}
           onClick={() => onToggleFamily(group.records.map(model => model.id), selectionState !== true)}
         >
-          {mark
-            ? <img className={`family-mark${mark.mono ? ' is-mono' : ''}`} src={mark.src} alt="" width="16" height="16" loading="lazy" decoding="async" />
-            : <span className="family-mark family-mark-empty" aria-hidden="true" />}
-          <span className="family-row-copy">
-            <strong>{group.family}</strong>
-            <small>{group.provider} · {EXPLORER_SOURCE_LABELS[group.source]}</small>
-          </span>
-          {group.selectedIds.length > 0 && group.selectedIds.length < group.records.length
-            ? <span className="family-partial">{group.selectedIds.length}/{group.records.length}</span>
-            : null}
           <span
             className="family-color-dot"
             style={{ '--family-color': labFamilyColor(group.family, group.provider) } as React.CSSProperties}
             aria-hidden="true"
           />
+          {mark
+            ? <img className={`family-mark${mark.mono ? ' is-mono' : ''}`} src={mark.src} alt="" width="14" height="14" loading="lazy" decoding="async" />
+            : <span className="family-mark" aria-hidden="true" />}
+          <strong>{group.family}</strong>
+          {best ? numbers(best) : <small>{group.source === 'aa' ? group.provider : EXPLORER_SOURCE_LABELS[group.source]}</small>}
         </button>
         {group.records.length > 1
           ? <details className="family-variants">
-            <summary aria-label={`Choose exact ${group.family} variants`}>Variants · {group.records.length}</summary>
+            <summary aria-label={`Choose exact ${group.family} variants, ${group.selectedIds.length} of ${group.records.length} selected`}></summary>
             <div className="family-variant-list">
               {group.records.map(model => (
                 <label key={model.id} className="family-variant">
@@ -176,13 +190,11 @@ function ModelSelector({
                       : undefined}
                     onChange={() => onToggle(model.id)}
                   />
-                  <span title={nameCounts.get(model.name)! > 1 ? `${model.name} · ${model.sourceModelId ?? model.id}` : undefined}>
-                    {model.name}
-                  </span>
-                  <small>
-                    {model.reasoning === 'unknown' || !model.reasoning ? 'Reasoning not recorded' : reasoningLabel(model.reasoning)}
+                  <strong title={`${model.name} · ${model.sourceModelId ?? model.id}`}>
+                    {!hasOwnLevel(group.records, model) ? model.name : model.reasoning === 'none' ? 'Reasoning off' : reasoningLabel(model.reasoning)}
                     {model.current === false ? ' · Historical' : ''}
-                  </small>
+                  </strong>
+                  {measures?.has(model.id) ? numbers(measures.get(model.id)) : null}
                 </label>
               ))}
             </div>
@@ -198,51 +210,54 @@ function ModelSelector({
         <h2>Models</h2>
         <span aria-live="polite">{selected.length} / 100 records{atLimit ? ' · limit reached' : ''}</span>
       </header>
-      <label className="family-search-label" htmlFor={`${resultsId}-search`}>
-        Search models
-        <input
-          id={`${resultsId}-search`}
-          type="search"
-          placeholder="Search GPT, OpenAI, or a model"
-          value={query}
-          onChange={event => onQuery(event.target.value)}
-          aria-controls={resultsId}
-        />
-      </label>
-      {hasAa
-        ? <fieldset className="reasoning-filters">
-          <legend>Reasoning levels</legend>
-          <button type="button" aria-pressed={!reasoningEfforts.length} onClick={() => onReasoning('all')}>All</button>
-          {reasoningLevels
-            .filter(level => level !== 'unknown' || hasUnlabelled)
-            .map(level => (
-              <button
-                type="button"
-                key={level}
-                aria-pressed={reasoningEfforts.includes(level)}
-                onClick={() => onReasoning(level)}
-              >
-                {level === 'unknown' ? 'Unlabelled' : reasoningLabel(level)}
-              </button>
-            ))}
-        </fieldset>
-        : null}
       <div className="family-browser-toolbar">
-        <label className="family-search-label" htmlFor={`${resultsId}-sort`}>
-          Browse order
-          <select
-            id={`${resultsId}-sort`}
-            value={browseSort}
-            aria-describedby={browseBasis ? `${resultsId}-sort-basis` : undefined}
-            onChange={event => setBrowseSort(event.target.value as FamilyBrowseSort)}
-          >
-            <option value="recommend" disabled={!rankingAvailable}>{rankingAvailable ? 'Recommended' : 'Recommended (unavailable here)'}</option>
-            <option value="alpha">Alphabetical</option>
-          </select>
+        <label className="family-search-label" htmlFor={`${resultsId}-search`}>
+          <span className="sr-only">Search models</span>
+          <input
+            id={`${resultsId}-search`}
+            type="search"
+            placeholder="Search a model or lab"
+            value={query}
+            onChange={event => onQuery(event.target.value)}
+            aria-controls={resultsId}
+          />
         </label>
         <details className="family-filter-options">
-          <summary>Filters{includeHistory || allCatalog ? ' · on' : ''}</summary>
+          <summary>Filters{includeHistory || allCatalog || reasoningEfforts.length ? ' · on' : ''}</summary>
           <div>
+            {hasAa
+              ? <fieldset className="reasoning-filters">
+                <legend>Reasoning levels</legend>
+                <button type="button" aria-pressed={!reasoningEfforts.length} onClick={() => onReasoning('all')}>All</button>
+                {reasoningLevels
+                  .filter(level => level !== 'unknown' || hasUnlabelled)
+                  .map(level => (
+                    <button
+                      type="button"
+                      key={level}
+                      aria-pressed={reasoningEfforts.includes(level)}
+                      onClick={() => onReasoning(level)}
+                    >
+                      {level === 'unknown' ? 'Unlabelled' : reasoningLabel(level)}
+                    </button>
+                  ))}
+              </fieldset>
+              : null}
+            <label className="family-search-label" htmlFor={`${resultsId}-sort`}>
+              Browse order
+              <select
+                id={`${resultsId}-sort`}
+                value={browseSort}
+                aria-describedby={browseBasis ? `${resultsId}-sort-basis` : undefined}
+                onChange={event => setBrowseSort(event.target.value as FamilyBrowseSort)}
+              >
+                <option value="recommend" disabled={!rankingAvailable}>{rankingAvailable ? 'Recommended' : 'Recommended (unavailable here)'}</option>
+                <option value="alpha">Alphabetical</option>
+              </select>
+            </label>
+            {browseBasis
+              ? <p className="browse-order-basis" id={`${resultsId}-sort-basis`} title={browseSort === 'alpha' && rankingAvailable ? undefined : browseBasis}>{browseSort === 'alpha' && rankingAvailable ? 'Alphabetical order.' : `${browseBasis.split(/ \(|, |\. /)[0].replace(/\.$/, '')}.`}</p>
+              : null}
             <label className="family-search-label" htmlFor={`${resultsId}-scope`}>
               Browse records
               <select
@@ -260,15 +275,8 @@ function ModelSelector({
             </label>
           </div>
         </details>
-        {hasQuery
-          ? <button type="button" className="rail-action" onClick={() => onQuery('')}>Clear search</button>
-          : suggestedIds.length
-            ? <button type="button" className="rail-action" onClick={onSuggested} disabled={sameIds(selected, suggestedIds)}>Reset to suggested models</button>
-            : null}
       </div>
-      {browseBasis
-        ? <p className="browse-order-basis" id={`${resultsId}-sort-basis`} title={browseSort === 'alpha' && rankingAvailable ? undefined : browseBasis}>{browseSort === 'alpha' && rankingAvailable ? 'Alphabetical order.' : `${browseBasis.split(/ \(|, |\. /)[0].replace(/\.$/, '')}.`}</p>
-        : null}
+      {measures?.size ? <div className="family-columns" aria-hidden="true"><span>Model</span><b>Index</b><span>Per task</span><span>Tok/s</span></div> : null}
       <div className="family-results-scroll" ref={resultsRef} id={resultsId}>
         {hasQuery
           ? <section className="family-section" aria-label="Search results">
@@ -280,19 +288,19 @@ function ModelSelector({
           : <>
             {chosen.length
               ? <section className="family-section" aria-label="Selected families">
-                <h3>Selected families <span>{chosen.length}</span></h3>
+                <h3>Shown <span>{chosen.length}</span></h3>
                 {chosen.map(groupRow)}
               </section>
               : null}
             {suggested.length
               ? <section className="family-section" aria-label="Suggested families">
-                <h3>Suggested families <span>{suggested.length}</span></h3>
+                <h3>Suggested <span>{suggested.length}</span></h3>
                 {suggested.map(groupRow)}
               </section>
               : null}
             {shownMatches.length
               ? <section className="family-section" aria-label="Browse families">
-                <h3>Browse families <span>{browseCount}</span></h3>
+                <h3>More models <span>{browseCount}</span></h3>
                 {shownMatches.map(groupRow)}
               </section>
               : null}
@@ -319,7 +327,10 @@ function ModelSelector({
       <footer className="family-rail-footer">
         {!selected.length && onUndoClear
           ? <button type="button" onClick={onUndoClear}>Undo clear</button>
-          : <button type="button" onClick={onReset} disabled={!selected.length}>Clear selection</button>}
+          : <button type="button" onClick={onReset} disabled={!selected.length}>Clear</button>}
+        {suggestedIds.length
+          ? <button type="button" className="rail-action" onClick={onSuggested} disabled={sameIds(selected, suggestedIds)}>Reset</button>
+          : null}
         {presets.length
           ? <details className="rail-presets">
             <summary>Ready-made sets</summary>

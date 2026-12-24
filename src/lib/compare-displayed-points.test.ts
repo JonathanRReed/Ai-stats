@@ -18,7 +18,7 @@ test('every unselected Pareto marker has a measured record for inspection and ex
  expect(shown.points.map(point=>point.id)).toEqual(['selected','reference']);
  expect(shown.referencePoints.map(point=>point.id)).toEqual(['reference']);
  const markup=renderToStaticMarkup(createElement(ComparisonChart,{series:selected,referenceFrontier:reference,labels:true,endpointLane:true,activeId:null,onPreview:()=>{},onPin:()=>{},svgRef:{current:null}}));
- expect(markup).toContain('Reference model: 100 Output tokens / second · 60 AA Index points · Pareto reference model');
+ expect(markup).toContain('Reference model: 60 Intelligence Index, 100 output tokens per second · Pareto reference model');
  expect(markup).toContain('Reference endpoint');
  const csv=seriesCsv(shown.points,{referenceIds:[...shown.referenceIds]});
  expect(csv).toContain('"Shown as"');

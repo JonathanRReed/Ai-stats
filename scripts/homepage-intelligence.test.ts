@@ -35,10 +35,12 @@ test("the source health strip exposes source dates and data mode labels", () => 
 });
 
 test("the intelligence plot supports keyboard and touch inspection and the complete evidence table", () => {
-  expect(overviewExplorerSource).toContain('aria-live="polite"');
-  expect(readPendingSource("src/components/compare/ComparisonChart.tsx")).toContain("ArrowRight");
-  expect(overviewExplorerSource).toContain('aria-label="Visible model families"');
-  expect(overviewExplorerSource).toContain("Exact chart data");
+  // The reading is on the point itself, so the point carries its values as its name and no live region repeats them.
+  const chart = readPendingSource("src/components/compare/ComparisonChart.tsx");
+  expect(chart).toContain("aria-label={ariaLabel}");
+  expect(chart).toContain("pointAfterKey");
+  expect(chart).toContain('aria-label="Visible model families"');
+  expect(overviewExplorerSource).toContain("Exact data,");
   expect(overviewExplorerSource).toContain("onPin");
   expect(overviewExplorerSource).not.toContain(".slice(0, 12)");
 });

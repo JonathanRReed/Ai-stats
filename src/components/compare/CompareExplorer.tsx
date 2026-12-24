@@ -9,7 +9,7 @@ import {currentConditionKey,epochConditionKey,type EpochObservation} from '../..
 import {formatChartNumber} from '../../lib/compare-geometry';
 import {seriesCsv,downloadText,downloadChartPng,downloadChartSvg,copyChartSvg,chartOnlyUrl,chartExportCaption} from '../../lib/compare-export';
 import {availableCompareCharts,availableAaMetrics,selectAaBenchmarkModels,buildComparePresets,canonicalChartMenu,COMPARE_VIEW_LABELS} from '../../lib/compare-presets';
-import {expandCatalog,createMeasurementLoader,type CompareDelivery} from '../../lib/compare-delivery';
+import {catalogMeasures,compactCatalog,expandCatalog,createMeasurementLoader,type CompareDelivery} from '../../lib/compare-delivery';
 import {toggleCompareFamilySelection,type FamilyBrowseSort} from '../../lib/compare-families';
 import {browseRankingFor} from '../../lib/compare-browse-rank';
 import {frontierReferenceDisplayCount,shouldShowFrontierReference} from '../../lib/compare-frontier-reference';
@@ -21,6 +21,7 @@ import {isAutomaticCandidate} from '../../lib/automatic-selection';
 import type {PlotZoom} from '../../lib/compare-geometry';
 import type {CompareCustomAxis} from '../../lib/compare-series';
 import {benchmarkPath} from '../../lib/site-routes';
+import {useFamilyLink} from '../../lib/use-family-link';
 import ChartLayers,{type ScoreFileState} from './ChartLayers';
 import CompareTable from './CompareTable';
 import PinnedPair from './PinnedPair';
@@ -34,13 +35,6 @@ const COPIED_NOTICE='Comparison link copied.';
 const EMPTY_OBSERVATIONS:EpochObservation[]=[];
 const EMPTY_SUGGESTED_IDS:string[]=[];
 const SCATTER_CHARTS:CompareChart[]=['task-cost','cost-intelligence','speed-intelligence','total-cost'];
-const VIEW_NOTES:Partial<Record<CompareChart,string>>={
-  'task-cost':'A line joins the reasoning levels of one model.',
-  'cost-intelligence':'Blended price: three input tokens to one output token.',
-  'total-cost':'The cost of running the complete evaluation.',
-  price:'Per million tokens, as each source lists them.',
-  benchmark:'One benchmark at a time, on its publisher’s own scale.',
-};
 export default function CompareExplorer({models:initialModels,benchmarks,defaultModelIds,delivery,pickerPreview,catalogError=false,onRetryCatalog}:Props){
   const catalogReady=!pickerPreview;
   const models=useMemo(()=>delivery?expandCatalog(delivery.catalog):initialModels,[delivery,initialModels]);
@@ -217,6 +211,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   const displayed=useMemo(()=>displayedComparisonPoints(series,referenceFrontier),[series,referenceFrontier]);
   const displayedById=useMemo(()=>new Map(displayed.points.map(point=>[point.id,point])),[displayed.points]);
   const active=displayedById.get(pinned??hovered??'')??null;
+  const linkedFamily=useFamilyLink(active?.family??null);
   const visibleModels=models;
   const conditions=useMemo(()=>benchmarkConditionOptions(observations,state.scoreMetricKey),[observations,state.scoreMetricKey]);
   useEffect(()=>{
@@ -293,12 +288,13 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
     u({reasoningEfforts:value==='all'?[]:s.reasoningEfforts.includes(value)?s.reasoningEfforts.filter(reason=>reason!==value):[...s.reasoningEfforts,value]});
   },[]);
   const suggestedSelection=useMemo(()=>suggestedFor(state.chart)??EMPTY_SUGGESTED_IDS,[delivery,models,state.chart]);
-  const selectorProps=useMemo(()=>({preview:pickerPreview,models:visibleModels,selected:state.modelIds,suggestedIds:suggestedSelection,
+  const listMeasures=useMemo(()=>catalogMeasures(delivery?.catalog??compactCatalog(initialModels)),[delivery,initialModels]);
+  const selectorProps=useMemo(()=>({preview:pickerPreview,measures:listMeasures,models:visibleModels,selected:state.modelIds,suggestedIds:suggestedSelection,
     browseOrder:browseRanking.keys,browseBasis:browseRanking.basis,browseSort,onBrowseSort:setBrowseSort,includeHistory:state.includeHistory,chart:state.chart,metricId:state.metricId,
     onHistory:onSelectorHistory,reasoningEfforts:state.reasoningEfforts,query:familyQuery,onQuery:setFamilyQuery,
     presets,onReset:onSelectorReset,onUndoClear:cleared?onSelectorUndoClear:undefined,onSuggested:onSelectorSuggested,selectionNotice:presetDescription,
     onPreset:onSelectorPreset,onToggleFamily:onSelectorToggleFamily,onToggle:onSelectorToggle,onReasoning:onSelectorReasoning}),[
-    pickerPreview,visibleModels,state.modelIds,suggestedSelection,state.chart,browseRanking.keys,browseRanking.basis,browseSort,state.includeHistory,state.metricId,
+    pickerPreview,listMeasures,visibleModels,state.modelIds,suggestedSelection,state.chart,browseRanking.keys,browseRanking.basis,browseSort,state.includeHistory,state.metricId,
     onSelectorHistory,state.reasoningEfforts,familyQuery,presets,onSelectorReset,cleared,onSelectorUndoClear,onSelectorSuggested,presetDescription,
     onSelectorPreset,onSelectorToggleFamily,onSelectorToggle,onSelectorReasoning]);
   const chooseMeasured=()=>update(benchmarkStartingSelection(visibleModels,observations.filter(row=>!state.conditionKey||epochConditionKey(row.conditions, row.sourceKey)===state.conditionKey),state.scoreMetricKey),true);
@@ -340,8 +336,11 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   const beatenBy=useMemo(()=>series.kind==='scatter'&&view==='chart'&&active?dominators(active,displayed.points,series.higherXIsBetter):undefined,[series.kind,series.higherXIsBetter,view,active,displayed.points]);
   const pairFirst=pinned&&compareId?displayedById.get(pinned)??null:null;
   const pairSecond=pairFirst&&compareId?displayedById.get(compareId)??null:null;
-  const selectedModelCount=useMemo(()=>{let n=0;for(const id of shownIds)if(modelById.has(id))n++;return n;},[shownIds,modelById]);
-  const sourceLabelsText=useMemo(()=>[...new Set(series.points.map(point=>point.receipt.source))].join(' · ')||'No measurements selected',[series.points]);
+  // Each source once, with its link and the newest date among the records drawn.
+  const sourceLinks=useMemo(()=>{const bySource=new Map<string,{url:string|null;date:string}>();
+    for(const {receipt} of series.points){const held=bySource.get(receipt.source),date=(receipt.observedAt??receipt.fetchedAt??'').slice(0,10);
+      if(!held)bySource.set(receipt.source,{url:receipt.sourceUrl,date});else if(date>held.date)held.date=date;}
+    return [...bySource].map(([source,{url,date}],index)=><span key={source}>{index?', ':''}{url?<a href={url} target="_blank" rel="noreferrer">{source}</a>:source}{date?' '+date:''}</span>);},[series.points]);
   const exactTableRows=useMemo(()=>displayed.points.map(point=><tr key={point.id} data-active={pinned===point.id}><th scope="row"><button type="button" onClick={()=>setPinned(point.id)}>{point.label}</button></th>
     <td>{displayed.referenceIds.has(point.id)?'Pareto reference':'Selected'}</td><td>{point.reasoning}</td><td>{series.kind==='scatter'?formatChartNumber(point.x):point.series}</td><td>{formatChartNumber(point.y)} {point.unit}</td>
     {epochSlug?<td>{point.receipt.conditions?Object.entries(point.receipt.conditions).map(([key,value])=>key+': '+value).join(' · '):'Not recorded'}</td>:null}
@@ -351,9 +350,9 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   const onChartShowLinear=useCallback(()=>actionsRef.current.update({scale:'linear'}),[]);
   const onChartBudget=useCallback((value:number)=>updateOptions({budget:Number(value.toPrecision(4))}),[]);
   const chartOverlays=useMemo(()=>({budget:costAxis?options.budget:null,budgetBestId:budgetBest?.id??null,budgetBestLabel:budgetBest?.label,onBudget:onChartBudget,budgetLabel:budgetText,valueLines:options.valueLines,sizeBySpeed:options.sizeBySpeed,
-    zoom,onZoom:setZoom,soloFamily:solo,onSolo:setSolo,compareId,today,ghostLine,ghostLabel:ghostLine?'Pareto line today':undefined,domainPoints:timelineToday?.points,frontierFocus:timelineOn}),[
+    zoom,onZoom:setZoom,soloFamily:solo,onSolo:setSolo,compareId,today,ghostLine,ghostLabel:ghostLine?'Pareto line today':undefined,domainPoints:timelineToday?.points,frontierFocus:timelineOn,held:pinned!==null}),[
     costAxis,options.budget,budgetBest?.id,budgetBest?.label,onChartBudget,budgetText,options.valueLines,options.sizeBySpeed,
-    zoom,solo,compareId,today,ghostLine,timelineToday?.points,timelineOn]);
+    zoom,solo,compareId,today,ghostLine,timelineToday?.points,timelineOn,pinned]);
   const pin=useCallback((id:string,extend?:boolean)=>{
     if((extend||armed)&&pinned&&pinned!==id){setCompareId(id);setArmed(false);return;}
     setCompareId(null);setArmed(false);setPinned(pinned===id?null:id);
@@ -389,9 +388,14 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   const exportPng=async()=>{if(!svg.current){setNotice('No chart can be exported in this state. Switch to Linear or choose measured models.');return;}try{await downloadChartPng(svg.current,chartCaption());}
     catch{setNotice('Image export is unavailable in this browser. CSV export is still available.');}};
   return <section ref={root} className="compare-explorer" aria-label="Model explorer" data-embed={embed?'true':undefined} data-view={view}>
-    <div className="explorer-title"><h1>Explore</h1><p className="page-lede">Every model by cost, intelligence and speed.</p><button type="button" className="add-models-button" inert={!catalogReady} ref={filterButton} onClick={()=>setFiltersOpen(true)}>Models · {state.modelIds.length}</button></div>
+    <div className="explorer-title"><h1>Explore</h1><span className="chart-actions"><button type="button" className="copy-link" onClick={share}><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d={linkCopied?'m3 8.5 3.2 3.2L13 4.8':'M6.7 9.3a2.7 2.7 0 0 0 3.9 0l2.1-2.1a2.7 2.7 0 0 0-3.9-3.9l-.7.7M9.3 6.7a2.7 2.7 0 0 0-3.9 0L3.3 8.8a2.7 2.7 0 0 0 3.9 3.9l.7-.7'} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg><span>{linkCopied?'Link copied':'Copy link'}</span></button>
+        <details className="export-menu"><summary>Export</summary><div><button type="button" disabled={!displayed.points.length||pendingIds.length>0} onClick={()=>downloadText(seriesCsv(displayed.points,{includeX:series.kind==='scatter',xLabel:series.xLabel,yLabel:series.yLabel,metricId:state.chart==='benchmark'?state.metricId:state.chart,metricName,scale:series.scale,omittedIds:series.omittedFromLog.map(point=>point.id),referenceIds:[...displayed.referenceIds]}),'ai-stats-comparison.csv')}>CSV with sources</button>
+          <button type="button" disabled={!displayed.points.length||pendingIds.length>0||view==='table'} onClick={exportPng}>PNG chart</button>
+          <button type="button" disabled={!displayed.points.length||pendingIds.length>0||view==='table'} onClick={()=>void exportSvg(false)}>SVG chart</button>
+          <button type="button" disabled={!displayed.points.length||pendingIds.length>0||view==='table'} onClick={()=>void exportSvg(true)}>Copy SVG</button>
+          <button type="button" onClick={()=>void copyEmbed()}>Copy chart-only link</button></div></details></span><button type="button" className="add-models-button" inert={!catalogReady} ref={filterButton} onClick={()=>setFiltersOpen(true)}>Models · {state.modelIds.length}</button></div>
     <div className="mobile-chart-row" inert={!catalogReady}>
-    <label className="mobile-chart-choice">Compare by<select value={charts.some(chart=>chart.id===state.chart)?state.chart:''} onChange={event=>changeChart(event.target.value as CompareChart)}>{!charts.some(chart=>chart.id===state.chart)?<option value="">Choose a chart</option>:null}{charts.map(chart=><option key={chart.id} value={chart.id}>{chart.label}</option>)}</select></label>
+    <label className="mobile-chart-choice"><span className="sr-only">Compare by</span><select value={charts.some(chart=>chart.id===state.chart)?state.chart:''} onChange={event=>changeChart(event.target.value as CompareChart)}>{!charts.some(chart=>chart.id===state.chart)?<option value="">Choose a chart</option>:null}{charts.map(chart=><option key={chart.id} value={chart.id}>{chart.label}</option>)}</select></label>
       <button type="button" className="chart-step" aria-label="Previous view" disabled={charts.findIndex(chart=>chart.id===state.chart)<=0} onClick={()=>stepChart(-1)}>
         <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"/></svg></button>
       <button type="button" className="chart-step" aria-label="Next view" disabled={charts.findIndex(chart=>chart.id===state.chart)>=charts.length-1} onClick={()=>stepChart(1)}>
@@ -402,10 +406,11 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
     {catalogError?<p className="explorer-warning" role="status">Model catalog could not load. <button type="button" onClick={onRetryCatalog}>Retry</button></p>:null}
     {!charts.some(chart=>chart.id===state.chart)?<p className="explorer-warning">This saved view has no recorded data. Choose another chart.</p>:null}
     <div className="explorer-workspace"><div className="chart-panel">
-      <div className="chart-toolbar">
-        <div className="chart-heading" onTouchStart={event=>{const touch=event.touches[0];swipe.current={x:touch.clientX,y:touch.clientY};}}
+      <div className="chart-toolbar" onTouchStart={event=>{const touch=event.touches[0];swipe.current={x:touch.clientX,y:touch.clientY};}}
           onTouchEnd={event=>{const start=swipe.current,touch=event.changedTouches[0];swipe.current=null;if(!start)return;const dx=touch.clientX-start.x,dy=touch.clientY-start.y;
-            if(Math.abs(dx)>56&&Math.abs(dx)>Math.abs(dy)*2)stepChart(dx<0?1:-1);}}><h2>{metricName}</h2>{VIEW_NOTES[state.chart]?<p>{VIEW_NOTES[state.chart]}{benchmarkPage?<> <a href={benchmarkPage}>About this benchmark</a></>:null}</p>:null}</div>
+            if(Math.abs(dx)>56&&Math.abs(dx)>Math.abs(dy)*2)stepChart(dx<0?1:-1);}}>
+        {/* The tab above already names every other view. A benchmark has a name of its own, and often a page. */}
+        <h2 className={state.chart==='benchmark'?'chart-name':'sr-only'}>{benchmarkPage?<a href={benchmarkPage}>{metricName}</a>:metricName}</h2>
         <div className="chart-controls">
         {state.chart==='benchmark'?<label htmlFor="benchmark-selector">Benchmark<select id="benchmark-selector" value={epochSlug||aaMetrics.some(([key])=>key===state.metricId)?state.metricId:''} onChange={event=>chooseBenchmark(event.target.value)}>
           {!epochSlug&&!aaMetrics.some(([key])=>key===state.metricId)?<option value="">Choose a benchmark</option>:null}<optgroup label="Artificial Analysis">{aaMetrics.map(([key,label])=><option key={key} value={key}>{label}</option>)}</optgroup>
@@ -422,18 +427,11 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
           <button type="button" aria-pressed={view==='table'} onClick={()=>updateOptions({view:'table'})}>Table</button></div>
         <div className="scale-buttons" role="group" aria-label="Horizontal axis scale"><button type="button" aria-pressed={displayedScale==='linear'} onClick={()=>update({scale:'linear'})}>Linear</button>
           <button type="button" aria-pressed={displayedScale==='log'} onClick={()=>update({scale:'log'})}>Log</button></div>
-        <span className="chart-controls-rule" aria-hidden="true"/>
-        <button type="button" className="copy-link" onClick={share}>{linkCopied?'Link copied':'Copy link'}</button>
-        <details className="export-menu"><summary>Export</summary><div><button type="button" disabled={!displayed.points.length||pendingIds.length>0} onClick={()=>downloadText(seriesCsv(displayed.points,{includeX:series.kind==='scatter',xLabel:series.xLabel,yLabel:series.yLabel,metricId:state.chart==='benchmark'?state.metricId:state.chart,metricName,scale:series.scale,omittedIds:series.omittedFromLog.map(point=>point.id),referenceIds:[...displayed.referenceIds]}),'ai-stats-comparison.csv')}>CSV with sources</button>
-          <button type="button" disabled={!displayed.points.length||pendingIds.length>0||view==='table'} onClick={exportPng}>PNG chart</button>
-          <button type="button" disabled={!displayed.points.length||pendingIds.length>0||view==='table'} onClick={()=>void exportSvg(false)}>SVG chart</button>
-          <button type="button" disabled={!displayed.points.length||pendingIds.length>0||view==='table'} onClick={()=>void exportSvg(true)}>Copy SVG</button>
-          <button type="button" onClick={()=>void copyEmbed()}>Copy chart-only link</button></div></details>
-      </div></div>
+      </div>
       {view==='chart'?<ChartLayers options={options} onOptions={patch=>{if(catalogReady||!patch.asOf)updateOptions(patch);}} scatter={series.kind==='scatter'} costAxis={costAxis} canCostWorkload={state.chart==='cost-intelligence'}
         frontier={state.frontier} labels={state.labels} onFrontier={()=>update({frontier:!state.frontier})} onLabels={()=>update({labels:!state.labels})}
         budgetStart={budgetStart} months={months} timelineLoading={timelineRequested&&pendingIds.length>0} asOfMonth={asOfMonth} fallbackMonth={(today??new Date().toISOString()).slice(0,7)+'-01'} playing={playing} onPlay={togglePlay} timelineNote={timelineNote}
-        zoomed={zoom!==null} onResetZoom={()=>setZoom(null)} scores={scores?.file??null} onScoreFile={file=>void loadScores(file)} blendMissing={blend?.missing??0} blendAvailable={blendAvailable}/>:null}
+        zoomed={zoom!==null} onResetZoom={()=>setZoom(null)} scores={scores?.file??null} onScoreFile={file=>void loadScores(file)} blendMissing={blend?.missing??0} blendAvailable={blendAvailable}/>:null}</div>
       {armed&&active?<p className="compare-armed" role="status">Select a second point to set beside {active.label}. <button type="button" onClick={()=>setArmed(false)}>Cancel</button></p>:null}
       {/* The button already says the link was copied, so that one notice is for screen readers only and moves nothing. */}
       <p className={notice===COPIED_NOTICE?'share-notice sr-only':'share-notice'} role="status">{notice}</p>
@@ -458,15 +456,15 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
       {epochSlug&&!series.points.length&&observations.length?<button className="choose-measured" type="button" onClick={chooseMeasured}>Select measured models</button>:null}
       {view==='table'?<CompareTable series={series} points={displayed.points} referenceIds={displayed.referenceIds} activeId={active?.id??null} onPin={setPinned}/>:
       view==='range'?<RangeBars series={series} scale={displayedScale} activeId={active?.id??null} onPreview={setHovered} onPin={pin} svgRef={svg} onShowLinear={onChartShowLinear}/>:
-      <ComparisonChart series={view==='bars'?barsSeries:series} referenceFrontier={view==='chart'?referenceFrontier??undefined:undefined} scale={displayedScale} labels={state.labels} endpointLane activeId={active?.id??null} onPreview={setHovered}
+      <ComparisonChart series={view==='bars'?barsSeries:series} referenceFrontier={view==='chart'?referenceFrontier??undefined:undefined} scale={displayedScale} labels={state.labels} endpointLane activeId={active?.id??null} linkedFamily={linkedFamily} onPreview={setHovered}
         onPin={pin} svgRef={svg} onShowLinear={onChartShowLinear} overlays={chartOverlays}/>}
       {pairFirst&&pairSecond?<PinnedPair series={series} first={pairFirst} second={pairSecond} onClose={()=>setCompareId(null)} onSwap={()=>{setPinned(compareId);setCompareId(pinned);}}/>:
-      <div ref={detailsRef} className="observation-dock"><ObservationDetails zoomable={view==='chart'&&series.kind==='scatter'&&displayed.points.length>0} series={series} point={pinned||series.kind!=='scatter'||view!=='chart'?active:null} pinned={Boolean(pinned)} onPin={()=>setPinned(pinned?null:active?.id??null)} onClose={()=>{setPinned(null);setHovered(null);setArmed(false);}}
+      <div ref={detailsRef} className="observation-dock"><ObservationDetails series={series} point={pinned?active:null} pinned={Boolean(pinned)} onPin={()=>setPinned(pinned?null:active?.id??null)} onClose={()=>{setPinned(null);setHovered(null);setArmed(false);}}
         beatenBy={beatenBy} onInspect={id=>setPinned(id)} onCompare={view==='chart'&&series.kind==='scatter'?()=>setArmed(!armed):undefined} comparing={armed}/></div>}
-      {active&&displayed.referenceIds.has(active.id)?<p className="reference-inspection-note">On the Pareto line for reference. Not in your selection. <button type="button" onClick={()=>toggle(active.modelId)}>Add to selection</button></p>:null}
-      <div className="source-strip"><span>{timelineOn?shownIds.size+' released by '+monthName(asOfMonth!):selectedModelCount+' selected'} · {plotted.length} plotted observations{displayed.referencePoints.length?` + ${displayed.referencePoints.length} Pareto reference models`:''}{series.omittedFromLog.length?` · ${series.omittedFromLog.length} omitted on Log`:''}</span>
-        <span>{sourceLabelsText}</span>
-        {series.excluded.length?<details><summary>{series.excluded.length} excluded</summary><ul>{excludedItems}</ul></details>:null}</div>
+      {pinned&&active&&displayed.referenceIds.has(active.id)?<p className="reference-inspection-note">On the Pareto line for reference. Not in your selection. <button type="button" onClick={()=>toggle(active.modelId)}>Add to selection</button></p>:null}
+      <div className="source-strip"><span>{sourceLinks.length?<>Source: {sourceLinks}</>:'No measurements selected'}</span>
+        {series.omittedFromLog.length?<span>{series.omittedFromLog.length} omitted on Log</span>:null}
+        {series.excluded.length?<details><summary>{series.excluded.length} selected {series.excluded.length===1?'record has':'records have'} no value here</summary><ul>{excludedItems}</ul></details>:null}</div>
     </div><div className="desktop-family-rail" inert={!catalogReady}><ModelSelector {...selectorProps}/></div></div>
     {embed?<p className="embed-credit"><a href="/explore" target="_blank" rel="noopener" onClick={event=>{const url=new URL(window.location.href);url.searchParams.delete('embed');event.currentTarget.href=url.href;}}>AI Stats</a> · sources and exact data on the full page</p>:null}
     <details className="explorer-methodology"><summary>Sources and calculations</summary>
