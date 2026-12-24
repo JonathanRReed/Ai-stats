@@ -20,7 +20,9 @@ describe("not-found page", () => {
     await symlink(join(projectRoot, "src/pages/404.astro"), join(pages, "404.astro"));
     const config = join(fixtureDirectory, "astro.config.mjs");
     await writeFile(config, `import project from "../../astro.config.mjs";
-export default { ...project, srcDir: ${JSON.stringify(relative(projectRoot, sourceDirectory))} };`);
+// This page shows no data, so the test needs neither the saved copy nor its key.
+export default { ...project, integrations: project.integrations.filter(({ name }) => name !== "site-data"),
+  srcDir: ${JSON.stringify(relative(projectRoot, sourceDirectory))} };`);
     const outputDirectory = join(fixtureDirectory, "dist");
     const build = Bun.spawn(
       ["bun", "--bun", "run", "astro", "build",

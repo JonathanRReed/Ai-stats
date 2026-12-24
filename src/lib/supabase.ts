@@ -34,7 +34,7 @@ const readDatabase = createSharedReads({
   fetchImpl: copyOnly(createSteadyFetch({ waits: [1_000, 4_000, 15_000], timeoutMs: 30_000 })),
   // Only Astro sets SSR. A command that saves a deal or a release must always read the live database.
   files: import.meta.env.SSR ? localFiles(process.env) : null,
-  copy: async () => typeof process === 'undefined' ? null : (await openSiteData(process.env, Boolean(import.meta.env.SSR)))?.reads ?? null,
+  copy: async () => typeof process === 'undefined' ? null : (await openSiteData({ ...process.env, PUBLIC_SUPABASE_ANON_KEY: SUPABASE_ANON_KEY }, Boolean(import.meta.env.SSR)))?.reads ?? null,
   onRead: noteRead,
   reads: shared.aiStatsReads ??= new Map(),
 });

@@ -1,10 +1,10 @@
 /**
  * Saves every database read a site build makes, so the build itself makes none (src/lib/site-data.ts).
- * Usage: bun scripts/save-site-data.ts --output .tmp/site-data.json.gz
+ * Usage: bun scripts/save-site-data.ts --output .tmp/site-data.bin
  */
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { hashOf, packSiteData, readReport, unpackSiteData, type SiteData } from '../src/lib/site-data';
+import { hashOf, packSiteData, publicKey, readReport, unpackSiteData, type SiteData } from '../src/lib/site-data';
 import type { SavedRead } from '../src/lib/steady-reads';
 
 type Shared = typeof globalThis & { aiStatsReads?: Map<string, Promise<SavedRead>> };
@@ -34,8 +34,10 @@ export async function collectSiteData(read = readEverything, now = new Date()): 
 
 if (import.meta.main) {
   const output = process.argv[process.argv.indexOf('--output') + 1];
-  if (!process.argv.includes('--output') || !output) throw new Error('Usage: save-site-data --output file.json.gz');
-  const bytes = await packSiteData(await collectSiteData()), sha256 = await hashOf(bytes), saved = await unpackSiteData(bytes, sha256);
+  if (!process.argv.includes('--output') || !output) throw new Error('Usage: save-site-data --output file.bin');
+  // Only what the public key can read may be saved.
+  const key = publicKey(process.env.PUBLIC_SUPABASE_ANON_KEY);
+  const bytes = await packSiteData(await collectSiteData(), key), sha256 = await hashOf(bytes), saved = await unpackSiteData(bytes, key, sha256);
   await mkdir(dirname(output), { recursive: true });
   await writeFile(output, bytes);
   console.log(JSON.stringify({ sha256, savedAt: saved.savedAt, reads: Object.keys(saved.reads).length, bytes: bytes.length }));

@@ -5,8 +5,12 @@
  * release on GitHub. `src/data/site-data.json` names that file and its hash, so a commit always builds from the
  * data it was made with. Builds, previews and local servers then leave the database alone.
  *
- * A read the copy does not hold goes to the database and is listed in the build log. A copy that is missing or
- * damaged stops a preview build. Production says so and reads the database, so a deploy is never blocked.
+ * A read the copy does not hold goes to the database and is listed in the build log. A copy that is missing, damaged or
+ * locked with another key stops a preview build. Production says so and reads the database; if that fails too, the build
+ * fails and the last good site stays up.
+ *
+ * The file is encrypted with a key made from PUBLIC_SUPABASE_ANON_KEY, so opening it takes what already reads the same
+ * rows from the database. That key is public, on the site itself: this keeps plain rows off GitHub, not a secret.
  */
 import type { SavedRead } from './steady-reads';
 
@@ -74,14 +78,42 @@ export async function hashOf(bytes: Uint8Array): Promise<string> {
   const { createHash } = await import('node:crypto');
   return createHash('sha256').update(bytes).digest('hex');
 }
-export async function packSiteData(data: SiteData): Promise<Uint8Array> {
-  const { gzipSync } = await import('node:zlib');
-  return gzipSync(JSON.stringify(checkSiteData(data)), { level: 9 });
+
+const KEY_NAME = 'PUBLIC_SUPABASE_ANON_KEY', LABEL = 'ai-stats site-data v1', IV = 12, TAG = 16;
+/** Throws for a key that can read more than the public can: the copy must hold only public rows. */
+export function publicKey(value: string | undefined): string {
+  const key = value?.trim();
+  if (!key) throw new Error(`${KEY_NAME} is not set, so the saved site data cannot be opened`);
+  if (key.startsWith('sb_publishable_')) return key;
+  let role: unknown;
+  try { role = JSON.parse(Buffer.from(key.split('.')[1], 'base64url').toString('utf8')).role; } catch { /* Not a key at all. */ }
+  if (role !== 'anon') throw new Error(`${KEY_NAME} does not hold a public key`);
+  return key;
 }
-export async function unpackSiteData(bytes: Uint8Array, sha256?: string): Promise<SiteData> {
-  if (sha256 && await hashOf(bytes) !== sha256) throw new Error('Site data does not match its hash');
-  const { gunzipSync } = await import('node:zlib');
-  return checkSiteData(JSON.parse(gunzipSync(bytes).toString('utf8')));
+async function cipherKey(key: string | undefined): Promise<Uint8Array> {
+  const { hkdfSync } = await import('node:crypto');
+  return new Uint8Array(hkdfSync('sha256', publicKey(key), '', LABEL, 32));
+}
+/** Gzip, then AES-256-GCM. The file is the IV, the tag and the encrypted bytes. */
+export async function packSiteData(data: SiteData, key: string | undefined): Promise<Uint8Array> {
+  const [{ gzipSync }, { createCipheriv, randomBytes }] = await Promise.all([import('node:zlib'), import('node:crypto')]);
+  const iv = randomBytes(IV), cipher = createCipheriv('aes-256-gcm', await cipherKey(key), iv, { authTagLength: TAG }).setAAD(Buffer.from(LABEL));
+  const sealed = Buffer.concat([cipher.update(gzipSync(JSON.stringify(checkSiteData(data)), { level: 9 })), cipher.final()]);
+  return Buffer.concat([iv, cipher.getAuthTag(), sealed]);
+}
+export async function unpackSiteData(bytes: Uint8Array, key: string | undefined, sha256?: string): Promise<SiteData> {
+  if (sha256 && await hashOf(bytes) !== sha256) throw new Error('The file is damaged: it does not match its hash');
+  const [{ gunzipSync }, { createDecipheriv }] = await Promise.all([import('node:zlib'), import('node:crypto')]);
+  const secret = await cipherKey(key);
+  let packed: Buffer;
+  try {
+    const cipher = createDecipheriv('aes-256-gcm', secret, bytes.subarray(0, IV), { authTagLength: TAG }).setAAD(Buffer.from(LABEL)).setAuthTag(bytes.subarray(IV, IV + TAG));
+    packed = Buffer.concat([cipher.update(bytes.subarray(IV + TAG)), cipher.final()]);
+  } catch {
+    // The hash already matched, so the bytes are right and the key is not.
+    throw new Error(sha256 ? `${KEY_NAME} here is not the key the file was saved with` : `${KEY_NAME} is not the key the file was saved with, or the file is damaged`);
+  }
+  return checkSiteData(JSON.parse(gunzipSync(packed).toString('utf8')));
 }
 
 export function readPointer(value: unknown): SiteDataPointer {
@@ -93,7 +125,7 @@ export function readPointer(value: unknown): SiteDataPointer {
 
 async function download(pointer: SiteDataPointer & { url: string; sha256: string }): Promise<Uint8Array> {
   const [{ mkdir, readFile, rename, writeFile }, { tmpdir }, { join }] = await Promise.all([import('node:fs/promises'), import('node:os'), import('node:path')]);
-  const folder = join(tmpdir(), 'ai-stats-reads'), path = join(folder, `site-data-${pointer.sha256}.json.gz`);
+  const folder = join(tmpdir(), 'ai-stats-reads'), path = join(folder, `site-data-${pointer.sha256}.bin`);
   const kept = await readFile(path).catch(() => null);
   if (kept && await hashOf(kept) === pointer.sha256) return kept;
   let failure: unknown;
@@ -112,19 +144,19 @@ async function download(pointer: SiteDataPointer & { url: string; sha256: string
   throw failure;
 }
 
-async function open(source: string): Promise<SiteData | null> {
+async function open(source: string, key: string | undefined): Promise<SiteData | null> {
   if (source === 'live') return null;
   const { readFile } = await import('node:fs/promises');
-  if (source !== 'pointer') return unpackSiteData(await readFile(source));
+  if (source !== 'pointer') return unpackSiteData(await readFile(source), key);
   const pointer = readPointer(JSON.parse(await readFile(POINTER, 'utf8')));
   // Before the first refresh with this code there is no copy yet.
   if (!pointer.url || !pointer.sha256) return null;
-  return unpackSiteData(await download({ ...pointer, url: pointer.url, sha256: pointer.sha256 }), pointer.sha256);
+  return unpackSiteData(await download({ ...pointer, url: pointer.url, sha256: pointer.sha256 }), key, pointer.sha256);
 }
 
 /** Opened once per process. A copy that cannot be used throws where one is required, and otherwise warns once. */
-export const openSiteData = (env: Env, inAstro: boolean): Promise<SiteData | null> => shared.aiStatsSiteData ??= open(siteDataSource(env, inAstro)).catch(error => {
+export const openSiteData = (env: Env, inAstro: boolean): Promise<SiteData | null> => shared.aiStatsSiteData ??= open(siteDataSource(env, inAstro), env.PUBLIC_SUPABASE_ANON_KEY).catch(error => {
   if (mustUseCopy(env)) throw new Error(`The saved site data cannot be used: ${error instanceof Error ? error.message : error}`);
-  console.warn(`[site-data] WARNING: the saved copy cannot be used, so this build reads the database. ${error instanceof Error ? error.message : error}`);
+  console.warn(`[site-data] WARNING: the saved copy cannot be used, so pages read the database instead. ${error instanceof Error ? error.message : error}`);
   return null;
 });

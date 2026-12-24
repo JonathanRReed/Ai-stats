@@ -3,9 +3,10 @@ import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { oldAssets, publishSiteData } from '../../scripts/publish-site-data.mjs';
-import { checkSiteData, hashOf, mustUseCopy, packSiteData, readPointer, siteDataSource, unpackSiteData, type SiteData } from './site-data';
+import { checkSiteData, hashOf, mustUseCopy, openSiteData, packSiteData, readPointer, siteDataSource, unpackSiteData, type SiteData } from './site-data';
 import { createSharedReads, type SavedRead } from './steady-reads';
 
+const publicJwt = (name: string, role = 'anon') => `${name}.${Buffer.from(JSON.stringify({ role })).toString('base64url')}.x`, key = publicJwt('a');
 const base = 'https://db.example/rest/v1/';
 const read = (rows: unknown): SavedRead => ({ at: 0, status: 200, headers: [['content-type', 'application/json']], body: JSON.stringify(rows) });
 const rows = (count: number) => Array.from({ length: count }, (_, id) => ({ id }));
@@ -38,9 +39,40 @@ test('a copy that lost a table, a catalog or its rows is refused, and so is a ch
   expect(() => checkSiteData(copy(reads => { reads[`${base}aa_models?select=id%2Cname\n\n\n`] = read([]); }))).toThrow('0 rows of aa_models');
   expect(() => checkSiteData(copy(reads => { Object.values(reads)[0].status = 500; }))).toThrow('failed read');
   expect(() => checkSiteData({})).toThrow('wrong shape');
-  const bytes = await packSiteData(copy()), sha256 = await hashOf(bytes);
-  expect(Object.keys((await unpackSiteData(bytes, sha256)).reads)).toHaveLength(11);
-  await expect(unpackSiteData(bytes, 'f'.repeat(64))).rejects.toThrow('does not match its hash');
+});
+
+test('the file opens only with the key it was saved with, and says what is wrong when it does not', async () => {
+  const bytes = await packSiteData(copy(), key), sha256 = await hashOf(bytes);
+  expect(Object.keys((await unpackSiteData(bytes, key, sha256)).reads)).toHaveLength(11);
+  expect(Buffer.from(bytes).includes('aa_models')).toBe(false);
+  // A new IV each time, so two saves of the same data differ.
+  expect(await hashOf(await packSiteData(copy(), key))).not.toBe(sha256);
+  await expect(unpackSiteData(bytes, publicJwt('b'), sha256)).rejects.toThrow('PUBLIC_SUPABASE_ANON_KEY here is not the key the file was saved with');
+  await expect(unpackSiteData(bytes, undefined, sha256)).rejects.toThrow('PUBLIC_SUPABASE_ANON_KEY is not set');
+  const damaged = Uint8Array.from(bytes); damaged[200] ^= 1;
+  await expect(unpackSiteData(damaged, key, sha256)).rejects.toThrow('damaged');
+  await expect(unpackSiteData(damaged, key)).rejects.toThrow('or the file is damaged');
+  await expect(packSiteData(copy(), publicJwt('a', 'service_role'))).rejects.toThrow('does not hold a public key');
+});
+
+test('a missing, damaged or locked copy stops a preview, and sends production to the database with a warning', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'site-data-open-')), good = join(folder, 'good'), damaged = join(folder, 'damaged');
+  const bytes = await packSiteData(copy(), key), broken = Uint8Array.from(bytes); broken[200] ^= 1;
+  await writeFile(good, bytes); await writeFile(damaged, broken);
+  const shared = globalThis as { aiStatsSiteData?: unknown }, warn = console.warn, said: string[] = [];
+  const attempt = async (file: string, branch: string, withKey = key) => {
+    delete shared.aiStatsSiteData;
+    return openSiteData({ CF_PAGES: '1', CF_PAGES_BRANCH: branch, AI_STATS_SITE_DATA: file, PUBLIC_SUPABASE_ANON_KEY: withKey }, true);
+  };
+  console.warn = (line: string) => { said.push(line); };
+  try {
+    expect((await attempt(good, 'games/x'))?.savedAt).toBe('2026-12-24T07:40:00.000Z');
+    for (const [file, withKey, reason] of [[join(folder, 'none'), key, 'ENOENT'], [damaged, key, 'damaged'], [good, publicJwt('b'), 'not the key']] as const) {
+      await expect(attempt(file, 'games/x', withKey)).rejects.toThrow(reason);
+      expect(await attempt(file, 'main', withKey)).toBeNull();
+      expect(said.at(-1)).toContain(reason);
+    }
+  } finally { console.warn = warn; delete shared.aiStatsSiteData; }
 });
 
 test('Astro builds from the copy; tests and scripts do not unless told; a preview may not fall back', () => {
@@ -61,15 +93,15 @@ test('the pointer names only a file from this repository\'s release', async () =
 
 test('publishing uploads the file, checks the upload, then moves the pointer', async () => {
   const folder = await mkdtemp(join(tmpdir(), 'site-data-test-')), input = join(folder, 'data.gz'), pointerPath = join(folder, 'pointer.json');
-  const bytes = await packSiteData(copy()), calls: string[] = [];
+  const bytes = await packSiteData(copy(), key), calls: string[] = [];
   await writeFile(input, bytes);
   const github = async (...args: string[]) => { calls.push(args.slice(0, 2).join(' ')); return '{"assets":[]}'; };
-  const pointer = await publishSiteData({ input, github, pointerPath, fetchImpl: (async () => new Response(bytes as BodyInit)) as unknown as typeof fetch });
+  const pointer = await publishSiteData({ input, key, github, pointerPath, fetchImpl: (async () => new Response(bytes as BodyInit)) as unknown as typeof fetch });
   expect(calls).toEqual(['release view', 'release upload']);
   expect(JSON.parse(await readFile(pointerPath, 'utf8'))).toEqual(pointer);
   await writeFile(pointerPath, 'unchanged');
-  await expect(publishSiteData({ input, github, pointerPath, fetchImpl: (async () => new Response('cut short')) as unknown as typeof fetch })).rejects.toThrow('hash');
+  await expect(publishSiteData({ input, key, github, pointerPath, fetchImpl: (async () => new Response('cut short')) as unknown as typeof fetch })).rejects.toThrow('damaged');
   expect(await readFile(pointerPath, 'utf8')).toBe('unchanged');
-  const asset = (day: number) => ({ name: `site-data-${String(day).padStart(16, '0')}.json.gz`, createdAt: `2026-12-0${day}` });
+  const asset = (day: number) => ({ name: `site-data-${String(day).padStart(16, '0')}.bin`, createdAt: `2026-12-0${day}` });
   expect(oldAssets([asset(1), asset(3), asset(2), { name: 'notes.txt', createdAt: '2020' }], 2)).toEqual([asset(1).name]);
 });
