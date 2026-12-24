@@ -518,7 +518,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
       <p>Models and reasoning levels are matched by a reviewed list of names. A name that is not on it stays apart, with one source.</p></>:<>
       <p>Task cost is Artificial Analysis’s weighted average cost across its Intelligence Index tasks, including input, cache, reasoning and answer tokens. It is a benchmark measure, not a real-world task price. Total evaluation cost is AA’s separate spend on the complete evaluation. Neither comes from token price.</p>
       <p>Blended price weights input and output tokens 3:1. Missing values are excluded and listed. A recorded zero stays zero.</p>
-      <p>Automatic selections and Pareto lines leave out free models and zero-cost points. Free models stay in search and the Free text routes preset. Pareto lines compare records on the same AA index version and timing settings.</p>
+      <p>Automatic selections and Pareto lines leave out free models and zero-cost points. Free models stay in search and the Free text routes preset. A model is on the Pareto line when no other model scores at least as high for less, or higher for the same cost. On the speed chart, faster takes the place of cheaper. Pareto lines compare records on the same AA index version and timing settings.</p>
       </>}
     </details>
     {byTaskSource?null:<details className="explorer-data"><summary>Exact chart data ({displayed.points.length} observations)</summary><div className="exact-table-scroll"><table>

@@ -2,7 +2,7 @@ import HorizontalBars from './HorizontalBars';
 import {memo,useId,useMemo,useRef,useState,type CSSProperties,type PointerEvent as ReactPointerEvent,type RefObject} from 'react';
 import {plotGeometry,formatChartNumber,type PlotZoom} from '../../lib/compare-geometry';
 import {axisTick,axisValue,axisWords,fittingTicks,tickTier} from '../../lib/chart-axis';
-import {frontierBoundary} from '../../lib/frontier-boundary';
+import {paretoLine} from '../../lib/pareto-line';
 import {nearestMark} from '../../lib/nearest-mark';
 import {byEffort,chartFamilyKey,pointAfterKey} from '../../lib/point-keys';
 import {reasoningLabel} from '../../lib/compare-family-lines';
@@ -63,6 +63,10 @@ const frameHeight=(width:number,compact:boolean)=>width<600?380:compact?Math.min
 /** Segments of a polyline, so a line made of percentages can still bend. */
 const segments=<T extends {cx:number;cy:number}>(points:readonly T[])=>points.slice(1).map((point,index)=>[points[index],point] as const);
 
+/** Stretched over the plot as one path, so its dashes run on through every point and keep their length at any width. */
+const ParetoPath=({line}:{line:Array<[number,number]>})=><svg viewBox={`0 0 ${U} ${U}`} preserveAspectRatio="none" width="100%" height="100%" overflow="visible">
+  <polyline className="frontier-line" points={line.map(([x,y])=>round3(x)+','+round3(y)).join(' ')} vectorEffect="non-scaling-stroke"/></svg>;
+
 const EMPTY_OVERLAYS:ChartOverlays={};
 
 /** The level a printed score was measured at, as the tables draw it: a rising scale of six. */
@@ -96,7 +100,6 @@ function ComparisonChart({series,referenceFrontier,scale,labels,endpointLane=fal
     const currentFrontierIds=new Set(Object.values(displayReference?.frontierGroups??{}).flat().filter(item=>referencePlottableIds.has(item)));
     const ownFrontierIds=new Set(displayReference?[]:Object.values(series.frontierGroups).flat());
     const frontierIds=new Set([...currentFrontierIds,...ownFrontierIds]);
-    const hasFrontier=frontierIds.size>0;
 
     const families=[...new Map(series.points.map(point=>[familyKey(point),point])).values()];
     // Names that collide across labs or sources carry the lab so two lines never share one label.
@@ -145,14 +148,13 @@ function ComparisonChart({series,referenceFrontier,scale,labels,endpointLane=fal
       }
       return {level,samples};
     }).filter(path=>path.samples.length>1);
-    const boundaries=Object.entries((displayReference??series).frontierGroups).map(([key,ids])=>{
-      const members=(displayReference??series).points.filter(point=>ids.includes(point.id));
-      return {key,corners:frontierBoundary(members,{higherXIsBetter:series.higherXIsBetter,xPixel:plot.xPixel,yPixel:plot.yPixel,left:0,right:U,floor:U,drawable:x=>!plot.logX||x>0})};
-    }).filter(boundary=>boundary.corners.length>1);
-    // The name sits on the last flat stretch, where nothing can be plotted above it.
-    const topLevel=boundaries.length?Math.min(...boundaries.map(({corners})=>corners[series.higherXIsBetter?0:corners.length-1][1])):null;
-    const boundaryLabelY=topLevel!==null&&topLevel>=0&&topLevel<=U?topLevel:null;
-    const ghostSegs=ghostLine&&ghostLine.length>1?segments(ghostLine.filter(point=>chartScale!=='log'||point.x>0).map(point=>({cx:plot.xPixel(point.x),cy:plot.yPixel(point.y)}))):[];
+    const placed={xPixel:plot.xPixel,yPixel:plot.yPixel,drawable:(x:number)=>!plot.logX||x>0};
+    const paretoLines=Object.entries((displayReference??series).frontierGroups).map(([key,ids])=>
+      ({key,line:paretoLine((displayReference??series).points.filter(point=>ids.includes(point.id)),placed)})).filter(({line})=>line.length>1);
+    // The name sits over the best score on the line, where nothing can be plotted above it.
+    const top=paretoLines.flatMap(({line})=>line).sort((a,b)=>a[1]-b[1])[0];
+    const paretoLabelAt=top&&inPlot({cx:top[0],cy:top[1]})?top:null;
+    const ghostPath=paretoLine(ghostLine??[],placed);
     const pointMeta=inspectablePoints.map(point=>{
       const key=familyKey(point),stale=stalenessTier(point.receipt.observedAt,today);
       return {
@@ -161,7 +163,8 @@ function ComparisonChart({series,referenceFrontier,scale,labels,endpointLane=fal
         isFrontier:frontierIds.has(point.id),
         ariaLabel:point.label+': '+axisValue(point.y,series.yLabel)+' '+axisWords(series.yLabel).title+', '+axisValue(point.x,series.xLabel)+' '+axisWords(series.xLabel).title.toLowerCase()+(selectedIds.has(point.id)?'':' · Pareto reference model'),
       };
-    });
+    // Drawn last, so a faded mark never covers a point on the line.
+    }).sort((a,b)=>Number(a.isFrontier)-Number(b.isFrontier));
 
     const xTicks=plot.xTicks.map(tick=>({at:tick.position/U,label:axisTick(tick.value,series.xLabel),tier:tickTier(tick.value,plot.logX)}));
     const rightMargin=(width:number)=>laneWidth===null||width<LANE_MIN_WIDTH?16:width<LANE_VALUES_WIDTH?laneWidth:laneWideWidth!;
@@ -173,10 +176,10 @@ function ComparisonChart({series,referenceFrontier,scale,labels,endpointLane=fal
     const ends=endpointLabels(endpointCandidates,{top:0,bottom:endpointGroups*LANE_GAP,gap:LANE_GAP,activeId:null})
       .map(item=>({group:item.group,point:byId.get(item.id)!})).sort((a,b)=>b.point.y-a.point.y||a.point.x-b.point.x||a.group.localeCompare(b.group));
     return {
-      currentFrontierIds,hasFrontier,families,
-      laneName,laneWidth,laneWideWidth,plot,byId,selectedIds,inspectablePoints,frontierFamilies,selectedFamilies,lines,
+      currentFrontierIds,families,
+      laneName,laneWidth,laneWideWidth,plot,byId,selectedIds,inspectablePoints,selectedFamilies,lines,
       endpointCandidates,endpointGroups,laneWidths,baseLaneSets,laneRules,costAxis,radiusFor,speeds,valuePaths,
-      boundaries,boundaryLabelY,ghostSegs,pointMeta,xTicks,tickRules,ends,
+      paretoLines,paretoLabelAt,ghostPath,pointMeta,xTicks,tickRules,ends,
     };
   },[isBars,series,referenceFrontier,displayReference,chartScale,selectedPlottable,laneAllowed,domainPoints,zoom,frontierFocus,compact,scope,sizeBySpeed,valueLines,today,ghostLine]);
 
@@ -195,8 +198,8 @@ function ComparisonChart({series,referenceFrontier,scale,labels,endpointLane=fal
     <HorizontalBars series={series} points={selectedPlottable} scale={chartScale} activeId={activeId} onPreview={onPreview} onPin={onPin} svgRef={svgRef}/>
   </div>;
 
-  const {currentFrontierIds,hasFrontier,families,laneName,laneWidth,laneWideWidth,plot,byId,inspectablePoints,frontierFamilies,selectedFamilies,lines,laneRules,costAxis,radiusFor,speeds,valuePaths,
-    boundaries,boundaryLabelY,ghostSegs,pointMeta,xTicks,tickRules,ends}=base!;
+  const {currentFrontierIds,families,laneName,laneWidth,laneWideWidth,plot,byId,inspectablePoints,selectedFamilies,lines,laneRules,costAxis,radiusFor,speeds,valuePaths,
+    paretoLines,paretoLabelAt,ghostPath,pointMeta,xTicks,tickRules,ends}=base!;
 
   const activePoint=activeId?(byId.get(activeId)??null):null;
   const activeInspectable=activePoint&&inspectablePoints.some(point=>point.id===activePoint.id)?activePoint:null;
@@ -206,8 +209,9 @@ function ComparisonChart({series,referenceFrontier,scale,labels,endpointLane=fal
   const linkedPoint=linkedFamily?families.find(point=>point.family===linkedFamily):undefined;
   const focusFamily=activeFamily??(linkedPoint?familyKey(linkedPoint):null)??soloFamily;
   // One emphasis rule for lines, points and labels: inspection wins, then a row pointed at, then a held family.
-  // With hundreds of records on screen the Pareto line leads; otherwise only records outside the selection step back.
-  const emphasis=(key:string)=>focusFamily?(key===focusFamily?'focus':'dim'):frontierFocus&&hasFrontier?(frontierFamilies.has(key)?'lead':'rest'):selectedFamilies.has(key)?'plain':'rest';
+  // While the Pareto line is drawn, its points lead and every other mark steps back. Names and numbers are always `onLine`, so they never fade.
+  const emphasis=(key:string,onLine=true)=>key===focusFamily?'focus':paretoLines.length?(onLine?'lead':'back'):focusFamily?'dim':selectedFamilies.has(key)?'plain':'rest';
+  const paretoRule=(displayReference?'no other current model':'no other model shown')+(series.higherXIsBetter?' scores at least as high and is faster, or scores higher at the same speed':' scores at least as high for less, or higher for the same cost');
   const radius=(point:SeriesPoint)=>radiusFor?.(point.outputSpeed)??(activeId===point.id?6.5:4.75);
   const beaten=held&&activeInspectable?new Set(dominators(activeInspectable,inspectablePoints,series.higherXIsBetter).map(point=>point.id)):new Set<string>();
   const showBudget=budget!==null&&costAxis;
@@ -292,13 +296,6 @@ function ComparisonChart({series,referenceFrontier,scale,labels,endpointLane=fal
           {xTicks.map((tick,index)=>tick.tier===0&&plot.logX?<line key={'grid:'+index} className="plot-grid" x1={pct(tick.at)} x2={pct(tick.at)} y1="0" y2="100%"/>:null)}
           {xTicks.map((tick,index)=><svg key={tick.label+':'+tick.at} x={pct(tick.at)} y="100%" overflow="visible"><line className="plot-tick-mark" x1="0" x2="0" y1="0" y2={tick.tier===0?6:4}/>
             <text className="plot-tick" data-xt={index} data-under={underFlag(tick.at*U)} x="0" y="21" textAnchor="middle">{tick.label}</text></svg>)}
-          {boundaries.length?<g clipPath={`url(#${clipId})`} className="frontier-boundary" aria-label={displayReference?'Current Pareto line':'Pareto line'}>
-            <title>{series.higherXIsBetter?'Pareto line: the best score at each speed or faster':'Pareto line: the best score at each cost or less'}</title>
-            <svg viewBox={`0 0 ${U} ${U}`} preserveAspectRatio="none" width="100%" height="100%" overflow="visible">
-              {boundaries.map(({key,corners})=>{const path=corners.map(([x,y])=>round3(x)+','+round3(y)).join(' ');return <g key={key}>
-                <polygon className="frontier-reach" points={`${path} ${round3(corners[corners.length-1][0])},${U} ${round3(corners[0][0])},${U}`}/>
-                <polyline className="frontier-line" points={path} vectorEffect="non-scaling-stroke"/></g>;})}
-            </svg></g>:null}
           <line className="plot-axis" x1="0" x2="100%" y1="100%" y2="100%"/>
 
           {valuePaths.map(path=>{const end=path.samples[path.samples.length-1];const top=end.cy<=2;
@@ -310,17 +307,18 @@ function ComparisonChart({series,referenceFrontier,scale,labels,endpointLane=fal
             {set.labels.map((item,index)=>{const point=byId.get(item.id);if(!point)return null;
               const t=item.cx/U,u=item.cy/U,y=stackedLabelY(set.fractions,index,{gap:LANE_GAP,top:LANE_TOP,bottom:LANE_BOTTOM});
               const dx=`calc(${cq(1-t,'w')} + 2px)`,dy=`calc(${y} - ${cq(u,'h')})`;
-              return <g key={item.group} className="family-endpoint-leader" data-emphasis={emphasis(item.group)}
+              return <g key={item.group} className="family-endpoint-leader" data-emphasis={emphasis(item.group,false)}
                 style={{transform:`translate(calc(${cq(t,'w')} + 7px),${cq(u,'h')}) rotate(atan2(${dy},${dx}))`}}>
                 <rect y="-.5" height="1" fill={labFamilyColor(point.family,point.provider)} style={{width:`hypot(${dx},${dy})`}}/></g>;})}
           </g>)}
           <g clipPath={`url(#${clipId})`}>
-            {ghostSegs.length?<g className="ghost-frontier" aria-label={ghostLabel}>
-              {ghostSegs.map(([from,to],index)=>
-                <line key={index} x1={at(from.cx)} y1={at(from.cy)} x2={at(to.cx)} y2={at(to.cy)}/>)}</g>:null}
-            {lines.map(points=><g key={'line:'+familyKey(points[0])+':'+points[0].cohortKey} className="variant-link" data-emphasis={emphasis(familyKey(points[0]))}
+            {lines.map(points=><g key={'line:'+familyKey(points[0])+':'+points[0].cohortKey} className="variant-link" data-emphasis={emphasis(familyKey(points[0]),false)}
               stroke={labFamilyColor(points[0].family,points[0].provider)}>
               {segments(points).map(([from,to])=><line key={from.id+':'+to.id} x1={at(from.cx)} y1={at(from.cy)} x2={at(to.cx)} y2={at(to.cy)}/>)}</g>)}
+            {ghostPath.length?<g className="frontier-boundary is-ghost" aria-label={ghostLabel}><ParetoPath line={ghostPath}/></g>:null}
+            {paretoLines.length?<g className="frontier-boundary" aria-label={displayReference?'Current Pareto line':'Pareto line'}>
+              <title>{'Pareto line: for each model on it, '+paretoRule}</title>
+              {paretoLines.map(({key,line})=><ParetoPath key={key} line={line}/>)}</g>:null}
           </g>
 
           {activeInspectable?<g className="point-guide" aria-hidden="true">
@@ -331,7 +329,7 @@ function ComparisonChart({series,referenceFrontier,scale,labels,endpointLane=fal
           {pointMeta.map(({point,key,stale,cx,cy,color,isFrontier,ariaLabel})=>{const size=radius(point);
             return <g key={point.id} data-point={point.id} role="button" tabIndex={point.id===tabStop?0:-1} aria-label={ariaLabel}
             className={'chart-point'+(activeId===point.id?' is-active':'')+(isFrontier?' is-frontier':'')+(compareId===point.id?' is-compared':'')+(budgetBest?.id===point.id?' is-budget-best':'')}
-            data-emphasis={emphasis(key)} data-off={point.reasoning==='none'?'':undefined} data-beats={beaten.has(point.id)?'true':undefined} data-stale={stale||undefined}
+            data-emphasis={emphasis(key,isFrontier)} data-off={point.reasoning==='none'?'':undefined} data-beats={beaten.has(point.id)?'true':undefined} data-stale={stale||undefined}
             onFocus={()=>onPreview(point.id)}
             onBlur={()=>onPreview(null)} onClick={event=>onPin(point.id,event.shiftKey)}
             onKeyDown={event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();onPin(point.id,event.shiftKey);return;}
@@ -343,10 +341,13 @@ function ComparisonChart({series,referenceFrontier,scale,labels,endpointLane=fal
           </g>;})}
 
           {budgetX!==null?<rect className="budget-shade" aria-hidden="true" style={{x:at(budgetX),y:'-8px',width:at(U-budgetX),height:'calc(100% + 8px)'}}/>:null}
-          {activeInspectable?<circle className="inspection-ring" aria-hidden="true" cx={at(activeInspectable.cx)} cy={at(activeInspectable.cy)} r={radius(activeInspectable)+3}/>:null}
+          {/* The mark again, over any other that shares its place. */}
+          {activeInspectable?<g className="chart-point is-active" data-off={activeInspectable.reasoning==='none'?'':undefined} aria-hidden="true">
+            <circle className="point-mark" cx={at(activeInspectable.cx)} cy={at(activeInspectable.cy)} r={radius(activeInspectable)} style={{'--mark':labFamilyColor(activeInspectable.family,activeInspectable.provider)} as CSSProperties}/>
+            <circle className="inspection-ring" cx={at(activeInspectable.cx)} cy={at(activeInspectable.cy)} r={radius(activeInspectable)+3}/></g>:null}
           {brush?<rect className="zoom-brush" aria-hidden="true" x={at(Math.min(brush.x0,brush.x1))} y={at(Math.min(brush.y0,brush.y1))}
             width={at(Math.abs(brush.x1-brush.x0))} height={at(Math.abs(brush.y1-brush.y0))}/>:null}
-          {boundaryLabelY!==null?<text className="frontier-label" x={series.higherXIsBetter?0:'100%'} dx={series.higherXIsBetter?4:-4} y={at(boundaryLabelY)} dy="-11" textAnchor={series.higherXIsBetter?'start':'end'}>Pareto line</text>:null}
+          {paretoLabelAt?<text className="frontier-label" x={at(paretoLabelAt[0])} y={at(paretoLabelAt[1])} dy="-12" textAnchor={paretoLabelAt[0]<U*.15?'start':paretoLabelAt[0]>U*.85?'end':'middle'}>Pareto line</text>:null}
           {/* One surface answers for every mark, so a near miss still finds the closest point. */}
           <rect className="plot-surface" data-on={activeInspectable?'':undefined} x="-8" y="-8" fill="transparent"
             onPointerDown={startBrush} onPointerMove={point} onPointerUp={endBrush} onPointerCancel={()=>setBrush(null)}

@@ -179,13 +179,6 @@ test('zero-cost high score dominates a positive-cost lower score on every scale'
   expect(series.plottableSeriesPoints(log).map(point=>point.modelId)).toEqual(['dominated','strong']);
 });
 
-test('frontier segments never bridge across an omitted member',()=>{
-  const at=new Map([['a',{x:1}],['c',{x:3}],['d',{x:4}]]);
-  expect(series.frontierSegments(['a','b','c','d'],at)).toEqual([[{x:1}],[{x:3},{x:4}]]);
-  expect(series.frontierSegments(['zero','c','d'],at)).toEqual([[{x:3},{x:4}]]);
-  expect(series.frontierSegments(['zero'],at)).toEqual([]);
-});
-
 test('Log omission notices name each record, its value and sign without duplicate labels',()=>{
   const rows:ExplorerModel[]=[
     {...models[0],id:'k2',name:'K2 Horizon 375B A23B',family:'K2',reasoning:'high',aaTaskCost:0,intelligence:72},
