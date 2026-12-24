@@ -53,6 +53,15 @@ test('a page with no limit of its own still has one', () => {
   expect(pageWeights(root, { ...roomy, '*': 20 }).problem).toContain('404.html');
 });
 
+// Compressed, a page this long can look light. With its styles inside, each page is longer than it was.
+test('names a page so long that Google would not read the end of it', () => {
+  const at = join(root, 'long.html');
+  writeFileSync(at, 'a'.repeat(1_600_000));
+  expect(pageWeights(root, roomy).problem).toContain('long.html: 1600 kB of HTML');
+  rmSync(at);
+  expect(pageWeights(root, roomy).problem).toBeUndefined();
+});
+
 const PULL_REQUESTS = [{ CF_PAGES: '1', CF_PAGES_BRANCH: 'site/weight' }, { GITHUB_ACTIONS: 'true', GITHUB_EVENT_NAME: 'pull_request' }, {}];
 const REFRESHES = [{ CF_PAGES: '1', CF_PAGES_BRANCH: 'main' }, { CF_PAGES: '1' }, ...['schedule', 'workflow_dispatch', 'workflow_run', 'push'].map((GITHUB_EVENT_NAME) => ({ GITHUB_ACTIONS: 'true', GITHUB_EVENT_NAME }))];
 const heavy = { ...roomy, 'index.html': 40 };

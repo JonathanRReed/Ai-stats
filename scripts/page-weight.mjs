@@ -3,6 +3,8 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, posix } from 'node:path';
 
 const compressed = body => brotliCompressSync(body, { params: { [constants.BROTLI_PARAM_QUALITY]: 4 } }).length;
+/** Googlebot reads the first 2 MB of a page and drops the rest without a word. */
+const MOST_HTML_BYTES = 1_500_000;
 const LOADED_ISLAND = /<astro-island\b[^>]*\bclient="load"[^>]*>/g;
 
 /**
@@ -56,16 +58,17 @@ export function pageWeight(html, read) {
  * @param {string} root @param {Record<string, number>} most kB by kind
  */
 export function pageWeights(root, most) {
-  const read = siteReader(root), heaviest = {};
+  const read = siteReader(root), heaviest = {}, long = [];
   for (const page of readdirSync(root, { recursive: true }).filter(name => name.endsWith('.html')).sort()) {
     const kind = [page, `${page.split('/')[0]}/`].find(name => name in most) ?? '*';
-    const size = Math.round(pageWeight(readFileSync(join(root, page), 'utf8'), read) / 1000);
+    const html = readFileSync(join(root, page)), size = Math.round(pageWeight(html.toString(), read) / 1000);
+    if (html.length > MOST_HTML_BYTES) long.push(`${page}: ${Math.round(html.length / 1000)} kB of HTML, and Google stops reading at 2,000.`);
     if (size > (heaviest[kind]?.size ?? 0)) heaviest[kind] = { page, size };
   }
-  const over = Object.entries(heaviest).filter(([kind, { size }]) => size > most[kind]);
+  const over = Object.entries(heaviest).filter(([kind, { size }]) => size > most[kind]).map(([kind, { page, size }]) => `${page}: ${size} kB, limit ${most[kind]}.`);
   return {
     sizes: Object.fromEntries(Object.entries(heaviest).map(([kind, { page, size }]) => [kind, `${size} of ${most[kind]} kB (${page})`])),
-    problem: over.length ? `A first visit loads too much. ${over.map(([kind, { page, size }]) => `${page}: ${size} kB, limit ${most[kind]}.`).join(' ')} Find what grew, or raise the limit in scripts/validate-build.mjs and say why.` : undefined,
+    problem: over.length || long.length ? `A first visit loads too much. ${[...over, ...long].join(' ')} Find what grew, or raise the limit in scripts/validate-build.mjs and say why.` : undefined,
   };
 }
 
