@@ -11,9 +11,11 @@ on:
 permissions:
   contents: write
 
+# Shared with Publish app data: both write to the database, so they take turns.
+# queue: max keeps every waiting run; the default drops all but the newest.
 concurrency:
-  group: refresh-benchmark-evidence
-  cancel-in-progress: false
+  group: production-data
+  queue: max
 
 jobs:
   refresh:

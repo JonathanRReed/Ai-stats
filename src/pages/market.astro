@@ -8,8 +8,8 @@ import ScrollToTop from "../components/ScrollToTop.astro";
 import MarketScatter from "../components/market/MarketScatter";
 import LabKey from "../components/LabKey.astro";
 import ModelLabel from "../components/models/ModelLabel.astro";
-import type { MarketPoint } from "../lib/market-chart";
-import { modelNameParts, shortModelName } from "../lib/model-name-parts";
+import { bestSettings, type MarketPoint } from "../lib/market-chart";
+import { modelNameParts, modelTitle, shortModelName } from "../lib/model-name-parts";
 import RouteDumbbells from "../components/market/RouteDumbbells.astro";
 import { gapText, routeMoney } from "../components/market/route-gap";
 import { getMarketData } from "../lib/market-load";
@@ -45,8 +45,9 @@ const usagePoints: MarketPoint[] = usageScore.points.map((point) => ({
 const routeFetchDate = newest(routes.rows.map((row) => row.routeFetchedAt));
 const discounted = routes.rows.filter((row) => row.saving > 0);
 
+const standing = bestSettings(latency.points);
 const latencyPoints: MarketPoint[] = latency.points.map((point) => ({
-  id: slugOf(point.path), label: shortModelName(point.name), provider: point.provider, x: point.ttft, y: point.speed, index: point.index,
+  id: slugOf(point.path), label: shortModelName(point.name), provider: point.provider, x: point.ttft, y: point.speed, index: point.index, model: standing.has(point) ? modelTitle(modelNameParts(point.name)) : undefined,
 }));
 const observedDays = new Set(latency.points.map((point) => isoDay(point.observedAt)));
 const latencyObserved = newest(latency.points.map((point) => point.observedAt));
@@ -127,14 +128,13 @@ const jsonLd = JSON.stringify({
       <section class="market-section" id="latency" aria-labelledby="latency-heading">
         <header class="market-section-head">
           <h2 id="latency-heading">Time to first token and output speed</h2>
-          <p>{latency.points.length} of {latency.points.length + latency.missing} models have both</p>
         </header>
         <MarketScatter client:visible points={latencyPoints} kind="latency" />
         <p class="market-sources">
           Source: <a href="https://artificialanalysis.ai/" rel="noopener noreferrer">Artificial Analysis</a>, observed {formatDate(latencyObserved)}.
         </p>
         <details class="market-table" data-latency>
-          <summary>Exact data ({latency.points.length} models)</summary>
+          <summary>Exact data ({latency.points.length} of {latency.points.length + latency.missing} records have both)</summary>
           <div class="market-table-scroll" tabindex="0" role="region" aria-label="Latency and speed data"><table class="dt">
             <thead><tr><th scope="col">Model</th><th scope="col">Lab</th><th scope="col" class="n" data-sort="wait">First token</th><th scope="col" class="n" data-sort="speed">Tokens/s</th><th scope="col" class="n" data-sort="index">AA Index</th>{observedDays.size > 1 ? <th scope="col">Observed</th> : null}</tr></thead>
             <tbody>{latency.points.map((point) => <tr data-v={`${point.ttft},${point.speed},${point.index ?? ""}`}>

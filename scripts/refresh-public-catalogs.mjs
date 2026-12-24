@@ -5,6 +5,7 @@ import {fileURLToPath} from 'node:url';
 import { CATALOG_URLS, normalizeCatalog, validCatalogRecords } from './public-catalogs.mjs';
 import { prepareSourceSnapshot } from './source-snapshots.mjs';
 import { retryDelayMs } from './source-refresh-policy.mjs';
+import { createSteadyFetch } from '../src/lib/steady-reads.ts';
 
 const verifiedCachedInput = (sourceKey, cached, fetchedAt) => {
   if (!cached || cached.payload?.schemaVersion !== 1 || cached.payload?.sourceKey !== sourceKey ||
@@ -62,7 +63,7 @@ export async function prepareCatalogRefresh({ sourceKey, store, fetchImpl = (url
 }
 
 /** @param {{baseUrl:string,serviceKey:string,fetchImpl?:(input:string|URL|Request,init?:RequestInit)=>Promise<Response>}} options */
-export function createCatalogStore({baseUrl,serviceKey,fetchImpl=(url,init)=>globalThis.fetch(url,init)}) {
+export function createCatalogStore({baseUrl,serviceKey,fetchImpl=createSteadyFetch()}) {
   let origin;
   try {
     const url=new URL(baseUrl);
@@ -75,7 +76,7 @@ export function createCatalogStore({baseUrl,serviceKey,fetchImpl=(url,init)=>glo
   const request=async(endpoint,body)=>{
     let response;
     try {response=await fetchImpl(origin+'/rest/v1/'+endpoint,{
-      method:body===undefined?'GET':'POST',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(30000),
+      method:body===undefined?'GET':'POST',cache:'no-store',redirect:'error',
       headers:{apikey:serviceKey,Authorization:'Bearer '+serviceKey,Accept:'application/json','Content-Type':'application/json'},
       ...(body===undefined?{}:{body:JSON.stringify(body)}),
     });}catch{throw new Error('Catalog storage request failed');}
@@ -118,7 +119,7 @@ export function createCatalogStore({baseUrl,serviceKey,fetchImpl=(url,init)=>glo
   };
 }
 const argument=(argv,name)=>{const index=argv.indexOf(name);return index>=0?argv[index+1]:undefined;};
-export async function runCatalogCli({argv=process.argv.slice(2),env=process.env,fetchImpl=(url,init)=>globalThis.fetch(url,init)}={}) {
+export async function runCatalogCli({argv=process.argv.slice(2),env=process.env,fetchImpl=createSteadyFetch()}={}) {
   const store=createCatalogStore({baseUrl:env.SUPABASE_URL??'',serviceKey:env.SUPABASE_SERVICE_ROLE_KEY??'',fetchImpl});
   if(argv.includes('--prepare')===argv.includes('--publish'))throw new Error('Choose exactly one of --prepare or --publish');
   const file=path.resolve(argument(argv,argv.includes('--prepare')?'--output':'--input')??'.tmp/public-catalog-candidates.json');
