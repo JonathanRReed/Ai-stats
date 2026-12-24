@@ -1,54 +1,23 @@
 /**
- * Pure builders for /changes and /changes.xml. Every entry comes from a recorded date:
- * a source's release date, AI Stats' first observation, an evaluation date, or the
- * retrieval timestamps of two committed snapshot versions. Nothing is interpolated.
+ * Pure builders for /changes and /changes.xml. Every entry comes from a recorded date: a source's
+ * release date, AI Stats' first observation, or the retrieval that first held a result or a new
+ * score. Nothing is interpolated, and what the build could not read stays null.
  */
-import type {FirstRecorded, ScoreRevision} from './change-log-diff';
-import {benchmarkPath} from './site-routes';
-import {displayLevel, displayName} from './model-name-parts';
-
-export type ChangeKind = 'model-release' | 'model-added' | 'score-revised' | 'results-recorded' | 'result-evaluated' | 'source-refresh';
-
-export const CHANGE_KIND_LABELS: Record<ChangeKind, string> = {
-  'model-release': 'Model released',
-  'model-added': 'Model added',
-  'score-revised': 'Scores revised',
-  'results-recorded': 'New results recorded',
-  'result-evaluated': 'Result evaluated',
-  'source-refresh': 'Sources retrieved',
-};
-const KIND_ORDER: ChangeKind[] = ['model-release', 'model-added', 'score-revised', 'results-recorded', 'result-evaluated', 'source-refresh'];
-
-export type ChangeItem = {label: string; before?: string; after?: string; beforeDate?: string; afterDate?: string};
-
-export type ChangeEntry = {
-  id: string;
-  /** UTC day, YYYY-MM-DD. */
-  date: string;
-  /** Most precise recorded time for the feed; a date-only source keeps midnight UTC. */
-  timestamp: string;
-  kind: ChangeKind;
-  title: string;
-  href: string | null;
-  source: string;
-  sourceUrl: string | null;
-  summary: string;
-  items?: ChangeItem[];
-  /** The model's lab, for the entries that are about one model. */
-  lab?: string;
-};
+import type {NewResult} from './change-log-diff';
+import type {SourceHistory} from './change-history';
+import {displayScale, formatScore, type BenchmarkRun} from './benchmark-pages';
+import {formatPoints} from './format-utils';
+import {displayLevel, displayName, modelNameParts, modelTitle} from './model-name-parts';
 
 export type ChangeWindow = {start: string; end: string};
+export type ChangeKind = 'models' | 'results' | 'revisions';
 
 const day = (value: string | null | undefined): string | null => {
   if (!value) return null;
-  const time = Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00Z` : value);
+  const time = Date.parse(value);
   return Number.isFinite(time) ? new Date(time).toISOString().slice(0, 10) : null;
 };
-const stamp = (value: string): string => {
-  const time = Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00Z` : value);
-  return new Date(time).toISOString();
-};
+const stamp = (value: string): string => new Date(Date.parse(value)).toISOString();
 const inWindow = (date: string | null, window: ChangeWindow): date is string => date !== null && date >= window.start && date <= window.end;
 
 /** A window of `days` UTC days ending on `now`. */
@@ -57,155 +26,196 @@ export const changeWindow = (now: Date, days: number): ChangeWindow => ({
   end: now.toISOString().slice(0, 10),
 });
 
-const shortDate = (value: string) => new Intl.DateTimeFormat('en-US', {year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC'})
-  .format(new Date(stamp(value)));
+/* Models ------------------------------------------------------------------ */
 
-export type ModelChangeInput = {id: string; name: string; provider: string; path: string | null; releaseDate: string | null; firstSeen: string | null; sourceUrl: string | null};
+export type ModelRecord = {
+  id: string; name: string; provider: string; path: string | null; releaseDate: string | null; firstSeen: string | null;
+  /** False once Artificial Analysis has replaced or withdrawn the record. */
+  current: boolean | null;
+  index: number | null; price: number | null; speed: number | null;
+};
+export type ModelLevel = {name: string | null; path: string | null; index: number | null};
+export type ModelChange = {
+  id: string; date: string; timestamp: string;
+  /** Added: released before the window or on no recorded date, and first seen inside it. */
+  added: boolean; releaseDate: string | null;
+  name: string; provider: string; path: string | null;
+  /** Highest effort first. */
+  levels: ModelLevel[];
+  /** The best level's Index, with the price and speed measured at that same level. */
+  index: number | null; price: number | null; speed: number | null;
+};
 
 /**
- * One entry per model at most. A model released inside the window is listed on its release
- * date. A model released earlier (or without a release date) that AI Stats first observed inside
- * the window is listed on that observation day, except on the day observation began, when every
- * existing model was first observed at once.
+ * One entry per model, whatever number of effort levels it has. A model released inside the window
+ * is listed on its release date. One released earlier, or on no recorded date, is listed on the day
+ * AI Stats first saw it, except the day observation began, when every model was first seen at once.
+ *
+ * The id is the record of the level seen first, which the feed has always used for that level, so a
+ * level that arrives later joins the entry without changing its id.
  */
-export function modelEntries(models: ModelChangeInput[], window: ChangeWindow, observationStart: string | null): ChangeEntry[] {
-  const entries: ChangeEntry[] = [];
-  for (const model of models) {
-    const released = day(model.releaseDate), seen = day(model.firstSeen);
-    const base = {href: model.path, source: 'Artificial Analysis', sourceUrl: model.sourceUrl, lab: model.provider};
-    const page = model.path ? '' : ' No AI Stats model page: outside the current Artificial Analysis cohort.';
-    const releasedInWindow = inWindow(released, window);
-    if (releasedInWindow && released) {
-      entries.push({...base, id: `model-release:${model.id}`, date: released, timestamp: stamp(released), kind: 'model-release',
-        title: displayName(model.name), summary: `${model.provider}.${seen ? ` First observed by AI Stats ${shortDate(seen)}.` : ''}${page}`});
-    } else if (inWindow(seen, window) && seen !== observationStart && (released === null || released < window.start)) {
-      entries.push({...base, id: `model-added:${model.id}`, date: seen, timestamp: stamp(model.firstSeen as string), kind: 'model-added',
-        title: displayName(model.name), summary: `${model.provider}. First observed by AI Stats in the Artificial Analysis feed. ${released ? `Released ${shortDate(released)}.` : 'Release date not recorded.'}${page}`});
-    }
+export function modelChanges(records: ModelRecord[], window: ChangeWindow, observationStart: string | null): ModelChange[] {
+  const groups = new Map<string, {date: string; added: boolean; members: ModelRecord[]}>();
+  for (const record of records) {
+    if (record.current === false) continue;
+    const released = day(record.releaseDate), seen = day(record.firstSeen);
+    const onRelease = inWindow(released, window);
+    if (!onRelease && !(inWindow(seen, window) && seen !== observationStart && (released === null || released < window.start))) continue;
+    const date = (onRelease ? released : seen) as string;
+    const key = JSON.stringify([date, onRelease, record.provider, modelTitle(modelNameParts(record.name))]);
+    const group = groups.get(key) ?? {date, added: !onRelease, members: []};
+    group.members.push(record);
+    groups.set(key, group);
   }
-  return entries;
+  return [...groups.values()].map(({date, added, members}) => {
+    const step = (record: ModelRecord) => modelNameParts(record.name).effortStep ?? -1;
+    const sorted = [...members].sort((a, b) => step(b) - step(a) || a.name.localeCompare(b.name));
+    const best = sorted.reduce((held, record) => (record.index ?? -Infinity) > (held.index ?? -Infinity) ? record : held);
+    const first = [...members].sort((a, b) => (a.firstSeen ?? '9').localeCompare(b.firstSeen ?? '9') || a.id.localeCompare(b.id))[0];
+    return {
+      id: `${added ? 'model-added' : 'model-release'}:${first.id}`, date, timestamp: stamp(added ? first.firstSeen as string : date), added,
+      releaseDate: day(best.releaseDate), name: modelTitle(modelNameParts(best.name)), provider: best.provider, path: best.path,
+      levels: sorted.map((record) => ({name: modelNameParts(record.name).effort, path: record.path, index: record.index})),
+      index: best.index, price: best.price, speed: best.speed,
+    };
+  }).sort((a, b) => (b.index ?? -1) - (a.index ?? -1) || a.name.localeCompare(b.name));
 }
 
-/** Score text in the unit the source stored, with just enough digits to tell two values apart. */
-export function formatScorePair(before: number, after: number, unit: string | null): [string, string] {
-  const scale = unit === 'fraction' ? 100 : 1, suffix = unit === 'fraction' || unit === 'percent' ? '%' : unit === 'elo' ? ' Elo' : '';
-  const format = (value: number, digits: number) => new Intl.NumberFormat('en-US', {maximumSignificantDigits: digits, useGrouping: false}).format(value * scale) + suffix;
-  for (let digits = 3; digits <= 15; digits++) {
-    const pair: [string, string] = [format(before, digits), format(after, digits)];
-    if (pair[0] !== pair[1]) return pair;
-  }
-  return [format(before, 15), format(after, 15)];
+/* Benchmarks -------------------------------------------------------------- */
+
+/** What the current site knows about a benchmark or a model, for names and links. A retired benchmark has no page. */
+export type ChangeNames = {
+  benchmark: (slug: string) => {name: string; path: string} | null;
+  model: (key: string) => {name: string; lab: string | null} | null;
+  source: (key: string) => string;
+};
+type Subject = {name: string; lab: string | null; detail: string | null};
+export type ResultRow = Subject & {score: string; rank: number; of: number};
+export type RevisionRow = Subject & {before: string; after: string; change: string};
+type BenchmarkChange = {id: string; date: string; timestamp: string; benchmark: string; path: string | null; source: string};
+export type ResultChange = BenchmarkChange & {newBenchmark: boolean; rows: ResultRow[]};
+export type RevisionChange = BenchmarkChange & {rows: RevisionRow[]};
+
+const subject = (row: {model: string; detail: string | null}, names: ChangeNames): Subject => {
+  const known = names.model(row.model);
+  return {name: displayName(known?.name ?? row.model.replace(/_unknown$/, '').replaceAll('_', ' ')), lab: known?.lab ?? null,
+    detail: row.detail && displayLevel(row.detail)};
+};
+const scoreUnit = (unit: string | null) => (unit === 'fraction' || unit === 'percent' || unit === 'points' ? unit : 'native');
+export function scoreText(score: number, unit: string | null): string {
+  const shown = displayScale(score, scoreUnit(unit));
+  return shown.unit === 'percent' ? formatScore(shown.value, 'percent') : unit === 'elo' ? String(Math.round(score)) : unit === 'points' ? formatPoints(score) : formatScore(shown.value, shown.unit as BenchmarkRun['unit']);
 }
 
-export type SourceInfo = {name: string; url: string | null};
-
-/** Score revisions grouped per benchmark per day of the later retrieval. */
-export function revisionEntries(revisions: ScoreRevision[], window: ChangeWindow, sources: Record<string, SourceInfo>): ChangeEntry[] {
-  const groups = new Map<string, ScoreRevision[]>();
-  for (const revision of revisions) {
-    const date = day(revision.afterFetchedAt);
-    if (!inWindow(date, window)) continue;
-    const key = `${date}|${revision.source}|${revision.benchmarkSlug}`;
-    groups.set(key, [...(groups.get(key) ?? []), revision]);
+/**
+ * Old score, new score and the difference, all at one precision: the fewest decimals that keep the
+ * difference between the two printed scores within a quarter of the real one.
+ */
+export function formatRevision(before: number, after: number, unit: string | null): {before: string; after: string; change: string} {
+  const scale = unit === 'fraction' ? 100 : 1, suffix = unit === 'fraction' || unit === 'percent' ? '%' : '';
+  const real = (after - before) * scale;
+  for (let digits = unit === 'elo' ? 0 : 1; ; digits++) {
+    const from = (before * scale).toFixed(digits), to = (after * scale).toFixed(digits), change = Number(to) - Number(from);
+    if (digits < 12 && Math.abs(change - real) > Math.abs(real) / 4) continue;
+    return {before: from + suffix, after: to + suffix, change: `${change < 0 ? '−' : '+'}${Math.abs(change).toFixed(digits)}`};
   }
-  return [...groups].map(([key, group]) => {
-    const [date] = key.split('|'), first = group[0], source = sources[first.source] ?? {name: first.source, url: null};
-    const items = group.map((revision) => {
-      const [before, after] = formatScorePair(revision.before, revision.after, revision.unit);
-      const detail = [revision.metric, revision.version ? `version ${revision.version}` : null,
-        revision.conditions ? Object.entries(revision.conditions).map(([name, value]) => `${name}: ${String(value)}`).join(', ') : null].filter(Boolean).join(' · ');
-      const model = displayName(revision.model);
-      return {label: detail ? `${model} (${displayLevel(detail)})` : model, before, after,
-        beforeDate: revision.beforeFetchedAt, afterDate: revision.afterFetchedAt};
-    }).sort((a, b) => a.label.localeCompare(b.label));
-    const latest = group.map((revision) => revision.afterFetchedAt).sort().at(-1) as string;
-    return {id: `score-revised:${key}`, date: date as string, timestamp: stamp(latest), kind: 'score-revised' as const, title: first.benchmarkName,
-      href: benchmarkPath(first.benchmarkSlug), source: source.name, sourceUrl: source.url, items,
-      summary: `${group.length} stored ${group.length === 1 ? 'score' : 'scores'} changed between two ${source.name} snapshots.`};
-  });
 }
 
-export function firstRecordedEntries(groups: FirstRecorded[], window: ChangeWindow, sources: Record<string, SourceInfo>): ChangeEntry[] {
-  return groups.flatMap((group) => {
+const entry = (kind: string, date: string, fetchedAt: string, source: string, row: {benchmarkSlug: string; benchmarkName: string}, names: ChangeNames): BenchmarkChange => {
+  const page = names.benchmark(row.benchmarkSlug);
+  return {id: `${kind}:${date}|${source}|${row.benchmarkSlug}`, date, timestamp: stamp(fetchedAt), benchmark: page?.name ?? row.benchmarkName, path: page?.path ?? null, source: names.source(source)};
+};
+
+/** New results per benchmark per day, best place first. */
+export function resultChanges(histories: SourceHistory[], window: ChangeWindow, names: ChangeNames): ResultChange[] {
+  return histories.flatMap((history) => history.newResults.flatMap((group) => {
     const date = day(group.fetchedAt);
     if (!inWindow(date, window)) return [];
-    const source = sources[group.source] ?? {name: group.source, url: null};
-    const shown = group.models.slice(0, 8).map(displayName);
-    return [{id: `results-recorded:${date}|${group.source}|${group.benchmarkSlug}`, date, timestamp: stamp(group.fetchedAt), kind: 'results-recorded' as const,
-      title: group.benchmarkName, href: benchmarkPath(group.benchmarkSlug), source: source.name, sourceUrl: source.url,
-      summary: `${group.count} ${group.count === 1 ? 'model' : 'models'} with a first result in the ${source.name} snapshot of ${shortDate(group.fetchedAt)}: ${shown.join(', ')}${group.models.length > shown.length ? `, and ${group.models.length - shown.length} more` : ''}.`}];
-  });
+    const row = (result: NewResult): ResultRow => ({...subject(result, names), score: scoreText(result.score, result.unit), rank: result.rank, of: result.of});
+    return [{...entry('results-recorded', date, group.fetchedAt, history.source, group, names), newBenchmark: group.newBenchmark, rows: group.results.map(row)}];
+  })).sort((a, b) => Number(b.newBenchmark) - Number(a.newBenchmark) || a.rows[0].rank - b.rows[0].rank || a.benchmark.localeCompare(b.benchmark));
 }
 
-export type EvaluatedRun = {id: string; benchmarkSlug: string; benchmarkName: string; model: string; evaluationDate: string | null; source: SourceInfo};
-
-export function evaluationEntries(runs: EvaluatedRun[], window: ChangeWindow): ChangeEntry[] {
-  return runs.flatMap((run) => {
-    const date = day(run.evaluationDate);
-    if (!inWindow(date, window)) return [];
-    return [{id: `result-evaluated:${run.id}`, date, timestamp: stamp(date), kind: 'result-evaluated' as const, title: `${run.benchmarkName}: ${displayName(run.model)}`,
-      href: benchmarkPath(run.benchmarkSlug), source: run.source.name, sourceUrl: run.source.url, summary: `Evaluation date as recorded by ${run.source.name}.`}];
-  });
+/** Revised scores per benchmark per day, largest move first. */
+export function revisionChanges(histories: SourceHistory[], window: ChangeWindow, names: ChangeNames): RevisionChange[] {
+  return histories.flatMap((history) => {
+    const groups = new Map<string, {date: string; rows: SourceHistory['revisions']}>();
+    for (const revision of history.revisions) {
+      const date = day(revision.afterFetchedAt);
+      if (!inWindow(date, window)) continue;
+      const key = `${date}|${revision.benchmarkSlug}`, group = groups.get(key) ?? {date, rows: []};
+      group.rows.push(revision);
+      groups.set(key, group);
+    }
+    return [...groups.values()].map(({date, rows}) => ({
+      ...entry('score-revised', date, rows[0].afterFetchedAt, history.source, rows[0], names),
+      rows: [...rows].sort((a, b) => Math.abs(b.after - b.before) - Math.abs(a.after - a.before) || a.model.localeCompare(b.model))
+        .map((row): RevisionRow => ({...subject(row, names), ...formatRevision(row.before, row.after, row.unit)})),
+    }));
+  }).sort((a, b) => a.benchmark.localeCompare(b.benchmark));
 }
 
-export type Retrieval = {source: string; fetchedAt: string};
+/* Days -------------------------------------------------------------------- */
 
-/** One entry per day listing how many times each source snapshot was retrieved. */
-export function refreshEntries(retrievals: Retrieval[], window: ChangeWindow, sources: Record<string, SourceInfo>): ChangeEntry[] {
-  const days = new Map<string, Map<string, string[]>>();
-  for (const retrieval of retrievals) {
-    const date = day(retrieval.fetchedAt);
-    if (!inWindow(date, window)) continue;
-    const bySource = days.get(date) ?? new Map<string, string[]>();
-    bySource.set(retrieval.source, [...new Set([...(bySource.get(retrieval.source) ?? []), retrieval.fetchedAt])]);
-    days.set(date, bySource);
-  }
-  return [...days].map(([date, bySource]) => {
-    const names = [...bySource].map(([key, times]) => ({name: sources[key]?.name ?? key, count: times.length, latest: times.sort().at(-1) as string}))
-      .sort((a, b) => a.name.localeCompare(b.name));
-    return {id: `source-refresh:${date}`, date, timestamp: stamp(names.map((item) => item.latest).sort().at(-1) as string), kind: 'source-refresh' as const,
-      title: `${names.length} ${names.length === 1 ? 'source' : 'sources'} retrieved`, href: null, source: 'AI Stats refresh receipts', sourceUrl: null,
-      summary: names.map((item) => item.count > 1 ? `${item.name} ×${item.count}` : item.name).join(', ') + '.'};
-  });
+/** Results and revisions are null when the build could not read the history, which is not the same as none. */
+export type Changes = {models: ModelChange[]; results: ResultChange[] | null; revisions: RevisionChange[] | null};
+export type ChangeDay = {date: string; models: ModelChange[]; results: ResultChange[]; revisions: RevisionChange[]};
+
+/** Newest day first. A day with nothing on it is left out. */
+export function groupByDay(changes: Changes): ChangeDay[] {
+  const days = new Map<string, ChangeDay>();
+  const on = (date: string) => days.get(date) ?? days.set(date, {date, models: [], results: [], revisions: []}).get(date)!;
+  for (const item of changes.models) on(item.date).models.push(item);
+  for (const item of changes.results ?? []) on(item.date).results.push(item);
+  for (const item of changes.revisions ?? []) on(item.date).revisions.push(item);
+  return [...days.values()].sort((a, b) => b.date.localeCompare(a.date));
 }
 
-export type ChangeDay = {date: string; entries: ChangeEntry[]};
+const sum = (items: Array<{rows: unknown[]}> | null) => items && items.reduce((total, item) => total + item.rows.length, 0);
+/** How many models, results and scores changed. Null is unknown and must never be printed as a number. */
+export const changeCounts = (changes: Changes): Record<ChangeKind, number | null> =>
+  ({models: changes.models.length, results: sum(changes.results), revisions: sum(changes.revisions)});
 
-/** Newest day first; within a day, models before results before retrievals, then by title. */
-export function groupByDay(entries: ChangeEntry[]): ChangeDay[] {
-  const days = new Map<string, ChangeEntry[]>();
-  for (const entry of entries) days.set(entry.date, [...(days.get(entry.date) ?? []), entry]);
-  return [...days].sort((a, b) => b[0].localeCompare(a[0])).map(([date, items]) => ({
-    date,
-    entries: items.sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || a.title.localeCompare(b.title) || a.id.localeCompare(b.id)),
-  }));
-}
+/* Feed -------------------------------------------------------------------- */
 
 const xml = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+const listed = (texts: string[], limit = 20) => texts.slice(0, limit).join('; ') + (texts.length > limit ? `; and ${texts.length - limit} more.` : '.');
+const label = (row: Subject) => row.detail ? `${row.name} (${row.detail})` : row.name;
 
-/** Atom 1.0 feed of the newest entries, excluding routine retrieval receipts. */
-export function atomFeed(entries: ChangeEntry[], options: {origin: string; pagePath: string; feedPath: string; updated: string; limit?: number}): string {
+type FeedEntry = {id: string; date: string; timestamp: string; title: string; path: string | null; summary: string};
+function feedEntries(group: ChangeDay): FeedEntry[] {
+  return [
+    ...group.models.map((item) => {
+      const scores = item.levels.filter((level) => level.index !== null).map((level) => `${level.name ? `${level.name} ` : ''}${formatPoints(level.index as number)}`);
+      const summary = [`${item.provider}.`, scores.length ? `AA Intelligence Index: ${scores.join(', ')}.` : null,
+        item.added ? item.releaseDate ? `Released ${item.releaseDate}.` : 'Release date not recorded.' : null, 'Source: Artificial Analysis.'].filter(Boolean).join(' ');
+      return {...item, title: `${item.added ? 'Model added' : 'Model released'}: ${item.name}`, summary};
+    }),
+    ...group.results.map((item) => ({...item, title: `${item.newBenchmark ? 'New benchmark' : 'New results recorded'}: ${item.benchmark}`,
+      summary: `${listed(item.rows.map((row) => `${label(row)} ${row.score}, ranked ${row.rank} of ${row.of}`))} Source: ${item.source}.`})),
+    ...group.revisions.map((item) => ({...item, title: `Scores revised: ${item.benchmark}`,
+      summary: `${listed(item.rows.map((row) => `${label(row)}: ${row.before} → ${row.after}`))} Source: ${item.source}.`})),
+  ];
+}
+
+/** Atom 1.0 feed of the newest entries. An entry's id holds its own year, so it stays the same into the next one. */
+export function atomFeed(days: ChangeDay[], options: {origin: string; pagePath: string; feedPath: string; updated: string; limit?: number}): string {
   const host = new URL(options.origin).host;
-  const year = options.updated.slice(0, 4);
-  const items = groupByDay(entries.filter((entry) => entry.kind !== 'source-refresh')).flatMap((group) => group.entries).slice(0, options.limit ?? 100);
   const absolute = (path: string) => new URL(path, options.origin).href;
-  const body = items.map((entry) => {
-    const detail = entry.items?.length ? ' ' + entry.items.slice(0, 20).map((item) => `${item.label}: ${item.before} → ${item.after}`).join('; ') + (entry.items.length > 20 ? `; and ${entry.items.length - 20} more.` : '.') : '';
-    return [
-      '  <entry>',
-      `    <id>tag:${host},${year}:changes/${xml(encodeURIComponent(entry.id))}</id>`,
-      `    <title>${xml(`${CHANGE_KIND_LABELS[entry.kind]}: ${entry.title}`)}</title>`,
-      `    <link rel="alternate" href="${xml(absolute(entry.href ?? `${options.pagePath}#day-${entry.date}`))}"/>`,
-      `    <updated>${entry.timestamp}</updated>`,
-      `    <summary>${xml(`${entry.summary}${detail} Source: ${entry.source}.`)}</summary>`,
-      '  </entry>',
-    ].join('\n');
-  });
+  const body = days.flatMap(feedEntries).slice(0, options.limit ?? 100).map((item) => [
+    '  <entry>',
+    `    <id>tag:${host},${item.date.slice(0, 4)}:changes/${xml(encodeURIComponent(item.id))}</id>`,
+    `    <title>${xml(item.title)}</title>`,
+    `    <link rel="alternate" href="${xml(absolute(item.path ?? `${options.pagePath}#day-${item.date}`))}"/>`,
+    `    <updated>${item.timestamp}</updated>`,
+    `    <summary>${xml(item.summary)}</summary>`,
+    '  </entry>',
+  ].join('\n'));
   return [
     '<?xml version="1.0" encoding="utf-8"?>',
     '<feed xmlns="http://www.w3.org/2005/Atom">',
     '  <title>AI Stats: what changed</title>',
-    '  <subtitle>New models, new and revised benchmark results, from recorded source dates.</subtitle>',
+    '  <subtitle>New models, new benchmark results and revised scores.</subtitle>',
     `  <id>${xml(absolute(options.pagePath))}</id>`,
     `  <link rel="self" type="application/atom+xml" href="${xml(absolute(options.feedPath))}"/>`,
     `  <link rel="alternate" type="text/html" href="${xml(absolute(options.pagePath))}"/>`,
