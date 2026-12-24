@@ -59,7 +59,7 @@ export const getStaticPaths = (async () => {
   // A recorded cost of zero sits beside real token use, so it is unreported and not free.
   const catalogCost = new Map([...variantCosts].map(([id, { taskCost }]) => [id, taskCost && taskCost > 0 ? taskCost : null]));
   const releaseDates = new Map(catalog.records.filter((model) => model.source === "aa").map((model) => [model.id, model.releaseDate ?? null]));
-  const siblingLinks = buildModelSiblingLinks(records.map((record) => ({ ...record, releaseDate: releaseDates.get(record.id) ?? null,
+  const siblingLinks = buildModelSiblingLinks(records.map((record) => ({ ...record, releaseDate: releaseDates.get(record.id) ?? null, cost: catalogCost.get(record.id) ?? null,
     index: record.indexes.find((metric) => metric.key === "aa_intelligence_index")?.value ?? null })));
   // Head-to-head pages exist for a bounded set of family pairs; link only to the ones that were built.
   const matchups = await getMatchups();

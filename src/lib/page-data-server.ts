@@ -12,6 +12,7 @@ import {OPENROUTER_IDS} from './usage-identities';
 import {buildOverviewInitial} from './overview-series';
 import {enrichModelsWithPublicCatalogData,getPublicCatalogModels} from './supabase';
 import {memoizeBuildRead} from './build-read';
+import {recordedTaskCost} from './standing-level';
 import {AA_LEADERBOARD_CONFIGS} from './dashboard-leaderboard';
 import {expandCatalog,leaveOutMax,pickCatalogRows} from './compare-delivery';
 import {parseCompareState} from './compare-state';
@@ -26,6 +27,9 @@ function pageDataAsset(name:string,value:unknown){
  const asset=name+'-'+createHash('sha256').update(body).digest('hex').slice(0,24);
  return {asset,body,url:'/api/page-data/'+asset+'.json'};
 }
+
+/** Only the cost that settles a tied score, in the shape a database row has. */
+const leanCost=(cost:number|null)=>cost===null?{}:{source_metadata:{index_cost:{cost_per_task:{total_cost:cost}}}};
 
 export const getDashboardPageData=memoizeBuildRead(async()=>{
  const [catalog,publicCatalogs]=await Promise.all([getModelCatalogData(),getPublicCatalogModels()]);
@@ -49,6 +53,7 @@ export const getDashboardPageData=memoizeBuildRead(async()=>{
    source:'aa',current_source_member:model.current_source_member,
    ...Object.fromEntries(AA_LEADERBOARD_CONFIGS.map(({key})=>[key,model[key as keyof typeof model]])),
    reasoning:model.name?modelDisplayFacets(model.name).reasoning:'unknown',
+   ...leanCost(recordedTaskCost(model)),
   })),
  });
 

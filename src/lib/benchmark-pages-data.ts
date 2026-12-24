@@ -19,7 +19,7 @@ import {
 } from './benchmark-catalog';
 import { AA_METRIC_LABELS } from './compare-state';
 import { AA_ADDITIONAL_METRIC_IDS, AA_ADDITIONAL_METRICS, isAaAdditionalMetric } from './aa-metrics';
-import { epochNamedRuns, reviewedRunPaths } from './model-results';
+import { epochNamedRuns, indexTaskCosts, reviewedRunPaths } from './model-results';
 import { resolveEpochModelDisplayName } from './epoch-model-display-name';
 import type { ExplorerModel } from './compare-series';
 import type { EpochBenchmark, EpochBenchmarkRun } from './supabase';
@@ -196,7 +196,7 @@ async function load(): Promise<BenchmarkPage[]> {
     runsBySlug.set(slug, group);
   }
 
-  const paths = reviewedRunPaths(records, [...data.publishers.snapshots, epochNamedRuns(epochRuns.map((run) => run.model_version))], data.bindings);
+  const paths = reviewedRunPaths(records, [...data.publishers.snapshots, epochNamedRuns(epochRuns.map((run) => run.model_version))], data.bindings, undefined, undefined, indexTaskCosts(data.records));
   const pages: BenchmarkPage[] = [];
   const benchmarks = getEpochBenchmarksWithRuns(epochBenchmarks, epochRuns).filter((row) => COMPARE_SLUG.test(row.slug));
   const current = new Set(preferPublisherBenchmarks(benchmarks));

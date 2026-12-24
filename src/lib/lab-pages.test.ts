@@ -89,3 +89,9 @@ test("a family's settings released together share one timeline row that opens th
     ["2025-01-01", "a-old", 1, "a-old"],
   ]);
 });
+
+test("on a tied score the release opens the cheaper setting, whichever comes first", () => {
+  const max = model("a-max", "Alpha", "max", 61, 8.71, 2, "2026-05-01"), persistent = model("a-persistent", "Alpha", "persistent", 61, 30.53, 2, "2026-05-01");
+  expect(groupReleases([persistent, max])[0].best.id).toBe("a-max");
+  expect(groupReleases([max, persistent])[0].best.id).toBe("a-max");
+});
