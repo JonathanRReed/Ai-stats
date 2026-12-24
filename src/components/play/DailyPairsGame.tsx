@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { candidatesByKey } from '../../lib/daily-deals';
 import { type GameData } from '../../lib/daily-game';
 import { dailyResultText, emptyPairsStats, isPairsStats, PAIR_COUNT, totalMoment, pairsStatus, recordPairsDay, type PairsPlay, type PairsStats } from '../../lib/daily-set';
 import { correctAnswer, type Answer } from '../../lib/higher-lower';
@@ -6,7 +7,7 @@ import Blocks from './Blocks';
 import FactLine from './FactLine';
 import { answerFor, AnswerButtons, enterIsFree, followFocus, gapLine, PairCards, PairChart, pairQuestion, readout, useGameKeys } from './PairBoard';
 import { CopyResult, NextLabel, type NextDaily, type SetEnd } from './ResultActions';
-import { candidatesByKey, loadPairs } from './day-state';
+import { loadPairs } from './day-state';
 import { announceStore, daySlot, readJson, writeStore } from './play-utils';
 import { feel } from './juice';
 import SharePicture from './SharePicture';

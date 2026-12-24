@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { releasePool } from '../../lib/daily-deals';
 import { puzzleNumber, type BlockMark, type GameData } from '../../lib/daily-game';
 import {
   currentStreak, elapsed, endlessCard, gapSentence, isLineupBest, isLineupRun, judge, lineOf, LINEUP_LIVES, lineupFact, livesLeft, longestStreak, newLineupRun,
@@ -9,7 +10,7 @@ import { dailyResultText, emptyPairsStats, isPairsStats, lineupStatus, recordPai
 import Blocks from './Blocks';
 import LineupBoard, { type Landing } from './LineupBoard';
 import ResultActions, { CopyResult, type NextDaily, type SetEnd } from './ResultActions';
-import { askedNames, endlessReleases, loadLineup, releasePool } from './day-state';
+import { askedNames, endlessReleases, loadLineup } from './day-state';
 import { feel } from './juice';
 import SharePicture from './SharePicture';
 import { dailyPicture, PLAY_ADDRESS } from './share-picture';

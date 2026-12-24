@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { candidatesByKey } from '../../lib/daily-deals';
 import { puzzleNumber, type GameData } from '../../lib/daily-game';
 import {
   bankHand, budgetDeck, budgetStatus, dealHand, emptyBudgetStats, handPercent, HAND_COUNT, isBudgetStats, isFreeDeal, isOver, playCard, playPercent, recordBudgetDay,
@@ -9,7 +10,7 @@ import Blocks from './Blocks';
 import BudgetBoard from './BudgetBoard';
 import BudgetRecap from './BudgetRecap';
 import ResultActions, { type NextDaily, type SetEnd } from './ResultActions';
-import { candidatesByKey, loadBudget } from './day-state';
+import { loadBudget } from './day-state';
 import { announceStore, daySlot, readDay, readJson, writeStore } from './play-utils';
 import { feel } from './juice';
 import { dailyPicture } from './share-picture';

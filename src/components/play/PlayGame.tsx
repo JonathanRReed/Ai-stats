@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { dataForDay, releasePool } from '../../lib/daily-deals';
 import { utcDayIndex, type GameData } from '../../lib/daily-game';
 import { MONTH_ROUNDS, timelineFor } from '../../lib/daily-month';
 import { DAILY_IDS, DAILY_NAMES, PLACE_ROUNDS, todayShareText, type DailyId } from '../../lib/daily-set';
@@ -16,7 +17,7 @@ import PlaceGame from './PlaceGame';
 import PlaceRound from './PlaceRound';
 import TodaySet, { type Mode } from './TodaySet';
 import type { NextDaily, SetEnd } from './ResultActions';
-import { availableDailies, countDay, loadStreak, readStatuses, releasePool, type DayStatuses } from './day-state';
+import { availableDailies, countDay, loadStreak, readStatuses, type DayStatuses } from './day-state';
 import { readStore, STORE_EVENT, writeStore } from './play-utils';
 import { todayPicture } from './share-picture';
 
@@ -51,6 +52,8 @@ export default function PlayGame({ data, url }: Props) {
   const modes: Mode[] = [...dailies, 'endless'];
   const day = past ?? today;
   const archive = past !== null;
+  /** What the day's games are played on. The endless game reads today's data. */
+  const dayData = day === null ? data : dataForDay(data, day);
 
   const show = useCallback((next: Mode) => {
     const usable = next === 'endless' || dailies.includes(next) ? next : 'pairs';
@@ -127,7 +130,7 @@ export default function PlayGame({ data, url }: Props) {
 
     {/* The first daily is in the server HTML, so its boxes are reserved before the browser deals it. */}
     <div className="play-panel" hidden={mode !== 'pairs'} data-frame={today === null ? 'pairs' : undefined}>
-      <DailyPairsGame key={past ?? `today-${loads}`} data={data} day={day} archive={archive} url={url} active={mode === 'pairs'} next={nextAfter('pairs')} end={end} onEndless={() => choose('endless')} />
+      <DailyPairsGame key={past ?? `today-${loads}`} data={dayData} day={day} archive={archive} url={url} active={mode === 'pairs'} next={nextAfter('pairs')} end={end} onEndless={() => choose('endless')} />
     </div>
     {/* Until the browser knows the day, the HTML holds a blank frame for every other game too. The
         pre-paint script's data-play-hash says which one shows, so a link opens in its final shape. */}
@@ -146,11 +149,11 @@ export default function PlayGame({ data, url }: Props) {
       <div className="play-panel" data-frame="endless"><HigherLowerGame data={data} url={url} active={false} frame /></div>
       <div className="play-frames-end" hidden />
     </> : null}
-    {daily('name') ? <div className="play-panel" hidden={mode !== 'name'}><GuessGame key={day} data={data} day={day!} archive={archive} url={url} next={nextAfter('name')} end={end} /></div> : null}
-    {daily('place') ? <div className="play-panel" hidden={mode !== 'place'}><PlaceGame key={day} data={data} day={day!} archive={archive} url={url} next={nextAfter('place')} end={end} /></div> : null}
-    {daily('month') ? <div className="play-panel" hidden={mode !== 'month'}><MonthGame key={day} data={data} day={day!} archive={archive} url={url} next={nextAfter('month')} end={end} /></div> : null}
-    {daily('lineup') ? <div className="play-panel" hidden={mode !== 'lineup'}><LineupGame key={day} data={data} day={day!} archive={archive} url={url} active={mode === 'lineup'} next={nextAfter('lineup')} end={end} /></div> : null}
-    {daily('budget') ? <div className="play-panel" hidden={mode !== 'budget'}><BudgetGame key={day} data={data} day={day!} archive={archive} url={url} active={mode === 'budget'} next={nextAfter('budget')} end={end} /></div> : null}
+    {daily('name') ? <div className="play-panel" hidden={mode !== 'name'}><GuessGame key={day} data={dayData} day={day!} archive={archive} url={url} next={nextAfter('name')} end={end} /></div> : null}
+    {daily('place') ? <div className="play-panel" hidden={mode !== 'place'}><PlaceGame key={day} data={dayData} day={day!} archive={archive} url={url} next={nextAfter('place')} end={end} /></div> : null}
+    {daily('month') ? <div className="play-panel" hidden={mode !== 'month'}><MonthGame key={day} data={dayData} day={day!} archive={archive} url={url} next={nextAfter('month')} end={end} /></div> : null}
+    {daily('lineup') ? <div className="play-panel" hidden={mode !== 'lineup'}><LineupGame key={day} data={dayData} day={day!} archive={archive} url={url} active={mode === 'lineup'} next={nextAfter('lineup')} end={end} /></div> : null}
+    {daily('budget') ? <div className="play-panel" hidden={mode !== 'budget'}><BudgetGame key={day} data={dayData} day={day!} archive={archive} url={url} active={mode === 'budget'} next={nextAfter('budget')} end={end} /></div> : null}
     {opened.includes('endless') ? <div className="play-panel" hidden={mode !== 'endless'}><HigherLowerGame data={data} url={url} active={mode === 'endless'} /></div> : null}
   </div>;
 }

@@ -3,11 +3,13 @@ import Layout from "../components/Layout.astro";
 import Header from "../components/Header.astro";
 import Footer from "../components/Footer.astro";
 import PlayGame from "../components/play/PlayGame";
-import { getModelCatalogData } from "../lib/model-catalog-data";
 import { getModelPageRecords } from "../lib/model-pages-data";
 import { SITE_ORIGIN } from "../lib/model-pages";
-import { buildGameData, GAME_POOL_SIZE } from "../lib/daily-game-data";
-import { GAME_EPOCH, MAX_GUESSES, PLACE_FALLOFF, placementScore } from "../lib/daily-game";
+import type { DealsFile } from "../lib/daily-deals";
+import { daysToHold, pickDays } from "../lib/daily-deals-writer";
+import { loadGameData } from "../lib/daily-game-source";
+import { GAME_EPOCH, MAX_GUESSES, PLACE_FALLOFF, placementScore, utcDayIndex } from "../lib/daily-game";
+import savedDeals from "../data/daily-deals.json";
 import { dollars, HAND_COUNT, MIN_CENTS } from "../lib/budget-game";
 import { DAILY_NAMES, DAILY_SLOT, type DailyId } from "../lib/daily-set";
 import { availableDailies } from "../components/play/day-state";
@@ -17,9 +19,10 @@ import { MONTH_FALLOFF, MONTH_LABS, missingLabs, monthScore, unpackReleases } fr
 
 export const prerender = true;
 
-const [catalog, pages] = await Promise.all([getModelCatalogData(), getModelPageRecords()]);
-const epochDates = catalog.epoch.epochModels.flatMap((model) => model.release_date ? [{ name: model.model_name ?? model.model_version, date: model.release_date.slice(0, 10) }] : []);
-const data = buildGameData(catalog.records, catalog.aaModels, new Map(pages.map((page) => [page.id, page.path])), GAME_POOL_SIZE, epochDates);
+const pages = await getModelPageRecords();
+const data = await loadGameData(new Map(pages.map((page) => [page.id, page.path])));
+/** Only the days this page can show go to the browser. */
+data.saved = JSON.stringify(pickDays(savedDeals as unknown as DealsFile, daysToHold(utcDayIndex(new Date()))));
 const url = SITE_ORIGIN + PLAY_PATH;
 const pool = unpackReleases(data.releases ?? ""), releases = pool.length;
 for (const lab of missingLabs(pool)) console.warn(`[play] No releases from ${lab}. Has Artificial Analysis renamed it? See MONTH_LABS.`);
@@ -74,14 +77,14 @@ const dataDate = data.dataDate
     <details class="play-about">
       <summary>How to play, and where the numbers come from</summary>
       <ul>
-        <li><strong>Today.</strong> New puzzles arrive at 00:00 UTC. Finish any one of them and your streak grows.</li>
+        <li><strong>Today.</strong> New puzzles arrive at 00:00 UTC. Finish any one of them and your streak grows. A day's puzzles never change once they're set, even if one of their numbers is corrected later.</li>
         <li><strong>Freezes.</strong> Every 7th day of a streak earns one, and you can hold 2. If you miss a day, a freeze covers it for you.</li>
         <li><strong>Higher or lower.</strong> Call ten hidden values. Everyone gets the same pairs, and they get closer as you go.</li>
         <li><strong>Name the dot.</strong> Find the model behind the copper dot in {MAX_GUESSES} guesses. Hot, warm, cool and cold say how near each guess sits on the chart.</li>
         {offers("place") ? <li><strong>Place the release.</strong> Pick where five releases landed on the Index. A release scores 1,000 within one point, then 1,000 × e<sup>−(miss − 1) ÷ {PLACE_FALLOFF}</sup>, so 3 points off is {placementScore(3)} and 10 off is {placementScore(10)}.</li> : null}
         {offers("month") ? <li><strong>Guess the month.</strong> Date five releases, spread from the oldest to the newest. A guess scores 1,000 within a month, then 1,000 × e<sup>−(months off − 1) ÷ {MONTH_FALLOFF}</sup>, so 3 months off is {monthScore(3)} and a year off is {monthScore(12)}.</li> : null}
         {offers("lineup") ? <li><strong>Line up.</strong> Put eight releases in date order, one at a time. The endless line runs until your third miss. On it, two releases from the same month, or {TIE_DAYS} days or fewer apart, are right either way round.</li> : null}
-        {offers("budget") ? <li><strong>Under budget.</strong> Models come up one at a time, and you take or pass on each before you see its cost per task. Every price in the hand is listed, so you can work out what's left. Go over the budget and the hand scores 0, so you can stop whenever you like and keep what you took. Your score is your Index total as a share of the best total that budget could buy, averaged over {HAND_COUNT} hands. Costs under {dollars(MIN_CENTS)} are left out.</li> : null}
+        {offers("budget") ? <li><strong>Under budget.</strong> Models come up one at a time, and you take or pass on each before you see its cost per task. Every price in the hand is listed, so you can work out what's left. Go over the budget and the hand scores 0, so you can stop whenever you like and keep what you took. Your score is your Index total as a share of the best total that budget could buy, averaged over {HAND_COUNT} hands. Afterwards each card shows how many of the prices left fitted when you chose. Costliest marks the choice that took the most off the best total you could still reach. Costs under {dollars(MIN_CENTS)} are left out.</li> : null}
         <li><strong>Shared results.</strong> ◆ is a bullseye, ■ right or close, ▣ near and □ a miss. They never name a model.</li>
         <li><strong>Endless.</strong> Higher or lower until your first miss, with a hint every 5 right. "Challenge a friend" sends a link with your pairs and your score to beat.</li>
         <li>You can replay the last 14 days from the day menu. Archive and practice rounds don't count, and your stats stay in this browser.</li>

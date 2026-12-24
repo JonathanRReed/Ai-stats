@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { candidatesByKey } from '../../lib/daily-deals';
 import {
-  AXIS_LABELS, MAX_GUESSES, chartDistance, chartSpan, closeness, cluesFor, compareGuess, costRange, dailyPick, guessMark, guessResultText, HEAT_GAUGE, HEAT_WORDS, heatFor, indexRange, parseStats,
+  AXIS_LABELS, MAX_GUESSES, chartDistance, chartSpan, closeness, cluesFor, compareGuess, costRange, guessMark, guessResultText, HEAT_GAUGE, HEAT_WORDS, heatFor, indexRange, parseStats,
   puzzleNumber, recordResult, revealedClueCount, type Clue, type GameCandidate, type GameData, type GameStats, type GuessFeedback,
 } from '../../lib/daily-game';
 import { dotMoment, nameStatus } from '../../lib/daily-set';
@@ -10,8 +11,8 @@ import GameChart, { type ChartMark } from './GameChart';
 import FamilySearch from './FamilySearch';
 import FactLine from './FactLine';
 import ResultActions, { Swap, type NextDaily, type SetEnd } from './ResultActions';
-import { candidatesByKey, loadGuesses } from './day-state';
-import { daySlot, formatDay, formatIndex, formatMoney, labStyle, pinnedAnswer, readDay, readStore, recalledAnswer, writeStore } from './play-utils';
+import { dealtName, loadGuesses, nameAnswer } from './day-state';
+import { daySlot, formatDay, formatIndex, formatMoney, labStyle, pinnedAnswer, readDay, readStore, writeStore } from './play-utils';
 import { feel } from './juice';
 import { dailyPicture, type PictureInput } from './share-picture';
 import { showRound } from './use-play';
@@ -98,7 +99,7 @@ export default function GuessGame({ data, day, archive, url, next, end }: TabPro
 
   const another = () => {
     const seed = Math.floor(Math.random() * 0x7fffffff);
-    const today = readDay('answer:guess', day, archive) ?? dailyPick(data.candidates, day, 'guess')?.key ?? '';
+    const today = readDay('answer:guess', day, archive) ?? dealtName(data, day)?.key ?? '';
     const target = practiceTarget(data.candidates, seed, [today, ...recent.current]);
     if (!target) return;
     recent.current = [...recent.current, target.key].slice(-20);
@@ -127,7 +128,7 @@ function GuessRound({ data, day, archive, url, next, end, practice, input, onInp
   const byKey = useMemo(() => candidatesByKey(data), [data]);
   // This component only renders in the browser once the day is known, so storage is safe to read here.
   const daily = practice === null;
-  const mystery = useMemo(() => practice?.target ?? pinnedAnswer('answer:guess', day, archive, dailyPick(data.candidates, day, 'guess'), byKey), [practice, data.candidates, day, archive, byKey]);
+  const mystery = useMemo(() => practice?.target ?? pinnedAnswer('answer:guess', day, archive, dealtName(data, day), byKey), [practice, data, day, archive, byKey]);
   const span = useMemo(() => chartSpan(data.points), [data.points]);
   const [keys, setKeys] = useState<string[]>(() => daily ? loadGuesses(data, day, archive) : []);
   const [hints, setHints] = useState(() => {
@@ -221,7 +222,7 @@ function GuessRound({ data, day, archive, url, next, end, practice, input, onInp
   // The gap is drawn from the latest guess while playing, and from the nearest one at the reveal.
   const closest = [...wrong].sort((a, b) => chartDistance(a, mystery, span) - chartDistance(b, mystery, span))[0];
   const from = over ? closest : wrong.at(-1);
-  const yesterday = daily && !archive && day >= 1 ? recalledAnswer(`answer:guess:${day - 1}`, dailyPick(data.candidates, day - 1, 'guess'), byKey) : null;
+  const yesterday = daily && !archive && day >= 1 ? nameAnswer(data, day - 1, false) : null;
   const shortlist = !over && input === 'type' ? nameShortlist(data.candidates, mystery, hints, `${day}:${mystery.key}`, keys) : [];
 
   return <div className="play-game">
