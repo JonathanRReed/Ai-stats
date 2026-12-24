@@ -5,7 +5,7 @@ import {standsFirst} from './standing-level';
 const finite=(value:unknown):value is number=>typeof value==='number'&&Number.isFinite(value);
 const nonnegative=(value:unknown):value is number=>finite(value)&&value>=0;
 export const COMPARE_VIEW_LABELS:Array<{id:CompareChart;label:string}>=[
- {id:'task-cost',label:'Cost per task'},{id:'cost-intelligence',label:'Token price vs intelligence'},
+ {id:'task-cost',label:'Cost per task'},{id:'task-time',label:'Time per task'},{id:'cost-intelligence',label:'Token price vs intelligence'},
  {id:'speed-intelligence',label:'Speed vs intelligence'},{id:'price',label:'Token prices'},
  {id:'benchmark',label:'Benchmarks'},{id:'total-cost',label:'Evaluation cost'},
  {id:'task-sources',label:'Per task by source'},
@@ -16,8 +16,9 @@ export function canonicalChartMenu(availableIds:string[]){
 }
 export function availableCompareCharts(models:ExplorerModel[]){
  const known=(value:string|null|undefined)=>Boolean(value&&/^\d+(?:\.\d+)*$/.test(value));
- // Per task by source brings its own rows, so the page adds it when it has them.
- return COMPARE_VIEW_LABELS.filter(view=>view.id!=='task-sources'&&(view.id!=='task-cost'&&view.id!=='total-cost'||models.some(model=>
+ // Per task by source brings its own rows, and time per task its own part of a release (compare-task-time.ts), so
+ // the page adds each when it has them. Naming either here would make pages already open refuse the release.
+ return COMPARE_VIEW_LABELS.filter(view=>view.id!=='task-sources'&&view.id!=='task-time'&&(view.id!=='task-cost'&&view.id!=='total-cost'||models.some(model=>
  model.source==='aa'&&model.current===true&&known(model.indexVersion)&&finite(model.intelligence)&&
  nonnegative(view.id==='task-cost'?model.aaTaskCost:model.aaEvaluationCost))));
 }

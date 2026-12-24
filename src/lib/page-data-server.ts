@@ -18,6 +18,7 @@ import {AA_LEADERBOARD_CONFIGS} from './dashboard-leaderboard';
 import {expandCatalog,leaveOutMax,pickCatalogRows,type CompareDelivery} from './compare-delivery';
 import type {CompareReleaseManifest} from './compare-release';
 import {parseCompareState} from './compare-state';
+import {withTaskTime} from './compare-task-time';
 import {getTaskSources} from './task-sources-data';
 import type {TaskData} from './task-view';
 import {compareCatalogScope,groupCompareFamilies} from './compare-families';
@@ -103,7 +104,7 @@ function compareOpening(manifest:CompareReleaseManifest,opening:CompareDelivery,
   ...manifest,
   benchmarks:[],
   delivery:{
-   revision:delivery.revision,charts:delivery.charts,aaMetrics:[],
+   revision:delivery.revision,charts:withTaskTime(delivery).charts,aaMetrics:[],
    suggestedModelIds:{[state.chart]:opening.suggestedModelIds?.[state.chart]},
    leadingModelIds:{[state.chart]:opening.leadingModelIds?.[state.chart]},
    suggestionFrontierCounts:{[state.chart]:opening.suggestionFrontierCounts?.[state.chart]},
