@@ -14,7 +14,8 @@ import {usePageData} from '../../lib/use-page-data';
 import {useFamilyLink} from '../../lib/use-family-link';
 import {displayedComparisonPoints} from '../../lib/compare-displayed-points';
 import {droppedNote,lineOutside} from '../../lib/compare-same-models';
-import {keepView,pressedView,takeOverView,type ChartView} from '../../lib/first-press';
+import {KEPT_AS,pressedView,takeOverView,viewName,type ChartView} from '../../lib/first-press';
+import {keepChoice} from '../../lib/kept-choice';
 import {TASK_TIME,TASK_TIME_DETAIL,TASK_TIME_METHOD,TASK_TIME_METHOD_URL} from '../../lib/compare-task-time';
 
 import '../../styles/compare-explorer.css';
@@ -65,7 +66,8 @@ export default function OverviewExplorer({initial,catalogUrl,still=false,view,ti
   const waiting=isOwnChoice(off)&&!remaining,late=useLate(waiting&&!failed),lost=waiting&&(failed||late);
   // A press that a ready drawing answered. This chart shows the same before that drawing goes, all in one frame.
   const pressed=useRef<ChartView|null>(null);
-  useLayoutEffect(()=>{pressed.current=pressedView();if(pressed.current){setMetric(pressed.current.metric);setScale(pressed.current.scale);}},[]);
+  const keep=(next:ChartView)=>keepChoice(KEPT_AS,viewName(next),viewName({metric:initial.metric,scale:'log'}));
+  useLayoutEffect(()=>{pressed.current=pressedView();if(pressed.current){setMetric(pressed.current.metric);setScale(pressed.current.scale);keep(pressed.current);}},[]);
   useTakeOver(maxOn,!waiting||lost);
   useLayoutEffect(()=>{if(pressed.current?.metric!==metric||pressed.current.scale!==scale)return;pressed.current=null;takeOverView();},[metric,scale]);
   const hidden=useMemo(()=>overviewHidden(everyLevel,metric,cohort,off),[everyLevel,metric,cohort,off]);
@@ -118,8 +120,8 @@ export default function OverviewExplorer({initial,catalogUrl,still=false,view,ti
   const comparisonUrl = useCallback((id:string) => `/explore?${new URLSearchParams({chart:metric,m:id,metric:'aa_intelligence_index',scale:series.scale}).toString()}`,[metric,series.scale]);
   const dismiss = useCallback(()=>{setPinned(null);setActiveId(null);},[]);
   const handlePin = useCallback((id:string)=>setPinned(current=>current===id?null:id),[]);
-  const chooseScale = useCallback((next:ChartView['scale'])=>{setScale(next);keepView({metric,scale:next});},[metric]);
-  const handleShowLinear = useCallback(()=>chooseScale('linear'),[chooseScale]);
+  const chooseScale = (next:ChartView['scale'])=>{setScale(next);keep({metric,scale:next});};
+  const handleShowLinear = useCallback(()=>{setScale('linear');keep({metric,scale:'linear'});},[metric]);
   const exactTableRows = useMemo(()=>displayed.points.map(point=><tr key={point.id} data-active={pinned===point.id}>
     <th scope="row"><button type="button" onClick={()=>{setPinned(point.id);setActiveId(point.id);}}>{point.label}</button>{displayed.referenceIds.has(point.id)?' (Pareto line only)':''}<a className="overview-compare-link" href={comparisonUrl(point.modelId)} rel="nofollow">Chart</a></th>
     <td>{modelById.get(point.modelId)?.provider??'Unknown provider'}</td><td>{point.receipt.indexVersion??'Unknown'}</td><td>{String(point.x)}</td><td>{String(point.y)}</td>
@@ -132,7 +134,7 @@ export default function OverviewExplorer({initial,catalogUrl,still=false,view,ti
   const levels=useMemo(()=>remaining?overviewLevels(everyLevel,metric,cohort):initial.openings[metric].levels,[remaining,everyLevel,metric,cohort,initial.openings]);
   // The levels left nothing, as opposed to the lab, the measure or the visitor's own picks.
   const noneLeft=!displayed.points.length&&[...hidden].some(model=>(!provider||(model.provider??'Unknown provider')===provider)&&(!chosenIds||showAllMeasured||chosenIds.includes(model.id)));
-  const chooseMetric=(next:OverviewMetric)=>{setMetric(next);keepView({metric:next,scale});setActiveId(null);setPinned(null);};
+  const chooseMetric=(next:OverviewMetric)=>{setMetric(next);keep({metric:next,scale});setActiveId(null);setPinned(null);};
   return <section className="overview-explorer compare-explorer" aria-label="Models by AA Intelligence Index and what a task takes">
     <header className="overview-chart-heading">
       <div className="chart-heading"><h2>{metric===TASK_TIME?'Time':'Cost'} and Intelligence Index</h2></div>
