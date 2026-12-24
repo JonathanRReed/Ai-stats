@@ -141,7 +141,7 @@ const jsonLd = JSON.stringify({
               const day = (lead: typeof shown.lead) => lead?.released?.replaceAll("-", "");
               return (
                 <tr class={group.pages.length > FOLD + 3 && index >= FOLD ? "u" : undefined} data-s={`${page.name} ${credit(page)} ${category ? CATEGORY_LABELS[category] : ""}`.toLowerCase()} data-c={category ?? undefined} data-l={shown.lead?.lab ?? undefined} data-d={day(shown.lead)} data-lm={withMax ? withMax.lead?.lab ?? "" : undefined} data-dm={withMax ? day(withMax.lead) ?? "" : undefined} data-n={page.runCount}>
-                  <th scope="row"><a href={page.path}>{shownName(page)}</a>{category ? <span class="cat-chip" data-cat={category}>{CATEGORY_LABELS[category]}</span> : null}</th>
+                  <th scope="row"><a href={page.path}>{shownName(page)}</a>{category ? <span class="cat-chip" data-cat={category}>{CATEGORY_LABELS[category]}</span> : null}{page.lastRead ? <small>last read {formatIsoDay(page.lastRead)}</small> : null}</th>
                   {(withMax ? [["without-max", shown], ["with-max", withMax]] as const : [["", shown]] as const).map(([when, { lead, field }]) => {
                     const gap = lead && formatGap(lead);
                     return (
@@ -176,3 +176,7 @@ const jsonLd = JSON.stringify({
   <Footer />
   <ScrollToTop />
 </Layout>
+
+<style>
+  .bl-table th small { margin-left: var(--space-2); color: var(--ink-2); font-size: var(--text-xs); font-weight: 400; white-space: nowrap; }
+</style>
