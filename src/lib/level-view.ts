@@ -10,7 +10,8 @@ import {AA_METRIC_LABELS,type CompareChart} from './compare-state';
 import {SCATTER_CHARTS,type ExplorerModel} from './compare-series';
 import {recordedSeconds} from './compare-task-time';
 import {leadingLines} from './leading-lines';
-import {levelCounts,type LevelCount,type LevelsOff} from './levels';
+import {levelCounts,type LevelCount,type LevelRow,type LevelsOff} from './levels';
+import {compareFamilyKey} from './compare-families';
 import {catalogLevel,levelsHidden} from './max-reasoning';
 import {isOwnChoice} from './max-reasoning-setting';
 
@@ -79,3 +80,31 @@ export const levelsOf=(records:readonly ExplorerModel[],measure:Measure):LevelCo
  levelCounts(records.filter(model=>model.source==='aa'&&model.current===true&&measuredBy(measure)(model)).map(model=>model.reasoning));
 export const allLevels=(records:readonly ExplorerModel[]):MeasureLevels=>
  Object.fromEntries([...SCATTER_CHARTS,...Object.keys(AA_METRIC_LABELS)].map(measure=>[measure,levelsOf(records,measure)] as const).filter(([,rows])=>rows.length));
+
+export const MOST_SELECTED=100;
+type Selecting={selected:readonly string[];models:readonly ExplorerModel[];/** What the levels left out before the press, and after it. */was:ReadonlySet<string>;out:ReadonlySet<string>;
+ /** What earlier presses took out of this selection. */taken:ReadonlySet<string>;rowOf:(id:string)=>LevelRow|null;includeHistory:boolean};
+/**
+ * A press on a level, on the visitor's own selection. Its records at a level that went off leave, and are remembered. A
+ * level that comes on brings back what it took, or, when it took nothing, that level of every model in the selection.
+ * What the visitor chose goes first when there is not room for all; `unfit` counts the rest.
+ */
+export function editSelection({selected,models,was,out,taken,rowOf,includeHistory}:Selecting){
+ const kept=selected.filter(id=>!out.has(id)),left=new Set([...taken,...selected.filter(id=>out.has(id))]),here=new Set(selected);
+ for(const id of here)if(!out.has(id))left.delete(id);
+ const back=[...left].filter(id=>!out.has(id)),backRows=new Set(back.map(rowOf));
+ const known=new Map(models.map(model=>[model.id,model])),families=new Set(selected.flatMap(id=>known.get(id)??[]).map(compareFamilyKey));
+ const siblings=models.filter(model=>was.has(model.id)&&!out.has(model.id)&&!here.has(model.id)&&!left.has(model.id)&&(includeHistory||model.current!==false)&&
+  families.has(compareFamilyKey(model))&&!backRows.has(rowOf(model.id))).map(model=>model.id);
+ const wanted=[...kept,...back,...siblings],modelIds=wanted.slice(0,MOST_SELECTED),fitted=new Set(modelIds);
+ for(const id of back)if(fitted.has(id))left.delete(id);
+ return {modelIds,taken:left as ReadonlySet<string>,unfit:wanted.length-modelIds.length,changed:modelIds.length!==selected.length||modelIds.some((id,index)=>id!==selected[index])};
+}
+/** What a level still owes a selection the visitor has edited: nothing once it was replaced, nor for a model they took out. */
+export function stillTaken(taken:ReadonlySet<string>,before:readonly string[],after:readonly string[],byId:ReadonlyMap<string,ExplorerModel>):ReadonlySet<string>{
+ if(!taken.size)return taken;
+ const now=new Set(after);
+ if(before.length?!before.some(id=>now.has(id)):after.length===0)return new Set();
+ const familiesOf=(ids:readonly string[])=>new Set(ids.flatMap(id=>byId.get(id)??[]).map(compareFamilyKey)),was=familiesOf(before),has=familiesOf(after);
+ return new Set([...taken].filter(id=>{const model=byId.get(id),family=model&&compareFamilyKey(model);return !now.has(id)&&(!family||!was.has(family)||has.has(family));}));
+}

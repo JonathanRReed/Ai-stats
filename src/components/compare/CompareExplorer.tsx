@@ -16,11 +16,11 @@ import {choosesByCost,droppedNote,lineOutside,modelsFrom,openingModels} from '..
 import {displayName} from '../../lib/model-name-parts';
 import {hiddenRuns,recordRow,runLevels} from '../../lib/benchmark-suggestions';
 import {DEFAULT_OFF,levelRow,NONE_OFF,TOP_LEVELS,type LevelsOff} from '../../lib/levels';
-import {levelsOf,levelView,readLevelPool,type LevelPool,type LevelView,type MeasureLevels} from '../../lib/level-view';
+import {editSelection,levelsOf,levelView,stillTaken,readLevelPool,MOST_SELECTED,type LevelPool,type LevelView,type MeasureLevels} from '../../lib/level-view';
 import {isOwnChoice,keepMax,levelsOff,onLevelPress,showLevels,writeLevels} from '../../lib/max-reasoning-setting';
 import {maxState,useLate,useLevelsOff,useTakeOver} from '../../lib/use-max-reasoning';
 import {usePageData} from '../../lib/use-page-data';
-import {compareFamilyKey,toggleCompareFamilySelection,type FamilyBrowseSort} from '../../lib/compare-families';
+import {toggleCompareFamilySelection,type FamilyBrowseSort} from '../../lib/compare-families';
 import {browseRankingFor} from '../../lib/compare-browse-rank';
 import {frontierReferenceDisplayCount,shouldShowFrontierReference} from '../../lib/compare-frontier-reference';
 import {reasoningLabel} from '../../lib/compare-family-lines';
@@ -131,7 +131,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   const filterButton=useRef<HTMLButtonElement>(null);const svg=useRef<SVGSVGElement>(null);
   const customSelection=useRef(false);
   // Before the paint, so new levels never show with the last ones' models.
-  useLayoutEffect(()=>{if(!catalogReady)return;const read=()=>{pendingBenchmarkChoice.current=null;setPresetDescription('');const params=new URLSearchParams(window.location.search),auto=usesSuggestedCompareSelection(params);if(params.get('auto')==='1'){params.delete('m');params.delete('models');}const defaults=auto?defaultIdsFor((params.get('chart') as CompareChart|null)??defaultChart,params.get('metric')??'aa_intelligence_index',params.get('history')==='1'):defaultModelIds;customSelection.current=hasExplicitCompareSelection(new URLSearchParams(window.location.search))&&!auto;if(auto&&params.get('chart')==='benchmark'&&params.get('metric')?.startsWith('epoch_'))pendingBenchmarkChoice.current=params.get('metric')!.slice(6);setState(parseCompareState(params,models,defaults,defaultChart));
+  useLayoutEffect(()=>{if(!catalogReady)return;const read=(moved?:Event)=>{if(moved)taken.current=new Set();pendingBenchmarkChoice.current=null;setPresetDescription('');const params=new URLSearchParams(window.location.search),auto=usesSuggestedCompareSelection(params);if(params.get('auto')==='1'){params.delete('m');params.delete('models');}const defaults=auto?defaultIdsFor((params.get('chart') as CompareChart|null)??defaultChart,params.get('metric')??'aa_intelligence_index',params.get('history')==='1'):defaultModelIds;customSelection.current=hasExplicitCompareSelection(new URLSearchParams(window.location.search))&&!auto;if(auto&&params.get('chart')==='benchmark'&&params.get('metric')?.startsWith('epoch_'))pendingBenchmarkChoice.current=params.get('metric')!.slice(6);setState(parseCompareState(params,models,defaults,defaultChart));
       const viewOptions=parseViewOptions(params);optionsRef.current=viewOptions;setOptions(viewOptions);embedRef.current=params.get('embed')==='1';setEmbed(embedRef.current);setZoom(null);setSolo(null);setCompareId(null);setArmed(false);setPlaying(false);};
     read();setReadFor(applied);window.addEventListener('popstate',read);return()=>window.removeEventListener('popstate',read);},[catalogReady,models,defaultModelIds,defaultChart,applied]);
   const [readFor,setReadFor]=useState<typeof applied|null>(null);
@@ -304,14 +304,17 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
     // Replace rather than push: dragging the budget or playing the timeline must not flood the history.
     const url=new URL(window.location.href);url.search=writeViewOptions(new URLSearchParams(url.search),next).toString();window.history.replaceState(null,'',url);
   };
+  // The records a level took out of the visitor's own selection, which come back with it.
+  const pressed=useRef<ReadonlySet<string>|null>(null),taken=useRef<ReadonlySet<string>>(new Set<string>());
+  const [unfit,setUnfit]=useState<{count:number;ids:readonly string[]}|null>(null);
   const update=(patch:Partial<CompareState>,automatic=false)=>{
+    if(patch.modelIds)taken.current=automatic?new Set():stillTaken(taken.current,state.modelIds,patch.modelIds,modelById);
     // A budget is a number in the horizontal axis's unit. A different view means a different unit, so it cannot carry over.
     if(patch.chart&&patch.chart!==state.chart&&optionsRef.current.budget!==null){const cleared={...optionsRef.current,budget:null};optionsRef.current=cleared;setOptions(cleared);}if(Object.hasOwn(patch,'modelIds'))customSelection.current=!automatic;if(['modelIds','metricId','scoreMetricKey','conditionKey','chart','includeHistory'].some(key=>Object.hasOwn(patch,key)))pendingBenchmarkChoice.current=null;setPresetDescription('');const next={...state,...patch,...(patch.chart&&patch.chart!==state.chart&&['price','benchmark'].includes(patch.chart)&&patch.scale===undefined?{scale:'linear' as const}:{})};setState(next);setPinned(null);setHovered(null);
     const keepAutomatic=automatic||(!Object.hasOwn(patch,'modelIds')&&!customSelection.current);const url=new URL(window.location.href);url.search=linkParams(next,keepAutomatic).toString();window.history.pushState(null,'',url);setZoom(null);setCompareId(null);setArmed(false);if(Object.hasOwn(patch,'chart')||Object.hasOwn(patch,'modelIds'))setSolo(null);};
   // A press on a level edits the visitor's own selection: its records at that level go, or the models in it bring theirs.
   const ownSelection=customSelection.current&&!timelineOn;
-  const pressed=useRef<ReadonlySet<string>|null>(null),taken=useRef(new Set<string>());
-  useEffect(()=>onLevelPress(()=>{if(customSelection.current)pressed.current??=actionsRef.current.leftOut;}),[]);
+    useEffect(()=>onLevelPress(()=>{if(customSelection.current)pressed.current??=actionsRef.current.leftOut;}),[]);
   useEffect(()=>{
     if(!levelsReady||(epochSlug&&!observations.length))return;
     const was=pressed.current;pressed.current=null;
@@ -325,11 +328,9 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
       if(url.searchParams.has('max')){writeLevels(url.searchParams);window.history.replaceState(window.history.state,'',url);}
       return;
     }
-    const families=new Set(state.modelIds.flatMap(id=>modelById.get(id)??[]).map(compareFamilyKey));
-    const gone=state.modelIds.filter(id=>leftOut.has(id)),back=models.filter(model=>!leftOut.has(model.id)&&!selectedIdSet.has(model.id)&&
-      (taken.current.has(model.id)||(was.has(model.id)&&(state.includeHistory||model.current!==false)&&families.has(compareFamilyKey(model))))).map(model=>model.id);
-    for(const id of gone)taken.current.add(id);for(const id of back)taken.current.delete(id);
-    if(gone.length||back.length)update({modelIds:[...state.modelIds.filter(id=>!leftOut.has(id)),...back].slice(0,100)});
+    const edit=editSelection({selected:state.modelIds,models,was,out:leftOut,taken:taken.current,rowOf,includeHistory:state.includeHistory});
+    if(edit.changed)update({modelIds:edit.modelIds});
+    taken.current=edit.taken;setUnfit(edit.unfit?{count:edit.unfit,ids:edit.modelIds}:null);
   },[applied,leftOut,levelsReady,ownSelection,state.modelIds]);
   // Nothing for the button to do: a benchmark that ran no Max, or a view where it stands for nothing lower.
   const maxPressed=still||(catalogReady?maxState(off,levelRows):false);
@@ -486,6 +487,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   const togglePlay=()=>{if(playing){setPlaying(false);return;}
     if(months.indexOf(asOfMonth??'')>=months.length-1)updateOptions({asOf:months[0]});setPlaying(true);};
   const chartNotes=[
+    unfit&&unfit.ids===state.modelIds?`${unfit.count} more ${unfit.count===1?'record':'records'} at this level did not fit. A selection holds ${MOST_SELECTED} at most.`:null,
     dropped?.text??null,
     budgetBest?`Under ${budgetText(options.budget!)} (${series.xLabel}), the highest ${series.yLabel} shown is ${budgetBest.label} at ${formatChartNumber(budgetBest.y)}.`:
       costAxis&&options.budget!==null?`Nothing shown costs ${budgetText(options.budget)} or less. Drag the budget line right.`:null,

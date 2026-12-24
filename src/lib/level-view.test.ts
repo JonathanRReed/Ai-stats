@@ -6,7 +6,7 @@ import LevelsNotice from '../components/compare/LevelsNotice';
 import {compactCatalog,expandCatalog,type CompareDelivery} from './compare-delivery';
 import {buildComparePresets} from './compare-presets';
 import type {ExplorerModel} from './compare-series';
-import {allLevels,chooseModels,levelView,measuredBy,packLevelPool,readLevelPool} from './level-view';
+import {allLevels,chooseModels,editSelection,levelView,stillTaken,measuredBy,packLevelPool,readLevelPool} from './level-view';
 import {DEFAULT_OFF,LEVEL_ROWS,NONE_OFF,type LevelRow} from './levels';
 import {catalogLevel,hiddenMax,levelsHidden} from './max-reasoning';
 import {overviewHidden,overviewLevels} from './overview-series';
@@ -66,5 +66,28 @@ describe('the levels of a chart',()=>{
  test('a tick box keeps its size in a toolbar that styles its own inputs',()=>{
   const box=/\.levels-panel input\{([^}]*)\}/.exec(readFileSync('src/styles/levels.css','utf8'))![1];
   for(const rule of ['width:15px','height:15px','min-height:0','margin:0','padding:0'])expect(box.split(';')).toContain(rule);
+ });
+});
+
+describe('a press on a level, on the visitor\'s own selection',()=>{
+ const many=Array.from({length:60},(_,index)=>[row(`F${index}`,'low',index,1,1),row(`F${index}`,'high',index,1,1)]).flat(),byId=new Map(many.map(model=>[model.id,model]));
+ const at=(level:string)=>many.filter(model=>model.reasoning===level).map(model=>model.id),rowOf=(id:string)=>byId.get(id)!.reasoning as LevelRow;
+ const press=(selected:readonly string[],taken:ReadonlySet<string>,was:string[],out:string[])=>editSelection({selected,models:many,was:new Set(was),out:new Set(out),taken,rowOf,includeHistory:false});
+ test('off and on again gives back exactly what it took, at the 100 record limit too',()=>{
+  const full=many.slice(0,100).map(model=>model.id),off=press(full,new Set(),[],at('high'));
+  expect(off.modelIds).toHaveLength(50);expect(off.unfit).toBe(0);
+  const on=press(off.modelIds,off.taken,at('high'),[]);
+  expect([...on.modelIds].sort()).toEqual([...full].sort());expect([on.unfit,on.taken.size]).toEqual([0,0]);
+ });
+ test('a level that took nothing brings that level of the chosen models',()=>expect(press(['F1-low','F2-low'],new Set(),at('high'),[]).modelIds).toEqual(['F1-low','F2-low','F1-high','F2-high']));
+ test('what does not fit is counted, and what the visitor chose goes first and is still owed',()=>{
+  const taken=new Set(['F59-high','F58-high']),on=press([...at('low'),...at('high').slice(0,39)],taken,['F59-high','F58-high'],[]);
+  expect(on.modelIds).toHaveLength(100);expect(on.modelIds).toContain('F59-high');expect(on.unfit).toBe(1);expect([...on.taken]).toEqual(['F58-high']);
+ });
+ test('a model the visitor takes out, or a selection they replace, is not brought back',()=>{
+  const taken=new Set(['F1-high','F2-high']);
+  expect([...stillTaken(taken,['F1-low','F2-low'],['F2-low'],byId)]).toEqual(['F2-high']);
+  expect([...stillTaken(taken,['F1-low','F2-low'],['F1-low','F2-low','F3-low'],byId)]).toEqual(['F1-high','F2-high']);
+  for(const after of [[],['F9-low']])expect(stillTaken(taken,['F1-low','F2-low'],after,byId).size).toBe(0);
  });
 });
