@@ -35,6 +35,17 @@ test('the key names at most nine labs in colour and keeps every other lab one ch
   expect(html).toContain('<option value="DeepSeek">DeepSeek (12)</option>');
 });
 
+test('the speed chart opens on one record for each current model, and every record is one press away', () => {
+  const point = (id: string, model?: string) => ({ id, label: `${id} setting`, provider: 'Lab', x: 1 + id.length, y: 2, index: model ? 50 : null, model });
+  const html = renderToStaticMarkup(<MarketScatter points={[point('a', 'Model A'), point('bb'), point('ccc')]} kind="latency" />);
+  expect(html.match(/class="market-point"/g)).toHaveLength(1);
+  expect(html).toContain('Model A');
+  expect(html).toContain('aria-pressed="true">Current models <small>1</small>');
+  expect(html).toContain('aria-pressed="false">All records <small>3</small>');
+  // With no current model there is nothing to choose between.
+  expect(renderToStaticMarkup(<MarketScatter points={[point('bb'), point('ccc')]} kind="latency" />)).not.toContain('Records shown');
+});
+
 test('daily usage starts on the last date with one tab stop and preserves gaps', () => {
   const packed = packUsageSnapshot({
     schemaVersion: 1, asOf: '2026-10-04', startDate: '2026-10-01', endDate: '2026-10-03',

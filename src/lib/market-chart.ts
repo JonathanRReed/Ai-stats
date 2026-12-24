@@ -4,8 +4,8 @@ import { hits, type Box, type LineLabel } from './line-labels';
 
 /** `ttft` runs from sooner to later, so its line holds the fastest model at each wait. `usage` has no better end. */
 export type MarketKind = 'latency' | 'usage';
-/** `id` is the slug of the model's page. */
-export type MarketPoint = { id: string; label: string; provider: string; x: number; y: number; index: number | null };
+/** `id` is the slug of the model's page. `model` is set on the one record that stands for its model, and is the name without the setting. */
+export type MarketPoint = { id: string; label: string; provider: string; x: number; y: number; index: number | null; model?: string };
 
 export type KeyLab = { lab: string; count: number; color: string };
 
@@ -37,6 +37,17 @@ export function bestScores<T extends Pick<MarketPoint, 'provider' | 'index' | 'y
     const own = points.filter((point) => point.provider === lab && point.index !== null);
     return own.length ? [own.reduce((best, point) => (point.index! > best.index! || (point.index === best.index && point.y > best.y) ? point : best))] : [];
   }).sort((a, b) => b.index! - a.index!);
+}
+
+/** One record for each model with a current AA Index: its best-scoring setting. A tie goes to the faster one. */
+export function bestSettings<T extends { family: string; provider: string; index: number | null; speed: number }>(points: readonly T[]): Set<T> {
+  const best = new Map<string, T>();
+  for (const point of points) {
+    if (point.index === null) continue;
+    const key = `${point.provider}|${point.family}`, held = best.get(key);
+    if (!held || point.index > held.index! || (point.index === held.index && point.speed > held.speed)) best.set(key, point);
+  }
+  return new Set(best.values());
 }
 
 /** A name's place as an offset from its point, so it holds while the plot changes size. A long name may take two lines. */

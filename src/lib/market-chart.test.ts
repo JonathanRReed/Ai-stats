@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { bestScores, fastestAtEachWait, labKey, placeLabels } from './market-chart';
+import { bestScores, bestSettings, fastestAtEachWait, labKey, placeLabels } from './market-chart';
 
 const many = (provider: string, count: number) => Array.from({ length: count }, () => ({ provider }));
 
@@ -54,4 +54,10 @@ test('a name with no room on one line breaks into two, and takes the spot over t
   expect(placeLabels(marks, 324, 300, [], 1)).toHaveLength(1);
   const alone = [{ id: 'a', label: 'Model', fx: 0.5, fy: 0.5 }];
   expect(placeLabels(alone, 400, 400, [{ fx: 0.55, fy: 0.5 }])[0]).toMatchObject({ dx: -12, dy: 4 });
+});
+
+test('each current model is shown once, at its best-scoring setting', () => {
+  const at = (family: string, index: number | null, speed: number, provider = 'Lab') => ({ family, provider, index, speed });
+  const low = at('A', 40, 90), high = at('A', 60, 50), tieSlow = at('B', 30, 10), tieFast = at('B', 30, 80), old = at('C', null, 500), same = at('A', 20, 5, 'Other lab');
+  expect(bestSettings([low, high, tieSlow, tieFast, old, same])).toEqual(new Set([high, tieFast, same]));
 });

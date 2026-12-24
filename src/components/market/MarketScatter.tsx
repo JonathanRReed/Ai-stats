@@ -25,12 +25,12 @@ const AXES: Record<MarketKind, { label: string; x: Axis; y: Axis }> = {
   },
 };
 /** Plot boxes the names are placed on: the desktop column, and a phone. In between, CSS shows the phone's shorter set. */
-const WIDE = [800, 460] as const, NARROW = [324, 300] as const;
+const WIDE = [800, 460] as const, NARROW = [292, 300] as const;
 
 type Entry = { point: MarketPoint; fx: number; fy: number; cx: string; cy: string; color: string | undefined };
 
 /** Every model by two measures. Hover reads one, click or Enter pins it, a second click compares, and the key picks out a lab. */
-export default function MarketScatter({ points, kind }: { points: MarketPoint[]; kind: MarketKind }) {
+export default function MarketScatter({ points: records, kind }: { points: MarketPoint[]; kind: MarketKind }) {
   const { label, x: xAxis, y: yAxis } = AXES[kind];
   const [hovered, setHovered] = useState<string | null>(null);
   const [pinned, setPinned] = useState<string | null>(null);
@@ -38,6 +38,11 @@ export default function MarketScatter({ points, kind }: { points: MarketPoint[];
   const [focusId, setFocusId] = useState<string | null>(null);
   const [lab, setLab] = useState<string | null>(null);
   const plot = useRef<SVGSVGElement>(null);
+  // Hundreds of records are too many to read, so the chart opens on one for each current model.
+  const models = useMemo(() => records.filter((point) => point.model), [records]);
+  const [every, setEvery] = useState(false);
+  const single = models.length > 0 && !every;
+  const points = single ? models : records;
 
   const pin = useCallback((id: string | null) => { setPinned(id); setComparison(null); setHovered(null); }, []);
   const choose = (id: string) => {
@@ -45,7 +50,7 @@ export default function MarketScatter({ points, kind }: { points: MarketPoint[];
     else { setHovered(null); setComparison(comparison === id ? null : id); }
   };
 
-  const key = useMemo(() => labKey(points, kind === 'usage' ? 1 : undefined), [points, kind]);
+  const key = useMemo(() => labKey(points, kind === 'usage' || single ? 1 : undefined), [points, kind, single]);
   const xScale = useMemo(() => axisScale(points.map((point) => point.x), xAxis.log), [points, xAxis]);
   const yScale = useMemo(() => axisScale(points.map((point) => point.y), yAxis.log), [points, yAxis]);
   const plotted = useMemo(() => {
@@ -62,8 +67,16 @@ export default function MarketScatter({ points, kind }: { points: MarketPoint[];
   // The address holds the lab, so a picked-out lab can be shared. An unknown lab is ignored.
   useEffect(() => {
     const asked = new URLSearchParams(location.search).get('lab');
-    if (asked && points.some((point) => point.provider === asked)) setLab(asked);
-  }, [points]);
+    if (!asked || !records.some((point) => point.provider === asked)) return;
+    setLab(asked);
+    if (!models.some((point) => point.provider === asked)) setEvery(true);
+  }, [records, models]);
+  const pickScope = (next: boolean) => {
+    setEvery(next);
+    setFocusId(null);
+    if (!next && pinned && !models.some(({ id }) => id === pinned)) pin(null);
+    if (!next && lab && !models.some(({ provider }) => provider === lab)) pickLab(null);
+  };
   const pickLab = (next: string | null) => {
     setLab(next);
     setFocusId(null);
@@ -89,13 +102,15 @@ export default function MarketScatter({ points, kind }: { points: MarketPoint[];
     // Usage has few enough models to name nearly all: first those no model beats on both use and score, then the most used.
     let top = -Infinity;
     const byUse = kind === 'usage' ? [...shown].sort((a, b) => b.point.x - a.point.x || b.point.y - a.point.y) : null;
-    const all = byUse && [...byUse.filter(({ point }) => point.y > top && ((top = point.y), true)), ...byUse];
+    // Current models are few enough too: the fastest at each wait, then the highest scores. A phone tries fewer, so the best ones find room.
+    const byScore = single ? [...front, ...[...shown].sort((a, b) => b.point.index! - a.point.index!)] : null;
+    const all = byUse ? [...byUse.filter(({ point }) => point.y > top && ((top = point.y), true)), ...byUse] : byScore;
     const best = all ? [] : at(bestScores(inView, lab ? [lab] : key.labs.map((item) => item.lab)));
-    const names = (list: Entry[], box: readonly [number, number], most?: number) => placeLabels([...new Set(list)].map(({ point, fx, fy }) => ({ id: point.id, label: point.label, fx, fy })), ...box, shown, most);
+    const names = (list: Entry[], box: readonly [number, number], most?: number) => placeLabels([...new Set(list)].map(({ point, fx, fy }) => ({ id: point.id, label: (single && point.model) || point.label, fx, fy })), ...box, shown, most);
     // On a phone the best scores of a full chart sit deep among the others, so they are named once a lab is picked out.
     const narrowBest = lab ? best.slice(0, 4) : [];
-    return { front, best, wide: names(all ?? [...front, ...best], WIDE), narrow: names(all ?? [...front.slice(-3), ...narrowBest], NARROW, 12), narrowBest };
-  }, [shown, byId, key, lab, kind]);
+    return { front, best, wide: names(all ?? [...front, ...best], WIDE), narrow: names(byScore?.slice(0, front.length + 10) ?? all ?? [...front.slice(-3), ...narrowBest], NARROW, 12), narrowBest };
+  }, [shown, byId, key, lab, kind, single]);
   const frontPath = marks.front.map(({ fx, fy }, i) => `${i ? `H${round3(fx * 100)}V` : `M${round3(fx * 100)} `}${round3(fy * 100)}`).join('') + (marks.front.length ? 'H100' : '');
 
   const gridNodes = useMemo(() => {
@@ -183,6 +198,10 @@ export default function MarketScatter({ points, kind }: { points: MarketPoint[];
       </div>
     </div>
     <aside className="market-panel">
+      {models.length ? <div className="scale-buttons" role="group" aria-label="Records shown">
+        <button type="button" aria-pressed={single} onClick={() => pickScope(false)}>Current models <small>{models.length}</small></button>
+        <button type="button" aria-pressed={every} onClick={() => pickScope(true)}>All records <small>{records.length}</small></button>
+      </div> : null}
       <div className="market-key" role="group" aria-label="Labs">
         {key.labs.map((item) => <button key={item.lab} type="button" aria-pressed={lab === item.lab} onClick={() => pickLab(lab === item.lab ? null : item.lab)}>
           <i style={{ background: item.color }} aria-hidden="true" />{item.lab}<span>{item.count}</span></button>)}
@@ -193,6 +212,7 @@ export default function MarketScatter({ points, kind }: { points: MarketPoint[];
           </select><span>{others}</span></label> : null}
       </div>
       <ul className="market-legend">
+        {single ? <li>Each at its best-scoring setting</li> : null}
         {marks.front.length ? <li><svg aria-hidden="true"><path className="market-front" d="M0 11H8V5H22" /></svg>Fastest at each wait</li> : null}
         {marks.best.length ? <li className={marks.narrowBest.length ? undefined : 'market-wide'}><svg aria-hidden="true"><circle className="market-best" cx="11" cy="8" r="6" /></svg>{lab ? 'Best' : 'Lab’s best'} AA Index plotted</li> : null}
       </ul>
