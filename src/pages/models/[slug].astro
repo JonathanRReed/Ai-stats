@@ -42,7 +42,7 @@ import ModelLabel from "../../components/models/ModelLabel.astro";
 import TaskTimeNote from "../../components/models/TaskTimeNote.astro";
 import { labFamilyColor } from "../../lib/family-color";
 import { displayLevel, levelName, modelNameParts, modelTitle } from "../../lib/model-name-parts";
-import { taskCost, taskTime, taskTokens } from "../../lib/task-format";
+import { taskCost, taskTime, taskTokens, tokenPrice } from "../../lib/task-format";
 import { TASK_TIME_METHOD } from "../../lib/compare-task-time";
 
 export const prerender = true;
@@ -132,8 +132,7 @@ const formatDate = (value: string | null): string => {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? "Not recorded" : dateFormatter.format(date);
 };
-const money = (value: number | null): string =>
-  value === null ? "Not available" : `$${value.toFixed(value < 0.01 ? 4 : 2)}`;
+const money = (value: number | null): string => tokenPrice(value) ?? "Not available";
 const pointsOrNull = (value: number | null | undefined): string | null => (value == null ? null : formatPoints(value));
 const formatMetric = (m: ModelPageMetric): string => {
   if (m.value === null) return "Not available";

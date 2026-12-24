@@ -5,6 +5,7 @@ import type {
   EpochModel,
 } from './supabase';
 import { dedupeAaModelsBySlug, hydrateEpochModelsFromRuns } from './data-integrity';
+import { benchmarkName } from './benchmark-names';
 import { correctAaRecord } from './aa-corrections';
 import { readAaAdditionalMetrics } from './aa-evidence';
 import type { TaskPreset } from './model-intelligence';
@@ -346,7 +347,7 @@ const normalizeAaModel = (row: Record<string, unknown>): AaModel => ({
 const normalizeEpochBenchmark = (row: Record<string, unknown>): EpochBenchmark => ({
   id: toStringOrEmpty(row.id),
   slug: toStringOrEmpty(row.slug),
-  name: toStringOrEmpty(row.name),
+  name: benchmarkName(toStringOrEmpty(row.slug), null, toStringOrEmpty(row.name)),
   description: toStringOrNull(row.description),
   source: toStringOrNull(row.source),
 });

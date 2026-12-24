@@ -9,7 +9,7 @@ import { MODEL_COLUMNS, unpackValues, type ModelColumn } from '../../lib/model-c
 import { DEFAULT_STATE, firstDirection, passes, pressColumn, readState, writeState, keepHeight, type ModelListState } from '../../lib/model-list-state';
 import { sortByMeasure } from './model-table-sort';
 
-type Row = { tr: HTMLTableRowElement; values: Record<ModelColumn, number | null>; step: number | null; otherLevel: boolean; text: string; model: string };
+type Row = { tr: HTMLTableRowElement; values: Record<ModelColumn, number | null>; step: number | null; otherLevel: boolean; text: string; lab: string; model: string };
 type Lab = { box: HTMLDetailsElement; name: string; body: HTMLElement; rows: Row[]; rest: HTMLLabelElement; openedBySearch: boolean };
 
 const root = document.getElementById('models-list');
@@ -32,7 +32,7 @@ if (root && input && status) {
     const effort = link.querySelector('.fx')?.textContent ?? '';
     const full = link.textContent!.replace(/\s+/g, ' ').trim();
     return {
-      tr, values: unpackValues(tr.dataset.v!), step: tr.dataset.e ? Number(tr.dataset.e) : null, otherLevel: 'o' in tr.dataset,
+      tr, lab, values: unpackValues(tr.dataset.v!), step: tr.dataset.e ? Number(tr.dataset.e) : null, otherLevel: 'o' in tr.dataset,
       // The sources write "xhigh", so a search for that finds it too.
       text: `${lab} ${full}${tr.dataset.e === '5' ? ' xhigh' : ''}`.toLowerCase(), model: full.slice(0, full.length - effort.length).trim(),
     };
@@ -42,7 +42,9 @@ if (root && input && status) {
     const body = box.querySelector('tbody')!;
     return { box, name, body, rows: [...body.rows].map((tr) => readRow(tr, name)), rest: box.querySelector('.show-rest')!, openedBySearch: false };
   });
-  const total = labs.reduce((sum, lab) => sum + lab.rows.length, 0);
+  // A row is a model at one effort level. The counts are of models, as on every other page.
+  const modelsIn = (rows: Row[]) => new Set(rows.map((row) => `${row.lab}\n${row.model}`)).size;
+  const total = modelsIn(labs.flatMap((lab) => lab.rows));
   let flatRows: Row[] = [];
   const buildFlat = () => {
     if (flatRows.length) return;
@@ -99,7 +101,8 @@ if (root && input && status) {
       lab.body.append(...rows.map((row) => row.tr));
       const found = rows.filter((row) => { const hit = matches(row); row.tr.hidden = !hit; return hit; });
       lab.box.hidden = !found.length;
-      lab.box.querySelector('[data-count]')!.textContent = found.length === lab.rows.length ? String(found.length) : `${found.length} of ${lab.rows.length}`;
+      const own = modelsIn(lab.rows), hits = modelsIn(found);
+      lab.box.querySelector('[data-count]')!.textContent = hits === own ? String(own) : `${hits} of ${own}`;
       if (!found.length) continue;
       hold(found, lab.rest);
       lead(lab, found[0]);
@@ -113,7 +116,7 @@ if (root && input && status) {
     for (const item of sorted) item.lab.box.classList.toggle('u', count > 0 && lacks(item));
     labsBox.append(...sorted.map(({ lab }) => lab.box), labsRest);
     offer(labsRest, count, count === 1 ? ' lab' : ' labs');
-    return shown.reduce((sum, { lab }) => sum + lab.rows.filter((row) => !row.tr.hidden).length, 0);
+    return modelsIn(shown.flatMap(({ lab }) => lab.rows.filter((row) => !row.tr.hidden)));
   };
   const showFlat = () => {
     buildFlat();
@@ -121,7 +124,7 @@ if (root && input && status) {
     flatBody.replaceChildren(...rows.map((row) => row.tr));
     const found = rows.filter((row) => { const hit = matches(row); row.tr.hidden = !hit; return hit; });
     hold(found, flatRest);
-    return found.length;
+    return modelsIn(found);
   };
 
   const suggest = (text: string, press: () => void) => {

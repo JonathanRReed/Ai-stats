@@ -117,7 +117,7 @@ const monthDay = (date: string | null) => date ? formatIsoDay(date)?.replace(/, 
         {chart.omitted.length ? (
           <figcaption>
             <details class="lab-omitted">
-              <summary>{plural(chart.omitted.length, "model")} not plotted</summary>
+              <summary>{plural(chart.omitted.length, "reasoning level")} not plotted</summary>
               <ul>{chart.omitted.map((row) => <li><a href={row.model.path}><ModelLabel parts={modelNameParts(row.model.name)} /></a><span>{row.reason}</span></li>)}</ul>
             </details>
           </figcaption>

@@ -1,6 +1,10 @@
 /** A lab's rows gathered into one entry per model. Pure. */
 import type { ModelRow } from './model-list';
-import { modelTitle } from './model-name-parts';
+import { modelNameParts, modelTitle } from './model-name-parts';
+
+/** How many models these rows are. A row is a model at one effort level, and every page that says "models" counts with this. */
+export const countModels = (rows: readonly { provider: string; name: string }[]): number =>
+  new Set(rows.map((row) => `${row.provider}\n${modelTitle(modelNameParts(row.name))}`)).size;
 
 export type LabModelGroup = { name: string; lead: ModelRow; levels: ModelRow[] };
 

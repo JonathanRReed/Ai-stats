@@ -200,7 +200,7 @@ export function createOpenRouterBoard({
           return {
             ...base,
             leaderName: toDisplayName(best.model?.name),
-            displayScore: formatPrice(best.score, 3),
+            displayScore: formatPrice(best.score),
             scoreValue: best.score,
           };
         }

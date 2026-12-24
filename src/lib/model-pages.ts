@@ -1,5 +1,6 @@
 import { contextReadings } from './context-length';
 import { formatPoints } from './format-utils';
+import { tokenPrice } from './task-format';
 import { publisherRunDates, runMeasurements, type PublisherRunDates, type RunMeasurements } from './epoch-observations';
 import type {BoundSource,VerifiedBindings} from './catalog-bindings';
 /**
@@ -524,7 +525,7 @@ export const modelPageDescription = (record: ModelPageRecord): string => {
   const speed = record.speed.find((m) => m.key === 'median_output_tokens_per_second')?.value;
   const index = record.indexes.find((m) => m.key === 'aa_intelligence_index')?.value;
   if (input !== null && input !== undefined && output !== null && output !== undefined) {
-    parts.push(`$${input.toFixed(2)} in and $${output.toFixed(2)} out per 1M tokens`);
+    parts.push(`${tokenPrice(input)} in and ${tokenPrice(output)} out per 1M tokens`);
   }
   if (index !== null && index !== undefined) parts.push(`AA Index ${formatPoints(index)}`);
   if (speed) parts.push(`${speed.toFixed(0)} tokens per second`);
@@ -609,7 +610,7 @@ export const buildModelJsonLd = (record: ModelPageRecord): Record<string, unknow
   ];
 };
 
-const money = (value: number | null): string => (value === null ? 'n/a' : `$${value.toFixed(value < 0.01 ? 4 : 2)}`);
+const money = (value: number | null): string => tokenPrice(value) ?? 'n/a';
 const score = (value: number | null): string => {
   if (value === null) return 'n/a';
   return value <= 1 ? `${(value * 100).toFixed(1)}%` : formatPoints(value);

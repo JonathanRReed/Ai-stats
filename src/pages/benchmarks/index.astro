@@ -8,6 +8,7 @@ import Footer from "../../components/Footer.astro";
 import ScrollToTop from "../../components/ScrollToTop.astro";
 import { getBenchmarkPageData } from "../../lib/benchmark-pages-data";
 import { EPOCH_BENCHMARK_ATTRIBUTION } from "../../lib/benchmark-catalog";
+import { benchmarkSearchText } from "../../lib/benchmark-names";
 import { benchmarkCategory, CATEGORY_LABELS, type BenchmarkCategory } from "../../lib/benchmark-category";
 import { BENCHMARK_SOURCE_LABELS, type BenchmarkPage, type BenchmarkSource } from "../../lib/benchmark-pages";
 import { SITE_ORIGIN } from "../../lib/model-pages";
@@ -146,7 +147,7 @@ const jsonLd = JSON.stringify({
               const { shown, withMax, category } = rows.get(page.path)!;
               const day = (lead: typeof shown.lead) => lead?.released?.replaceAll("-", "");
               return (
-                <tr class={group.pages.length > FOLD + 3 && index >= FOLD ? "u" : undefined} data-s={`${page.name} ${credit(page)} ${category ? CATEGORY_LABELS[category] : ""}`.toLowerCase()} data-c={category ?? undefined} data-l={shown.lead?.lab ?? undefined} data-d={day(shown.lead)} data-lm={withMax ? withMax.lead?.lab ?? "" : undefined} data-dm={withMax ? day(withMax.lead) ?? "" : undefined} data-n={page.runCount}>
+                <tr class={group.pages.length > FOLD + 3 && index >= FOLD ? "u" : undefined} data-s={`${benchmarkSearchText(page.name, page.slug)} ${credit(page)} ${category ? CATEGORY_LABELS[category] : ""}`.toLowerCase()} data-c={category ?? undefined} data-l={shown.lead?.lab ?? undefined} data-d={day(shown.lead)} data-lm={withMax ? withMax.lead?.lab ?? "" : undefined} data-dm={withMax ? day(withMax.lead) ?? "" : undefined} data-n={page.runCount}>
                   <th scope="row"><a href={page.path}>{shownName(page)}</a>{category ? <span class="cat-chip" data-cat={category}>{CATEGORY_LABELS[category]}</span> : null}{page.lastRead ? <small>last read {formatIsoDay(page.lastRead)}</small> : null}</th>
                   {(withMax ? [["without-max", shown], ["with-max", withMax]] as const : [["", shown]] as const).map(([when, { lead, field, results }]) => {
                     const gap = lead && formatGap(lead);

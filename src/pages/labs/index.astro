@@ -24,7 +24,7 @@ import "../../styles/lab-pages.css";
 export const prerender = true;
 
 const labs = await getLabPageData();
-const modelCount = labs.reduce((sum, lab) => sum + lab.models.length, 0);
+const modelCount = labs.reduce((sum, lab) => sum + lab.modelCount, 0);
 const versions = [...new Set(labs.flatMap((lab) => lab.indexVersions))];
 // Never draw different Index versions on one scale.
 const sharedScale = versions.length === 1 && labs.every(lab =>
@@ -33,13 +33,13 @@ const lastSeen = labs.map((lab) => lab.lastSeenDate).filter((value): value is st
 const dateModified = lastSeen[lastSeen.length - 1];
 const today = dateModified ?? new Date().toISOString().slice(0, 10);
 const rows = labs.map((lab) => ({ lab, ...labRow(lab, today) }))
-  .sort((a, b) => (b.best?.index ?? -1) - (a.best?.index ?? -1) || b.lab.models.length - a.lab.models.length || a.lab.provider.localeCompare(b.lab.provider));
+  .sort((a, b) => (b.best?.index ?? -1) - (a.best?.index ?? -1) || b.lab.modelCount - a.lab.modelCount || a.lab.provider.localeCompare(b.lab.provider));
 const top = indexCeiling(rows.map((row) => ({ index: row.best?.index ?? null })));
 const costs = costScale(rows.flatMap((row) => row.costs));
 const most = Math.max(1, ...rows.flatMap((row) => row.months));
 const without = rows.filter((row) => !row.best).length;
 const values = ({ lab, best, cost, releases }: (typeof rows)[number]) =>
-  [best?.index, cost, releases, lab.newestRelease?.replaceAll("-", ""), lab.models.length].map((value) => value ?? "").join(",");
+  [best?.index, cost, releases, lab.newestRelease?.replaceAll("-", ""), lab.modelCount].map((value) => value ?? "").join(",");
 const FILTERING = `try{if(/[?&](q|sort|dir)=/.test(location.search))document.documentElement.dataset.filtering="1"}catch{}`;
 
 const title = "AI labs and their models: prices, speed, benchmarks | AI Stats";
@@ -123,7 +123,7 @@ const jsonLd = JSON.stringify({
                   <td class="n strip lb-cost">{row.costs.length && costs ? <><span class="strip-plot" style={row.cost === null ? undefined : `--x:${costPlace(row.cost, costs)}`}><svg viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true"><path d={tickPath(row.costs.map((value) => costPlace(value, costs)))} /></svg></span><b>{taskCost(row.cost)}</b></> : null}</td>
                   <td class="n lb-pace"><svg viewBox="0 0 48 12" aria-hidden="true"><path d={barPath(row.months, most)} /></svg><b>{row.releases}</b></td>
                   <td class="n lb-new">{formatIsoDay(lab.newestRelease)}</td>
-                  <td class="n lb-models">{lab.models.length}</td>
+                  <td class="n lb-models">{lab.modelCount}</td>
                 </tr>
               );
             })}

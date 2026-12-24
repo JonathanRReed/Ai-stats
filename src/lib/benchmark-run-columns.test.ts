@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { makeRun, type BenchmarkRun } from "./benchmark-pages";
-import { buildDateColumns, buildRunColumns, conditionParts, conditionText, runInterval, splitConditions, spreadSummary } from "./benchmark-run-columns";
+import { buildDateColumns, buildRunColumns, conditionParts, conditionsBesideName, conditionText, runInterval, splitConditions, spreadSummary } from "./benchmark-run-columns";
 import { runNameParts } from "./model-name-parts";
 import { formatDuration, formatTokens, formatUsd, reportedCost } from "./measure-format";
 
@@ -78,6 +78,14 @@ test("conditions read as plain labels and long values stay out of the cell", () 
   expect(conditionText(null)).toBe("Not recorded");
 });
 
+test("the table's conditions leave out a level that stands beside the name", () => {
+  expect(conditionsBesideName(run("a", { modelName: "gpt-6-astra", conditions: { reasoningEffort: "xhigh" } }))).toEqual({});
+  expect(conditionsBesideName(run("b", { modelName: "gpt-6-astra", conditions: { reasoningEffort: "xhigh", harness: "Codex" } }))).toEqual({ harness: "Codex" });
+  // A level that disagrees with the name stays, and so does "Not recorded".
+  expect(conditionsBesideName(run("c", { modelName: "Claude Opus 5.6 (High)", conditions: { reasoningEffort: "max" } }))).toEqual({ reasoningEffort: "max" });
+  expect(conditionsBesideName(run("d", { conditions: null }))).toBeNull();
+});
+
 test("bar whiskers come from the recorded interval, or the score plus and minus the half-width", () => {
   expect(runInterval(run("a", { value: 74, uncertainty: { kind: "ci95", low: 71, high: 77 } }))).toEqual({ low: 71, high: 77, kind: "ci95" });
   expect(runInterval(run("b", { value: 50, uncertainty: { kind: "sd", halfWidth: 2 } }))).toEqual({ low: 48, high: 52, kind: "sd" });
@@ -123,6 +131,9 @@ test("settings every run shares are said once, and each row keeps what sets it a
   // A name that states another level than the setting keeps the setting in view.
   const clash = run("c", { modelName: "Claude Opus 5.6 (High)", conditions: { harness: "mini", reasoningEffort: "max" } });
   expect(splitConditions([...runs, clash]).own(clash)).toBe("reasoning effort max");
+  // Epoch AI's files spell the setting out, and the name already has it.
+  const epoch = [run("e", { modelName: "Claude Opus 5.6 (xhigh)", conditions: { "Reasoning level": "Extra High" } }), run("f", { modelName: "GPT-6.3 Astra (max)", conditions: { "Reasoning effort": "max" } })];
+  expect(epoch.map(splitConditions(epoch).own)).toEqual([null, null]);
   // A run with nothing recorded shares nothing, and nothing is filled in for it.
   const bare = run("d");
   expect(splitConditions([...runs, bare]).shared).toBeNull();

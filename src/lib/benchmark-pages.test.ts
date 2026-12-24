@@ -12,7 +12,8 @@ import {
 } from "./benchmark-pages";
 import { withRecordedLevel } from "./epoch-model-display-name";
 import { modelNameParts } from "./model-name-parts";
-import { aaPageRuns, epochBenchmarkFacts, epochBenchmarkName, epochPageRuns, lastReadBeforeFailing } from "./benchmark-pages-data";
+import { getCompareBenchmarkLabel } from "./benchmark-catalog";
+import { aaPageRuns, epochBenchmarkFacts, epochPageRuns, lastReadBeforeFailing } from "./benchmark-pages-data";
 import type { PublisherSnapshot } from "./publisher-evidence";
 import type { EpochBenchmark, EpochBenchmarkRun } from "./supabase";
 import type { ExplorerModel } from "./compare-series";
@@ -77,6 +78,14 @@ test("the bar scale widens only for a spread the whiskers draw", () => {
   expect(scale({ uncertainty: { kind: "ci95", halfWidth: 40 } })).toBe(1540);
 });
 
+test("an interval never takes a percent scale below 0 or over 100, and its own numbers stay as published", () => {
+  const [cohort] = buildCohorts([run("a", "A", 0, { uncertainty: { kind: "ci95", low: -0.29, high: 1 } }), run("b", "B", 99, { stderr: 2 })], () => true);
+  expect([cohort.scaleMin, cohort.scaleMax]).toEqual([0, 100]);
+  expect(cohort.runs.find((row) => row.id === "a")!.uncertainty!.low).toBe(-0.29);
+  // A score that really is below 0 still fits.
+  expect(buildCohorts([run("c", "C", -31, { unit: "native" }), run("d", "D", 50, { unit: "native" })], () => true)[0].scaleMin).toBe(-31);
+});
+
 test("the step line only records new bests, dated by release then evaluation date", () => {
   const steps = bestScoreSteps([
     run("a", "A", 40, { releaseDate: "2024-01-01" }),
@@ -129,6 +138,16 @@ test("Epoch runs keep their scale, name and missing standard error", () => {
   expect(runs[1].modelName).toBe("m b");
 });
 
+test("a run matched to one of our models shows its name in place of the publisher's id, and an unmatched one stays as written", () => {
+  const ids = { "m-a": "anthropic/claude-fable-5-2", "m-b": "gpt-6-astra", "m-c": "GPT 6.3 Astra (Max reasoning)" };
+  const paths = new Map([["m-a", "/models/fable"], ["m-c", "/models/astra"]]);
+  const known = new Map([["/models/fable", "Claude Fable 5.2 (High, Default Fallback)"], ["/models/astra", "GPT-6.3 Astra (Max)"]]);
+  const runs = epochPageRuns(benchmark, ["a", "b", "c"].map((id) => epochRun(id, 0.5, { conditions: { reasoningEffort: "max" } })), ids, {}, paths, known);
+  // The level is the run's own, never the matched page's.
+  expect(runs.map((row) => row.modelName)).toEqual(["Claude Fable 5.2", "gpt-6-astra", "GPT 6.3 Astra (Max reasoning)"]);
+  expect(modelNameParts("Claude Fable 5.2").effort).toBeNull();
+});
+
 test("Epoch page runs replace retired VPCT links and drop dead Inflection-1 links while keeping citation text", () => {
   const vpct: EpochBenchmark = { ...benchmark, id: "vpct_external", slug: "vpct_external", name: "VPCT" };
   const vpctRuns = epochPageRuns(
@@ -161,8 +180,8 @@ test("benchmark facts come only from recorded metadata", () => {
     { label: "Score column", value: "Score" },
     { label: "Random baseline, as recorded", value: "0.25" },
   ]);
-  expect(epochBenchmarkName(benchmark)).toBe("Remote Labor Index");
-  expect(epochBenchmarkName({ ...benchmark, slug: "gpqa_diamond" })).toBe("GPQA Diamond");
+  expect(getCompareBenchmarkLabel(benchmark)).toBe("Remote Labor Index");
+  expect(getCompareBenchmarkLabel({ ...benchmark, slug: "gpqa_diamond" })).toBe("GPQA Diamond");
 });
 
 test("AA pages use current rows only and keep index versions apart", () => {

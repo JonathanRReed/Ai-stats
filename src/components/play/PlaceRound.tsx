@@ -99,7 +99,7 @@ export default function PlaceRound({ data, target, title, progress, aside, locke
     if (value === null || locked !== null || !target) return;
     lockedAt.current = performance.now();
     const off = placementError(value, target.index);
-    setMessage(`Locked at ${formatIndex(value)}. ${target.family} landed at ${formatIndex(target.index)}, ${formatIndex(off)} points off. ${formatScore(placementScore(off))} points.`);
+    setMessage(`Locked at ${formatIndex(value)}. ${target.family} landed at ${formatIndex(target.index)}, ${formatIndex(off)} ${off === 1 ? 'point' : 'points'} off. ${formatScore(placementScore(off))} points.`);
     onLock(value);
   };
   const takeHint = () => {
