@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { realDeck } from "./budget-deck.fixture";
 import {
-  bankHand, bestHand, budgetDeck, budgetStatus, bustOdds, dailyHands, dollars, emptyBudgetStats, handPercent, handPoints, hiddenPrices, ifStopped, isBudgetPlay, isBust, isFreeDeal, isOver,
+  bankHand, bestHand, budgetDeck, budgetStatus, bustOdds, dailyHands, callLine, costliestCall, dollars, emptyBudgetStats, handCalls, handPercent, handPoints, hiddenPrices, ifStopped, isBudgetPlay, isBust, isFreeDeal, isOver,
   leftCents, LEVELS, MIN_CENTS, playCard, playPercent, recordBudgetDay, spentCents, takenCards, wouldHaveFit, type BudgetCard, type BudgetHand,
 } from "./budget-game";
 import { atOrAbove, atOrBelow, measure, PLAYERS, playOut, seeded } from "./budget-strategies.fixture";
@@ -191,4 +191,78 @@ test("the day reports new, playing and done, and its share text names nothing", 
   const once = recordBudgetDay(emptyBudgetStats(), 53, hands);
   expect(once).toEqual({ days: 1, total: 66, best: 66, busts: 1, perfect: 2, lastDay: 53 });
   expect(recordBudgetDay(once, 53, hands)).toBe(once);
+});
+
+/* After the hand: the odds each decision faced ------------------------------ */
+/** Four cards on a $5 budget, dealt in this order. */
+const four = (...cents: number[]) => handOf(500, ...cents.map((price, index) => card("abcd"[index], 40 - index, price)));
+const play = (hand: BudgetHand, moves: string): BudgetHand => [...moves].reduce((now, move) => (move === "s" ? bankHand(now) : playCard(now, move === "t" ? "take" : "pass")), hand);
+const said = (hand: BudgetHand): string[] => handCalls(hand).map(callLine);
+
+test("a call counts the prices that fitted when it was made, its own card's included", () => {
+  // $2 taken, then $3 left against $4, $1 and $3.50.
+  const calls = handCalls(play(four(200, 400, 100, 350), "tpts"));
+  expect(calls.map(({ index, move, fitted, prices, fits }) => [index, move, fitted, prices, fits])).toEqual([
+    [0, "take", 4, 4, true], [1, "pass", 1, 3, false], [2, "take", 1, 2, true], [3, "stop", 0, 1, false],
+  ]);
+});
+
+test("the odds agree with the ones the game played by, over a year of hands", () => {
+  for (const hand of every) {
+    let now = hand;
+    while (!isOver(now)) {
+      const at = now.moves.length, odds = bustOdds(now), next = playCard(now, "take"), call = handCalls(bankHand(next))[at];
+      expect(1 - call.fitted / call.prices).toBeCloseTo(odds, 9);
+      expect(call.fits).toBe(!isBust(next));
+      now = next;
+    }
+  }
+});
+
+test("the odds judge the call, and the card says how it turned out", () => {
+  /** The line for the first card, once the hand is over. */
+  const first = (hand: BudgetHand, move: string) => said(play(hand, `${move}s`))[0];
+  expect(first(four(600, 100, 200, 300), "t")).toBe("3 of 4 prices fitted. Good call, bad card.");
+  expect(first(four(100, 600, 700, 800), "t")).toBe("1 of 4 prices fitted. Lucky.");
+  expect(first(four(100, 200, 600, 700), "t")).toBe("2 of 4 prices fitted. Even odds, good card.");
+  expect(first(four(600, 100, 200, 700), "t")).toBe("2 of 4 prices fitted. Even odds, bad card.");
+  expect(first(four(600, 100, 700, 800), "t")).toBe("1 of 4 prices fitted. Long shot.");
+  expect(first(four(600, 100, 700, 800), "p")).toBe("1 of 4 prices fitted. Good pass.");
+  expect(first(four(100, 600, 700, 800), "p")).toBe("1 of 4 prices fitted. Good pass, cheap card.");
+  expect(first(four(600, 100, 200, 300), "p")).toBe("3 of 4 prices fitted. Lucky pass.");
+  expect(first(four(100, 200, 300, 600), "p")).toBe("3 of 4 prices fitted. So did this one.");
+  // Nothing at risk, and nothing but risk.
+  expect(first(four(100, 200, 300, 400), "t")).toBe("4 of 4 prices fitted. Safe.");
+  expect(first(four(100, 200, 300, 400), "p")).toBe("4 of 4 prices fitted. Safe to take.");
+  // The last price is known, so there is one left to count.
+  expect(said(play(four(100, 200, 100, 300), "ttpt")).at(-1)).toBe("0 of 1 price fitted. Sure to bust.");
+});
+
+test("stopping is judged on the card that was on offer, and the cards after it get no line", () => {
+  expect(said(play(four(200, 400, 100, 350), "ts"))).toEqual(["4 of 4 prices fitted. Safe.", "1 of 3 prices fitted. Good stop."]);
+  expect(said(play(four(200, 100, 400, 350), "ts")).at(-1)).toBe("1 of 3 prices fitted. Good stop, cheap card.");
+  expect(said(play(four(200, 100, 200, 400), "ts")).at(-1)).toBe("2 of 3 prices fitted. Stopped early.");
+  expect(said(play(four(200, 400, 100, 200), "ts")).at(-1)).toBe("2 of 3 prices fitted. Lucky stop.");
+});
+
+test("the costliest call is the one after which the best total still in reach fell most", () => {
+  // a, c and d fit together for 115, and still do once a is taken. Taking b as well loses all of it.
+  const bust = play(four(300, 400, 100, 50), "tt");
+  expect(handCalls(bust).map((call) => call.lost)).toEqual([0, 115]);
+  expect(costliestCall(bust)?.index).toBe(1);
+  // Everything lost adds up to the gap between the hand and the best one.
+  for (const hand of every.slice(0, 300)) for (const moves of ["tps", "ptpt", "pps", "tttttttt", "pppppppp"]) {
+    const over = play(hand, moves), kept = isBust(over) ? 0 : handPoints(takenCards(over));
+    if (!isOver(over)) continue;
+    expect(handCalls(over).reduce((sum, call) => sum + call.lost, 0)).toBeCloseTo(bestHand(over.cards, over.budget).points - kept, 5);
+  }
+});
+
+test("a perfect hand has no costliest call", () => {
+  expect(costliestCall(play(four(200, 400, 100, 200), "tptt"))).toBeNull();
+});
+
+test("nothing is said before the hand is over", () => {
+  expect(handCalls(four(200, 400, 100, 350))).toEqual([]);
+  expect(handCalls(play(four(200, 400, 100, 350), "tp")).length).toBe(0);
 });

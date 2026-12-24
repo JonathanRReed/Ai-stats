@@ -216,6 +216,38 @@ export function ifStopped(hand: BudgetHand): { points: number; percent: number }
   return points > 0 ? { points, percent: handPercent(held) } : null;
 }
 
+/* Looking back ------------------------------------------------------------- */
+/** One decision of a finished hand: the prices left when it was made, and how many of them fitted what was left to spend. */
+export type HandCall = {
+  /** The card on offer. */
+  index: number;
+  move: BudgetMove | 'stop';
+  fitted: number;
+  prices: number;
+  /** Whether this card's own price was one of them. */
+  fits: boolean;
+  /** Index points the best total still in reach fell by. */
+  lost: number;
+};
+/** The best total a player could still end on, with these cards to come. */
+const inReach = (hand: BudgetHand): number =>
+  (isBust(hand) ? 0 : handPoints(takenCards(hand)) + bestHand(hand.cards.slice(hand.moves.length), leftCents(hand)).points);
+
+/** Every decision of a finished hand, in order. Empty while it is being played: the lines give prices away. */
+export function handCalls(hand: BudgetHand): HandCall[] {
+  if (!isOver(hand)) return [];
+  const stopped = hand.banked && hand.moves.length < hand.cards.length;
+  return [...hand.moves, ...(stopped ? ['stop' as const] : [])].map((move, index) => {
+    const before: BudgetHand = { ...hand, moves: hand.moves.slice(0, index), banked: false };
+    const prices = hiddenPrices(before), left = leftCents(before);
+    const after = move === 'stop' ? handPoints(takenCards(before)) : inReach({ ...before, moves: hand.moves.slice(0, index + 1) });
+    return { index, move, fitted: prices.filter((price) => price <= left).length, prices: prices.length, fits: hand.cards[index].cents <= left, lost: Number((inReach(before) - after).toFixed(1)) };
+  });
+}
+/** The decision that lost the most, the first of them on a tie. Null when none lost anything. */
+export const costliestCall = (hand: BudgetHand): HandCall | null =>
+  handCalls(hand).reduce<HandCall | null>((worst, call) => (call.lost > (worst?.lost ?? 0) ? call : worst), null);
+
 /** A finished hand as a share of the best one, in whole percent. 100 is kept for the best hand itself. */
 export function handPercent(hand: BudgetHand): number {
   if (isBust(hand)) return 0;
@@ -275,3 +307,21 @@ export const dollars = (cents: number): string => `$${(cents / 100).toFixed(2)}`
 export const budgetLabel = (cents: number): string => (cents % 100 ? dollars(cents) : `$${cents / 100}`);
 const EFFORT: Record<string, string> = { xhigh: 'Extra high effort', none: 'No reasoning' };
 export const effortLabel = (effort: string): string => EFFORT[effort] ?? `${effort[0].toUpperCase()}${effort.slice(1)} effort`;
+
+/** What a call was worth on the odds, then how its card turned out. */
+function callVerdict({ move, fitted, prices, fits }: HandCall): string {
+  const share = fitted / prices;
+  if (move === 'take') {
+    if (share === 1) return 'Safe.';
+    if (share === 0) return 'Sure to bust.';
+    if (share === 0.5) return fits ? 'Even odds, good card.' : 'Even odds, bad card.';
+    if (share > 0.5) return fits ? 'Good call.' : 'Good call, bad card.';
+    return fits ? 'Lucky.' : 'Long shot.';
+  }
+  const word = move === 'pass' ? 'pass' : 'stop';
+  if (share < 0.5) return fits ? `Good ${word}, cheap card.` : `Good ${word}.`;
+  if (!fits) return share === 0.5 ? `Even odds, good ${word}.` : `Lucky ${word}.`;
+  return move === 'stop' ? 'Stopped early.' : share === 1 ? 'Safe to take.' : 'So did this one.';
+}
+/** "3 of 4 prices fitted. Good call, bad card." It counts prices, because the odds know nothing of what the player does. */
+export const callLine = (call: HandCall): string => `${call.fitted} of ${call.prices} ${call.prices === 1 ? 'price' : 'prices'} fitted. ${callVerdict(call)}`;

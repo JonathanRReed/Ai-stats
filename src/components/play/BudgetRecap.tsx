@@ -1,6 +1,6 @@
-/** The end of a hand: every price face up, and the best hand the budget could have bought beside yours. */
+/** The end of a hand: every price face up, the odds each call faced, and the best hand the budget could have bought beside yours. */
 import type { CSSProperties, ReactNode } from 'react';
-import { bestHand, budgetLabel, dollars, effortLabel, handPercent, handPoints, ifStopped, isBust, spentCents, takenCards, wouldHaveFit, type BudgetCard, type BudgetHand } from '../../lib/budget-game';
+import { bestHand, budgetLabel, callLine, costliestCall, dollars, effortLabel, handCalls, handPercent, handPoints, ifStopped, isBust, spentCents, takenCards, wouldHaveFit, type BudgetCard, type BudgetHand } from '../../lib/budget-game';
 import { formatIndex, labStyle } from './play-utils';
 import { useCountUp } from './use-play';
 
@@ -17,7 +17,8 @@ export default function BudgetRecap({ hand, fresh = false, paths, children }: Pr
   const shown = Math.round(useCountUp(percent, fresh));
   const bestCards = best.picks.map((index) => hand.cards[index]);
   const fitting = wouldHaveFit(hand), stopped = ifStopped(hand);
-  const rows = hand.cards.map((card, index) => ({ card, taken: hand.moves[index] === 'take', best: best.picks.includes(index) }))
+  const calls = handCalls(hand), costliest = costliestCall(hand)?.index;
+  const rows = hand.cards.map((card, index) => ({ card, call: calls[index], costly: index === costliest, taken: hand.moves[index] === 'take', best: best.picks.includes(index) }))
     .sort((a, b) => a.card.cents - b.card.cents || b.card.index - a.card.index);
 
   return <div className={`bud-recap${fresh ? ' is-fresh' : ''}`}>
@@ -36,18 +37,22 @@ export default function BudgetRecap({ hand, fresh = false, paths, children }: Pr
     <table className="bud-table">
       <caption className="sr-only">Every card in the hand with a {budgetLabel(hand.budget)} budget, cheapest first</caption>
       <thead><tr><th scope="col">You</th><th scope="col">Best</th><th scope="col" className="is-name">Model</th><th scope="col">Index</th><th scope="col">Per task</th></tr></thead>
-      <tbody>
-        {rows.map(({ card, taken, best: inBest }, order) => {
-          const path = paths.get(card.key);
-          return <tr key={card.id} style={{ ...labStyle(card.family, card.lab), '--order': order } as CSSProperties}>
+      {rows.map(({ card, call, costly, taken, best: inBest }, order) => {
+        const path = paths.get(card.key);
+        return <tbody key={card.id} style={{ ...labStyle(card.family, card.lab), '--order': order } as CSSProperties}>
+          <tr>
             <td><i className={`bud-pick${taken ? ' is-on' : ''}${taken && bust ? ' is-void' : ''}`} aria-hidden="true" /><span className="sr-only">{taken ? 'Taken' : 'No'}</span></td>
             <td><i className={`bud-pick is-best${inBest ? ' is-on' : ''}`} aria-hidden="true" /><span className="sr-only">{inBest ? 'Yes' : 'No'}</span></td>
             <th scope="row" className="is-name">{path ? <a className="play-lab-name" href={path}>{card.family}</a> : <span className="play-lab-name">{card.family}</span>}{card.effort ? <small>{effortLabel(card.effort)}</small> : null}</th>
             <td>{formatIndex(card.index)}</td>
             <td>{dollars(card.cents)}</td>
-          </tr>;
-        })}
-      </tbody>
+          </tr>
+          {call ? <tr className={`bud-call${costly ? ' is-costly' : ''}`}>
+            <td colSpan={2}>{costly ? <>Costliest<span className="sr-only"> decision</span></> : null}</td>
+            <td colSpan={3}><span className="sr-only">Your call on {card.family}: </span>{callLine(call)}</td>
+          </tr> : null}
+        </tbody>;
+      })}
     </table>
   </div>;
 }
