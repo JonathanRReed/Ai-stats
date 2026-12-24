@@ -106,9 +106,11 @@ const poolOf = (rows: Array<[string, string, string]>, elsewhere: Array<{ name: 
 test("a preview and a final version from different months are no fair question", () => {
   expect(poolOf([["o1-preview", "OpenAI", "2024-09-12"], ["o1", "OpenAI", "2024-12-05"]])).toEqual([]);
   // The same month either way: it can be asked.
-  expect(poolOf([["Mistral Large 4 Preview", "Mistral", "2026-10-06"], ["Mistral Large 4", "Mistral", "2026-10-29"]])).toEqual(["Mistral Large 4 2026-10-06"]);
+  expect(poolOf([["Mistral Large 4 Preview", "Mistral", "2026-10-06"], ["Mistral Large 4", "Mistral", "2026-10-29"]])).toEqual(["Mistral Large 4 2026-10-29"]);
   // Only a preview was ever recorded, and the name says so.
   expect(poolOf([["Gemini 3 Flash Preview", "Google", "2025-12-17"]])).toEqual(["Gemini 3 Flash Preview 2025-12-17"]);
+  expect(poolOf([["Gemini 2.0 Pro Experimental (Feb '25)", "Google", "2025-02-05"]])).toEqual(["Gemini 2.0 Pro Experimental 2025-02-05"]);
+  expect(poolOf([["Grok 3 Reasoning Beta", "SpaceXAI", "2025-02-19"]])).toEqual(["Grok 3 Beta 2025-02-19"]);
 });
 
 test("a release another publisher dates well before is left out; a few days across a month end is not a dispute", () => {
