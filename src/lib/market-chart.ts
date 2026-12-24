@@ -70,34 +70,53 @@ function shapes(name: string): string[][] {
   return [[name], [name.slice(0, middle), name.slice(middle + 1)]];
 }
 
+/** Every plot size from one width to another, close enough together that no dot slips under a name in between. */
+export const plotSizes = (from: number, to: number, height: number): [number, number][] =>
+  Array.from({ length: Math.ceil((to - from) / 16) + 1 }, (_, i) => [Math.min(to, from + i * 16), height]);
+
+type Spot = { fx: number; fy: number };
+/** A drawn point or line, with room for the ground under a name. */
+const DOT = 7, LINE = 3;
+/** How far a point is from the nearest edge of a name. */
+const gap = (name: Box, x: number, y: number) => Math.hypot(Math.max(name.x1 - x, 0, x - name.x2), Math.max(name.y1 - y, 0, y - name.y2));
+
 /**
- * Names beside their points, first come first served, on a plot box of the given size. A name keeps well clear of every
- * other named point, where it would look like that point's own, and covers as few of `all` as it can. One with no room is left out, and so is every one after the first `most`.
+ * Names beside their points, first come first served. A name must be nearer its own point than any other, clear of every
+ * point, name and stretch of `line`, and inside the frame, at every one of `sizes`. One with no such place is left out,
+ * and so is every one after the first `most`.
  */
-export function placeLabels(marks: readonly { id: string; label: string; fx: number; fy: number }[], width: number, height: number, all: readonly { fx: number; fy: number }[] = [], most = Infinity): PlacedLabel[] {
-  const at = marks.map(({ id, label, fx, fy }) => ({ id, label, cx: fx * width, cy: fy * height }));
-  const crowd = all.map(({ fx, fy }) => box(fx * width, fy * height, 4, 4));
-  const names: Box[] = [];
-  return at.flatMap(({ id, label, cx, cy }) => {
-    if (names.length >= most) return [];
-    const others = [...names, ...at.filter((mark) => mark.id !== id).map((mark) => box(mark.cx, mark.cy, 12, 9))];
-    for (const lines of shapes(label)) {
-      const size = Math.max(...lines.map((line) => line.length)) * CHAR, extra = (lines.length - 1) * LABEL_LINE;
-      let best: { covered: number; own: Box; placed: PlacedLabel } | null = null;
-      for (const [dx, down, anchor] of SPOTS) {
+export function placeLabels(marks: readonly ({ id: string; label: string } & Spot)[], sizes: readonly (readonly [number, number])[],
+  { all = [], line = [], most = Infinity }: { all?: readonly Spot[]; line?: readonly Spot[]; most?: number } = {}): PlacedLabel[] {
+  const narrowest = Math.min(...sizes.map(([width]) => width));
+  const plots = sizes.map(([width, height]) => {
+    const at = ({ fx, fy }: Spot) => ({ x: fx * width, y: fy * height });
+    const steps = line.map(at);
+    return { width, at, names: [] as Box[], dots: [...all, ...marks].map(at),
+      line: steps.slice(1).map((to, i): Box => ({ x1: Math.min(to.x, steps[i].x) - LINE, x2: Math.max(to.x, steps[i].x) + LINE, y1: Math.min(to.y, steps[i].y) - LINE, y2: Math.max(to.y, steps[i].y) + LINE })) };
+  });
+  let placed = 0;
+  return marks.flatMap((mark) => {
+    if (placed >= most) return [];
+    for (const lines of shapes(mark.label)) {
+      const size = Math.max(...lines.map((text) => text.length)) * CHAR, extra = (lines.length - 1) * LABEL_LINE;
+      for (const [right, down, anchor] of SPOTS) {
         const beside = down === 4;
         // A name above or below its point may slide left to stay in the frame.
-        const x = anchor === 'start' && !beside ? Math.min(cx + dx, width + EDGE - 2 - size) : cx + dx;
-        const dy = down - (beside ? extra / 2 : down < 0 ? extra : 0);
-        const x1 = anchor === 'start' ? x : x - size;
-        const own = { x1, x2: x1 + size, y1: cy + dy - 11, y2: cy + dy + 3 + extra };
-        if (own.x1 < 0 || own.x2 > width + EDGE - 2 || others.some((other) => hits(own, other))) continue;
-        const covered = crowd.filter((point) => hits(own, point)).length;
-        if (!best || covered < best.covered) best = { covered, own, placed: { id, lines, dx: Math.round(x - cx), dy: Math.round(dy), anchor } };
+        const dx = Math.round(anchor === 'start' && !beside ? Math.min(right, narrowest * (1 - mark.fx) + EDGE - 2 - size) : right);
+        const dy = Math.round(down - (beside ? extra / 2 : down < 0 ? extra : 0));
+        const boxes = plots.map((plot): Box | null => {
+          const own = plot.at(mark), x1 = own.x + dx - (anchor === 'end' ? size : 0);
+          const name = { x1, x2: x1 + size, y1: own.y + dy - 11, y2: own.y + dy + 3 + extra };
+          const reach = gap(name, own.x, own.y);
+          const clean = name.x1 >= 0 && name.x2 <= plot.width + EDGE - 2 && ![...plot.names, ...plot.line].some((other) => hits(name, other)) &&
+            plot.dots.every(({ x, y }) => (x === own.x && y === own.y) || (gap(name, x, y) > reach && !hits(name, box(x, y, DOT, DOT))));
+          return clean ? name : null;
+        });
+        if (boxes.some((name) => !name)) continue;
+        plots.forEach((plot, i) => plot.names.push(boxes[i]!));
+        placed++;
+        return [{ id: mark.id, lines, dx, dy, anchor }];
       }
-      if (!best) continue;
-      names.push(best.own);
-      return [best.placed];
     }
     return [];
   });

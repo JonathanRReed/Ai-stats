@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
 import { axisScale } from '../../lib/market-axis';
-import { bestScores, fastestAtEachWait, LABEL_LINE, labKey, placeLabels, type MarketKind, type MarketPoint, type PlacedLabel } from '../../lib/market-chart';
+import { bestScores, fastestAtEachWait, LABEL_LINE, labKey, placeLabels, plotSizes, type MarketKind, type MarketPoint, type PlacedLabel } from '../../lib/market-chart';
 import { formatPoints } from '../../lib/format-utils';
 import { cq, pct, round3, stepLength } from '../../lib/chart-responsive';
 
@@ -24,8 +24,8 @@ const AXES: Record<MarketKind, { label: string; x: Axis; y: Axis }> = {
     y: { title: 'AA Intelligence Index', log: false, fact: 'AA Index', format: formatPoints },
   },
 };
-/** Plot boxes the names are placed on: the desktop column, and a phone. In between, CSS shows the phone's shorter set. */
-const WIDE = [800, 460] as const, NARROW = [292, 300] as const;
+/** Every plot size each set of names is shown at. Keep in step with the container widths in market.css. */
+const WIDE = plotSizes(702, 1000, 460), MID = plotSizes(522, 702, 340), NARROW = plotSizes(254, 534, 300);
 
 type Entry = { point: MarketPoint; fx: number; fy: number; cx: string; cy: string; color: string | undefined };
 
@@ -102,16 +102,19 @@ export default function MarketScatter({ points: records, kind }: { points: Marke
     // Usage has few enough models to name nearly all: first those no model beats on both use and score, then the most used.
     let top = -Infinity;
     const byUse = kind === 'usage' ? [...shown].sort((a, b) => b.point.x - a.point.x || b.point.y - a.point.y) : null;
-    // Current models are few enough too: the fastest at each wait, then the highest scores. A phone tries fewer, so the best ones find room.
+    // Current models are few enough too: the fastest at each wait, then the highest scores.
     const byScore = single ? [...front, ...[...shown].sort((a, b) => b.point.index! - a.point.index!)] : null;
     const all = byUse ? [...byUse.filter(({ point }) => point.y > top && ((top = point.y), true)), ...byUse] : byScore;
     const best = all ? [] : at(bestScores(inView, lab ? [lab] : key.labs.map((item) => item.lab)));
-    const names = (list: Entry[], box: readonly [number, number], most?: number) => placeLabels([...new Set(list)].map(({ point, fx, fy }) => ({ id: point.id, label: (single && point.model) || point.label, fx, fy })), ...box, shown, most);
+    const line = front.flatMap((entry, i) => i ? [{ fx: entry.fx, fy: front[i - 1].fy }, entry] : [entry]);
+    if (line.length) line.push({ fx: 1, fy: line[line.length - 1].fy });
+    const names = (list: Entry[], sizes: typeof WIDE, most?: number) => placeLabels([...new Set(list)].map(({ point, fx, fy }) => ({ id: point.id, label: (single && point.model) || point.label, fx, fy })), sizes, { all: shown, line, most });
     // On a phone the best scores of a full chart sit deep among the others, so they are named once a lab is picked out.
     const narrowBest = lab ? best.slice(0, 4) : [];
-    return { front, best, wide: names(all ?? [...front, ...best], WIDE), narrow: names(byScore?.slice(0, front.length + 10) ?? all ?? [...front.slice(-3), ...narrowBest], NARROW, 12), narrowBest };
+    const few = all ?? [...front.slice(-3), ...narrowBest];
+    return { front, best, line, wide: names(all ?? [...front, ...best], WIDE), mid: names(few, MID), narrow: names(few, NARROW, 12), narrowBest };
   }, [shown, byId, key, lab, kind, single]);
-  const frontPath = marks.front.map(({ fx, fy }, i) => `${i ? `H${round3(fx * 100)}V` : `M${round3(fx * 100)} `}${round3(fy * 100)}`).join('') + (marks.front.length ? 'H100' : '');
+  const frontPath = marks.line.map(({ fx, fy }, i) => `${i ? 'L' : 'M'}${round3(fx * 100)} ${round3(fy * 100)}`).join('');
 
   const gridNodes = useMemo(() => {
     const decade = (value: number) => Math.abs(Math.log10(value) - Math.round(Math.log10(value))) < 1e-9;
@@ -182,6 +185,7 @@ export default function MarketScatter({ points: records, kind }: { points: Marke
                 onFocus={() => { setFocusId(point.id); setHovered(point.id); }} onBlur={() => setHovered(null)} onKeyDown={move} />)}
             <g aria-hidden="true">{marks.best.map(({ point, cx, cy }) => <circle key={point.id} className={marks.narrow.some(({ id }) => id === point.id) && marks.narrowBest.length ? 'market-best' : 'market-best market-wide'} cx={cx} cy={cy} r="7" />)}</g>
             {names(marks.wide, 'market-wide')}
+            {names(marks.mid, 'market-mid')}
             {names(marks.narrow, 'market-narrow')}
             {active ? <g className="market-read" aria-hidden="true">
               <g className="point-guide">
