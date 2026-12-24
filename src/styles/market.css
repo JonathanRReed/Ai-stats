@@ -23,7 +23,7 @@
 .market-table-scroll { overflow: auto; max-height: 36rem; scrollbar-width: thin; scrollbar-color: var(--line-1) transparent; --dt-top: 0; }
 .market-table-scroll:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .market-table .dt a { color: var(--ink-0); }
-.market-table tbody :is(th, .n) small { display: block; font-family: var(--font-mono); font-size: var(--text-xs); color: var(--ink-2); overflow-wrap: anywhere; }
+.market-table tbody small { display: block; font-family: var(--font-mono); font-size: var(--text-xs); color: var(--ink-2); overflow-wrap: anywhere; }
 .market-table code { font-family: var(--font-mono); font-size: var(--text-xs); overflow-wrap: anywhere; }
 .market-lab { white-space: nowrap; }
 .market-lab .lab-key { margin-right: var(--space-2); }
@@ -96,7 +96,10 @@
   .market-table .dt :is(th, td) { padding-inline: 0 var(--space-2); }
   .market-table .dt :is(th, td):last-child { padding-right: 0; }
   .market-table .dt tbody .n { font-size: var(--text-xs); }
-  .market-table td.market-lab, .market-table th:nth-child(2):not([data-sort]) { display: none; }
+  .market-table .market-lab { display: none; }
+  .market-table tbody th { min-width: 9rem; }
+  /* Long heads wrap, so a price is on a phone's first screen. */
+  #routes .dt thead .n { min-width: 4.5rem; white-space: normal; }
   .market-jump a { display: inline-flex; align-items: center; }
   .route-row { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); padding-block: var(--space-3) var(--space-2); }
   .market-jump { row-gap: 0; }
