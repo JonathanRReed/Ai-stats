@@ -1,3 +1,4 @@
+import {formatDay as day} from '../../lib/format-utils';
 import type {CSSProperties} from 'react';
 import {axisValue,axisWords} from '../../lib/chart-axis';
 import {formatChartNumber} from '../../lib/compare-geometry';
@@ -8,7 +9,6 @@ import {labFamilyColor} from '../../lib/family-color';
 type Props={rows:SeriesPoint[];active:SeriesPoint;xLabel:string;yLabel:string;/** Where the point sits, as 0..1 of the plot. */left:number;top:number;/** On a phone: over the point, not under it. */above:boolean};
 /** The card's height for a number of rows. Keep in step with .point-reading in compare-explorer.css. */
 export const readingHeight=(rows:number)=>62+rows*20;
-const day=(value:string)=>new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'}).format(new Date(value));
 const level=(point:SeriesPoint)=>point.reasoning==='none'?'Off':point.reasoning==='unknown'?'Not stated':reasoningLabel(point.reasoning);
 
 /** Every measured level of the model under the pointer, with the one pointed at lit. The point itself carries the same words for screen readers. */

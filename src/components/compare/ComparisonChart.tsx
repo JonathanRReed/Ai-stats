@@ -57,7 +57,7 @@ const atW=(value:number)=>cq(value/U,'w');
 const familyKey=chartFamilyKey;
 const clip=(text:string,limit:number)=>text.length>limit?text.slice(0,limit-1)+'…':text;
 /** The frame height compare-explorer.css gives a scatter at this width. */
-const frameHeight=(width:number,compact:boolean)=>width<600?380:compact?Math.min(500,Math.max(440,width*.5)):Math.min(640,Math.max(500,width*.66));
+const frameHeight=(width:number,compact:boolean)=>width<600?380:compact?Math.min(500,Math.max(440,width*.5)):Math.min(640,Math.max(500,width*.76));
 /** Segments of a polyline, so a line made of percentages can still bend. */
 const segments=<T extends {cx:number;cy:number}>(points:readonly T[])=>points.slice(1).map((point,index)=>[points[index],point] as const);
 
