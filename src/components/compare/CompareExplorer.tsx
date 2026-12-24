@@ -310,8 +310,13 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
     AA_METRIC_LABELS[state.metricId]??state.metricId)+(state.scoreMetricKey?' · '+JSON.parse(state.scoreMetricKey).join(' · '):''):COMPARE_VIEW_LABELS.find(item=>item.id===state.chart)?.label??state.chart;
   const chartCaption=()=>chartExportCaption(displayed.points,metricName,{scale:series.scale,axisLabel:series.kind==='scatter'?series.xLabel:series.yLabel,omitted:logNotice?[...logNotice.selected,...logNotice.reference]:[]})+
     (asOfMonth?' · models released by '+asOfMonth.slice(0,7):'')+(customY?' · vertical axis: '+customY.label+' (the visitor’s own numbers)':'')+(options.workload?' · monthly cost for a stated workload':'');
+  // A picture shows the whole chart at rest, so an open reading is put away for it and then comes back.
+  const atRest=async(draw:()=>Promise<void>)=>{const held=pinned;setPinned(null);setHovered(null);
+    // The other lines fade back in, which takes --dur-base.
+    if(active)await new Promise(done=>window.setTimeout(done,350));
+    try{await draw();}finally{setPinned(held);}};
   const exportSvg=async(copy:boolean)=>{if(!svg.current){setNotice('No chart can be exported in this state. Switch to the chart view or choose measured models.');return;}
-    try{if(copy){await copyChartSvg(svg.current,chartCaption());setNotice('Chart copied as SVG.');}else await downloadChartSvg(svg.current,chartCaption());}
+    try{if(copy){await atRest(()=>copyChartSvg(svg.current!,chartCaption()));setNotice('Chart copied as SVG.');}else await atRest(()=>downloadChartSvg(svg.current!,chartCaption()));}
     catch{setNotice(copy?'This browser blocked the clipboard. Use “SVG chart” to download it instead.':'SVG export is unavailable in this browser. CSV export is still available.');}};
   const copyEmbed=async()=>{try{const url=new URL(window.location.href);url.search=writeViewOptions(comparisonParams(state,!customSelection.current),optionsRef.current).toString();
     await navigator.clipboard.writeText(chartOnlyUrl(url.href));setNotice('Chart-only link copied. It opens this chart without the site navigation.');}catch{setNotice('This browser blocked the clipboard. Add embed=1 to the address to get the chart-only view.');}};
@@ -389,7 +394,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   ].filter((note):note is string=>Boolean(note));
   // Every publisher benchmark with runs, and every AA measure with a current value, has its own page.
   const benchmarkPage=state.chart!=='benchmark'?null:epochSlug?(benchmarks.some(item=>item.slug===epochSlug)?benchmarkPath(epochSlug):null):!state.includeHistory&&aaMetrics.some(([key])=>key===state.metricId)?benchmarkPath(state.metricId):null;
-  const exportPng=async()=>{if(!svg.current){setNotice('No chart can be exported in this state. Switch to Linear or choose measured models.');return;}try{await downloadChartPng(svg.current,chartCaption());}
+  const exportPng=async()=>{if(!svg.current){setNotice('No chart can be exported in this state. Switch to Linear or choose measured models.');return;}try{await atRest(()=>downloadChartPng(svg.current!,chartCaption()));}
     catch{setNotice('Image export is unavailable in this browser. CSV export is still available.');}};
   return <section ref={root} className="compare-explorer" aria-label="Model explorer" data-embed={embed?'true':undefined} data-view={view}>
     <div className="explorer-title"><h1>Explore</h1><span className="chart-actions"><button type="button" className="copy-link" onClick={share}><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d={linkCopied?'m3 8.5 3.2 3.2L13 4.8':'M6.7 9.3a2.7 2.7 0 0 0 3.9 0l2.1-2.1a2.7 2.7 0 0 0-3.9-3.9l-.7.7M9.3 6.7a2.7 2.7 0 0 0-3.9 0L3.3 8.8a2.7 2.7 0 0 0 3.9 3.9l.7-.7'} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg><span>{linkCopied?'Link copied':'Copy link'}</span></button>

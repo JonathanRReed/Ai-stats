@@ -322,7 +322,7 @@ html[data-shared-view]:not([data-embed]) .explorer-workspace{min-height:min(calc
 .compare-table tbody td.is-score{color:var(--ink-0)}
 .compare-table tbody th{font-weight:500;color:var(--ink-0)}
 .compare-explorer .compare-table tbody th button{display:inline-flex;align-items:center;gap:8px;background:none;border:0;min-height:30px;padding:0;font-size:13px;text-align:left;color:inherit}
-.compare-table tbody th i{flex:none;width:9px;height:9px;border-radius:50%}
+.compare-table tbody th i{flex:none;width:8px;height:8px;border-radius:2px}
 .compare-table tbody th button:hover{text-decoration:underline;text-underline-offset:3px}
 .compare-table tbody th small{margin-left:8px;font-size:11px;font-weight:400;color:var(--ink-2)}
 .compare-table tbody tr:is(:hover,[data-lit])>*{background:var(--surface-1)}
@@ -580,6 +580,8 @@ html[data-embed] .compare-page{padding:12px 14px}
   /* No intro copy on a phone, so the plot starts higher. Controls wrap rather than scroll out of sight. */
   /* The names under the plot replace the lane here, so there are no labels to turn off. */
   .labels-toggle{display:none!important}
+  .chart-layers{gap:0;margin-left:-6px}
+  .compare-explorer .chart-layers :is(.toggle-check,.axis-menu>summary){padding:0 6px}
   .compare-explorer .copy-link{min-width:44px;padding:0}
   .copy-link span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   .explorer-workspace .chart-controls{display:contents}
@@ -679,7 +681,7 @@ html[data-embed] .compare-cohort-notice{display:none}
 .task-axis span{position:absolute;transform:translateX(-50%);white-space:nowrap}
 .task-name{display:flex;align-items:center;gap:9px;min-width:0;line-height:1.3}
 .task-name>:is(img,i){flex:none;width:14px;height:14px}
-.task-name>i{width:9px;height:9px;margin:0 2.5px;border-radius:50%}
+.task-name>i{width:8px;height:8px;margin:0 3px;border-radius:2px}
 .task-name>span{min-width:0;overflow-wrap:anywhere}
 .task-name b{font-weight:500;color:var(--ink-0)}
 .task-name small{font-size:12px;color:var(--ink-2);white-space:nowrap}
