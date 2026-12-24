@@ -289,3 +289,9 @@
 }
 @media (prefers-reduced-motion: reduce) { .ml-toggle::before, .ml-chevron::before { transition: none; } }
 @media (forced-colors: active) { .track::after, .fx::before, .dt-sort::before { forced-color-adjust: none; } }
+
+/* The narrowest phones: Labs drops the small pace drawing and keeps its number, so the release date has room. */
+@media (max-width: 379.98px) {
+  .lb-table tbody tr { column-gap: var(--space-2); }
+  .lb-pace svg { display: none; }
+}
