@@ -98,6 +98,8 @@
   .market-table .dt tbody .n { font-size: var(--text-xs); }
   .market-table .market-lab { display: none; }
   .market-table tbody th { min-width: 9rem; }
+  /* Long heads wrap, so a price is on a phone's first screen. */
+  #routes .dt thead .n { min-width: 4.5rem; white-space: normal; }
   .market-jump a { display: inline-flex; align-items: center; }
   .route-row { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); padding-block: var(--space-3) var(--space-2); }
   .market-jump { row-gap: 0; }
