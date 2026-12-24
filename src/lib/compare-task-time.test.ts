@@ -39,6 +39,8 @@ test('a release without times opens without the tab, and one with them adds it i
 });
 test('both charts take the method from one place, in Artificial Analysis\' words, and the model pages say the same',()=>{
  expect(TASK_SOURCES.find(source=>source.key==='artificial-analysis')!.secondsNote!.toLowerCase()).toBe(TASK_TIME_METHOD);
+ const page=readFileSync('src/pages/models/[slug].astro','utf8');
+ expect(page).toContain('${TASK_TIME_METHOD}');expect(page).not.toMatch(/tokens[^.]*divided by/i);
  for(const file of ['CompareExplorer','OverviewExplorer']){const source=readFileSync(`src/components/compare/${file}.tsx`,'utf8');
   expect(source).toContain('TASK_TIME_METHOD');expect(source).toContain('TASK_TIME_DETAIL');expect(source).not.toMatch(/tokens[^.]*divided by/);}
 });
