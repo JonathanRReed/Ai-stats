@@ -1,3 +1,4 @@
+import {timeDomain,timeStep,timeTicks} from './compare-task-time';
 export type PlotPoint={id:string;x:number;y:number};
 /** A visitor-chosen window in value space; either axis may be left to the data. */
 export type PlotZoom={x?:[number,number];y?:[number,number]};
@@ -5,7 +6,9 @@ export const formatChartNumber=(value:number)=>Math.abs(value)>=1e6||(value!==0&
   ?value.toExponential(1):new Intl.NumberFormat('en-US',Math.abs(value)<1?{maximumSignificantDigits:4}:{maximumFractionDigits:2}).format(value);
 export function plotGeometry<T extends PlotPoint>(points:T[],kind:'scatter'|'bars',scale:'linear'|'log',width=1000,height=520,topPadding=20,rightPadding=24,leftPadding=70,zoom?:PlotZoom|null,
   /** Ticks at every 1, 2 and 5 over a few decades, and a vertical axis that ends just above the best score. */
-  fine=false){
+  fine=false,
+  /** The horizontal values are seconds, so its axis is marked in seconds, minutes and hours. */
+  time=false){
   const left=leftPadding,right=Math.max(left+100,width-rightPadding),top=topPadding,bottom=Math.max(top+100,height-66);
   // Nonpositive coordinates never enter log geometry (no epsilon / Number.MIN_VALUE clamp).
   const logX=kind==='scatter'&&scale==='log',logY=kind==='bars'&&scale==='log';
@@ -18,18 +21,20 @@ export function plotGeometry<T extends PlotPoint>(points:T[],kind:'scatter'|'bar
   // Linear axes use value-space domains. Log axes use EXPONENT domains, so every
   // finite positive double (including subnormals and values near Number.MAX_VALUE) maps
   // exactly, with no epsilon or 1e±300 clamp and no overflow when forming 10**exponent.
-  const linearDomain=(values:number[],headroom=.08):[number,number]=>{
+  const linearDomain=(values:number[],headroom=.08,inTime=false):[number,number]=>{
     const usable=values.filter(value=>Number.isFinite(value));
     if(!usable.length)return [0,1];
     const min=Math.min(0,...usable);let max=Math.max(0,...usable);
     if(min===max)max=min+1;
     else {const padded=max+(max-min)*headroom;max=Number.isFinite(padded)?padded:max;}
-    const step=niceStep(max-min);
+    const step=(inTime?timeStep(max-min):null)??niceStep(max-min);
     return [Math.floor(min/step)*step,Math.ceil(max/step)*step];
   };
-  const logDomain=(values:number[]):[number,number]=>{
+  const logDomain=(values:number[],inTime=false):[number,number]=>{
     const usable=values.filter(value=>Number.isFinite(value)&&value>0);
     if(!usable.length)return [0,1];
+    const known=inTime?timeDomain(Math.min(...usable),Math.max(...usable)):null;
+    if(known)return [Math.log10(known[0]),Math.log10(known[1])];
     let low=Math.floor(Math.log10(Math.min(...usable))),high=Math.ceil(Math.log10(Math.max(...usable)));
     if(low===high){low-=1;high+=1;}
     else if(high-low<=12&&low>=-300&&high<=300&&Math.min(...usable)!==Math.max(...usable)){
@@ -49,7 +54,7 @@ export function plotGeometry<T extends PlotPoint>(points:T[],kind:'scatter'|'bar
     if(!log)return [low,high];
     return low>0?[Math.log10(low),Math.log10(high)]:null;
   };
-  const xDomain=windowFor(zoom?.x,logX)??(logX?logDomain(finite.map(point=>point.x)):linearDomain(finite.map(point=>point.x)));
+  const xDomain=windowFor(zoom?.x,logX)??(logX?logDomain(finite.map(point=>point.x),time):linearDomain(finite.map(point=>point.x),.08,time));
   const yDomain=windowFor(zoom?.y,logY)??(logY?logDomain(finite.map(point=>point.y)):linearDomain(finite.map(point=>point.y),fine&&kind==='scatter'?.02:.08));
   const fraction=(value:number,[min,max]:[number,number],log:boolean)=>{
     if(log)return (Math.log10(value)-min)/(max-min);
@@ -69,6 +74,8 @@ export function plotGeometry<T extends PlotPoint>(points:T[],kind:'scatter'|'bar
       (peerIndex-(peers.length-1)/2)*barWidth,cy:py(point.y),barWidth,visibleBarWidth:Math.max(barWidth*.55,barWidth-2)};
   });
   const ticks=(range:[number,number],log:boolean,axis:'x'|'y')=>{
+    const times=time&&axis==='x'?timeTicks(log?[10**range[0],10**range[1]]:range,log):null;
+    if(times)return times.map(value=>({value,label:formatChartNumber(value),position:px(value)}));
     if(log){
       const step=Math.max(1,Math.ceil((range[1]-range[0])/10)),result=[];
       const exponents:number[]=[];

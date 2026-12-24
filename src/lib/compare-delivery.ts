@@ -3,17 +3,18 @@ import type {CompareChart} from './compare-state';
 import type {ComparePreset} from './compare-presets';
 import {isAaAdditionalMetric,isAaAdditionalMetricValue} from './aa-metrics';
 import {buildBrowseRanks,type BrowseRanks} from './compare-browse-rank';
+import type {TaskTimePart} from './compare-task-time';
 const SOURCES:ExplorerModel['source'][]=['aa','epoch','openrouter','huggingface','litellm','catalog','publisher'];
 type CompactRow=[string,string,number,number,boolean|null,string|null,string|null,string|null,string|null,number];
-/** What the model list prints beside a current AA record: Index, dollars per Index task, tokens a second. */
-export type ModelMeasures={intelligence:number|null;cost:number|null;speed:number|null};
+/** What the model list prints beside a current AA record: Index, dollars or seconds per Index task, tokens a second. */
+export type ModelMeasures={intelligence:number|null;cost:number|null;speed:number|null;seconds?:number};
 type CompactMeasures=[row:number,intelligence:number|null,cost:number|null,speed:number|null];
 export type CompactCatalog={providers:string[];rows:CompactRow[];browseRanks?:BrowseRanks;measures?:CompactMeasures[]};
 /** What the page opens on, per chart and benchmark. */
 type Selections=Pick<CompareDelivery,'suggestedModelIds'|'leadingModelIds'|'suggestionFrontierCounts'|'aaBenchmarkSelections'|'presets'>;
 /** The same without Max, and the Max records each chart or benchmark leaves out, as places in `records`. */
 export type WithoutMax=Selections&{records:string[];hidden:Record<string,number[]>};
-export type CompareDelivery={withoutMax?:WithoutMax;automaticSelectionPolicy?:string;frontierPolicy?:'compatible-cohort-frontier.v1';suggestedModelIds?:Partial<Record<CompareChart,string[]>>;
+export type CompareDelivery={withoutMax?:WithoutMax;taskTime?:TaskTimePart;automaticSelectionPolicy?:string;frontierPolicy?:'compatible-cohort-frontier.v1';suggestedModelIds?:Partial<Record<CompareChart,string[]>>;
  /** The best record of each leading model line (leading-lines.ts). Opened beside the Pareto line, never drawn as part of it. */
  leadingModelIds?:Partial<Record<CompareChart,string[]>>;suggestionFrontierCounts?:Partial<Record<CompareChart,{total:number;truncated:boolean}>>;aaBenchmarkSelections?:Record<string,{current:string[];historical:string[]}>;assetBase?:string;benchmarkBase?:string;catalog:CompactCatalog;revision:string;presets:ComparePreset[];charts:Array<{id:CompareChart;label:string}>;aaMetrics:Array<[string,string]>};
 /** The delivery as the "Max reasoning" button leaves it: everything the page opens on, chosen without Max. */
@@ -44,8 +45,10 @@ export function compactCatalog(models:ExplorerModel[]):CompactCatalog{
  });
  return catalog;
 }
-export function catalogMeasures(catalog:CompactCatalog|undefined):Map<string,ModelMeasures>{
- return new Map((catalog?.measures??[]).flatMap(([row,intelligence,cost,speed])=>catalog!.rows[row]?[[catalog!.rows[row][0],{intelligence,cost,speed}] as const]:[]));
+export function catalogMeasures(catalog:CompactCatalog|undefined,seconds:TaskTimePart['seconds']=[]):Map<string,ModelMeasures>{
+ const measures=new Map<string,ModelMeasures>((catalog?.measures??[]).flatMap(([row,intelligence,cost,speed])=>catalog!.rows[row]?[[catalog!.rows[row][0],{intelligence,cost,speed}] as const]:[]));
+ for(const [row,value] of seconds){const id=catalog?.rows[row]?.[0];if(id)measures.set(id,{intelligence:null,cost:null,speed:null,...measures.get(id),seconds:value});}
+ return measures;
 }
 /** A smaller catalog for the first paint. Measures point at rows by number, so they are renumbered with them. */
 export function pickCatalogRows(catalog:CompactCatalog,keep:(id:string)=>boolean):CompactCatalog{

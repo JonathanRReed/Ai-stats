@@ -8,7 +8,7 @@ export const AA_METRIC_LABELS:Record<string,string> = {
  mmlu_pro:'MMLU-Pro',gpqa:'GPQA Diamond',hle:"Humanity's Last Exam",livecodebench:'LiveCodeBench',scicode:'SciCode',math_500:'MATH-500',aime:'AIME',
  ...Object.fromEntries(Object.entries(AA_ADDITIONAL_METRICS).map(([key,metric])=>[key,metric.label])),
 };
-export const COMPARE_CHARTS = ['cost-intelligence','speed-intelligence','price','benchmark','task-cost','total-cost','task-sources'] as const;
+export const COMPARE_CHARTS = ['cost-intelligence','speed-intelligence','price','benchmark','task-cost','task-time','total-cost','task-sources'] as const;
 export type CompareChart = typeof COMPARE_CHARTS[number];
 export type CompareCatalogEntry = {id:string; name?:string; slug?:string; source?:string; sourceModelId?:string; family?:string; reasoning?:string; current?:boolean|null};
 export type CompareState = {
@@ -39,8 +39,8 @@ const scoreMetric=(value:string|null):string|null=>{
   if(!value||value.length>1024)return null;
   try{const parsed=JSON.parse(value);return Array.isArray(parsed)&&(parsed.length===2||parsed.length===3)&&parsed.every(item=>typeof item==='string'&&item.length<=512)?JSON.stringify(parsed):null;}catch{return null;}
 };
-/** Cost spans orders of magnitude, so cost axes open on Log; an explicit scale in a link always wins. */
-const LOG_DEFAULT_CHARTS=new Set<string>(['cost-intelligence','task-cost','total-cost']);
+/** Cost and time span orders of magnitude, so those axes open on Log; an explicit scale in a link always wins. */
+const LOG_DEFAULT_CHARTS=new Set<string>(['cost-intelligence','task-cost','task-time','total-cost']);
 export function parseCompareState(params:URLSearchParams,catalog:CompareCatalogEntry[],defaults:string[]=[],defaultChart:CompareChart='cost-intelligence'):CompareState {
   const metric=params.get('metric')??'aa_intelligence_index';
   const metricId=(Object.hasOwn(AA_METRIC_LABELS,metric)||/^epoch_[a-z0-9_-]+$/.test(metric))?metric:'aa_intelligence_index';

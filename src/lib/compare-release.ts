@@ -1,8 +1,9 @@
 import {COMPARE_CHARTS,AA_METRIC_LABELS} from './compare-state';
 import {expandCatalog,measurementBucket,validateMeasurementChunk,type CompareDelivery} from './compare-delivery';
 import type {ExplorerModel} from './compare-series';
-import {validateBrowseRanks} from './compare-browse-rank';
+import {BROWSE_RANK_POLICY,validateBrowseRanks} from './compare-browse-rank';
 import {EXPERIMENTAL_SOURCES} from './experimental-sources';
+import {checkTaskTime,TASK_TIME} from './compare-task-time';
 export const RELEASE_SCHEMA='ai-stats-compare-release.v4';
 export const LEGACY_RELEASE_SCHEMA='ai-stats-compare-release.v1';
 const ACCEPTED_SCHEMAS=[RELEASE_SCHEMA,'ai-stats-compare-release.v3','ai-stats-compare-release.v2',LEGACY_RELEASE_SCHEMA] as const;
@@ -88,6 +89,11 @@ export function readCompareRelease(value:unknown):CompareReleaseManifest{
  // Rank metadata is optional for older v4 releases, but when present it must be a valid,
  // catalog-consistent contract; a malformed rank list never reaches the family browser.
  if(catalog.browseRanks!==undefined)validateBrowseRanks(catalog.browseRanks,expanded);
+ // Releases published before the time chart have no such part, and open without its tab.
+ if(delivery.taskTime!==undefined){
+  checkTaskTime(delivery.taskTime,catalog.rows);
+  if(delivery.taskTime.rank)validateBrowseRanks({policy:BROWSE_RANK_POLICY,ranks:{[TASK_TIME]:delivery.taskTime.rank}},expanded);
+ }
  if(catalog.measures!==undefined&&(!Array.isArray(catalog.measures)||new Set(catalog.measures.map(row=>Array.isArray(row)?row[0]:row)).size!==catalog.measures.length||!catalog.measures.every(row=>Array.isArray(row)&&row.length===4&&
   Number.isInteger(row[0])&&expanded[row[0]]?.source==='aa'&&expanded[row[0]].current===true&&row.slice(1).every(item=>item===null||(typeof item==='number'&&Number.isFinite(item)&&item>0)))))throw new Error('Invalid model list measures');
  for(const bucket of new Set(typed.models.map(model=>measurementBucket(model.id)))){
