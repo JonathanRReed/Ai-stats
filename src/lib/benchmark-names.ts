@@ -98,3 +98,7 @@ export const EPOCH_BENCHMARK_LABELS: Record<string, string> = {
 /** A benchmark not in the list yet goes by the name in its own source file, then by the stored one. */
 export const benchmarkName = (slug: string, inSourceFile: unknown, stored: string): string =>
   EPOCH_BENCHMARK_LABELS[slug] ?? (typeof inSourceFile === 'string' && inSourceFile.trim() ? inSourceFile.trim() : stored);
+
+/** What a search for a benchmark reads: its name, and its slug as words, which still has the older short forms ("rli"). */
+export const benchmarkSearchText = (name: string, slug: string): string =>
+  `${name} ${slug.replace(/_external$/, '').replace(/[_:-]+/g, ' ')}`.toLowerCase();

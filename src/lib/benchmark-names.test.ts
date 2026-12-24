@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { getCompareBenchmarkLabel, getEpochBenchmarkLabel } from './benchmark-catalog';
-import { EPOCH_BENCHMARK_LABELS, benchmarkName } from './benchmark-names';
+import { EPOCH_BENCHMARK_LABELS, benchmarkName, benchmarkSearchText } from './benchmark-names';
 
 /** How the stored name is made from a slug: "ebr_bench" becomes "Ebr Bench". */
 const fromSlug = (slug: string) => slug.replace(/_external$/, '').split('_').map((word) => word[0].toUpperCase() + word.slice(1)).join(' ');
@@ -39,4 +39,13 @@ test('Home, Compare, Changes and the benchmark pages say the same name', () => {
 test('a benchmark not reviewed yet goes by the name in its own file', () => {
   expect(benchmarkName('new_bench', 'NewBench', 'New Bench')).toBe('NewBench');
   expect(benchmarkName('new_bench', null, 'New Bench')).toBe('New Bench');
+});
+
+test('a search finds a benchmark by its name and by the name it had before', () => {
+  const found = (slug: string, typed: string) =>
+    typed.toLowerCase().split(/\s+/).every((term) => benchmarkSearchText(EPOCH_BENCHMARK_LABELS[slug], slug).includes(term));
+  for (const slug of SLUGS) expect([slug, found(slug, EPOCH_BENCHMARK_LABELS[slug]), found(slug, fromSlug(slug))]).toEqual([slug, true, true]);
+  expect(found('rli_external', 'rli')).toBe(true);
+  expect(found('critpt_external', 'critpt')).toBe(true);
+  expect(benchmarkSearchText('HLE', 'hle_external')).not.toContain('external');
 });
