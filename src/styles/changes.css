@@ -133,6 +133,8 @@
   .cl-revisions .cl-old { grid-column: 2; }
   .cl-revisions .cl-new::before { content: "to"; margin-right: var(--space-2); color: var(--ink-2); font-family: var(--font-sans); }
   .cl-more { min-height: 44px; margin-block: -8px; }
+  /* As wide as the lab square and its gap, so a wrapped part starts under the model's name. */
+  .cl-model :is(small, .cl-more) { margin-left: calc(8px + 0.55rem); white-space: nowrap; }
   .cl-left { grid-column: 1 / -1; }
 }
 @media (prefers-reduced-motion: reduce) { .cl-day h2::before { transition: none; } }

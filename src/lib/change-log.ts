@@ -59,8 +59,8 @@ export function modelChanges(records: ModelRecord[], window: ChangeWindow, obser
   for (const record of records) {
     if (record.current === false) continue;
     const released = day(record.releaseDate), seen = day(record.firstSeen);
-    const onRelease = inWindow(released, window);
-    if (!onRelease && !(inWindow(seen, window) && seen !== observationStart && (released === null || released < window.start))) continue;
+    const releasedEarlier = released === null || released < window.start, onRelease = inWindow(released, window);
+    if (!onRelease && !(releasedEarlier && inWindow(seen, window) && seen !== observationStart)) continue;
     const date = (onRelease ? released : seen) as string;
     const key = JSON.stringify([date, onRelease, record.provider, modelTitle(modelNameParts(record.name))]);
     const group = groups.get(key) ?? {date, added: !onRelease, members: []};
