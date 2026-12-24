@@ -196,7 +196,7 @@ export function monthTargets(pool: Release[], day: number, avoid: Iterable<strin
 /* What the reveal teaches ------------------------------------------------- */
 const ago = (months: number): string => (months === 1 ? 'a month' : `${months} months`);
 /** The lab's releases either side of this one, and what else arrived the same month. */
-export function monthContext(pool: Release[], target: Release): { before: string | null; after: string | null; same: Release[] } {
+export function monthContext(pool: Release[], target: Release): { before: string | null; after: string | null; same: Release[]; named: Release[] } {
   const lab = pool.filter((item) => item.lab === target.lab && item.key !== target.key);
   const previous = lab.filter((item) => item.date < target.date).at(-1);
   const next = lab.find((item) => item.date > target.date);
@@ -211,5 +211,6 @@ export function monthContext(pool: Release[], target: Release): { before: string
     before: previous ? `${previous.name} came ${gap(previous) ? `${ago(gap(previous))} before` : 'out the same month'}` : null,
     after: next ? `${next.name} came ${gap(next) ? `${ago(gap(next))} after` : 'out the same month'}` : null,
     same,
+    named: [previous, next, ...same].filter((item) => item !== undefined),
   };
 }

@@ -11,6 +11,7 @@ import ResultActions, { type NextDaily, type SetEnd } from './ResultActions';
 import { candidatesByKey, loadPlace, placePool } from './day-state';
 import { announceStore, daySlot, formatIndex, labStyle, readDay, readJson, readStore, writeStore } from './play-utils';
 import { feel } from './juice';
+import { dailyPicture } from './share-picture';
 import { prefersReducedMotion, REVEAL_MS, showRound, useCountUp } from './use-play';
 
 type Practice = { number: number; target: GameCandidate; pick: number | null; hinted: boolean };
@@ -141,7 +142,7 @@ export default function PlaceGame({ data, day, archive, url, next, end }: Props)
           <h3 ref={total} tabIndex={-1} className="play-total"><Total score={totalScore(play.scores)} fresh={finishedHere} /> <small>of {formatScore(PLACE_MAX * play.keys.length)}</small></h3>
           {end ? <p className="play-set-line">{end.line}</p> : null}
         </section>
-        <ResultActions result={archive ? null : dailyResultText('place', day, status, url)} next={next} end={end}>
+        <ResultActions result={archive ? null : dailyResultText('place', day, status, url)} picture={archive ? null : dailyPicture('place', day, status, play.scores.map((score) => score / PLACE_MAX))} next={next} end={end}>
           <button type="button" className={`eco-btn ${next || end?.share ? 'eco-btn-secondary' : 'eco-btn-primary'}`} onClick={another}>Practice</button>
         </ResultActions>
         <ol className="play-rounds" aria-label="Your five releases">

@@ -1,5 +1,7 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { copyText } from './play-utils';
+import SharePicture from './SharePicture';
+import type { PictureInput } from './share-picture';
 
 /** A phone's share sheet beats the clipboard; a desktop's does not. Known on a button's first paint, so its word never flips. */
 const hasShareSheet = () => typeof navigator.share === 'function' && window.matchMedia('(pointer: coarse)').matches;
@@ -47,14 +49,16 @@ export type NextDaily = { id: string; label: string; go: () => void } | null;
 /** The next game's own colour sits beside its name, the same mark as on its tab. */
 export const NextLabel = ({ next }: { next: NonNullable<NextDaily> }) => <><i className="play-key" data-game={next.id} aria-hidden="true" />Next: {next.label}</>;
 /** Where today stands once a daily is finished: the streak line, and the whole set's text when all are done. */
-export type SetEnd = { line: string; share: string | null } | null;
+export type SetEnd = { line: string; share: string | null; picture: PictureInput | null } | null;
 
-/** What follows a finished game: the next daily first, or the whole set to share, then another round. */
-export default function ResultActions({ result, next, end, children }: { result: string | null; next?: NextDaily; end?: SetEnd; children?: ReactNode }) {
+/** What follows a finished game: the next daily first, or the whole set to share, then another round. `picture` is the same result, drawn. */
+export default function ResultActions({ result, picture, next, end, children }: { result: string | null; picture?: PictureInput | null; next?: NextDaily; end?: SetEnd; children?: ReactNode }) {
+  const drawn = end?.picture ?? picture, words = end?.share ?? result;
   return <div className="play-result-actions">
     {end?.share ? <CopyResult result={end.share} className="eco-btn eco-btn-primary" label="Copy today" />
       : next ? <button type="button" className="eco-btn eco-btn-primary" onClick={next.go}><NextLabel next={next} /></button> : null}
     {children}
     {result && !end?.share ? <CopyResult result={result} /> : null}
+    {drawn && words ? <SharePicture picture={drawn} text={words} /> : null}
   </div>;
 }

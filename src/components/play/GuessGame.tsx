@@ -3,7 +3,7 @@ import {
   AXIS_LABELS, MAX_GUESSES, chartDistance, chartSpan, closeness, cluesFor, compareGuess, costRange, dailyPick, guessMark, guessResultText, HEAT_GAUGE, HEAT_WORDS, heatFor, indexRange, parseStats,
   puzzleNumber, recordResult, revealedClueCount, type Clue, type GameCandidate, type GameData, type GameStats, type GuessFeedback,
 } from '../../lib/daily-game';
-import { dotMoment } from '../../lib/daily-set';
+import { dotMoment, nameStatus } from '../../lib/daily-set';
 import { NAME_HINTS, nameShortlist } from '../../lib/play-hints';
 import { CHOICE_TRIES, choiceSet, practiceTarget } from '../../lib/practice-game';
 import GameChart, { type ChartMark } from './GameChart';
@@ -13,6 +13,7 @@ import ResultActions, { Swap, type NextDaily, type SetEnd } from './ResultAction
 import { candidatesByKey, loadGuesses } from './day-state';
 import { daySlot, formatDay, formatIndex, formatMoney, labStyle, pinnedAnswer, readDay, readStore, recalledAnswer, writeStore } from './play-utils';
 import { feel } from './juice';
+import { dailyPicture, type PictureInput } from './share-picture';
 import { showRound } from './use-play';
 
 type Input = 'choices' | 'type';
@@ -281,7 +282,7 @@ function GuessRound({ data, day, archive, url, next, end, practice, input, onInp
       </section> : null}
 
       {over ? <Reveal data={data} focus={fresh !== null} end={daily ? end : null} mystery={mystery} won={won} line={won ? winLine(guesses.length, input) : 'Out of guesses.'}
-        axisUnit={axis.unit} result={daily && !archive ? guessResultText(puzzleNumber(day), outcomes, url, hintsTaken) : null}
+        axisUnit={axis.unit} result={daily && !archive ? guessResultText(puzzleNumber(day), outcomes, url, hintsTaken) : null} picture={daily && !archive ? dailyPicture('name', day, nameStatus(outcomes, MAX_GUESSES, hintsTaken)) : null}
         stats={daily && !archive ? stats : null} count={guesses.length} tally={daily ? null : tally} onAnother={onAnother} daily={daily} next={daily ? next : null} /> : null}
 
       {guesses.length ? <section className="play-guesses" aria-labelledby="play-guesses-heading">
@@ -316,11 +317,11 @@ function GuessRound({ data, day, archive, url, next, end, practice, input, onInp
 }
 
 type RevealProps = {
-  data: GameData; next: NextDaily; focus: boolean; mystery: GameCandidate; won: boolean; line: string; axisUnit: string; result: string | null;
+  data: GameData; next: NextDaily; focus: boolean; mystery: GameCandidate; won: boolean; line: string; axisUnit: string; result: string | null; picture: PictureInput | null;
   stats: GameStats | null; count: number; tally: { played: number; solved: number } | null; onAnother: () => void; daily: boolean; end: SetEnd;
 };
 
-function Reveal({ data, next, end, focus, mystery, won, line, axisUnit, result, stats, count, tally, onAnother, daily }: RevealProps) {
+function Reveal({ data, next, end, focus, mystery, won, line, axisUnit, result, picture, stats, count, tally, onAnother, daily }: RevealProps) {
   const heading = useRef<HTMLHeadingElement>(null);
   // Keyboard users land on the answer when the game ends (the control they were on is gone).
   useEffect(() => {
@@ -342,7 +343,7 @@ function Reveal({ data, next, end, focus, mystery, won, line, axisUnit, result, 
       {released ? <div><dt>Released</dt><dd>{released}</dd></div> : null}
     </dl>
     {end ? <p className="play-set-line">{end.line}</p> : null}
-    <ResultActions result={result} next={next} end={end}>
+    <ResultActions result={result} picture={picture} next={next} end={end}>
       <button type="button" className={`eco-btn ${next || end?.share ? 'eco-btn-secondary' : 'eco-btn-primary'}`} onClick={onAnother}>{daily ? 'Practice' : 'Next round'}</button>
     </ResultActions>
     <FactLine data={data} model={mystery} />

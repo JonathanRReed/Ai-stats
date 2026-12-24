@@ -12,6 +12,7 @@ import { Pins, Years } from './Timeline';
 import { loadMonth, releasePool } from './day-state';
 import { announceStore, daySlot, labStyle, readDay, readJson, writeStore } from './play-utils';
 import { feel } from './juice';
+import { dailyPicture } from './share-picture';
 import { prefersReducedMotion, REVEAL_MS, showRound, useCountUp } from './use-play';
 
 type Practice = { number: number; target: Release; pick: number | null };
@@ -145,7 +146,7 @@ export default function MonthGame({ data, day, archive, url, next, end }: Props)
           {newBest ? <p className="play-new-best">New best day</p> : null}
           {end ? <p className="play-set-line">{end.line}</p> : null}
         </section>
-        <ResultActions result={archive ? null : dailyResultText('month', day, status, url)} next={next} end={end}>
+        <ResultActions result={archive ? null : dailyResultText('month', day, status, url)} picture={archive ? null : dailyPicture('month', day, status, play.scores.map((score) => score / PLACE_MAX))} next={next} end={end}>
           <button type="button" className={`eco-btn ${next || end?.share ? 'eco-btn-secondary' : 'eco-btn-primary'}`} onClick={another}>Practice</button>
         </ResultActions>
         {!archive && stats && stats.played ? <dl className="play-stats-inline">
