@@ -2,6 +2,7 @@ import {useEffect,useId,useMemo,useRef,useState,type CSSProperties,type ReactNod
 import {labFamilyColor} from '../../lib/family-color';
 import {providerIcon} from '../../lib/provider-icons';
 import {pct,round3} from '../../lib/chart-responsive';
+import {formatDay} from '../../lib/format-utils';
 import {mergeTaskMetric,TASK_MERGE,TASK_METRICS,type MergedTaskRow,type TaskMetric,type TaskSourceKey} from '../../lib/task-sources';
 import {formatRatio,formatTask,inView,leftOut,levelText,mergeRefusal,nextOrder,orderedRows,sourcesOf,readOrder,readTask,reporting,sourceName,sourceShort,taskCsv,taskScale,TASK_METRIC_LABELS,
  type DatedSource,type TaskData,type TaskRow,type TaskScale} from '../../lib/task-view';
@@ -10,7 +11,7 @@ import {usePageData} from '../../lib/use-page-data';
 
 type Props={url:string;options:TaskViewOptions;onOptions:(patch:Partial<TaskViewOptions>)=>void;csvRef:RefObject<(()=>string)|null>};
 const FIRST_ROWS=30;
-const day=(date:string|null)=>date?.slice(0,10)??'date not given';
+const day=(date:string|null)=>date?formatDay(date):'date not given';
 
 /** Cost, time and tokens per task from each publisher: one source's numbers, several side by side, or merged into a ratio. */
 export default function TaskSources({url,options,onOptions,csvRef}:Props){

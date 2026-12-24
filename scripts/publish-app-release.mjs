@@ -23,20 +23,38 @@ export async function publishAppRelease({release,baseUrl,serviceKey,fetchImpl=(u
  const prepared=prepareAppRelease(release.manifest,release.assets);
  if(prepared.revision!==release.revision)throw new Error('App release revision mismatch');
  if(typeof serviceKey!=='string'||!serviceKey.trim())throw new Error('Missing server publication identity');
- const request={method:'POST',redirect:'error',headers:{apikey:serviceKey,Authorization:'Bearer '+serviceKey,'Content-Type':'application/json'},
+ const summary={revision:prepared.revision,models:prepared.manifest.delivery.catalog.rows.length,assets:Object.keys(prepared.assets).length};
+ const headers={apikey:serviceKey,Authorization:'Bearer '+serviceKey};
+ // The release visitors get now, or null when it cannot be read.
+ const readLive=async()=>{
+ try{
+ const response=await fetchImpl(origin+'/rest/v1/app_release_cache?active=is.true&select=revision',{redirect:'error',headers});
+ const rows=response.ok?await response.json():null;
+ return Array.isArray(rows)&&typeof rows[0]?.revision==='string'?rows[0].revision:null;
+ }catch{return null;}
+ };
+ // A revision is a hash of the whole release. When it is already live, skip the call: it is the heaviest the database gets.
+ let before=await readLive();
+ if(before===prepared.revision)return {...summary,unchanged:true};
+ const request={method:'POST',redirect:'error',headers:{...headers,'Content-Type':'application/json'},
  body:JSON.stringify({p_revision:prepared.revision,p_manifest:prepared.manifest,p_assets:prepared.assets,p_source_receipts:prepared.sourceReceipts})};
- // Publishing one revision twice returns the same receipt, so a gateway failure is safe to try again.
+ // Publishing one revision twice returns the same receipt, and the database refuses older data, so a gateway failure is safe to try again.
  let response;
  for(let attempt=0;;attempt++){
  try{response=await fetchImpl(origin+'/rest/v1/rpc/publish_app_release',request);}
  catch{response=undefined;}
  if(response&&response.status<500||attempt>=PUBLISH_RETRY_MS.length)break;
  await wait(PUBLISH_RETRY_MS[attempt]);
+ // The failed call may have gone through, or another release may have gone live during the wait.
+ const now=await readLive();
+ if(now===prepared.revision)return summary;
+ before??=now;
+ if(now!==null&&now!==before)throw new Error('Another app release went live; this one was not published again');
  }
  if(!response)throw new Error('App release publication request failed');
  if(!response.ok)throw new Error('App release publication failed ('+response.status+')');
  const receipt=await response.json();if(receipt!==prepared.revision)throw new Error('App release publication receipt mismatch');
- return {revision:receipt,models:prepared.manifest.delivery.catalog.rows.length,assets:Object.keys(prepared.assets).length};
+ return summary;
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  let directory='dist',publish=false;
