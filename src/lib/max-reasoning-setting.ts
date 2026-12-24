@@ -54,9 +54,10 @@ Array.from(t.content.children).forEach(function(e,i){var g=e.dataset.of;if(!g||r
 if(!rows.length)rows=all("[data-none]",t.content);key=key.join()||"none";
 if(b.dataset.picked!==key){Array.from(b.children).forEach(function(c){if(c!==t)c.remove()});rows.forEach(function(e){b.append(document.importNode(e,true))});b.dataset.picked=key}
 all("[data-why]",b).forEach(function(e){e.textContent=why()});b.dispatchEvent(new Event("${LEVELS_PICKED}",{bubbles:true}))}
+function half(){if(pressed(full())==="mixed")all(".max-still .max-toggle").forEach(function(t){t.setAttribute("aria-pressed","mixed")})}
 function draw(){var F=full(),same=F.join()===T.join(),p=pressed(F);
 all("[data-max-toggle]").forEach(function(t){t.setAttribute("aria-pressed",p)});
-if(p==="mixed")all(".max-still .max-toggle").forEach(function(t){t.setAttribute("aria-pressed",p)});
+half();
 all("[data-levels]").forEach(function(e){var n=0,own=true;all("input",e).forEach(function(i){i.checked=!has(F,i.value);if(!i.checked)n++;if(i.checked===has(T,i.value))own=false});
 e.querySelector("[data-levels-off]").textContent=own?"":n?", "+n+" off":", all on";e.querySelector("[data-levels-default]").setAttribute("aria-disabled",String(same))});
 all("[data-pick]").forEach(function(b){pick(b,F,same)})}
@@ -68,7 +69,7 @@ try{var u=new URL(location.href);u.searchParams.set("${PARAM}",m?"1":"0");if(s)u
 tell()}
 if(!linked())try{put(read(localStorage.getItem("${KEY}"),localStorage.getItem("${OFF_KEY}")))}catch(e){}
 window.levelsOff=full;window.levelOut=out;
-addEventListener("${CHANGED}",draw);addEventListener("${DRAWN}",draw);
+document.addEventListener("DOMContentLoaded",half);addEventListener("${CHANGED}",draw);addEventListener("${DRAWN}",draw);
 addEventListener("popstate",function(){if(linked())tell()});
 document.addEventListener("click",function(e){var t=e.target;if(!t.closest)return;
 if(t.closest("[data-levels-default]")){if(full().join()!==T.join())choose(T,true);return}
