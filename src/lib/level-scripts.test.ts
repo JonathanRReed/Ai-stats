@@ -73,7 +73,7 @@ describe("Home's lists", () => {
     let asked = 0;
     const run = runInline(LEVEL_LISTS, page, choice, { levelOut, levelsOff: () => choice.off, levelFile: async () => { const answer = answers[asked++]; if (typeof answer !== 'string') throw answer; return answer; } }), list = page.querySelector('ul')!;
     const settle = () => new Promise((done) => setTimeout(done));
-    return { list, asked: () => asked, settle, draw: () => run.send(DRAW), click: (part: string) => run.send('click', list.querySelector(part)!),
+    return { list, document: run.document, asked: () => asked, settle, draw: () => run.send(DRAW), click: (part: string) => run.send('click', list.querySelector(part)!),
       shown: () => list.children.filter(({ tag }) => tag !== 'template').map((row) => row.querySelectorAll('span').length ? row.querySelector('span')!.textContent : row.textContent).join(), waits: () => 'wait' in list.dataset,
       choose: (off: string[], data: Record<string, string>) => { choice.off = off; for (const name of ['off', 'max']) delete run.documentElement.dataset[name]; Object.assign(run.documentElement.dataset, data); run.send(DRAW); } };
   };
@@ -96,6 +96,23 @@ describe("Home's lists", () => {
     expect(page.shown()).toBe('A high');
     page.choose(['high', ...DEFAULT_OFF], { off: 'high' });
     expect([page.shown(), page.asked()]).toEqual(['A low', 1]);
+  });
+  test('show each model once when they are drawn halfway through being read', async () => {
+    for (const [saved, shown] of [[undefined, 'A high,B high'], ['max', 'A max s,B max s'], ['high max persistent', 'A low,B low']] as const) {
+      const rows = (levels: string[]) => ['A', 'B'].flatMap((of) => levels.map((level) => item(of, level))).join('') + none;
+      const page = open(saved === 'max' ? undefined : saved, [`<template data-rows="labs">${rows(['max s', 'high', 'low'])}</template>`]), { list } = page, [late] = parse(item('B', 'high')).children;
+      list.dataset.pick = '2';
+      list.querySelector('template')!.innerHTML = rows(['max s', 'high']);
+      page.document.readyState = 'loading';
+      if (saved === 'max') page.choose([], { max: '1' }); else page.draw();
+      await page.settle();
+      // The style sheet keeps a list with no `data-picked` out of sight at any choice but the default.
+      expect([page.shown(), 'picked' in list.dataset]).toEqual(['A high', false]);
+      list.append(late);
+      list.parent!.append(parse('<script></script>').children[0]);
+      page.draw();
+      expect(page.shown()).toBe(shown);
+    }
   });
   test('say so when the file fails, and try again on request', async () => {
     const page = open('high max persistent', [new Error('offline'), file]);

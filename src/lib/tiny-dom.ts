@@ -36,6 +36,7 @@ export class TinyElement {
   toggleAttribute(name: string, on: boolean) { if (on) this.attributes.set(name, ''); else this.attributes.delete(name); }
   get children() { return this.childNodes.filter((node): node is TinyElement => node instanceof TinyElement); }
   get parentElement() { return this.parent; } get firstChild() { return this.childNodes[0]; }
+  get nextSibling(): TinyNode | null { return this.parent?.childNodes[this.parent.childNodes.indexOf(this) + 1] ?? null; }
   get textContent(): string { return this.childNodes.map((node) => node.textContent).join(''); } set textContent(text: string) { this.replaceChildren(text); }
   set innerHTML(html: string) { (this.content ?? this).replaceChildren(...parse(html).childNodes); }
   append(...nodes: (TinyNode | string)[]) { for (const item of nodes) { const node = typeof item === 'string' ? new TinyText(item) : item; node.parent?.drop(node); node.parent = this; this.childNodes.push(node); } }
@@ -90,11 +91,11 @@ export function runInline(script: string, page: TinyElement, choice: { off: stri
   const documentElement = new TinyElement('html');
   Object.assign(documentElement.dataset, choice.html);
   const document = {
-    documentElement, addEventListener: listen, querySelector: (selector: string) => page.querySelector(selector), querySelectorAll: (selector: string) => page.querySelectorAll(selector),
+    readyState: 'complete', documentElement, addEventListener: listen, querySelector: (selector: string) => page.querySelector(selector), querySelectorAll: (selector: string) => page.querySelectorAll(selector),
     createElement: (tag: string) => new TinyElement(tag), createElementNS: (_: string, tag: string) => new TinyElement(tag), importNode: (node: TinyElement) => node.cloneNode(),
   };
   const window: Record<string, unknown> = { levelsOff: () => choice.off, ...extra };
   const scope = { document, window, addEventListener: listen, ...window };
   new Function(...Object.keys(scope), `"use strict";${script}`)(...Object.values(scope));
-  return { documentElement, window, send: (type: string, target?: TinyElement) => { for (const [name, run] of heard) if (name === type) run({ type, target }); } };
+  return { document, documentElement, window, send: (type: string, target?: TinyElement) => { for (const [name, run] of heard) if (name === type) run({ type, target }); } };
 }
