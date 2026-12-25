@@ -48,10 +48,12 @@ const ready=JSON.stringify(readyDrawings([...views.keys()],name=>renderToString(
   .overview-chart-lead>:global(astro-island),.overview-chart-lead>:global(.first-press){display:block;min-width:0}
   /* A ready drawing on screen, in place of the chart's own (first-press.ts). */
   :global(html:not([data-max],[data-off])) .overview-chart-lead[data-ready]:has(>:global(.first-press))>:global(astro-island),:global(html:is([data-max],[data-off])) .overview-chart-lead>:global(.first-press){display:none}
-  /* Until it is there. keeping-limit (page.css) needs no script to show the chart after all. */
-  :global(html:not([data-max],[data-off])) .overview-chart-lead[data-ready]:not(:has(>:global(.first-press)))>:global(astro-island){visibility:hidden;animation:keeping-limit 1ms 5s forwards!important}
+  /* Until it is there. chart-limit needs no script to show the chart after all, and ends a held height with it: an element runs one of these animations, so the two share it. */
+  :global(html:not([data-max],[data-off])) .overview-chart-lead[data-ready]:not(:has(>:global(.first-press)))>:global(astro-island){visibility:hidden;animation:chart-limit 1ms 5s forwards!important}
   /* The heights from before a reload or Back, until the chart shows the visitor's own levels or view (chart-height.ts). */
-  :global(html:not([data-chart-live])) .overview-chart-lead[style*="--chart-height"]>:global(:is(astro-island,.max-still):not(:has(details[open]))){height:var(--chart-height);overflow-y:clip;animation:height-limit 1ms 5s forwards!important}
+  :global(html:not([data-chart-live])) .overview-chart-lead[style*="--chart-height"]>:global(:is(astro-island,.max-still):not(:has(details[open]))){height:var(--chart-height);overflow-y:clip;animation:chart-limit 1ms 5s forwards!important}
   :global(html:not([data-chart-live])) .overview-chart-lead[style*="--key-height"]>:global(:is(astro-island,.max-still) .family-key){height:var(--key-height);overflow-y:clip;align-content:start;animation:height-limit 1ms 5s forwards!important}
+  @keyframes chart-limit{to{visibility:visible;height:auto;overflow-y:visible}}
+  /* The key only lets go of its height: with levels off it is out of sight for a reason of its own (levels.css). */
   @keyframes height-limit{to{height:auto;overflow-y:visible}}
 </style>

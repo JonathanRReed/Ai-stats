@@ -72,10 +72,10 @@ test('the page holds every model its chart needs on any axis, with Max on as wel
 
 const [opened] = VIEWS.map(viewName), ready = readyDrawings(VIEWS.map(viewName), (name) => draw({ view: VIEWS.find((view) => viewName(view) === name) }));
 /** What a press puts on screen: the drawing the page opens on, with the changes for that view. */
-const press = (name: string, from = draw({})): string => {
+const press = (name: string, from = draw({}), { changes } = ready): string => {
   const drawing = Drawn.from(from), steps: string[] = [];
   for (let step = name; step !== opened; step = basisOf(step, opened)) steps.unshift(step);
-  for (const step of steps) applyChanges(drawing as unknown as Element, ready.changes[step]);
+  for (const step of steps) applyChanges(drawing as unknown as Element, changes[step]);
   return drawing.outerHTML;
 };
 test('a ready drawing is what the chart draws when it takes over', () => {
@@ -94,6 +94,27 @@ test('the changes for five drawings are smaller than one drawing, and do not fit
   expect(JSON.stringify(ready.changes).length).toBeLessThan(draw({}).length * 1.5);
   const html = draw({});
   expect(() => press('task-cost linear', html.replaceAll('style="', 'style="--added:1;'))).toThrow('Not the drawing');
+});
+
+// The data brings new names every six hours. These take every sign that markup or JSON treats in its own way, and pairs that share half a character.
+test('a model can have any name', () => {
+  const NAMES = ['A & B &amp; "C" \'D\'', '<b>Erdős</b> </script><!--', '🚀 🚁', '🚁 🚀', '\\u003c $& $1 {}', '\u202eabc\u0000'];
+  const named = catalog.map((model, index) => { const name = NAMES[Math.floor(index / LEVELS.length) % 8]; return name ? { ...model, name: `${name} ${model.name}`, family: `${name} ${model.family}`, provider: `${name} lab` } : model; });
+  const odd = { initial: buildOverviewInitial(named) }, own = (name: string) => draw({ ...odd, view: VIEWS.find((view) => viewName(view) === name) });
+  const { left, ...drawings } = readyDrawings(VIEWS.map(viewName), own);
+  expect(left).toBeUndefined();
+  for (const name of VIEWS.map(viewName)) expect(press(name, own(opened), JSON.parse(JSON.stringify(drawings)))).toBe(Drawn.from(own(name)).outerHTML);
+  expect(NAMES.slice(0, 4).every((name) => Drawn.from(own(opened)).text.includes(name))).toBe(true);
+});
+
+test('a view that does not work out is left out with those that start from it, and the build goes on', () => {
+  const others = VIEWS.map(viewName).slice(1), own = (name: string) => draw({ view: VIEWS.find((view) => viewName(view) === name) });
+  const failing = (fails: string, how: () => string) => readyDrawings(VIEWS.map(viewName), (name) => name === fails ? how() : own(name));
+  const broken = failing('task-time log', () => { throw new Error('no such axis'); });
+  expect(broken.left).toEqual({ 'task-time log': 'no such axis', 'task-time linear': 'it starts from "task-time log", which is left out' });
+  expect(Object.keys(broken.changes)).toEqual(others.filter((name) => !name.startsWith('task-time')));
+  expect(failing('task-cost linear', () => `<section>${'<p>new</p>'.repeat(9_000)}</section>`).left).toEqual({ 'task-cost linear': expect.stringMatching(/^its changes take \d+ characters/) });
+  expect(Object.keys(failing(opened, () => { throw new Error('nothing'); }).left!)).toEqual(others);
 });
 
 test('markup comes out as it went in, and rules in a <style> are not escaped', () => {

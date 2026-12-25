@@ -44,7 +44,7 @@ export function pressedView(chart = findChart()): ChartView | null {
 
 /** One element's new attributes (or the middle of one: how much stays before and after it, and how long it was), its new content, or its children by their old place, new ones as markup. */
 export type Change = [at: number, change: Record<string, string | null | [number, number, string, number]> | string | Array<number | string>];
-export type ReadyDrawings = { opened: string; /** Elements in the first drawing. */ size: number; changes: Record<string, Change[]> };
+export type ReadyDrawings = { opened: string; /** Elements in the first drawing. */ size: number; changes: Record<string, Change[]>; /** Views without one, and why. */ left?: Record<string, string> };
 /** The drawing a view's changes start from: Linear from the same axis on Log, and that from the chart's first view. */
 export const basisOf = (name: string, opened: string): string => { const log = name.replace(/ linear$/, ' log'); return log === name ? opened : log; };
 /** Throws when the drawing is not the one the changes were made for, as after a browser extension rewrote it. */

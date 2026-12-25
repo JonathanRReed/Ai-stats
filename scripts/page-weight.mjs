@@ -88,8 +88,8 @@ export function pageWeights(root, most) {
 }
 
 /**
- * Whether a page that is too heavy, or needs a full font file, stops this build. It does in a pull request and on a developer's machine. The data
- * grows every day, and old numbers are worse than a heavy page, so a refresh and a build of main only warn.
+ * Whether a page that is too heavy, needs a full font file or lacks a ready drawing stops this build. It does in a
+ * pull request and on a developer's machine. The data grows every day, and old numbers are worse than a heavy page, so a refresh and a build of main only warn.
  * @param {Record<string, string | undefined>} env
  */
 export const weightStops = env => env.CF_PAGES ? Boolean(env.CF_PAGES_BRANCH) && env.CF_PAGES_BRANCH !== 'main'
@@ -129,4 +129,12 @@ export function checkFontLetters(root, pages, env, warn) {
   const found = pages.map(page => [page, lettersInFullFonts(readFileSync(join(root, page), 'utf8'))]).filter(([, letters]) => letters.length);
   stopOrWarn(found.length ? `A page loads a full font file for a few letters. ${found.map(([page, letters]) => `${page}: ${letters.map(letter => `"${letter}" (U+${letter.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')})`).join(', ')}.`).join(' ')} Add them to the small files with scripts/fonts/subset.sh, and to the ranges in src/styles/faces.css and src/components/Layout.astro.` : undefined, env, warn);
   return pages.length;
+}
+
+/** The ready drawings of Home's chart (src/lib/ready-drawings.ts). Without one a press waits for the chart's script, so a view the build had to leave out only warns after a refresh. @param {string} html @param {Record<string, string | undefined>} env @param {(line: string) => void} warn */
+export function checkReadyDrawings(html, env, warn) {
+  const found = html.match(/<script\b[^>]*\bid="first-press"[^>]*>([^]*?)<\/script>/)?.[1], { changes = {}, left = {} } = found ? JSON.parse(found) : {};
+  const reasons = Object.entries(left).map(([view, reason]) => `"${view}": ${reason}.`);
+  stopOrWarn(!found ? 'Home has no ready drawings.' : reasons.length ? `Home lacks a ready drawing, so a press waits for the chart. ${reasons.join(' ')}` : undefined, env, warn);
+  return Object.keys(changes);
 }

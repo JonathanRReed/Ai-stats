@@ -79,15 +79,28 @@ function changesBetween(before: Drawn, after: Drawn, at = 0, changes: Change[] =
   return changes;
 }
 
-/** `draw` gives the chart's markup for a view by its name. The first name is the view the chart opens on. */
+/** Characters of changes a view may bring. One takes 9,000 to 15,000 now, and a whole drawing of its own would push Home over its limit. */
+const MOST = 40_000;
+/**
+ * `draw` gives the chart's markup for a view by its name. The first name is the view the chart opens on. New data comes
+ * in every six hours, so a view that does not work out is left out, with the reason in `left`, and never stops the
+ * build here. The page then waits for the chart, and scripts/validate-build.mjs names it.
+ */
 export function readyDrawings(names: readonly string[], draw: (name: string) => string): ReadyDrawings {
-  const [opened, ...others] = names, html = new Map(names.map((name) => [name, draw(name)]));
-  const ready: ReadyDrawings = { opened, size: Drawn.from(html.get(opened)!).querySelectorAll().length, changes: {} };
+  const [opened, ...others] = names, html = new Map<string, string>(), changes: ReadyDrawings['changes'] = {}, left: Record<string, string> = {};
+  const drawing = (name: string) => { if (!html.has(name)) html.set(name, draw(name)); return Drawn.from(html.get(name)!); };
+  let size = 0;
   for (const name of others) {
-    const before = Drawn.from(html.get(basisOf(name, opened))!), after = Drawn.from(html.get(name)!), changes = changesBetween(before, after);
-    applyChanges(before as unknown as Element, changes);
-    if (before.outerHTML !== after.outerHTML) throw new Error(`The ready drawing for "${name}" is not what the chart draws.`);
-    ready.changes[name] = changes;
+    try {
+      size ||= drawing(opened).querySelectorAll().length;
+      const basis = basisOf(name, opened);
+      if (basis !== opened && !changes[basis]) throw new Error(`it starts from "${basis}", which is left out`);
+      const before = drawing(basis), after = drawing(name), steps = changesBetween(before, after), length = JSON.stringify(steps).length;
+      applyChanges(before as unknown as Element, steps);
+      if (before.outerHTML !== after.outerHTML) throw new Error('its changes do not lead to what the chart draws');
+      if (length > MOST) throw new Error(`its changes take ${length} characters, limit ${MOST}`);
+      changes[name] = steps;
+    } catch (error) { left[name] = error instanceof Error ? error.message : String(error); }
   }
-  return ready;
+  return { opened, size, changes, ...(Object.keys(left).length ? { left } : {}) };
 }

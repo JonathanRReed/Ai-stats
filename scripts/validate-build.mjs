@@ -1,7 +1,7 @@
 import {readAppReleaseArtifacts} from './publish-app-release.mjs';
 import { readdir, readFile } from 'node:fs/promises';
 import { join, relative, resolve } from 'node:path';
-import { checkFontLetters, checkPageWeights } from './page-weight.mjs';
+import { checkFontLetters, checkPageWeights, checkReadyDrawings } from './page-weight.mjs';
 
 export function validateComparisonBuild(data) {
   if (!data || !Array.isArray(data.validModels) || data.validModels.length < 2) {
@@ -82,6 +82,7 @@ if (import.meta.main) {
     console.log(`Validated initial HTML: ${page} (${length} bytes)`);
   }
   console.log('Validated first visit sizes:', checkPageWeights('dist', MOST_KB, process.env, console.warn));
+  console.log('Validated ready drawings on Home:', checkReadyDrawings(await readFile(resolve('dist', 'index.html'), 'utf8'), process.env, console.warn).join(', '));
   console.log('Validated pages without a full font file:', checkFontLetters('dist', ['index.html', 'explore.html', 'models.html', 'benchmarks.html', 'labs.html', 'market.html', 'compare.html'], process.env, console.warn));
   const data = JSON.parse(await readFile(resolve('dist/api/compare-initial.json'), 'utf8'));
   console.log('Validated populated comparison build:', validateComparisonBuild(data));

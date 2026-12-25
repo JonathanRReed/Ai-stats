@@ -2,7 +2,7 @@ import { afterAll, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { askForChartScripts, checkFontLetters, checkPageWeights, importedFiles, lettersInFullFonts, pageWeights, siteReader, weightStops } from './page-weight.mjs';
+import { askForChartScripts, checkFontLetters, checkPageWeights, checkReadyDrawings, importedFiles, lettersInFullFonts, pageWeights, siteReader, weightStops } from './page-weight.mjs';
 
 const root = mkdtempSync(join(tmpdir(), 'page-weight-'));
 afterAll(() => rmSync(root, { recursive: true }));
@@ -124,4 +124,20 @@ test('a page with a chart asks for all of its scripts once the fonts are in, and
   expect(added.map(({ href }) => href).sort()).toEqual(['/_astro/chart.js', '/_astro/react.js']);
   expect(chart.replace(` onload="${ask}"`, '')).toBe(faces + island('load'));
   for (const page of [faces, faces + island('visible')]) expect(askForChartScripts(page, read)).toBe(page);
+});
+
+test('names a view without a ready drawing, and never stops a data refresh for it', () => {
+  const home = (ready: object) => `<body><script id="first-press" type="application/json">${JSON.stringify(ready).replaceAll('</', '<\\/')}</script><script>1</script></body>`;
+  const lost = home({ changes: { 'task-cost linear': [] }, left: { 'task-time log': 'no "</b>" for A & B 🚀' } });
+  for (const env of [...PULL_REQUESTS, ...REFRESHES]) expect(checkReadyDrawings(home({ changes: { 'task-time log': [] } }), env, () => { throw new Error('warned'); })).toEqual(['task-time log']);
+  for (const env of PULL_REQUESTS) {
+    expect(() => checkReadyDrawings(lost, env, () => {})).toThrow('"task-time log": no "</b>" for A & B 🚀.');
+    expect(() => checkReadyDrawings('<body></body>', env, () => {})).toThrow('no ready drawings');
+  }
+  for (const env of REFRESHES) {
+    const lines: string[] = [], warn = (line: string) => lines.push(line);
+    expect([checkReadyDrawings(lost, env, warn), checkReadyDrawings('<body></body>', env, warn)]).toEqual([['task-cost linear'], []]);
+    expect(lines).toEqual([expect.stringContaining('"task-time log"'), expect.stringContaining('no ready drawings')]);
+    for (const line of lines) expect(line.startsWith('::warning::')).toBe('GITHUB_ACTIONS' in env);
+  }
 });
