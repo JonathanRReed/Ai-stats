@@ -65,3 +65,16 @@ test('the source line wraps to the chart width and the chart-only link keeps the
  expect(chartOnlyUrl('https://aistats.example/explore?chart=task-cost&m=a%22b#x')).toBe('https://aistats.example/explore?chart=task-cost&m=a%22b&embed=1');
  expect(chartOnlyUrl('https://aistats.example/explore?embed=1&budget=2')).toBe('https://aistats.example/explore?embed=1&budget=2');
 });
+
+test('the key of a picture fits a phone in one column and keeps its parts apart',()=>{
+ const rows=Array.from({length:7},()=>({score:'65',value:'6.7 min'})),heads={score:'Index',value:'Time'};
+ const phone=exporter.keyLayout(rows,heads,358);
+ expect([phone.columns,phone.perColumn]).toEqual([1,7]);
+ expect(phone.value).toBe(358);
+ expect(phone.value-phone.score).toBeGreaterThan(7*7.2);
+ expect(phone.score-phone.level).toBeGreaterThan(5*7.2+17);
+ expect(phone.nameWidth).toBeGreaterThan(200);
+ const wide=exporter.keyLayout(rows,heads,1000);
+ expect([wide.columns,wide.perColumn]).toEqual([3,3]);
+ expect(wide.left(2)+wide.value).toBeCloseTo(1000);
+});

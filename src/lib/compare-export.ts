@@ -82,6 +82,8 @@ function inlineSvg(original:SVGElement):SVGElement{
     if(node!==original&&/^(rect|circle|ellipse|image)$/.test(node.localName))GEOMETRY_PROPERTIES.forEach(property=>{
       const value=styles.getPropertyValue(property);
       if(/^-?[\d.]+(px|%)$/.test(value))copy.setAttribute(property,value.endsWith('px')?value.slice(0,-2):value);
+      // A place still written as calc(), such as an error bar's ends, is read from the drawing.
+      else if(value.includes('(')&&(property==='x'||property==='y'))copy.setAttribute(property,String(Math.round((node as SVGGraphicsElement).getBBox()[property]*100)/100));
     });
     const transform=styles.getPropertyValue('transform');
     if(node!==original&&transform&&transform!=='none')copy.setAttribute('transform',transform);
@@ -182,6 +184,58 @@ function composeCanvas(canvas:HTMLElement):{root:SVGSVGElement;width:number;heig
   walk(canvas);
   return {root,width,height};
 }
+const KEY_ROW=23,KEY_COLUMN=290,KEY_GAP=28;
+/** Where each part of a key goes: down the first column, then the next, with room for the widest number. */
+export function keyLayout(rows:ReadonlyArray<{score:string;value:string}>,heads:{score:string;value:string},width:number){
+  const columns=Math.min(rows.length,Math.max(1,Math.floor((width+KEY_GAP)/(KEY_COLUMN+KEY_GAP)))),perColumn=Math.ceil(rows.length/columns);
+  const columnWidth=(width-(columns-1)*KEY_GAP)/columns;
+  // Mono digits at 12px are 7.2px wide.
+  const widest=(part:'score'|'value')=>Math.max(heads[part].length,...rows.map(row=>row[part].length))*7.2;
+  const score=columnWidth-widest('value')-14,level=score-widest('score')-27;
+  return {columns,perColumn,score,level,value:columnWidth,nameWidth:level-24,left:(column:number)=>column*(columnWidth+KEY_GAP)};
+}
+/**
+ * The names under the plot, drawn as rows of color, name, level, score and value. Null where the plot already carries
+ * all of that beside its lines, as it does on a wide screen.
+ */
+function drawKey(canvas:HTMLElement,width:number,top:number):{node:SVGGElement;height:number}|null{
+  const key=canvas.closest('[data-chart-frame]')?.querySelector<HTMLElement>('.family-key'),beside=canvas.querySelector('.family-endpoint-value');
+  if(!key||(getComputedStyle(key).display==='none'&&beside&&getComputedStyle(beside).display!=='none'))return null;
+  const rows=[...key.querySelectorAll('button')].map(button=>{
+    const [dot,name,score,value]=['i','span','b','small'].map(tag=>button.querySelector<HTMLElement>(`:scope>${tag}`)!);
+    return {button,dot,name,score,value,level:score.querySelector('svg')};
+  });
+  const heads={score:key.dataset.score??'',value:key.dataset.value??''};
+  const layout=keyLayout(rows.map(({score,value})=>({score:score.firstChild?.textContent??'',value:value.textContent??''})),heads,width);
+  const node=document.createElementNS(SVG_NS,'g');node.setAttribute('transform',`translate(0 ${top})`);
+  const write=(parent:Element,like:Element,text:string,x:number,y:number,end=false)=>{
+    const out=document.createElementNS(SVG_NS,'text'),styles=getComputedStyle(like);
+    out.setAttribute('x',String(Math.round(x*100)/100));out.setAttribute('y',String(y));out.setAttribute('fill',styles.color);if(end)out.setAttribute('text-anchor','end');
+    ['font-family','font-size','font-weight','font-variant-numeric'].forEach(property=>out.style.setProperty(property,styles.getPropertyValue(property)));
+    out.textContent=text;return parent.appendChild(out);
+  };
+  const nameLines=rows.map(({name})=>wrapCaption(name.textContent??'',layout.nameWidth+40,7));
+  let height=0;
+  for(let column=0;column<layout.columns;column++){
+    const left=layout.left(column);let y=18;
+    [heads.score,heads.value].forEach((head,index)=>write(node,rows[0].name,head,left+(index?layout.value:layout.score),y,true).setAttribute('fill',getComputedStyle(rows[0].value).color));
+    for(let index=column*layout.perColumn;index<Math.min(rows.length,(column+1)*layout.perColumn);index++){
+      const row=rows[index],group=document.createElementNS(SVG_NS,'g'),dot=document.createElementNS(SVG_NS,'circle');y+=KEY_ROW;
+      const opacity=getComputedStyle(row.button).opacity;if(opacity!=='1')group.setAttribute('opacity',opacity);
+      [['cx',left+4],['cy',y-4],['r',4]].forEach(([name,value])=>dot.setAttribute(String(name),String(value)));dot.setAttribute('fill',getComputedStyle(row.dot).backgroundColor);
+      group.appendChild(dot);
+      write(group,row.score,row.score.firstChild?.textContent??'',left+layout.score,y,true);
+      write(group,row.value,row.value.textContent??'',left+layout.value,y,true);
+      if(row.level){const level=inlineSvg(row.level);level.setAttribute('x',String(left+layout.level));level.setAttribute('y',String(y-8.5));group.appendChild(level);}
+      nameLines[index].forEach((line,part)=>{if(part)y+=16;write(group,row.name,line,left+16,y);});
+      node.appendChild(group);
+    }
+    height=Math.max(height,y+10);
+  }
+  return {node,height};
+}
+/** Room around the chart, so nothing in it touches the picture's edge and the title starts where the source line does. */
+const EDGE=20,TOP=12;
 /**
  * A self-contained copy of the chart: computed styles written inline, lab marks and (optionally) fonts
  * embedded, a background, and the source line underneath. It renders the same with no stylesheet.
@@ -203,14 +257,17 @@ export async function standaloneChartSvg(svg:SVGSVGElement,caption:string,option
   }));
   const root=getComputedStyle(document.documentElement);
   const surface=root.getPropertyValue('--surface-0').trim()||'#090b0d',ink=root.getPropertyValue('--ink-1').trim()||'#c5cbc8';
-  const lines=wrapCaption(caption,width);
-  const height=chartHeight+28+lines.length*18;
+  const key=canvas&&drawKey(canvas,width,chartHeight+8);
+  if(key){clone.appendChild(key.node);chartHeight+=8+key.height;}
+  const lines=wrapCaption(caption,width+EDGE*2);
+  width+=EDGE*2;
+  const height=TOP+chartHeight+28+lines.length*18;
   const namespace=SVG_NS;
-  clone.setAttribute('xmlns',namespace);clone.setAttribute('viewBox',`0 0 ${width} ${height}`);
+  clone.setAttribute('xmlns',namespace);clone.setAttribute('viewBox',`${-EDGE} ${-TOP} ${width} ${height}`);
   clone.setAttribute('width',String(width));clone.setAttribute('height',String(height));
   clone.removeAttribute('style');clone.style.setProperty('font-family',"'Nebula Sans', 'Helvetica Neue', Arial, sans-serif");
   const background=document.createElementNS(namespace,'rect');
-  background.setAttribute('width',String(width));background.setAttribute('height',String(height));background.setAttribute('fill',surface);
+  background.setAttribute('x',String(-EDGE));background.setAttribute('y',String(-TOP));background.setAttribute('width',String(width));background.setAttribute('height',String(height));background.setAttribute('fill',surface);
   clone.insertBefore(background,clone.firstChild);
   if(options.fonts){
     try{
@@ -221,7 +278,7 @@ export async function standaloneChartSvg(svg:SVGSVGElement,caption:string,option
   }
   lines.forEach((line,index)=>{
     const text=document.createElementNS(namespace,'text');
-    text.setAttribute('x','20');text.setAttribute('y',String(chartHeight+30+index*18));text.setAttribute('fill',ink);
+    text.setAttribute('x','0');text.setAttribute('y',String(chartHeight+30+index*18));text.setAttribute('fill',ink);
     text.setAttribute('font-size','12');text.textContent=line;clone.appendChild(text);
   });
   return {text:new XMLSerializer().serializeToString(clone),width,height};
