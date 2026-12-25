@@ -4,7 +4,7 @@ import {usageLabColors} from '../lib/usage-colors';
 import {labFromOpenRouterSlug,providerIcon} from '../lib/provider-icons';
 import '../styles/compare-explorer.css';
 import {usePageData} from '../lib/use-page-data';
-import {drawn,keepChoice,keptChoice} from '../lib/kept-choice';
+import {drawn,keepChoice,keptChoice,takeOver} from '../lib/kept-choice';
 import {pct} from '../lib/chart-responsive';
 type Props={packed:string|null;models?:string[];names?:Record<string,UsageName>;historyUrl?:string;receipt?:{fetchedAt:string;publishedAt:string;status:string}|null};
 const isRest=(key:string)=>key==='unselected'||key==='other';
@@ -47,8 +47,9 @@ export default function OpenRouterUsage({packed,models:initialModels,names={},hi
   else setShortWindow(days);
  };
  /** The page opens on the defaults and holds this block until a choice kept from before a reload or Back is drawn. */
- const frame=useRef<HTMLElement>(null),[restored,setRestored]=useState(false);
+ const frame=useRef<HTMLElement>(null),[restored,setRestored]=useState(false),[held,setHeld]=useState(false);
  useLayoutEffect(()=>{
+  setHeld(takeOver(frame.current,()=>setHeld(false)));
   const days=keptChoice('usage-days',['7','90']);
   if(days)chooseWindow(Number(days));
   if(keptChoice('usage-measure',['volume']))setMode('volume');
@@ -56,6 +57,8 @@ export default function OpenRouterUsage({packed,models:initialModels,names={},hi
  },[]);
  const ready=restored&&(!needsHistory||failed);
  useLayoutEffect(()=>{if(ready)drawn(frame.current);},[ready]);
+ /** The window the chart shows, or the one it waits for while the block holds the drawing back. */
+ const pressedDays=held&&!ready?requestedDays:windowDays;
  /** Null until a model is picked: the chart then plots the window's most used models, whichever window it is. */
  const [picked,setPicked]=useState<string[]|null>(null),[search,setSearch]=useState('');
  const [activeDate,setActiveDate]=useState(snapshot?.endDate??'');
@@ -102,7 +105,7 @@ export default function OpenRouterUsage({packed,models:initialModels,names={},hi
  return <section ref={frame} className="usage-module" aria-labelledby="usage-title">
   <header className="usage-heading"><div><h2 id="usage-title">OpenRouter usage</h2></div>
    <div className="usage-controls">
-    <div role="group" aria-label="Usage window">{[7,30,90].map(days=><button type="button" key={days} aria-pressed={days===windowDays} onClick={()=>{keepChoice('usage-days',String(days),'30');chooseWindow(days);}}>{days} days</button>)}</div>
+    <div role="group" aria-label="Usage window">{[7,30,90].map(days=><button type="button" key={days} aria-pressed={days===pressedDays} onClick={()=>{setHeld(false);keepChoice('usage-days',String(days),'30');chooseWindow(days);}}>{days} days</button>)}</div>
     <div role="group" aria-label="Usage measure">{[['share','Share'],['volume','Token volume']].map(([key,name])=><button type="button" key={key} aria-pressed={key===mode} onClick={()=>{keepChoice('usage-measure',key,'share');setMode(key);}}>{name}</button>)}</div>
    </div>
   </header>

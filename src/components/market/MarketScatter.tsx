@@ -3,7 +3,7 @@ import { axisScale } from '../../lib/market-axis';
 import { bestScores, fastestAtEachWait, LABEL_LINE, labKey, placeLabels, plotSizes, type MarketKind, type MarketPoint, type PlacedLabel } from '../../lib/market-chart';
 import { ANSWER_WAIT_LABEL } from '../../lib/compare-measures';
 import { formatPoints } from '../../lib/format-utils';
-import { drawn } from '../../lib/kept-choice';
+import { drawn, takeOver } from '../../lib/kept-choice';
 import { cq, pct, round3, stepLength } from '../../lib/chart-responsive';
 
 import '../../styles/compare-explorer.css';
@@ -70,6 +70,7 @@ export default function MarketScatter({ points: records, kind }: { points: Marke
   // The page holds the chart until then, so the default never shows first.
   const [restored, setRestored] = useState(false);
   useLayoutEffect(() => {
+    takeOver(plot.current);
     const search = new URLSearchParams(location.search), asked = search.get('lab');
     const known = records.some((point) => point.provider === asked);
     if (known) setLab(asked);

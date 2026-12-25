@@ -1122,6 +1122,8 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
   /** Draws a benchmark kept from before a reload or Back. If its rows cannot load, the menu names the ones on screen again. */
   const openKeptMetric = async () => {
     if (metricSelect && openingMetric && metricSelect.value !== openingMetric) {
+      // It can also be one chosen before this script arrived.
+      keepChoice("board", metricSelect.value, openingMetric);
       await drawMetricInView();
       if (!isCurrentDashboard()) return;
       if (openingRows()) {
