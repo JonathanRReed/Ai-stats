@@ -81,6 +81,18 @@ test('a level a source writes only in the name fills the Reasoning column, and a
  expect([reasoning('GPT-6.2 Sol (max)','unknown'),reasoning('Gemini 4 Neon (extra high)'),reasoning('GPT-6.2 Sol'),reasoning('GPT-6.2 Sol (Max)','high')]).toEqual(['"max"','"xhigh"','"unknown"','"high"']);
 });
 
+test('a size Firefox leaves as calc() is worked out, so the lines a clip holds stay in the picture',()=>{
+ expect(exporter.calcLength('calc(100% + 16px)',288)).toBe(304);
+ expect(exporter.calcLength('calc(95.5% - 0.625px)',200)).toBeCloseTo(190.375);
+ expect(exporter.calcLength('calc(min(97%, 100% + 44px) - 95%)',200)).toBeNull();
+});
+
+test('an error bar keeps its drawn place, since the frame around it is measured with its labels',()=>{
+ const node=(clip:boolean)=>({closest:()=>clip?{}:null,ownerSVGElement:{getBoundingClientRect:()=>({width:226,height:300})},getBBox:()=>({x:138,y:0,width:0,height:0})}) as unknown as SVGGraphicsElement;
+ expect(exporter.laidOut(node(false),'x','calc(79.7% - 0.625px)')).toBe(138);
+ expect(exporter.laidOut(node(true),'height','calc(100% + 16px)')).toBe(316);
+});
+
 test('the key of a picture fits a phone in one column and keeps its parts apart',()=>{
  const rows=Array.from({length:7},()=>({score:'65',value:'6.7 min'})),heads={score:'Index',value:'Time'};
  const phone=exporter.keyLayout(rows,heads,358);

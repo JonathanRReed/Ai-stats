@@ -71,6 +71,20 @@ export function wrapCaption(caption:string,width:number,characterWidth=6.6):stri
 const SVG_NS='http://www.w3.org/2000/svg';
 // Geometry that CSS may set on these elements (container units, calc()); written back as plain attributes.
 const GEOMETRY_PROPERTIES=['x','y','width','height','cx','cy','r','rx','ry'];
+/** "calc(100% + 16px)" against the length its percentage is of. Null for any other wording. */
+export function calcLength(value:string,whole:number):number|null{
+  const parts=value.match(/^calc\((-?[\d.]+)% ([+-]) ([\d.]+)px\)$/);
+  return parts?Number(parts[1])/100*whole+Number(parts[2]+parts[3]):null;
+}
+/** A size the browser still words as calc(). A clip is never drawn, so its size is worked out; anything else is read from the drawing. */
+export function laidOut(node:SVGGraphicsElement,property:'x'|'y'|'width'|'height',value:string):number{
+  if(node.closest('clipPath')){
+    const frame=node.ownerSVGElement!.getBoundingClientRect();
+    const length=calcLength(value,property==='x'||property==='width'?frame.width:frame.height);
+    if(length!==null)return length;
+  }
+  return node.getBBox()[property];
+}
 /** Copies an SVG subtree with every computed style, transform and CSS-set geometry written out, and hidden parts dropped. */
 function inlineSvg(original:SVGElement):SVGElement{
   const clone=original.cloneNode(true) as SVGElement;
@@ -87,8 +101,7 @@ function inlineSvg(original:SVGElement):SVGElement{
     if(node!==original&&/^(rect|circle|ellipse|image)$/.test(node.localName))GEOMETRY_PROPERTIES.forEach(property=>{
       const value=styles.getPropertyValue(property);
       if(/^-?[\d.]+(px|%)$/.test(value))copy.setAttribute(property,value.endsWith('px')?value.slice(0,-2):value);
-      // A place still written as calc(), such as an error bar's ends, is read from the drawing.
-      else if(value.includes('(')&&(property==='x'||property==='y'))copy.setAttribute(property,String(Math.round((node as SVGGraphicsElement).getBBox()[property]*100)/100));
+      else if(value.includes('(')&&(property==='x'||property==='y'||property==='width'||property==='height'))copy.setAttribute(property,String(Math.round(laidOut(node as SVGGraphicsElement,property,value)*100)/100));
     });
     const transform=styles.getPropertyValue('transform');
     if(node!==original&&transform&&transform!=='none')copy.setAttribute('transform',transform);
