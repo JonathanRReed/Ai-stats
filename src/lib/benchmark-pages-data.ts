@@ -21,6 +21,7 @@ import { AA_ADDITIONAL_METRIC_IDS, AA_ADDITIONAL_METRICS, isAaAdditionalMetric }
 import { modelNameParts, modelTitle } from './model-name-parts';
 import { epochNamedRuns, indexTaskCosts, reviewedRunPaths } from './model-results';
 import { resolveEpochModelDisplayName, withRecordedLevel } from './epoch-model-display-name';
+import { fieldWords } from './measure-format';
 import type { ExplorerModel } from './compare-series';
 import type { EpochBenchmark, EpochBenchmarkRun } from './supabase';
 import {
@@ -63,7 +64,8 @@ export function epochBenchmarkFacts(benchmark: EpochBenchmark, snapshot?: Publis
   const metadata = benchmark.metadata ?? {};
   const facts = EPOCH_FACTS.flatMap(([key, label]) => {
     const value = text(metadata[key]);
-    return value ? [{ label, value }] : [];
+    // Neither says anything a reader can use.
+    return value && value !== 'unversioned' && value !== 'automatic' ? [{ label, value: fieldWords(value) }] : [];
   });
   if (snapshot) {
     if (snapshot.publisherUpdatedDate) facts.push({ label: 'Publisher updated', value: snapshot.publisherUpdatedDate });
@@ -77,11 +79,11 @@ export function epochBenchmarkFacts(benchmark: EpochBenchmark, snapshot?: Publis
   return facts;
 }
 
-/** A publisher's id for a model ("gpt-6-astra", "anthropic/claude-fable-5-2") where a name should be. */
-const SOURCE_ID = /^[a-z0-9][a-z0-9._:-]*[-/][a-z0-9._:/-]+$/;
+/** A model written as an id, in any case: "gpt-6-astra" or "Claude-Fable-5.2". */
+const ONE_WORD = /^\S*[-/_]\S*$/;
 /**
  * Epoch and publisher runs for one benchmark, projected onto its display scale. A run already matched to a model of ours
- * takes its name in place of the publisher's id. The level stays the run's own.
+ * takes its name in place of a publisher's one-word id ("Claude-Fable-5.2"). The level stays the run's own.
  */
 export function epochPageRuns(
   benchmark: EpochBenchmark,
@@ -91,6 +93,8 @@ export function epochPageRuns(
   paths: ReadonlyMap<string, string> = new Map(),
   /** Our name for the model at each path. */
   known: ReadonlyMap<string, string> = new Map(),
+  /** The publisher's own wording, by the run's model. */
+  labels: Readonly<Record<string, string>> = {},
 ): BenchmarkRun[] {
   return runs
     .filter((run) => run.benchmark_slug === benchmark.slug && finite(run.score))
@@ -101,7 +105,8 @@ export function epochPageRuns(
       const spreadValue = (value: number | undefined) => value === undefined ? undefined :
         displayScale(value, run.score_unit ?? 'native').value;
       const recorded = resolveEpochModelDisplayName(run.model_version, names), modelPath = paths.get(run.model_version) ?? null;
-      const ours = modelPath && SOURCE_ID.test(recorded) ? known.get(modelPath) : undefined;
+      const ours = modelPath && ONE_WORD.test(recorded) ? known.get(modelPath) : undefined;
+      const modelName = ours ? modelTitle(modelNameParts(ours)) : recorded, label = labels[run.model_version];
       return makeRun({
         ...runMeasurements(run),
         ...publisherRunDates(run),
@@ -109,7 +114,8 @@ export function epochPageRuns(
           low: spreadValue(uncertainty.low), high: spreadValue(uncertainty.high), halfWidth: spreadValue(uncertainty.halfWidth)},
         id: run.id,
         modelKey: run.model_version,
-        modelName: ours ? modelTitle(modelNameParts(ours)) : recorded,
+        modelName,
+        sourceId: label && label !== modelName && ONE_WORD.test(label) ? label : undefined,
         lab: text(run.organization) ?? labs[run.model_version] ?? null,
         modelPath,
         value: scaled.value,
@@ -194,6 +200,7 @@ async function load(): Promise<BenchmarkPage[]> {
     names[model.sourceModelId] = model.family;
     if (model.provider && model.provider !== 'Unknown') labs[model.sourceModelId] = model.provider;
   }
+  const recordedLabels = Object.fromEntries(data.publishers.snapshots.flatMap((snapshot) => snapshot.records.map((row) => [row.systemId, row.label])));
   const runsBySlug = new Map<string, EpochBenchmarkRun[]>();
   for (const run of epochRuns) {
     const slug = run.benchmark_slug ?? run.benchmark_id;
@@ -214,7 +221,7 @@ async function load(): Promise<BenchmarkPage[]> {
     const source: BenchmarkSource = sourceKey ? 'publisher' : 'epoch-ai';
     const snapshot = sourceKey ? data.publishers.snapshots.find((item) =>
       item.sourceKey === sourceKey && item.benchmarkVersion === benchmark.metadata?.version) : undefined;
-    const runs = epochPageRuns(benchmark, raw, names, labs, paths, known);
+    const runs = epochPageRuns(benchmark, raw, names, labs, paths, known, recordedLabels);
     const newestModelRelease = source === 'epoch-ai' ? latest(runs.map((run) => run.releaseDate)) : null;
     const facts = epochBenchmarkFacts(benchmark, snapshot);
     if (newestModelRelease) facts.push({ label: 'Newest evaluated model release', value: newestModelRelease.slice(0, 10) });

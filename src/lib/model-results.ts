@@ -11,7 +11,7 @@ import type { VerifiedBindings } from './catalog-bindings';
 import { modelDisplayFacets } from './compare-catalog';
 import type { ExplorerModel } from './compare-series';
 import { buildRunColumns, runDate } from './benchmark-run-columns';
-import { formatUsd, reportedCost } from './measure-format';
+import { formatUsd, reportedCost, toolWords } from './measure-format';
 import { levelName, modelNameParts, modelTitle, statedLevel, type ModelNameParts } from './model-name-parts';
 import type { PublisherSnapshot } from './publisher-evidence';
 import { SITE_ORIGIN, type ModelPageRecord } from './model-pages';
@@ -132,7 +132,7 @@ function gapOf(cohort: BenchmarkCohort, run: LeaderRow, place: number, family: S
   if (!rival) return null;
   const gap = Math.abs(run.value - rival.value);
   const text = formatGap({ leader: rival, second: run, gap, parts: modelNameParts(rival.modelName), lab: null, released: null })
-    ?.replace(/^\+/, '').replace(/^1 pp$/, '1 point').replace(' pp', ' points') ?? null;
+    ?.replace(/^\+/, '') ?? null;
   return {
     kind: gap === 0 ? 'tied' : place > 1 ? 'behind' : 'ahead', text: gap === 0 ? null : text,
     rival: rivalParts(rival, names), rivalPath: rival.modelPath,
@@ -216,7 +216,7 @@ export function buildModelResults(records: ResultRecord[], pages: BenchmarkPage[
       add(record, {
         slug: page.slug, path: page.path, ...heading(page), category: benchmarkCategory(page.name), experimental: page.experimental,
         lowerIsBetter: !cohort.higherIsBetter, score: formatResult(run.value, run.unit), value: run.value, unit: run.unit,
-        level: levelOf(page, run), sameLevel: atLevel !== undefined, agent: typeof agent === 'string' ? agent : null,
+        level: levelOf(page, run), sameLevel: atLevel !== undefined, agent: typeof agent === 'string' ? toolWords(agent) : null,
         place, of, standing: of > 1 ? (of - place) / (of - 1) * 100 : null, position: line.at(run.value), ticks: line.ticks,
         cost: paid && `${formatUsd(paid.usd)} ${paid.for}`, paid, source: sourceOf(page, run), gap: gapOf(cohort, run, place, paths, names),
       });
@@ -299,7 +299,7 @@ export function buildLevelPanels(records: ResultRecord[], pages: BenchmarkPage[]
       const level = levelOf(page, run), effort = level?.effort ?? null, agent = run.conditions?.agent;
       return {
         level, path: members.find((record) => record.path === run.modelPath && modelNameParts(record.name).effort === effort)?.path ?? null,
-        agent: typeof agent === 'string' ? agent : null, score: formatResult(run.value, run.unit), position: line.at(run.value), place: placeOf(cohort, run),
+        agent: typeof agent === 'string' ? toolWords(agent) : null, score: formatResult(run.value, run.unit), position: line.at(run.value), place: placeOf(cohort, run),
         cells: columns.map((column) => column.cell(run)?.text ?? null),
       };
     })

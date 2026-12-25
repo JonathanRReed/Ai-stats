@@ -27,7 +27,7 @@ test("the fact is the most striking comparison the numbers support", () => {
 test("a cheaper record at a lower effort level counts, so 'nothing for less' is never said over it", () => {
   // Each family is represented by its strongest record; Top also has a cheap low-effort one.
   const data = game([top, value, floor], [point("Top", 0.2, 52, "low")]);
-  expect(factFor(data, value)).toBe("Top scores 52 at low effort for $0.20 per task. Value costs 2.5 times as much and scores 50.");
+  expect(factFor(data, value)).toBe("Top scores 52 at low reasoning for $0.20 per task. Value costs 2.5 times as much and scores 50.");
   // Its own cheaper record counts as well.
   expect(factFor(game([top, pricey], [point("Pricey", 1, 45, "none")]), pricey)).toBe("Pricey scores 45 without reasoning for $1.00 per task. Its best run costs 3 times as much for the same score.");
 });

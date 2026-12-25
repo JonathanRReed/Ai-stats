@@ -14,11 +14,10 @@ import { BENCHMARK_SOURCE_LABELS, type BenchmarkPage, type BenchmarkSource } fro
 import { SITE_ORIGIN } from "../../lib/model-pages";
 import { AUTHOR_REF } from "../../lib/author";
 import { BENCHMARKS_INDEX_PATH } from "../../lib/site-routes";
-import { benchmarkLead, formatGap, formatResult, scoreField } from "../../lib/benchmark-leaders";
+import { benchmarkLead, formatResult, gapWords, scoreField } from "../../lib/benchmark-leaders";
 import { boardAtLevels, boardLevelCounts } from "../../lib/benchmark-level-leads";
 import { DEFAULT_OFF, NONE_OFF, type LevelsOff } from "../../lib/levels";
 import { labFamilyColor } from "../../lib/family-color";
-import { modelNameParts, modelTitle } from "../../lib/model-name-parts";
 import { formatIsoDay } from "../../lib/data-freshness";
 import ModelLabel from "../../components/models/ModelLabel.astro";
 import BenchmarkHead from "../../components/benchmarks/BenchmarkHead.astro";
@@ -154,13 +153,13 @@ const jsonLd = JSON.stringify({
                 <tr class={group.pages.length > FOLD + 3 && index >= FOLD ? "u" : undefined} data-s={`${benchmarkSearchText(page.name, page.slug)} ${credit(page)} ${category ? CATEGORY_LABELS[category] : ""}`.toLowerCase()} data-c={category ?? undefined} data-l={shown.lead?.lab ?? undefined} data-d={day(shown.lead)} data-lm={withMax ? withMax.lead?.lab ?? "" : undefined} data-dm={withMax ? day(withMax.lead) ?? "" : undefined} data-n={page.runCount}>
                   <th scope="row"><a href={page.path}>{shownName(page)}</a>{category ? <span class="cat-chip" data-cat={category}>{CATEGORY_LABELS[category]}</span> : null}{page.lastRead ? <small>last read {formatIsoDay(page.lastRead)}</small> : null}</th>
                   {(withMax ? [["without-max", shown], ["with-max", withMax]] as const : [["", shown]] as const).map(([when, { lead, field, results }]) => {
-                    const gap = lead && formatGap(lead);
+                    const gap = gapWords(lead);
                     return (
                       <>
                         <td class:list={["bl-who", when]}>{lead ? <><LabKey provider={lead.lab ?? lead.leader.lab} family={lead.parts.model} /><span><ModelLabel parts={lead.parts} /></span></> : results ? "No result at these levels" : null}</td>
                         <td class:list={["n bl-score", when]}>{lead ? formatResult(lead.leader.value, lead.leader.unit) : null}</td>
                         <td class:list={["bl-field", when]} style={field && lead ? `--x:${field.leader};--lab:${labFamilyColor(lead.parts.model, lead.lab)}` : undefined}>{field ? <span><svg viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true"><path d={field.ticks} /></svg></span> : null}</td>
-                        <td class:list={["bl-gap", when]}>{gap ? <><b>{gap}</b> <span>{gap === "Tie" ? "with " : "over "}{modelTitle(modelNameParts(lead!.second!.modelName))}</span></> : null}</td>
+                        <td class:list={["bl-gap", when]}>{gap ? <><b>{gap.gap}</b> <span>{gap.over}</span></> : null}</td>
                         <td class:list={["n bl-day", when]}>{formatIsoDay(lead?.released ?? null)}</td>
                       </>
                     );

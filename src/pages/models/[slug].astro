@@ -265,7 +265,7 @@ const showCatalog = record.aliases.length > 1 || Boolean(record.catalog.usageRan
 // Only sections this page actually renders get a link, so every jump lands on a heading.
 const jumpLinks = [
   results.length ? { id: "benchmarks-heading", label: "Benchmarks" } : null,
-  variants.length ? { id: "variants-heading", label: "Effort levels" } : null,
+  variants.length ? { id: "variants-heading", label: "Reasoning levels" } : null,
   aaPricing.length || routePricing.length ? { id: "pricing-heading", label: "Price" } : null,
   receiptSpeed.length ? { id: "speed-heading", label: "Speed" } : null,
   position ? { id: "position-heading", label: "Position" } : null,
@@ -373,7 +373,7 @@ const sourceLinks = [
     {variants.length ? (
       <section class="model-variants" aria-labelledby="variants-heading">
         <header>
-          <h2 id="variants-heading">{family} at each effort level</h2>
+          <h2 id="variants-heading">{family} at each reasoning level</h2>
         </header>
         <ModelLevels panels={panels.filter((panel) => panel !== indexPanel)} first={hasIndex ? "AA Index" : "Artificial Analysis"} family={family} path={record.path} color={labFamilyColor(family, record.provider)}>
         <table class="dt vt">

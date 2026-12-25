@@ -60,7 +60,7 @@ test('a level is read from wherever the publisher writes it, and an unknown one 
   const level = (conditions: Record<string, string> | null, modelName = 'Claude Opus 5.6') => buildModelResults(opus, [page([run('a', 70, { modelPath: opus[1].path, modelName, conditions }), run('b', 60)])]).get(opus[1].slug)![0].level?.effort ?? null;
   expect(level({ configuration: 'Adaptive/Max' })).toBe('Max');
   expect(level({ configuration: 'xHigh reasoning' })).toBe('Extra high');
-  expect(level({ reasoningEffort: '0.99' })).toBe('Effort 0.99');
+  expect(level({ reasoningEffort: '0.99' })).toBe('Level 0.99');
   expect(level({ reasoningEffort: 'none' })).toBe('Non-reasoning');
   expect(level({ reasoningEffort: 'default' })).toBeNull();
   expect(level(null, 'Claude Opus 5.6 (unknown)')).toBeNull();

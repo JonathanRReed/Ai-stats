@@ -6,6 +6,7 @@ import {getModelPageRecords} from './model-pages-data';
 import {getModelCatalogData} from './model-catalog-data';
 import {getBenchmarkPageData} from './benchmark-pages-data';
 import {PUBLISHER_NAMES} from './publisher-evidence';
+import {siteModelName} from './source-model-names';
 import {readChangeHistory} from './change-history';
 import {changeCounts, changeWindow, groupByDay, modelChanges, ratingChanges, resultChanges, revisionChanges, type Changes, type ChangeNames} from './change-log';
 
@@ -29,12 +30,20 @@ async function load(now = new Date()) {
 
   const benchmarkPages = new Map(benchmarks.map((page) => [page.slug, page]));
   const epochModels = new Map(catalog.epoch.epochModels.map((model) => [model.model_version, model]));
-  const publisherLabs = new Map(catalog.publishers.models.map((model) => [model.family, model.provider && model.provider !== 'Unknown' ? model.provider : null]));
+  // The history holds each publisher's own wording. Where two write it the same, the one that names the lab comes last and counts.
+  const listed = new Map(catalog.publishers.models.map((model) => [model.sourceModelId, model]));
+  const published = new Map(catalog.publishers.snapshots.flatMap((snapshot) => snapshot.records.map(({systemId, label}) => {
+    const model = listed.get(systemId);
+    return [label, {name: model?.family ?? label, lab: model?.provider && model.provider !== 'Unknown' ? model.provider : null}] as const;
+  })).sort(([, a], [, b]) => Number(Boolean(a.lab)) - Number(Boolean(b.lab))));
   const names: ChangeNames = {
     benchmark: (slug) => benchmarkPages.get(slug) ?? null,
     model: (key) => {
       const epoch = epochModels.get(key), name = epoch?.display_name ?? epoch?.model_name;
-      return name ? {name, lab: epoch?.organization ?? null} : publisherLabs.has(key) ? {name: key, lab: publisherLabs.get(key) ?? null} : null;
+      if (name) return {name, lab: epoch?.organization ?? null};
+      // A name a publisher used before, such as LiveBench's ids.
+      const spelled = siteModelName(key, catalog.ours);
+      return published.get(key) ?? (spelled === key ? null : {name: spelled, lab: null});
     },
     source: (key) => key === 'epoch-ai' ? 'Epoch AI' : PUBLISHER_NAMES[key] ?? key,
   };

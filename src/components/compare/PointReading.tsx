@@ -16,7 +16,7 @@ const Name=({active}:{active:SeriesPoint})=><><i style={{background:labFamilyCol
 function Levels({rows,active,xLabel,yLabel}:Reading){
  const x=axisWords(xLabel),y=axisWords(yLabel);
  const speeds=xLabel!=='Output tokens / second'&&rows.some(row=>row.outputSpeed!==undefined);
- return <table><thead><tr><th>Effort</th><th>{y.short}</th><th>{x.short}</th>{speeds?<th>Tokens/s</th>:null}</tr></thead>
+ return <table><thead><tr><th>Reasoning</th><th>{y.short}</th><th>{x.short}</th>{speeds?<th>Tokens/s</th>:null}</tr></thead>
   <tbody>{rows.map(row=><tr key={row.id} data-on={row.id===active.id?'':undefined}><th>{level(row)}</th><td>{axisValue(row.y,yLabel)}</td><td>{axisValue(row.x,xLabel)}</td>
    {speeds?<td>{row.outputSpeed===undefined?'–':formatChartNumber(row.outputSpeed)}</td>:null}</tr>)}</tbody></table>;
 }

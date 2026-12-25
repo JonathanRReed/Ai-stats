@@ -37,7 +37,7 @@ test("the uncertainty header names the kind when every row shares one", () => {
   expect(column.cell(same[1])!.sort).toBe(1);
   const mixed = [...same, run("c", { stderr: 1.2, uncertainty: { kind: "stderr", halfWidth: 1.2 } })];
   expect(cells(mixed, "spread").label).toBe("Uncertainty");
-  expect(cells(mixed, "spread").cell(mixed[2])!.text).toBe("± 1.2 pp (SE)");
+  expect(cells(mixed, "spread").cell(mixed[2])!.text).toBe("± 1.2 points (SE)");
   expect(cells(mixed, "spread").cell(mixed[0])!.text).toBe("71.2 to 77.0% (95% CI)");
 });
 
@@ -71,7 +71,7 @@ test("a run date column names its basis and keeps one date per row", () => {
 });
 
 test("conditions read as plain labels and long values stay out of the cell", () => {
-  expect(conditionText({ harness: "mini-swe-agent", reasoningEffort: "xhigh" })).toBe("harness mini-swe-agent, reasoning effort extra high");
+  expect(conditionText({ harness: "mini-swe-agent", reasoningEffort: "xhigh" })).toBe("harness mini-swe-agent, reasoning level extra high");
   const { shown, long } = conditionParts({ agent: "Claude Code", benchmarkWeights: "x".repeat(60) });
   expect(shown).toEqual([{ label: "agent", value: "Claude Code" }]);
   expect(long.map((part) => part.label)).toEqual(["benchmark weights"]);
@@ -130,7 +130,7 @@ test("settings every run shares are said once, and each row keeps what sets it a
   expect(runs.map(own)).toEqual(["temperature 1", null]);
   // A name that states another level than the setting keeps the setting in view.
   const clash = run("c", { modelName: "Claude Opus 5.6 (High)", conditions: { harness: "mini", reasoningEffort: "max" } });
-  expect(splitConditions([...runs, clash]).own(clash)).toBe("reasoning effort max");
+  expect(splitConditions([...runs, clash]).own(clash)).toBe("reasoning level max");
   // Epoch AI's files spell the setting out, and the name already has it.
   const epoch = [run("e", { modelName: "Claude Opus 5.6 (xhigh)", conditions: { "Reasoning level": "Extra High" } }), run("f", { modelName: "GPT-6.3 Astra (max)", conditions: { "Reasoning effort": "max" } })];
   expect(epoch.map(splitConditions(epoch).own)).toEqual([null, null]);

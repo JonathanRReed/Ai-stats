@@ -96,7 +96,7 @@ const jsonLd = JSON.stringify({
 });
 ---
 
-<Layout title={title} description={description} dateModified={dateModified ?? undefined} noindex={true}>
+<Layout title={title} description={description} dateModified={dateModified ?? undefined}>
   <Fragment slot="head">
     <script is:inline set:html={MAX_BOOT} />
     <script type="application/ld+json" is:inline set:html={scriptSafeJson(jsonLd)} />
