@@ -160,7 +160,8 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   const viewRows=useMemo(()=>observations.filter(row=>(!state.scoreMetricKey||epochScoreKey(row)===state.scoreMetricKey)&&(!state.conditionKey||epochConditionKey(row.conditions,row.sourceKey)===state.conditionKey)),[observations,state.scoreMetricKey,state.conditionKey]);
   const measure=state.chart==='benchmark'?state.metricId:state.chart;
   const hiddenIn=(at:{off:LevelsOff;view:LevelView})=>epochSlug?hiddenRuns(models,viewRows,at.off):new Set([chosenFor(state.chart),measure].flatMap(name=>[...at.view.hidden(name)]));
-  const leftOut=useMemo(()=>hiddenIn(applied),[epochSlug,models,viewRows,applied,state.chart,measure]);
+  // Until the catalog is here, the page itself says which of the rows it opens on are Max.
+  const leftOut=useMemo(()=>pickerPreview?new Set(maxOn?[]:pickerPreview.leftOut):hiddenIn(applied),[pickerPreview,maxOn,epochSlug,models,viewRows,applied,state.chart,measure]);
   // Each menu row, with how many records of this view are at that level.
   const levelRows=useMemo(()=>epochSlug?runLevels(models,viewRows):levelRecords?levelsOf(levelRecords,measure):(levels?.[measure]??[]).map(row=>levelsCounted?row:{...row,count:null}),[epochSlug,models,viewRows,levelRecords,measure,levels,levelsCounted]);
   const byTaskSource=state.chart==='task-sources'&&Boolean(taskSourcesUrl);

@@ -17,7 +17,7 @@ import {hiddenMax,recordLevel} from './max-reasoning';
 import {memoizeBuildRead} from './build-read';
 import {recordedTaskCost} from './standing-level';
 import {AA_LEADERBOARD_CONFIGS} from './dashboard-leaderboard';
-import {expandCatalog,leaveOutMax,pickCatalogRows,type CompareDelivery} from './compare-delivery';
+import {expandCatalog,hiddenMaxIds,leaveOutMax,pickCatalogRows,type CompareDelivery} from './compare-delivery';
 import type {CompareReleaseManifest} from './compare-release';
 import {parseCompareState} from './compare-state';
 import {withTaskTime} from './compare-task-time';
@@ -94,7 +94,7 @@ export const getUsagePageData=memoizeBuildRead(async()=>{
 });
 
 /** What Explore's HTML needs to draw one opening view: `opening` holds the selections, `manifest` the models it starts on. */
-function compareOpening(manifest:CompareReleaseManifest,opening:CompareDelivery,models:ReturnType<typeof expandCatalog>){
+function compareOpening(manifest:CompareReleaseManifest,opening:CompareDelivery,models:ReturnType<typeof expandCatalog>,maxOut:boolean){
  const {delivery}=manifest,{catalog}=delivery;
  const defaultChart=delivery.charts.some(chart=>chart.id==='task-cost')?'task-cost':'cost-intelligence';
  const state=parseCompareState(new URLSearchParams(),models,manifest.defaultModelIds,defaultChart);
@@ -113,6 +113,7 @@ function compareOpening(manifest:CompareReleaseManifest,opening:CompareDelivery,
   browseOrder:ranking.keys?.filter(key=>shownFamilies.has(key))??null,
   browseBasis:ranking.basis,
   unverifiedMembership:models.some(model=>model.source==='aa'&&model.current===null),
+  leftOut:maxOut?[...hiddenMaxIds(delivery,state.chart)].filter(id=>shownModels.has(id)):[],
  };
  const initial={
   ...manifest,
@@ -132,9 +133,9 @@ function compareOpening(manifest:CompareReleaseManifest,opening:CompareDelivery,
 export const getComparePageData=memoizeBuildRead(async()=>{
  const [manifest,tasks,{maxModelIds,maxModels,levelPool,levels}]=await Promise.all([getCompareReleaseManifest(),getTaskSources(),getCompareDelivery()]);
  const {delivery,benchmarks}=manifest,models=expandCatalog(delivery.catalog);
- const {initial,picker}=compareOpening(manifest,leaveOutMax(delivery),models);
+ const {initial,picker}=compareOpening(manifest,leaveOutMax(delivery),models,true);
  // The same view with Max reasoning on, for the drawing a visitor who keeps it on sees first.
- const withMax=compareOpening({...manifest,defaultModelIds:maxModelIds,models:maxModels},delivery,models);
+ const withMax=compareOpening({...manifest,defaultModelIds:maxModelIds,models:maxModels},delivery,models,false);
  const catalogAsset=pageDataAsset('compare',{delivery,benchmarks,levels});
  // Per task by source opens on the same models as Cost per task, by the names the reviewed list gives them.
  const byId=new Map(models.map(model=>[model.id,model]));

@@ -36,6 +36,7 @@
 .market-panel .scale-buttons { display: grid; grid-template-columns: 1.2fr 1fr; }
 .compare-explorer .market-panel .scale-buttons button { padding-inline: 6px; white-space: nowrap; }
 .market-panel .scale-buttons small { margin-left: 4px; color: var(--ink-2); font: 400 11px var(--font-mono); }
+.market-max { margin: -4px 0 4px -8px; }
 .market-panel > select { width: 100%; min-width: 0; min-height: 40px; }
 
 /* The key is the filter: one line for each lab with a hue of its own, one choice for the rest. */

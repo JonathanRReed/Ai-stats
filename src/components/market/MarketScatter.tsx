@@ -1,9 +1,13 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
 import { axisScale } from '../../lib/market-axis';
-import { bestScores, fastestAtEachWait, LABEL_LINE, labKey, marketSearch, placeLabels, plotSizes, type MarketKind, type MarketPoint, type MarketView, type PlacedLabel } from '../../lib/market-chart';
+import { bestScores, fastestAtEachWait, LABEL_LINE, labKey, marketSearch, placeLabels, plotSizes, standing, type MarketKind, type MarketPoint, type MarketView, type PlacedLabel } from '../../lib/market-chart';
 import { ANSWER_WAIT_LABEL } from '../../lib/compare-measures';
 import { formatPoints } from '../../lib/format-utils';
 import { drawn, takeOver } from '../../lib/kept-choice';
+import { TOP_LEVELS } from '../../lib/levels';
+import { isChoice } from '../../lib/max-reasoning-setting';
+import { maxState, useLevelsOff } from '../../lib/use-max-reasoning';
+import MaxReasoningButton from '../MaxReasoningButton';
 import { cq, pct, round3, stepLength } from '../../lib/chart-responsive';
 
 import '../../styles/compare-explorer.css';
@@ -35,16 +39,21 @@ type Entry = { point: MarketPoint; fx: number; fy: number; cx: string; cy: strin
 export default function MarketScatter({ points: records, kind }: { points: MarketPoint[]; kind: MarketKind }) {
   const { label, x: xAxis, y: yAxis } = AXES[kind];
   const [hovered, setHovered] = useState<string | null>(null);
-  const [pinned, setPinned] = useState<string | null>(null);
-  const [comparison, setComparison] = useState<string | null>(null);
+  const [pinnedId, setPinned] = useState<string | null>(null);
+  const [comparisonId, setComparison] = useState<string | null>(null);
   const [focusId, setFocusId] = useState<string | null>(null);
   const [lab, setLab] = useState<string | null>(null);
   const plot = useRef<SVGSVGElement>(null);
-  // Hundreds of records are too many to read, so the chart opens on one for each current model.
-  const models = useMemo(() => records.filter((point) => point.model), [records]);
+  // One record for each current model, at the level Home shows for it. The Levels menu is not on this page, so only the
+  // two levels "Max reasoning" stands for count here.
+  const off = useLevelsOff();
+  const models = useMemo(() => standing(records, [...off].filter((row) => TOP_LEVELS.has(row))), [records, off]);
   const [every, setEvery] = useState(false);
   const single = models.length > 0 && !every;
   const points = single ? models : records;
+  /** Hundreds of latency records are one press away. Usage is counted for a whole model, so its other levels say nothing more. */
+  const scoped = kind === 'latency' && models.length > 0;
+  const hasMax = useMemo(() => records.some(({ model, level }) => model && level?.includes(' ')), [records]);
 
   const pin = useCallback((id: string | null) => { setPinned(id); setComparison(null); setHovered(null); }, []);
   const choose = (id: string) => {
@@ -64,6 +73,13 @@ export default function MarketScatter({ points: records, kind }: { points: Marke
     }).sort((a, b) => a.point.x - b.point.x || b.point.y - a.point.y);
   }, [points, key, xScale, yScale]);
   const byId = useMemo(() => new Map(plotted.map((entry) => [entry.point.id, entry])), [plotted]);
+  /** A pinned model stays pinned when "Max reasoning" puts another of its levels in its place. */
+  const current = (id: string | null) => {
+    if (!id || byId.has(id)) return id;
+    const was = records.find((point) => point.id === id);
+    return points.find((point) => point.model === was?.model && point.provider === was?.provider)?.id ?? null;
+  };
+  const pinned = current(pinnedId), comparison = current(comparisonId);
   const shown = useMemo(() => (lab ? plotted.filter(({ point }) => point.provider === lab) : plotted), [plotted, lab]);
 
   // The address holds the lab and "All records", so a view can be shared. An unknown value is ignored.
@@ -74,10 +90,10 @@ export default function MarketScatter({ points: records, kind }: { points: Marke
     const search = new URLSearchParams(location.search), asked = search.get('lab');
     const known = records.some((point) => point.provider === asked);
     if (known) setLab(asked);
-    if (models.length && (search.get('records') === 'all' || (known && !models.some((point) => point.provider === asked)))) setEvery(true);
+    if (scoped && (search.get('records') === 'all' || (known && !records.some((point) => point.model && point.provider === asked)))) setEvery(true);
     setRestored(true);
-  }, [records, models]);
-  useLayoutEffect(() => { if (restored) drawn(plot.current); }, [restored]);
+  }, [records, scoped]);
+  useLayoutEffect(() => { if (restored && isChoice(off)) drawn(plot.current); }, [restored, off]);
   const save = (next: MarketView) => {
     const url = new URL(location.href);
     url.search = marketSearch(url.search, { lab, every }, next);
@@ -214,7 +230,8 @@ export default function MarketScatter({ points: records, kind }: { points: Marke
       </div>
     </div>
     <aside className="market-panel">
-      {models.length ? <div className="scale-buttons" role="group" aria-label="Records shown">
+      {hasMax ? <div className="market-max"><MaxReasoningButton pressed={maxState(off)} disabled={every} /></div> : null}
+      {scoped ? <div className="scale-buttons" role="group" aria-label="Records shown">
         <button type="button" aria-pressed={single} onClick={() => pickScope(false)}>Current models <small>{models.length}</small></button>
         <button type="button" aria-pressed={every} onClick={() => pickScope(true)}>All records <small>{records.length}</small></button>
       </div> : null}
@@ -228,7 +245,7 @@ export default function MarketScatter({ points: records, kind }: { points: Marke
           </select><span>{others}</span></label> : null}
       </div>
       <ul className="market-legend">
-        {single ? <li>Each at its best-scoring setting</li> : null}
+        {single ? <li>Each at its best level{hasMax && maxState(off) === false ? ' below Max, if it has one' : ''}</li> : null}
         {marks.front.length ? <li><svg aria-hidden="true"><path className="market-front" d="M0 11H8V5H22" /></svg>Fastest at each wait</li> : null}
         {marks.best.length ? <li className={marks.narrowBest.length ? undefined : 'market-wide'}><svg aria-hidden="true"><circle className="market-best" cx="11" cy="8" r="6" /></svg>{lab ? 'Best' : 'Lab’s best'} AA Index plotted</li> : null}
       </ul>

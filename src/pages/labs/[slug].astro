@@ -150,7 +150,7 @@ const monthDay = (date: string | null) => date ? formatIsoDay(date)?.replace(/, 
               {year.releases.map(({ date, name, settings, best }, place) => (
                 <li class={folded && before[index] + place >= FOLD ? "u" : undefined}>
                   <time datetime={date ?? undefined}>{monthDay(date)}</time>
-                  <span class="lab-release-name"><a href={best.path}>{settings > 1 ? name : <ModelLabel parts={modelNameParts(name)} />}</a>{settings > 1 ? <small>{settings} levels</small> : null}</span>
+                  <span class="lab-release-name"><a href={best.path}>{settings > 1 ? name : <ModelLabel parts={modelNameParts(name)} />}</a>{settings > 1 ? <small>best of {settings} levels</small> : null}</span>
                   <span class="lab-release-index">
                     {best.index === null ? <span class="data-missing">No Index</span> : <>
                       <span class="lab-index-bar" aria-hidden="true"><span style={`width:${indexTop > 0 ? ((best.index / indexTop) * 100).toFixed(1) : 0}%`}></span></span>

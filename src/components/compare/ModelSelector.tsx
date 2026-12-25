@@ -18,6 +18,8 @@ export type ComparePickerPreview = {
   browseCount: number;
   browseOrder: readonly string[] | null;
   browseBasis: string;
+  /** The Max records among these rows. A model is shown by its best other level while Max is off. */
+  leftOut: string[];
   unverifiedMembership: boolean;
 };
 
