@@ -53,18 +53,20 @@ export type ExplorerBenchmark={slug:string;name:string;experimental?:boolean};
 type Props={models:ExplorerModel[];benchmarks:ExplorerBenchmark[];defaultModelIds:string[];delivery?:CompareDelivery;pickerPreview?:ComparePickerPreview;catalogError?:boolean;onRetryCatalog?:()=>void;taskSourcesUrl?:string;still?:boolean;
   /** The file for any choice of levels but the page's own two, the menu's rows, and whether their numbers belong to this release. */
   levelsUrl?:string;levels?:MeasureLevels;levelsCounted?:boolean;
+  /** The fingerprint of this data, and what reads its files (compare-release-client.ts). */
+  dataRevision:string;read?:(url:string)=>Promise<Response>;
   /** Set while this explorer waits out of sight: called once it has drawn the visitor's view, so it can take the place of the one shown. */
   onDrawn?:()=>void};
 const COPIED_NOTICE='Comparison link copied.';
 const EMPTY_OBSERVATIONS:EpochObservation[]=[];
 const EMPTY_SUGGESTED_IDS:string[]=[];
-export default function CompareExplorer({models:initialModels,benchmarks,defaultModelIds,delivery:release,pickerPreview,catalogError=false,onRetryCatalog,taskSourcesUrl,levelsUrl,levels,levelsCounted=true,still=false,onDrawn}:Props){
+export default function CompareExplorer({models:initialModels,benchmarks,defaultModelIds,delivery:release,pickerPreview,catalogError=false,onRetryCatalog,taskSourcesUrl,levelsUrl,levels,levelsCounted=true,still=false,dataRevision,read,onDrawn}:Props){
   const catalogReady=!pickerPreview;
   const fullDelivery=useMemo(()=>release&&withTaskTime(release),[release]);
   const models=useMemo(()=>fullDelivery?expandCatalog(fullDelivery.catalog):initialModels,[fullDelivery,initialModels]);
   const modelById=useMemo(()=>new Map(models.map(model=>[model.id,model])),[models]);
   const [loaded,setLoaded]=useState(()=>new Map(initialModels.map(model=>[model.id,model])));
-  const loader=useMemo(()=>catalogReady&&fullDelivery?createMeasurementLoader(fullDelivery.revision,models,undefined,fullDelivery.assetBase):null,[catalogReady,fullDelivery,models]);
+  const loader=useMemo(()=>catalogReady&&fullDelivery?createMeasurementLoader(fullDelivery.revision,models,read):null,[catalogReady,fullDelivery,models,read]);
   const [failedMeasurementIds,setFailedMeasurementIds]=useState<string[]>([]);
   const charts=useMemo(()=>canonicalChartMenu([...(fullDelivery?.charts.map(chart=>chart.id)??[...availableCompareCharts(models).map(chart=>chart.id),...(models.some(model=>recordedSeconds(model.aaTaskSeconds)!==null)?[TASK_TIME]:[])]),...(taskSourcesUrl?['task-sources']:[])]),[fullDelivery,models,taskSourcesUrl]);
   const taskCsv=useRef<(()=>string)|null>(null);
@@ -77,11 +79,11 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   const chosenOff=useLevelsOff(),off=still?NONE_OFF:chosenOff,ownChoice=isOwnChoice(off);
   const [menuOpened,setMenuOpened]=useState(false);
   const needNumbers=menuOpened||ownChoice;
-  const levelFile=usePageData<LevelPool>(levelsUrl,needNumbers&&levelsCounted);
-  const fromFile=useMemo(()=>levelsCounted&&fullDelivery&&catalogReady?readLevelPool(levelFile.data,models,fullDelivery.revision):null,[levelsCounted,levelFile.data,models,fullDelivery,catalogReady]);
-  // A release published after this page was built has no such file, so its numbers come with its measurements.
+  const levelFile=usePageData<LevelPool>(levelsUrl,needNumbers,read);
+  const fromFile=useMemo(()=>fullDelivery&&catalogReady?readLevelPool(levelFile.data,models,fullDelivery.revision):null,[levelFile.data,models,fullDelivery,catalogReady]);
+  // Without a file for this data, the numbers come with its measurements.
   const [fromRelease,setFromRelease]=useState<ExplorerModel[]|null>(null),[releaseFailed,setReleaseFailed]=useState(false),[levelAttempt,setLevelAttempt]=useState(0);
-  const askRelease=needNumbers&&Boolean(loader)&&!fromFile&&(!levelsCounted||!levelsUrl||levelFile.data!==null);
+  const askRelease=needNumbers&&Boolean(loader)&&!fromFile&&(!levelsUrl||levelFile.data!==null);
   useEffect(()=>{
     if(!askRelease||!loader)return;
     let cancelled=false;setReleaseFailed(false);
@@ -145,13 +147,13 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
     if(cached){setLoadState('');selectPending(cached);return;}
     if(!benchmarks.some(benchmark=>benchmark.slug===epochSlug)){setLoadState('Unknown benchmark in this link.');return;}
     const controller=new AbortController();setLoadState('Loading benchmark observations…');
-    fetchPageJson((delivery?.benchmarkBase??'/api/compare-benchmarks')+'/'+encodeURIComponent(epochSlug)+'.json',controller.signal)
+    fetchPageJson('/api/compare-benchmarks/'+dataRevision+'/'+encodeURIComponent(epochSlug)+'.json',controller.signal,{fetchImpl:read})
       .then(payload=>{const verified=validateBenchmarkAsset(payload,epochSlug);
         setBenchmarkCache(previous=>({...previous,[epochSlug]:verified}));setLoadState('');
         selectPending(verified);})
       .catch(error=>{if(error.name!=='AbortError'){setLoadFailed(true);setLoadState('Benchmark data could not load. The other views still work.');}});
     return()=>controller.abort();
-  },[epochSlug,benchmarkCache,benchmarks,retryAttempt,delivery?.benchmarkBase,applied]);
+  },[epochSlug,benchmarkCache,benchmarks,retryAttempt,dataRevision,read,applied]);
   useEffect(()=>{if(filtersOpen&&!dialog.current?.open)dialog.current?.showModal();
     if(filtersOpen)dialog.current?.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
     if(!filtersOpen&&dialog.current?.open){dialog.current.close();filterButton.current?.focus();}},[filtersOpen]);
@@ -532,7 +534,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
     {!charts.some(chart=>chart.id===state.chart)?<p className="explorer-warning">This saved view has no recorded data. Choose another chart.</p>:null}
     {byTaskSource?<Suspense fallback={<div className="explorer-workspace task-workspace"><div className="chart-panel task-loading"><p role="status">Loading sources…</p></div></div>}>
       <p className="share-notice sr-only" role="status">{notice}</p>
-      <TaskSources url={taskSourcesUrl!} options={options.task} onOptions={patch=>updateOptions({task:{...optionsRef.current.task,...patch}})} csvRef={taskCsv}/></Suspense>:
+      <TaskSources url={taskSourcesUrl!} read={read} options={options.task} onOptions={patch=>updateOptions({task:{...optionsRef.current.task,...patch}})} csvRef={taskCsv}/></Suspense>:
     <div className="explorer-workspace"><div className="chart-panel">
       <div className="chart-toolbar" onTouchStart={event=>{const touch=event.touches[0];swipe.current={x:touch.clientX,y:touch.clientY};}}
           onTouchEnd={event=>{const start=swipe.current,touch=event.changedTouches[0];swipe.current=null;if(!start)return;const dx=touch.clientX-start.x,dy=touch.clientY-start.y;

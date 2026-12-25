@@ -2,13 +2,15 @@ import {releaseDatasetRevision} from '../../scripts/app-release.mjs';
 import {fromEpochRuns} from './compare-evidence';
 import {getCompareDelivery} from './compare-delivery-server';
 import {getEpochBenchmarksWithRuns,getCompareBenchmarkLabel} from './benchmark-catalog';
+import {memoizeBuildRead} from './build-read';
 import {getActiveRefreshPolicy} from '../../scripts/source-refresh-policy.mjs';
 import {RELEASE_SCHEMA,type ReleaseSource,type CompareReleaseManifest} from './compare-release';
 const latest=(values:Array<string|null|undefined>)=>{
  const times=values.filter((value):value is string=>typeof value==='string'&&Number.isFinite(Date.parse(value))).map(value=>Date.parse(value));
  return times.length?new Date(Math.max(...times)).toISOString():null;
 };
-export async function getCompareReleaseManifest():Promise<CompareReleaseManifest>{
+/** One result for the whole build: its fingerprint names files, and a source can turn stale between two reads. */
+export const getCompareReleaseManifest=memoizeBuildRead(async():Promise<CompareReleaseManifest>=>{
  const {data,delivery,defaultModelIds,initialModels}=await getCompareDelivery();
  const extra=(sourceKey:string,fetchedAt:string|null,available:boolean):ReleaseSource=>({
  sourceKey,fetchedAt,available,publishedAt:null,observedAt:null,contentHash:null,snapshotId:null,
@@ -25,4 +27,4 @@ export async function getCompareReleaseManifest():Promise<CompareReleaseManifest
  models:initialModels,defaultModelIds,delivery,sources,benchmarks:getEpochBenchmarksWithRuns(data.benchmarks.epochBenchmarks,data.benchmarks.epochRuns)
  .filter(benchmark=>/^[a-z0-9_-]{1,120}$/.test(benchmark.slug)).map(benchmark=>({slug:benchmark.slug,name:getCompareBenchmarkLabel(benchmark),...(benchmark.metadata?.experimental===true?{experimental:true}:{})}))};
  return {...manifest,datasetRevision:releaseDatasetRevision(manifest,fromEpochRuns(data.benchmarks.epochRuns.filter(run=>manifest.benchmarks.some(benchmark=>benchmark.slug===run.benchmark_slug)),data.epoch.fetchedAt))};
-}
+});

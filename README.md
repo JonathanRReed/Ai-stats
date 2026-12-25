@@ -47,7 +47,7 @@ bun run build
 bun run preview
 ```
 
-Production serves a static Astro build. `/api/intelligence.json` contains the build snapshot and its generation timestamp. The homepage reads the public Supabase `source_snapshot_cache` table for source status. Compare polls `/api/releases/current.json` on the site's own domain and can load a newer manifest through a Cloudflare Pages Function backed by Supabase. Sync the sources and rebuild to update the static snapshots.
+Production serves a static Astro build. `/api/intelligence.json` contains the build snapshot and its generation timestamp. The homepage reads the public Supabase `source_snapshot_cache` table for source status. An open Explore page asks `/api/data-version.json` for new data every five minutes, and loads it from the site's own files. Sync the sources and rebuild to update the static snapshots.
 
 The [production migration guide](docs/operations/ai-stats-production-migration.md) covers the normalized intelligence schema and verification. Apply migrations separately from the build.
 

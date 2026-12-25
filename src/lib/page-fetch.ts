@@ -25,6 +25,7 @@ export async function quietFetch(url: string, signal?: AbortSignal, { limitMs = 
     arrived();
     const reader = response.body?.getReader(), pieces: Uint8Array<ArrayBuffer>[] = [];
     for (let piece = await reader?.read(); piece && !piece.done; piece = await reader?.read()) { pieces.push(piece.value); arrived(); }
+    request.signal.throwIfAborted();
     return new Response(reader ? new Blob(pieces) : null, { status: response.status, headers: response.headers });
   } catch (error) {
     throw request.signal.aborted ? request.signal.reason : error;

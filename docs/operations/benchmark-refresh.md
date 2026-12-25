@@ -128,4 +128,24 @@ The Stats module offers share or token volume, 7/30/90-day windows, model select
 
 The October 2 migration filenames match production's recorded application versions. SQL bytes were compared against the applied records before renaming; these files must not be replayed as new migrations. The receipt regression test detects accidental changes to applied SQL. Future schema changes require a new migration.
 
-Compare releases are compiled with bun scripts/build-app-release.mjs and published from .tmp/app-release. Data jobs do not need an Astro page build. Static fallback snapshots are still saved separately.
+Compare releases are compiled with bun scripts/build-app-release.mjs into .tmp/app-release. Data jobs do not need an Astro page build. Static fallback snapshots are still saved separately.
+
+## New data on open pages
+
+An open Explore page asks `/api/data-version.json` every five minutes while its tab is in sight. The build writes that small file with the data's fingerprint and time, and `public/_headers` keeps it out of every cache. When it names newer data, the page loads `/api/compare-manifest.json` and the files its own view needs from the site, checks them, and only then offers "Refresh data". So new data reaches open pages when Cloudflare has deployed it, and a failed deployment leaves them as old as the site.
+
+- Measurements and benchmark files that Explore reads have the fingerprint of their data in the address. A newer deployment takes the old addresses away, so an open page can't mix two data sets. It then asks the small file again.
+- After a rollback the small file names older data. Open pages ignore it and keep what they have.
+- With data saver on, the page offers new data first and loads it after the press.
+
+The refresh and `Publish app data` still build and check the release (`prepareAppRelease`), but neither sends it to the database by itself. Each run says in its summary whether anything was sent. To send it by hand, start `Publish app data` from the Actions tab on main. It takes main's newest commit and the saved data that commit names, so it sends what the site shows. If a person pushes to main while it waits its turn, it sends nothing, says so, and has to be started again. `functions/api/releases/` still answers pages that were opened before this change, with the last release that was sent.
+
+### Going back to the database
+
+Nothing in the database was removed: its tables, its `publish_app_release` function and its last release are still there.
+
+1. Revert the one commit of pull request #116 on main. Cloudflare then deploys the old code. That push also starts a refresh, because it changes `refresh-benchmarks.yml`.
+2. The reverted `Publish app data` sends the release by itself once `Verify` has passed on that push. Check in its log that "Publish validated app data" ran and printed a revision.
+3. If it did not run or failed, start `Publish app data` by hand on main. This step matters because the database's last release is older than the site's data, and open pages ignore older data. Until a release is sent they keep the site's own data and hear of nothing new.
+
+A page that was opened before the revert and is still open keeps its data and shows no error by itself, but a benchmark it had not opened yet says it could not load until the page is reloaded.

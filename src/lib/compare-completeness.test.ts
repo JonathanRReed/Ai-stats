@@ -29,7 +29,7 @@ test('prices retain source provenance without borrowing benchmark scores',()=>{
 test('unavailable chart links recover and controls follow delivered chart availability',()=>{
  const state=parseCompareState(new URLSearchParams('chart=tokens-task'),[]);
  expect(state.chart).toBe('cost-intelligence');
- const html=renderToStaticMarkup(createElement(CompareExplorer,{models:[],benchmarks:[],defaultModelIds:[]}));
+ const html=renderToStaticMarkup(createElement(CompareExplorer,{dataRevision:'r',models:[],benchmarks:[],defaultModelIds:[]}));
  expect(html).not.toContain('Evaluation cost');
 });
 test('picker makes same-provider identical variant names distinguishable to assistive tech and on hover',()=>{

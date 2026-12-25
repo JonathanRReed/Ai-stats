@@ -5,7 +5,7 @@ import * as component from '../src/components/compare/CompareExplorer';
 test('explorer server renders a real chart and exact-data fallback without browser globals',()=>{
   expect(component.default).toBeDefined();
   if(!component.default)return;
-  const html=renderToStaticMarkup(createElement(component.default,{models:[{id:'a',name:'Measured model',family:'Measured',source:'aa',
+  const html=renderToStaticMarkup(createElement(component.default,{dataRevision:'r',models:[{id:'a',name:'Measured model',family:'Measured',source:'aa',
     sourceModelId:'a',current:true,intelligence:70,priceBlended:2,indexVersion:'4.2',performancePrompt:'long'}],
     benchmarks:[],defaultModelIds:['a']}));
   expect(html).toContain('<h1>Explore</h1>');
@@ -30,7 +30,7 @@ test('price plots label input and output series in the chart and inspection',asy
 });
 
 test('unknown AA membership is visibly disclosed',async()=>{
- const html=renderToStaticMarkup(createElement(component.default,{models:[{id:'unknown',name:'A',family:'A',source:'aa',sourceModelId:'unknown',current:null,intelligence:20,priceBlended:1}],benchmarks:[],defaultModelIds:['unknown']}));
+ const html=renderToStaticMarkup(createElement(component.default,{dataRevision:'r',models:[{id:'unknown',name:'A',family:'A',source:'aa',sourceModelId:'unknown',current:null,intelligence:20,priceBlended:1}],benchmarks:[],defaultModelIds:['unknown']}));
  expect(html).toContain('Membership unverified');
  expect(html).toContain('AA membership could not be verified');
 });

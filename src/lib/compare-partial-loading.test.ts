@@ -16,7 +16,7 @@ test('one failed measurement bucket preserves the other successful selection',as
 });
 test('exports wait for every selected measurement to resolve',()=>{
  const delivery={catalog:compactCatalog(rows),revision:'r',charts:availableCompareCharts(rows),aaMetrics:availableAaMetrics(rows),presets:buildComparePresets(rows)};
- const html=renderToStaticMarkup(createElement(CompareExplorer,{models:[rows[0]],delivery,benchmarks:[],defaultModelIds:['a','b']}));
+ const html=renderToStaticMarkup(createElement(CompareExplorer,{dataRevision:'r',models:[rows[0]],delivery,benchmarks:[],defaultModelIds:['a','b']}));
  expect(html).toMatch(/disabled=""[^>]*>CSV with sources/);
  expect(html).toMatch(/disabled=""[^>]*>PNG chart/);
 });

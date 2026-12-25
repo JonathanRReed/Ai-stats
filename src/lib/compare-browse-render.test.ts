@@ -18,7 +18,7 @@ const deliveryFor=(catalog=compactCatalog(rows))=>({catalog,revision:'r',charts:
 const listed=(html:string)=>['A.X-K2','Agnes','Apertus','Claude Sonnet 5.5','Claude Fable 5.1','GPT-6 Astra'].map(name=>[name,html.indexOf('>'+name+'<')] as const).filter(([,at])=>at>=0).sort((a,b)=>a[1]-b[1]).map(([name])=>name);
 
 test('server render lists Recommended families by measured rank with a stated basis',()=>{
- const html=renderToStaticMarkup(createElement(CompareExplorer,{models:[rows[6]],benchmarks:[],defaultModelIds:['seed'],delivery:deliveryFor()}));
+ const html=renderToStaticMarkup(createElement(CompareExplorer,{dataRevision:'r',models:[rows[6]],benchmarks:[],defaultModelIds:['seed'],delivery:deliveryFor()}));
  expect(html).toContain('<option value="recommend" selected="">Recommended</option>');
  expect(html).toContain('Ranked by AA Intelligence Index');
  expect(listed(html).slice(0,3)).toEqual(['Claude Sonnet 5.5','Claude Fable 5.1','GPT-6 Astra']);
@@ -26,7 +26,7 @@ test('server render lists Recommended families by measured rank with a stated ba
 
 test('a release without rank metadata shows Alphabetical, never a Recommended label over an alphabetical list',()=>{
  const legacy=compactCatalog(rows);delete legacy.browseRanks;
- const html=renderToStaticMarkup(createElement(CompareExplorer,{models:[rows[6]],benchmarks:[],defaultModelIds:['seed'],delivery:deliveryFor(legacy)}));
+ const html=renderToStaticMarkup(createElement(CompareExplorer,{dataRevision:'r',models:[rows[6]],benchmarks:[],defaultModelIds:['seed'],delivery:deliveryFor(legacy)}));
  expect(html).toContain('<option value="recommend" disabled="">Recommended (unavailable here)</option>');
  expect(html).toContain('<option value="alpha" selected="">Alphabetical</option>');
  expect(html).toContain('Ranking metadata is unavailable for this data release.');

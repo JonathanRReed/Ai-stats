@@ -17,7 +17,7 @@ type Selections=Pick<CompareDelivery,'suggestedModelIds'|'leadingModelIds'|'sugg
 export type WithoutMax=Selections&{records:string[];hidden:Record<string,number[]>};
 export type CompareDelivery={withoutMax?:WithoutMax;taskTime?:TaskTimePart;automaticSelectionPolicy?:string;frontierPolicy?:'compatible-cohort-frontier.v1';suggestedModelIds?:Partial<Record<CompareChart,string[]>>;
  /** The best record of each leading model line (leading-lines.ts). Opened beside the Pareto line, never drawn as part of it. */
- leadingModelIds?:Partial<Record<CompareChart,string[]>>;suggestionFrontierCounts?:Partial<Record<CompareChart,{total:number;truncated:boolean}>>;aaBenchmarkSelections?:Record<string,{current:string[];historical:string[]}>;assetBase?:string;benchmarkBase?:string;catalog:CompactCatalog;revision:string;presets:ComparePreset[];charts:Array<{id:CompareChart;label:string}>;aaMetrics:Array<[string,string]>};
+ leadingModelIds?:Partial<Record<CompareChart,string[]>>;suggestionFrontierCounts?:Partial<Record<CompareChart,{total:number;truncated:boolean}>>;aaBenchmarkSelections?:Record<string,{current:string[];historical:string[]}>;catalog:CompactCatalog;revision:string;presets:ComparePreset[];charts:Array<{id:CompareChart;label:string}>;aaMetrics:Array<[string,string]>};
 /** The delivery as the "Max reasoning" button leaves it: everything the page opens on, chosen without Max. */
 export const leaveOutMax=(delivery:CompareDelivery):CompareDelivery=>{
  if(!delivery.withoutMax)return delivery;
@@ -90,14 +90,13 @@ export function validateMeasurementChunk(payload:unknown,revision:string,bucket:
 }
 
 /** Same-origin immutable files only. Pending calls coalesce; failures are evicted for explicit retry. */
-export function createMeasurementLoader(revision:string,catalog:ExplorerModel[],fetchImpl:(url:string)=>Promise<Response>=url=>quietFetch(url),assetBase?:string){
- if(assetBase&&!/^\/api\/releases\/[a-f0-9]{64}\/measurements$/.test(assetBase))throw new Error('Invalid measurement base');
+export function createMeasurementLoader(revision:string,catalog:ExplorerModel[],fetchImpl:(url:string)=>Promise<Response>=url=>quietFetch(url)){
  const known=new Set(catalog.map(model=>model.id)),cache=new Map<string,Promise<ExplorerModel[]>>();
  let active=0;const waiting:Array<{go:()=>void;drop:(reason:unknown)=>void}>=[];
  const read=async(bucket:string)=>{
  if(active>=4)await new Promise<void>((go,drop)=>waiting.push({go,drop}));else active++;
  try{
- const response=await fetchImpl((assetBase??('/api/compare-measurements/'+encodeURIComponent(revision)))+'/'+bucket+'.json');
+ const response=await fetchImpl('/api/compare-measurements/'+encodeURIComponent(revision)+'/'+bucket+'.json');
  if(!response.ok)throw new Error('Measurements unavailable');
  return validateMeasurementChunk(await response.json(),revision,bucket,catalog);
  }catch(error){

@@ -9,13 +9,13 @@ import {formatRatio,formatTask,inView,leftOut,levelText,mergeRefusal,nextOrder,o
 import type {TaskViewOptions} from '../../lib/compare-view-options';
 import {usePageData} from '../../lib/use-page-data';
 
-type Props={url:string;options:TaskViewOptions;onOptions:(patch:Partial<TaskViewOptions>)=>void;csvRef:RefObject<(()=>string)|null>};
+type Props={url:string;read?:(url:string)=>Promise<Response>;options:TaskViewOptions;onOptions:(patch:Partial<TaskViewOptions>)=>void;csvRef:RefObject<(()=>string)|null>};
 const FIRST_ROWS=30;
 const day=(date:string|null)=>date?formatDay(date):'date not given';
 
 /** Cost, time and tokens per task from each publisher: one source's numbers, several side by side, or merged into a ratio. */
-export default function TaskSources({url,options,onOptions,csvRef}:Props){
- const {data,failed,retry}=usePageData<TaskData>(url);
+export default function TaskSources({url,read,options,onOptions,csvRef}:Props){
+ const {data,failed,retry}=usePageData<TaskData>(url,true,read);
  if(!data)return <div className="explorer-workspace task-workspace"><div className="chart-panel task-loading">{failed?
   <p className="explorer-warning" role="status">The per-task sources could not load. <button type="button" onClick={retry}>Retry</button></p>:<p role="status">Loading sources…</p>}</div></div>;
  return <Loaded data={data} options={options} onOptions={onOptions} csvRef={csvRef}/>;

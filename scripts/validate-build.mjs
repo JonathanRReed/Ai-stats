@@ -41,7 +41,7 @@ const LEAST_BYTES = {
   'api/polibench-lab.json': 50_000, 'api/intelligence.json': 6_000,
   'index.html': 200_000, 'explore.html': 100_000, 'compare.html': 70_000, 'models.html': 200_000, 'benchmarks.html': 70_000, 'labs.html': 40_000, 'market.html': 240_000,
 };
-const LEAST_FILES = { 'api/models': 400, 'api/model-pages': 400, 'api/compare-benchmarks': 50, models: 400, benchmarks: 55, labs: 30 };
+const LEAST_FILES = { 'api/models': 400, 'api/model-pages': 400, 'api/compare-benchmarks': 100, models: 400, benchmarks: 55, labs: 30 };
 
 /**
  * Reads the finished site. A static build writes an endpoint's error body to disk as if it were the file.
@@ -87,5 +87,7 @@ if (import.meta.main) {
   const data = JSON.parse(await readFile(resolve('dist/api/compare-initial.json'), 'utf8'));
   console.log('Validated populated comparison build:', validateComparisonBuild(data));
   const release=await readAppReleaseArtifacts('dist');
+  const version = JSON.parse(await readFile(resolve('dist/api/data-version.json'), 'utf8'));
+  if (version.datasetRevision !== release.manifest.datasetRevision) throw new Error('Release blocked: api/data-version.json names other data than api/compare-manifest.json.');
   console.log('Validated app-data release:',{revision:release.revision,models:release.manifest.delivery.catalog.rows.length,assets:Object.keys(release.assets).length});
 }
