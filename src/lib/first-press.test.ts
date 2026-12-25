@@ -37,14 +37,16 @@ const draw = (props: Partial<React.ComponentProps<typeof OverviewExplorer>>) => 
   return renderToStaticMarkup(React.createElement(OverviewExplorer, { initial, catalogUrl: '/test.json', ...props }));
 };
 
-// First, because keepChoice reads the entry once for a page.
+const shared = globalThis as { keptChoices?: Record<string, unknown> };
 test('a reload or Back opens on the kept view, and what else the entry keeps stays', () => {
   const script = { parentElement: chart }, open = (kept: unknown) => {
     chart.dataset = {};
     entry.state = { kept };
-    new Function('document', 'history', KEPT_VIEW)({ currentScript: script }, entry);
+    delete shared.keptChoices;
+    new Function('document', KEPT_VIEW)({ currentScript: script, addEventListener: (_: string, run: () => void) => { read = run; } });
     return [pressedView(), { ...chart.dataset }];
   };
+  let read = () => {};
   const waiting = { view: 'task-time linear', ready: '' };
   expect(open({ overview: 'task-time linear', 'usage-days': '7' })).toEqual([{ metric: 'task-time', scale: 'linear' }, waiting]);
   // The chart draws it, lets go, and keeps it with the page's other choices.
@@ -56,6 +58,11 @@ test('a reload or Back opens on the kept view, and what else the entry keeps sta
   gone = '';
   for (const overview of [undefined, 'task-time', 'task-time cubic', '"] *', 5, null]) expect(open({ overview })).toEqual([null, {}]);
   for (const kept of [undefined, null, 'word']) expect(open(kept)).toEqual([null, {}]);
+  // The script that draws it never ran: once the page is read the default shows, and the chart still opens on the view.
+  expect(open({ overview: 'task-time linear' })[1]).toEqual(waiting);
+  read();
+  expect(chart.dataset).toEqual({ view: 'task-time linear' });
+  chart.dataset = {};
 });
 
 test('the page holds every model its chart needs on any axis, with Max on as well', () => {
@@ -96,16 +103,20 @@ test('markup comes out as it went in, and rules in a <style> are not escaped', (
 
 test('after a press that waits for the chart the next one waits too, so the last one counts', () => {
   const heard: Array<(event: unknown) => void> = [], before = { querySelector: chart.querySelector, window: globalThis.window };
-  const button = (axis: string) => ({ dataset: { axis }, disabled: false, closest() { return this; } });
+  const button = (value: string, kind: string) => ({ dataset: { [kind]: value }, disabled: false, closest() { return this; } });
   Object.assign(globalThis, { Element: Object, window: { addEventListener: (_: string, run: (event: unknown) => void) => heard.push(run) } });
-  Object.assign(chart, { contains: () => true, querySelector: (selector: string) => selector.includes('aria-pressed') ? { getAttribute: () => selector.includes('data-axis') ? 'task-cost' : 'log' } : null });
+  Object.assign(chart, { contains: () => true, removeAttribute: () => {}, querySelector: (selector: string) => selector.includes('aria-pressed') ? { getAttribute: () => selector.includes('data-axis') ? 'task-cost' : 'log' } : null });
   Object.assign(page, { getElementById: () => null });
   chart.dataset = {};
   page.documentElement.dataset = {};
   try {
     answerFirstPress();
     // Whether the press was answered here. If not, it goes on to early-taps.ts, which keeps it for the chart.
-    const answered = (axis: string) => { let stopped = false; heard[0]({ target: button(axis), stopPropagation: () => { stopped = true; } }); return stopped; };
-    expect(['task-cost', 'cost-intelligence', 'task-cost'].map(answered)).toEqual([true, false, false]);
-  } finally { Object.assign(globalThis, { window: before.window }); Object.assign(chart, { querySelector: before.querySelector }); }
+    const answered = (axis: string, kind = 'axis') => { let stopped = false; heard[0]({ target: button(axis, kind), stopPropagation: () => { stopped = true; } }); return stopped; };
+    // A press is kept in the page's one copy, which goes along when a section link makes a new entry.
+    shared.keptChoices = { overview: 'task-cost linear' };
+    chart.dataset = { view: 'task-cost linear' };
+    expect([answered('log', 'scale'), shared.keptChoices]).toEqual([true, {}]);
+    expect(['task-cost', 'cost-intelligence', 'task-cost'].map((axis) => answered(axis))).toEqual([true, false, false]);
+  } finally { Object.assign(globalThis, { window: before.window }); Object.assign(chart, { querySelector: before.querySelector }); delete shared.keptChoices; }
 });

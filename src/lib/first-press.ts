@@ -1,4 +1,4 @@
-import { KEPT } from './kept-choice';
+import { keepChoice, KEPT } from './kept-choice';
 import type { OverviewMetric } from './overview-series';
 
 /**
@@ -21,18 +21,11 @@ export const viewName = ({ metric, scale }: ChartView): string => `${metric} ${s
 export const KEPT_AS = 'overview';
 /**
  * Inline as the first thing in the chart's element, before the chart itself. It names the kept view there, and the
- * chart's own drawing stays hidden (data-ready), so the default is never seen on the way to another view.
+ * chart's own drawing stays hidden (data-ready), so the default is never seen on the way to another view. The ready
+ * drawing comes with the next inline script. Should that not happen, the default shows once the page is read, and the
+ * styles have the last word (IntelligenceOverview.astro).
  */
-export const KEPT_VIEW = `try{var v=${KEPT}.${KEPT_AS};if(typeof v=="string"){var c=document.currentScript.parentElement.dataset;c.view=v;c.ready=""}}catch(e){}`;
-/**
- * Keeps a press before the chart's script runs. keepChoice remembers the entry for the page's scripts, and this inline
- * script would have a memory of its own. So it only writes, and the chart tells keepChoice when it takes over.
- */
-function keepPress(name: string, opened: string): void {
-  const kept = { ...history.state?.kept, [KEPT_AS]: name };
-  if (name === opened) delete kept[KEPT_AS];
-  try { history.replaceState({ ...history.state, kept }, ''); } catch { /* history unavailable */ }
-}
+export const KEPT_VIEW = `try{(function(c,v){if(typeof v!="string")return;document.addEventListener("DOMContentLoaded",function(){if(!c.querySelector(":scope>.${READY}"))delete c.dataset.ready});c.dataset.view=v;c.dataset.ready=""})(document.currentScript.parentElement,${KEPT}.${KEPT_AS})}catch(e){}`;
 
 const findChart = (): HTMLElement | null => document.querySelector('.overview-chart-lead');
 /** Reads a view's name, if the chart has buttons for it. A kept one can be older than the page. */
@@ -141,7 +134,7 @@ export function answerFirstPress(): void {
     if (viewName(view) !== shown) {
       // Every press after one that has to wait for the chart waits too, so they count in the order they came.
       if (!show(chart, viewName(view), opened)) { waits = true; return; }
-      keepPress(viewName(view), opened);
+      keepChoice(KEPT_AS, viewName(view), opened);
       // The heights held for the view from before a reload (chart-height.ts) are not this one's.
       chart.removeAttribute('style');
     }

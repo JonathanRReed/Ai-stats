@@ -67,7 +67,7 @@ export default function OverviewExplorer({initial,catalogUrl,still=false,view,ti
   // A press that a ready drawing answered. This chart shows the same before that drawing goes, all in one frame.
   const pressed=useRef<ChartView|null>(null);
   const keep=(next:ChartView)=>keepChoice(KEPT_AS,viewName(next),viewName({metric:initial.metric,scale:'log'}));
-  useLayoutEffect(()=>{pressed.current=pressedView();if(pressed.current){setMetric(pressed.current.metric);setScale(pressed.current.scale);keep(pressed.current);}},[]);
+  useLayoutEffect(()=>{pressed.current=pressedView();if(pressed.current){setMetric(pressed.current.metric);setScale(pressed.current.scale);}},[]);
   useTakeOver(off,!waiting||lost);
   useLayoutEffect(()=>{if(pressed.current?.metric!==metric||pressed.current.scale!==scale)return;pressed.current=null;takeOverView();},[metric,scale]);
   const hidden=useMemo(()=>overviewHidden(everyLevel,metric,cohort,off),[everyLevel,metric,cohort,off]);

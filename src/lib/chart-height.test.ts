@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { afterAll, expect, test } from 'bun:test';
 import { HOLD_HEIGHT, KEEP_HEIGHT } from './chart-height';
 
 const saved = new Map<string, string>();
@@ -7,9 +7,10 @@ type Visit = { off?: string; max?: string; width?: number; overview?: string; ke
 const visit = ({ off = 'low', max, width = 390, overview, key = 264, chart = 1022, live = true, waits = false, opened = false }: Visit = {}) => {
   const held: Record<string, string> = {}, dataset: Record<string, string> = { ...(off ? { off } : {}), ...(max ? { max } : {}) };
   let leave = () => {};
+  Object.assign(globalThis, { keptChoices: { overview } });
   const island = { offsetHeight: chart, querySelector: (path: string) => path.includes('.family-key') ? waits && path.includes(':not([data-wait])') ? null : { offsetHeight: key } : opened ? {} : null };
   const page = { documentElement: { dataset }, currentScript: { parentElement: { style: { setProperty: (name: string, value: string) => { held[name] = value; } } } }, querySelector: () => island };
-  const run = (script: string) => new Function('document', 'history', 'innerWidth', 'sessionStorage', 'addEventListener', script)(page, { state: { kept: { overview } } }, width,
+  const run = (script: string) => new Function('document', 'innerWidth', 'sessionStorage', 'addEventListener', script)(page, width,
     { getItem: (name: string) => saved.get(name) ?? null, setItem: (name: string, value: string) => saved.set(name, value) }, (_: string, listener: () => void) => { leave = listener; });
   run(HOLD_HEIGHT);
   run(KEEP_HEIGHT);
@@ -17,6 +18,7 @@ const visit = ({ off = 'low', max, width = 390, overview, key = 264, chart = 102
   leave();
   return held;
 };
+afterAll(() => { delete (globalThis as { keptChoices?: unknown }).keptChoices; });
 const both = { '--key-height': '264px', '--chart-height': '1022px' };
 
 test('the chart and its key keep their height over a reload, for the same levels, width and view', () => {
