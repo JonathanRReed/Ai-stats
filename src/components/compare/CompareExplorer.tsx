@@ -189,7 +189,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
     // Settle the new view's styles while its transitions are still off, so nothing fades from the default view.
     root.current?.getBoundingClientRect();const page=document.documentElement.dataset;delete page.viewPending;delete page.viewLate;},[viewDrawn,catalogError,onDrawn]);
   // Without the catalog this drawing has no Max to show, but it does have the notice and the Retry button.
-  useTakeOver(maxOn,!onDrawn&&(viewDrawn||catalogError));
+  useTakeOver(off,!onDrawn&&(viewDrawn||catalogError));
   const failedReferenceIds=frontierUnresolvedIds.filter(id=>failedMeasurementIds.includes(id));
   const measurementStatus=pendingIds.length?'Loading comparison measurements…':failedSelectedIds.length?'Some selected measurements could not load. Retry, or reload for the latest data.':failedReferenceIds.length?'The current Pareto line reference could not be fully loaded.':'';
   useEffect(()=>{

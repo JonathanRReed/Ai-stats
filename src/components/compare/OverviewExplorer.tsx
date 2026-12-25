@@ -68,7 +68,7 @@ export default function OverviewExplorer({initial,catalogUrl,still=false,view,ti
   const pressed=useRef<ChartView|null>(null);
   const keep=(next:ChartView)=>keepChoice(KEPT_AS,viewName(next),viewName({metric:initial.metric,scale:'log'}));
   useLayoutEffect(()=>{pressed.current=pressedView();if(pressed.current){setMetric(pressed.current.metric);setScale(pressed.current.scale);keep(pressed.current);}},[]);
-  useTakeOver(maxOn,!waiting||lost);
+  useTakeOver(off,!waiting||lost);
   useLayoutEffect(()=>{if(pressed.current?.metric!==metric||pressed.current.scale!==scale)return;pressed.current=null;takeOverView();},[metric,scale]);
   const hidden=useMemo(()=>overviewHidden(everyLevel,metric,cohort,off),[everyLevel,metric,cohort,off]);
   const models=useMemo(()=>hidden.size?everyLevel.filter(model=>!hidden.has(model)):everyLevel,[everyLevel,hidden]);

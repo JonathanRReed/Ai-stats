@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { TOP_LEVELS, type LevelCount, type LevelRow, type LevelsOff } from './levels';
-import { DEFAULT_KEY, levelsKey, maxShown, onMaxChange } from './max-reasoning-setting';
+import { DEFAULT_KEY, isChoice, levelsKey, maxShown, onMaxChange } from './max-reasoning-setting';
 
 const subscribe = (run: () => void) => onMaxChange(run);
 /** The default in the server's HTML and while it hydrates, then the visitor's choice. */
@@ -30,21 +30,22 @@ export function useLate(waiting: boolean, attempt: unknown = 0): boolean {
 /**
  * The page holds two drawings of a chart: this one, which hydrates, and a still one with Max on (.max-still), which
  * a visitor who keeps Max on sees from the first paint. Once this one shows what the visitor chose, the still one goes,
- * in the same frame, and hands over the menus it had open and the focus. `maxOn` is what this drawing shows.
+ * in the same frame, and hands over the menus it had open and the focus. `off` is what this drawing leaves out: while it
+ * hydrates that is still the default, whatever the visitor chose.
  */
-export function useTakeOver(maxOn: boolean, ready = true): void {
+export function useTakeOver(off: LevelsOff, ready = true): void {
   useLayoutEffect(() => {
     const root = document.documentElement, still = document.querySelector<HTMLElement>('.max-still');
-    if (!ready || maxOn !== maxShown() || 'chartLive' in root.dataset) return;
+    if (!ready || !isChoice(off) || 'chartLive' in root.dataset) return;
     const live = still?.previousElementSibling;
     root.dataset.chartLive = '';
     if (!still || !live) return;
-    if (maxOn) {
+    if (maxShown()) {
       const menus = live.querySelectorAll('details');
       still.querySelectorAll('details').forEach((menu, index) => { if (menu.open && menus[index]) menus[index].open = true; });
       const controls = (drawing: Element) => [...drawing.querySelectorAll<HTMLElement>('.level-tools :is(button,summary,input)')];
       controls(live)[controls(still).indexOf(document.activeElement as HTMLElement)]?.focus({ preventScroll: true });
     }
     still.remove();
-  }, [maxOn, ready]);
+  }, [off, ready]);
 }

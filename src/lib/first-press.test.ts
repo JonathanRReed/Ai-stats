@@ -12,7 +12,7 @@ const useLayoutEffect = (run: () => void, deps?: React.DependencyList) => {
 };
 mock.module('react', () => ({ ...React, default: { ...React, useLayoutEffect }, useLayoutEffect }));
 const { default: OverviewExplorer } = await import('../components/compare/OverviewExplorer');
-const { applyChanges, basisOf, KEPT_VIEW, pressedView, viewName } = await import('./first-press');
+const { answerFirstPress, applyChanges, basisOf, KEPT_VIEW, pressedView, viewName } = await import('./first-press');
 const { Drawn, readyDrawings } = await import('./ready-drawings');
 const { buildOverviewInitial, OVERVIEW_METRICS } = await import('./overview-series');
 
@@ -87,4 +87,25 @@ test('the changes for five drawings are smaller than one drawing, and do not fit
   expect(JSON.stringify(ready.changes).length).toBeLessThan(draw({}).length * 1.5);
   const html = draw({});
   expect(() => press('task-cost linear', html.replaceAll('style="', 'style="--added:1;'))).toThrow('Not the drawing');
+});
+
+test('markup comes out as it went in, and rules in a <style> are not escaped', () => {
+  const html = '<div class="a &amp; b"><style>@container (width<500px){[data-xt="0"]>b{display:none}}</style><p>1 &lt; 2 &amp; 3</p><input type="search"></div>';
+  expect(Drawn.from(html).outerHTML).toBe(html);
+});
+
+test('after a press that waits for the chart the next one waits too, so the last one counts', () => {
+  const heard: Array<(event: unknown) => void> = [], before = { querySelector: chart.querySelector, window: globalThis.window };
+  const button = (axis: string) => ({ dataset: { axis }, disabled: false, closest() { return this; } });
+  Object.assign(globalThis, { Element: Object, window: { addEventListener: (_: string, run: (event: unknown) => void) => heard.push(run) } });
+  Object.assign(chart, { contains: () => true, querySelector: (selector: string) => selector.includes('aria-pressed') ? { getAttribute: () => selector.includes('data-axis') ? 'task-cost' : 'log' } : null });
+  Object.assign(page, { getElementById: () => null });
+  chart.dataset = {};
+  page.documentElement.dataset = {};
+  try {
+    answerFirstPress();
+    // Whether the press was answered here. If not, it goes on to early-taps.ts, which keeps it for the chart.
+    const answered = (axis: string) => { let stopped = false; heard[0]({ target: button(axis), stopPropagation: () => { stopped = true; } }); return stopped; };
+    expect(['task-cost', 'cost-intelligence', 'task-cost'].map(answered)).toEqual([true, false, false]);
+  } finally { Object.assign(globalThis, { window: before.window }); Object.assign(chart, { querySelector: before.querySelector }); }
 });

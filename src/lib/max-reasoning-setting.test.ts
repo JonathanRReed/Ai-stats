@@ -168,6 +168,19 @@ test('the address says what a press did at once, and an entry left behind keeps 
     expect([location.href, dataset]).toEqual(['https://example.com/explore?m=a&off=low&max=1', { max: '1', off: 'low' }]);
   } finally { Object.assign(globalThis, before); }
 });
+test('a chart that still holds the default is not the choice of a visitor with one level off', async () => {
+  const { isChoice, levelsOff } = await import('./max-reasoning-setting');
+  const dataset: { max?: string; off?: string } = {}, before = globalThis.document;
+  Object.assign(globalThis, { document: { documentElement: { dataset } } });
+  try {
+    const byDefault = levelsOff();
+    expect(isChoice(byDefault)).toBe(true);
+    for (const choice of [{ off: 'high' }, { max: '1' }, { max: '1', off: 'low' }]) {
+      delete dataset.max; delete dataset.off; Object.assign(dataset, choice);
+      expect([isChoice(byDefault), isChoice(levelsOff())]).toEqual([false, true]);
+    }
+  } finally { Object.assign(globalThis, { document: before }); }
+});
 test('Escape closes an open menu and is used up, so a chart keeps its pinned point', () => {
   const heard: Record<string, (event: unknown) => void> = {}, menu = { open: true, querySelector: () => ({ focus() {} }) }, listen = (name: string, run: (event: unknown) => void) => { heard[name] = run; };
   new Function('window', 'location', 'document', 'localStorage', 'dispatchEvent', 'addEventListener', MAX_BOOT)({}, { search: '' },

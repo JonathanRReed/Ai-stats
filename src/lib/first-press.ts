@@ -7,8 +7,8 @@ import type { OverviewMetric } from './overview-series';
  * drawing on screen (ready-drawings.ts). The chart then draws the same view and the ready drawing goes, in one frame
  * (OverviewExplorer.tsx).
  *
- * The ready drawings hold the default levels only. With any other choice a press is kept, as on every other chart
- * (early-taps.ts).
+ * The ready drawings hold the default levels only, and Token price has none. A press they can't answer is kept, as on
+ * every other chart (early-taps.ts).
  *
  * The history entry keeps the view, so a reload or Back opens on it and a new visit on the default.
  */
@@ -114,8 +114,9 @@ export function takeOverView(chart = findChart()): void {
 /** False when there is no ready drawing to show. The chart then answers once it runs. */
 function show(chart: HTMLElement, name: string, opened: string): boolean {
   if (name === opened) { takeOverView(chart); chart.dataset.view = name; return true; }
-  const drawing = readyDrawing(chart, name), ready = document.createElement('div'), current = readyIn(chart);
+  const drawing = readyDrawing(chart, name);
   if (!drawing) return false;
+  const ready = document.createElement('div'), current = readyIn(chart);
   ready.className = READY;
   ready.append(drawing);
   swap(current ?? chart.querySelector('astro-island')!, ready, () => { chart.append(ready); current?.remove(); chart.dataset.view = name; chart.dataset.ready = ''; });
@@ -130,15 +131,19 @@ export function answerFirstPress(): void {
   const kept = 'chartLive' in root ? null : pressedView(chart);
   // Without a ready drawing the default shows, and the chart still opens on the kept view.
   if (kept && !show(chart, viewName(kept), opened)) delete chart.dataset.ready;
+  let waits = false;
   window.addEventListener('click', (event) => {
-    if ('chartLive' in root || 'max' in root || 'off' in root) return;
+    if (waits || 'chartLive' in root || 'max' in root || 'off' in root) return;
     const button = event.target instanceof Element ? event.target.closest<HTMLButtonElement>('[data-axis],[data-scale]') : null;
     if (!button || button.disabled || !chart.contains(button)) return;
     const shown = chart.dataset.view ?? opened, [metric, scale] = shown.split(' ');
     const view = { metric: button.dataset.axis ?? metric, scale: button.dataset.scale ?? scale } as ChartView;
     if (viewName(view) !== shown) {
-      if (!show(chart, viewName(view), opened)) return;
+      // Every press after one that has to wait for the chart waits too, so they count in the order they came.
+      if (!show(chart, viewName(view), opened)) { waits = true; return; }
       keepPress(viewName(view), opened);
+      // The heights held for the view from before a reload (chart-height.ts) are not this one's.
+      chart.removeAttribute('style');
     }
     event.stopPropagation();
   }, true);

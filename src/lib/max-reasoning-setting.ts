@@ -194,6 +194,8 @@ export function keepMax(params: URLSearchParams, from: URLSearchParams = new URL
 }
 /** The choice as one word, which is the same word for the same choice. */
 export const levelsKey = (off: LevelsOff = levelsOff()): string => LEVEL_ROWS.filter((row) => off.has(row)).join(' ');
+/** Whether a drawing without the levels in `off` is what the visitor chose. While a chart hydrates it holds the default, so with one level off it is not, even though Max is as they left it. */
+export const isChoice = (off: LevelsOff): boolean => levelsKey(off) === levelsKey();
 export const DEFAULT_KEY = levelsKey(DEFAULT_OFF);
 /** A choice the page does not hold the models or rows for: anything but the default and "Max reasoning". */
 export const isOwnChoice = (off: LevelsOff): boolean => off.size > 0 && levelsKey(off) !== DEFAULT_KEY;

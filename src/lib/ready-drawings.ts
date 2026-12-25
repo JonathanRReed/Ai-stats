@@ -9,7 +9,7 @@ const VOID = new Set(['br', 'hr', 'img', 'input']);
 const plain = (value: string) => value.replace(/&(lt|gt|quot|#x27|amp);/g, (_, name: string) => ({ lt: '<', gt: '>', quot: '"', '#x27': "'", amp: '&' })[name]!);
 const escaped = (value: string) => value.replace(/[&<>"]/g, (sign) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[sign]!);
 
-/** As much of an element as applyChanges uses, read from the markup React writes. Comments are left out. */
+/** As much of an element as applyChanges uses, read from the markup React writes. Comments are left out, and a <style> is read as it stands, as browsers do. */
 export class Drawn {
   attributes = new Map<string, string>();
   nodes: Array<Drawn | string> = [];
@@ -23,11 +23,11 @@ export class Drawn {
   removeAttribute(name: string): void { this.attributes.delete(name); }
   replaceChildren(...nodes: Drawn[]): void { this.nodes = nodes; }
   cloneNode(): Drawn { return new Drawn(this.tag); }
-  get innerHTML(): string { return this.nodes.map((node) => typeof node === 'string' ? escaped(node) : node.outerHTML).join(''); }
+  get innerHTML(): string { return this.nodes.map((node) => typeof node !== 'string' ? node.outerHTML : this.tag === 'style' ? node : escaped(node)).join(''); }
   set innerHTML(html: string) {
     const open: Drawn[] = [this];
     this.nodes = [];
-    for (const [text, closed, tag, attributes, alone] of html.matchAll(/<!--[^]*?-->|<\/([\w-]+)>|<([\w-]+)((?:\s+[^\s=>/]+(?:="[^"]*")?)*)\s*(\/?)>|[^<]+/g)) {
+    for (const [text, closed, tag, attributes, alone] of html.matchAll(/(?<=<style[^>]*>)[^]+?(?=<\/style>)|<!--[^]*?-->|<\/([\w-]+)>|<([\w-]+)((?:\s+[^\s=>/]+(?:="[^"]*")?)*)\s*(\/?)>|[^<]+/g)) {
       const parent = open.at(-1)!;
       if (closed) open.pop();
       else if (tag) {
@@ -35,7 +35,7 @@ export class Drawn {
         for (const [, name, value = ''] of attributes.matchAll(/([^\s=]+)(?:="([^"]*)")?/g)) element.setAttribute(name, plain(value));
         parent.nodes.push(element);
         if (!alone && !VOID.has(tag)) open.push(element);
-      } else if (!text.startsWith('<!--')) parent.nodes.push(plain(text));
+      } else if (!text.startsWith('<!--')) parent.nodes.push(parent.tag === 'style' ? text : plain(text));
     }
   }
   get outerHTML(): string {
