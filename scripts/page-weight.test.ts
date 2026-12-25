@@ -88,6 +88,9 @@ test('names the page and the letter that need a full font file, and never stops 
   put('letters.html', `${faces}<body title="ű"><!-- ű --><script>"ű"</script><p>Erdős 𝜏</p><option>Erd&#x171;s ű</option></body>`);
   put('plain.html', `${faces}<body><p>Erdős</p></body>`);
   expect(lettersInFullFonts(`${faces}<body>Erdős 𝜏</body>`)).toEqual([]);
+  // Home's chart draws the record of a point only once it is chosen. The build says which letters that takes.
+  const points = (letters: string) => `${faces}<body><script id="first-press" type="application/json">${JSON.stringify({ changes: {}, letters })}</script></body>`;
+  expect([lettersInFullFonts(points('×')), lettersInFullFonts(points('×ű'))]).toEqual([[], ['ű']]);
   for (const env of PULL_REQUESTS) expect(() => checkFontLetters(root, ['plain.html', 'letters.html'], env, () => {})).toThrow('letters.html: "ű" (U+0171)');
   for (const env of REFRESHES) {
     const lines: string[] = [];

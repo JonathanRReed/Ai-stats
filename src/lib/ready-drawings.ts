@@ -3,7 +3,7 @@
  * nearly all of it is the same in every one, so the page holds what changes from one drawing to the next. Both come
  * from the chart's own markup, and the build stops when the changes do not lead to exactly that markup.
  */
-import { applyChanges, basisOf, type Change, type ReadyDrawings } from './first-press';
+import { applyChanges, basisOf, lightLevel, type Change, type ReadyDrawings } from './first-press';
 
 const VOID = new Set(['br', 'hr', 'img', 'input']);
 const plain = (value: string) => value.replace(/&(lt|gt|quot|#x27|amp);/g, (_, name: string) => ({ lt: '<', gt: '>', quot: '"', '#x27': "'", amp: '&' })[name]!);
@@ -17,7 +17,7 @@ export class Drawn {
   static from(html: string): Drawn { const root = new Drawn('#'); root.innerHTML = html; return root.children[0]; }
   get children(): Drawn[] { return this.nodes.filter((node) => node instanceof Drawn); }
   get text(): string { return this.nodes.map((node) => typeof node === 'string' ? node : node.text).join(''); }
-  querySelectorAll(): Drawn[] { return this.children.flatMap((child) => [child, ...child.querySelectorAll()]); }
+  querySelectorAll(tag = '*'): Drawn[] { return this.children.flatMap((child) => [...(tag === '*' || tag === child.tag ? [child] : []), ...child.querySelectorAll(tag)]); }
   getAttribute(name: string): string | null { return this.attributes.get(name) ?? null; }
   setAttribute(name: string, value: string): void { this.attributes.set(name, value); }
   removeAttribute(name: string): void { this.attributes.delete(name); }
@@ -79,6 +79,7 @@ function changesBetween(before: Drawn, after: Drawn, at = 0, changes: Change[] =
   return changes;
 }
 
+type Drawings = Omit<ReadyDrawings, 'cards' | 'letters'>;
 /** Characters of changes a view may bring. One takes 9,000 to 15,000 now, and a whole drawing of its own would push Home over its limit. */
 const MOST = 40_000;
 /**
@@ -86,7 +87,7 @@ const MOST = 40_000;
  * in every six hours, so a view that does not work out is left out, with the reason in `left`, and never stops the
  * build here. The page then waits for the chart, and scripts/validate-build.mjs names it.
  */
-export function readyDrawings(names: readonly string[], draw: (name: string) => string): ReadyDrawings {
+export function readyDrawings(names: readonly string[], draw: (name: string) => string): Drawings {
   const [opened, ...others] = names, html = new Map<string, string>(), changes: ReadyDrawings['changes'] = {}, left: Record<string, string> = {};
   const drawing = (name: string) => { if (!html.has(name)) html.set(name, draw(name)); return Drawn.from(html.get(name)!); };
   let size = 0;
@@ -103,4 +104,32 @@ export function readyDrawings(names: readonly string[], draw: (name: string) => 
     } catch (error) { left[name] = error instanceof Error ? error.message : String(error); }
   }
   return { opened, size, changes, ...(Object.keys(left).length ? { left } : {}) };
+}
+
+/**
+ * Adds the card of every model on each axis, taken from the chart's own drawing with a point of it chosen. A point
+ * whose card would not come out as the chart draws it is left out, and a tap on it then waits for the chart.
+ */
+export function withCards(drawings: Drawings, draw: (name: string, point?: string) => string): ReadyDrawings {
+  const cards: ReadyDrawings['cards'] = {}, letters = new Set<string>(), left = { ...drawings.left };
+  for (const name of [drawings.opened, ...Object.keys(drawings.changes)]) for (const mark of Drawn.from(draw(name)).querySelectorAll('g')) {
+    const point = mark.getAttribute('data-point'), says = mark.getAttribute('aria-label')!, models = cards[name.split(' ')[0]] ??= [];
+    if (!point) continue;
+    try {
+      const whole = Drawn.from(draw(name, point));
+      for (const letter of whole.text) if (letter > '~') letters.add(letter);
+      const dock = whole.querySelectorAll('div').find((element) => element.getAttribute('class') === 'point-dock')!, drawn = dock.outerHTML;
+      const rows = dock.querySelectorAll('tr').slice(1), row = rows.findIndex((level) => level.getAttribute('data-on') !== null);
+      dock.removeAttribute('aria-label');
+      rows[row].removeAttribute('data-on');
+      const html = dock.outerHTML;
+      let card = models.find(([points]) => points.includes(point)) ?? models.find((model) => model[1] === html);
+      if (!card) models.push(card = [rows.map(() => null), html]);
+      card[0][row] ??= point;
+      const made = Drawn.from(card[1]);
+      lightLevel(made as unknown as Element, card[0].indexOf(point), says);
+      if (made.outerHTML !== drawn) { card[0] = card[0].map((id) => id === point ? null : id); throw new Error('its card is not what the chart draws'); }
+    } catch (error) { left[`${name} ${point}`] = error instanceof Error ? error.message : String(error); }
+  }
+  return { ...drawings, cards, letters: [...letters].sort().join(''), ...(Object.keys(left).length ? { left } : {}) };
 }

@@ -14,7 +14,7 @@ import {usePageData} from '../../lib/use-page-data';
 import {useFamilyLink} from '../../lib/use-family-link';
 import {displayedComparisonPoints} from '../../lib/compare-displayed-points';
 import {droppedNote,lineOutside} from '../../lib/compare-same-models';
-import {KEPT_AS,pressedView,takeOverView,viewName,type ChartView} from '../../lib/first-press';
+import {KEPT_AS,pressedView,staysPut,takeOverView,viewName,type ChartView} from '../../lib/first-press';
 import {keepChoice} from '../../lib/kept-choice';
 import {TASK_TIME,TASK_TIME_DETAIL,TASK_TIME_METHOD,TASK_TIME_METHOD_URL} from '../../lib/compare-task-time';
 import {formatDay} from '../../lib/format-utils';
@@ -56,18 +56,18 @@ export default function OverviewExplorer({initial,catalogUrl,still=false,view,ti
   // The visitor's own selection, or null while the chart keeps the suggested one.
   const [chosenIds,setChosenIds]=useState<string[]|null>(null);
   const [activeId, setActiveId] = useState<string|null>(null);
-  const [pinned, setPinned] = useState<string|null>(null);
+  const [pinned, setPinned] = useState<string|null>(view?.point??null);
   const svg = useRef<SVGSVGElement>(null);
   const chosenOff=useLevelsOff(),off=still?NONE_OFF:chosenOff;
   const maxOn=maxState(off)!==false;
   // The page holds the models for the default and for Max on. Any other choice waits for the rest of the catalog.
   const waiting=isOwnChoice(off)&&!remaining,late=useLate(waiting&&!failed),lost=waiting&&(failed||late);
   // A press that a ready drawing answered. This chart shows the same before that drawing goes, all in one frame.
-  const pressed=useRef<ChartView|null>(null);
+  const pressed=useRef<ChartView|null>(null),dockSeen=useRef<string|null>(null);
   const keep=(next:ChartView)=>keepChoice(KEPT_AS,viewName(next),viewName({metric:initial.metric,scale:'log'}));
-  useLayoutEffect(()=>{pressed.current=pressedView();if(pressed.current){setMetric(pressed.current.metric);setScale(pressed.current.scale);}},[]);
+  useLayoutEffect(()=>{const next=pressed.current=pressedView();if(!next)return;setMetric(next.metric);setScale(next.scale);if(next.point){if(staysPut())dockSeen.current=next.point;setPinned(next.point);}},[]);
   useTakeOver(off,!waiting||lost);
-  useLayoutEffect(()=>{if(pressed.current?.metric!==metric||pressed.current.scale!==scale)return;pressed.current=null;takeOverView();},[metric,scale]);
+  useLayoutEffect(()=>{const next=pressed.current;if(next?.metric!==metric||next.scale!==scale||(next.point??null)!==pinned)return;pressed.current=null;takeOverView();},[metric,scale,pinned]);
   const hidden=useMemo(()=>overviewHidden(everyLevel,metric,cohort,off),[everyLevel,metric,cohort,off]);
   const models=useMemo(()=>hidden.size?everyLevel.filter(model=>!hidden.has(model)):everyLevel,[everyLevel,hidden]);
   const modelById=useMemo(()=>new Map(models.map(model=>[model.id,model])),[models]);
@@ -117,7 +117,7 @@ export default function OverviewExplorer({initial,catalogUrl,still=false,view,ti
   const timeAvailable = useMemo(()=>remaining?overviewHas(everyLevel,'task-time',cohort):initial.timeAvailable,[remaining,cohort,everyLevel,initial.timeAvailable]);
   const comparisonUrl = useCallback((id:string) => `/explore?${new URLSearchParams({chart:metric,m:id,metric:'aa_intelligence_index',scale:series.scale}).toString()}`,[metric,series.scale]);
   const dismiss = useCallback(()=>{setPinned(null);setActiveId(null);},[]);
-  const handlePin = useCallback((id:string)=>setPinned(current=>current===id?null:id),[]);
+  const handlePin = useCallback((id:string)=>{dockSeen.current=null;setPinned(current=>current===id?null:id);},[]);
   const chooseScale = (next:ChartView['scale'])=>{setScale(next);keep({metric,scale:next});};
   const handleShowLinear = useCallback(()=>{setScale('linear');keep({metric,scale:'linear'});},[metric]);
   const exactTableRows = useMemo(()=>displayed.points.map(point=><tr key={point.id} data-active={pinned===point.id}>
@@ -158,7 +158,7 @@ export default function OverviewExplorer({initial,catalogUrl,still=false,view,ti
     {dropped?<ul className="chart-notes" aria-live="polite"><li>{dropped.text}</li></ul>:null}
     <div className="overview-chart-wrap chart-hold" data-wait={waiting&&!lost||undefined} data-lost={lost||undefined} onKeyDown={event=>{if(event.key==='Escape'){setPinned(null);setActiveId(null);}}}>
       {lost||noneLeft?<LevelsNotice off={off} onRetry={lost?retry:undefined}/>:<ComparisonChart series={visibleSeries} referenceFrontier={reference} labels={showLabels} endpointLane compact activeId={active?.id??null} linkedFamily={linkedFamily} onPreview={setActiveId}
-        onPin={handlePin} onDismiss={dismiss} pinned={pinned!==null} svgRef={svg} onShowLinear={handleShowLinear}/>}
+        onPin={handlePin} onDismiss={dismiss} pinned={pinned!==null} dockSeen={pinned!==null&&pinned===dockSeen.current} svgRef={svg} onShowLinear={handleShowLinear}/>}
       {pinned?<ObservationDetails series={series} point={active} pinned={Boolean(pinned)} onPin={()=>setPinned(pinned?null:active?.id??null)} onClose={()=>{setPinned(null);setActiveId(null);}}/>:null}
     </div>
     <div className="overview-footer">

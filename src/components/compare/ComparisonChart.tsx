@@ -4,6 +4,7 @@ import {plotGeometry,formatChartNumber,type PlotZoom} from '../../lib/compare-ge
 import {axisTick,axisValue,axisWords,fittingTicks,tickTier} from '../../lib/compare-axis';
 import {paretoLine} from '../../lib/pareto-line';
 import {nearestMark} from '../../lib/nearest-mark';
+import {bringIntoView,LEAVES_DOCK,TAP_REACH} from '../../lib/point-dock';
 import {byEffort,chartFamilyKey,pointAfterKey,standingFirst} from '../../lib/point-keys';
 import {reasoningLabel} from '../../lib/compare-family-lines';
 import {levelStep} from '../../lib/model-name';
@@ -42,7 +43,7 @@ export type ChartOverlays={
   /** The inspected record was chosen, not only pointed at: outline what beats it. */
   held?:boolean;
 };
-type Props={series:CompareSeries;referenceFrontier?:CompareSeries;scale?:'linear'|'log';labels:boolean;endpointLane?:boolean;compact?:boolean;activeId:string|null;/** A family pointed at in a list elsewhere on the page. */linkedFamily?:string|null;onPreview:(id:string|null)=>void;onPin:(id:string,extend?:boolean)=>void;/** Lets go of the selected point. Safe to call twice. */onDismiss?:()=>void;svgRef:RefObject<SVGSVGElement|null>;onShowLinear?:()=>void;/** The active record was chosen, not only pointed at. */pinned?:boolean;overlays?:ChartOverlays};
+type Props={series:CompareSeries;referenceFrontier?:CompareSeries;scale?:'linear'|'log';labels:boolean;endpointLane?:boolean;compact?:boolean;activeId:string|null;/** A family pointed at in a list elsewhere on the page. */linkedFamily?:string|null;onPreview:(id:string|null)=>void;onPin:(id:string,extend?:boolean)=>void;/** Lets go of the selected point. Safe to call twice. */onDismiss?:()=>void;svgRef:RefObject<SVGSVGElement|null>;onShowLinear?:()=>void;/** The active record was chosen, not only pointed at. */pinned?:boolean;/** The point was tapped before this chart ran, and the page stays where it is (first-press.ts). */dockSeen?:boolean;overlays?:ChartOverlays};
 
 /**
  * The plot is drawn in units of a 1000 by 1000 box and placed with percentages, so one drawing fits every width.
@@ -69,8 +70,6 @@ const ParetoPath=({line}:{line:Array<[number,number]>})=><svg viewBox={`0 0 ${U}
   <polyline className="frontier-line" points={line.map(([x,y])=>round3(x)+','+round3(y)).join(' ')} vectorEffect="non-scaling-stroke"/></svg>;
 
 const EMPTY_OVERLAYS:ChartOverlays={};
-const bringIntoView=(element:HTMLElement,block:'nearest'|'start')=>
-  element.scrollIntoView({block,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
 
 /** The level a printed score was measured at, as the tables draw it: a rising scale of six. */
 function LevelBars({level,...place}:{level:string|undefined;className:string;x?:number;y?:number}){
@@ -81,7 +80,7 @@ function LevelBars({level,...place}:{level:string|undefined;className:string;x?:
   return <svg {...place} width="17" height="9" viewBox="0 0 17 9" aria-hidden="true"><path className="level-rest" d={bars(step,6)}/><path d={bars(0,step)}/></svg>;
 }
 
-function ComparisonChart({series,referenceFrontier,scale,labels,endpointLane=false,compact=false,activeId,linkedFamily=null,onPreview,onPin,onDismiss,svgRef,onShowLinear,pinned=false,overlays=EMPTY_OVERLAYS}:Props){
+function ComparisonChart({series,referenceFrontier,scale,labels,endpointLane=false,compact=false,activeId,linkedFamily=null,onPreview,onPin,onDismiss,svgRef,onShowLinear,pinned=false,dockSeen=false,overlays=EMPTY_OVERLAYS}:Props){
   const id=useId(),scope=scopeClass(id),clipId=id+'clip',inkId=id+'ink';
   const [brush,setBrush]=useState<{x0:number;y0:number;x1:number;y1:number}|null>(null);
   const draggingBudget=useRef(false),drewZoom=useRef(false),hoveredId=useRef<string|null>(null);
@@ -93,14 +92,14 @@ function ComparisonChart({series,referenceFrontier,scale,labels,endpointLane=fal
   const {budget=null,onBudget,budgetLabel,budgetBestId,budgetBestLabel,valueLines=false,sizeBySpeed=false,zoom=null,onZoom,soloFamily=null,onSolo,compareId=null,today=null,ghostLine,ghostLabel,domainPoints,frontierFocus=false,held=false}=overlays;
   const docked=pinned||held,dock=useRef<HTMLDivElement>(null);
   // Only a phone shows the dock. It opens under the plot, so it may be just below the screen. The next point leaves the page where it is.
-  useEffect(()=>{if(docked&&dock.current?.offsetParent)bringIntoView(dock.current,'nearest');},[docked]);
+  useEffect(()=>{if(docked&&!dockSeen&&dock.current?.offsetParent)bringIntoView(dock.current,'nearest');},[docked]);
   // While it shows, Escape or a tap on nothing in particular closes it. A control still does its own job and leaves it open.
   useEffect(()=>{
     if(!docked||!onDismiss)return;
     const shown=()=>Boolean(dock.current?.offsetParent);
     const key=(event:KeyboardEvent)=>{if(event.key==='Escape'&&shown()&&!document.querySelector('[role="dialog"]'))onDismiss();};
     const tap=(event:MouseEvent)=>{const {target}=event;
-      if(event.defaultPrevented||!(target instanceof Element)||!shown()||target.closest('.point-dock,.chart-point,.observation-details,a,button,input,select,textarea,label,summary,[role="button"],[role="slider"],[role="dialog"]'))return;
+      if(event.defaultPrevented||!(target instanceof Element)||!shown()||target.closest(LEAVES_DOCK))return;
       onDismiss();};
     document.addEventListener('keydown',key);document.addEventListener('click',tap);
     return()=>{document.removeEventListener('keydown',key);document.removeEventListener('click',tap);};
@@ -242,11 +241,11 @@ function ComparisonChart({series,referenceFrontier,scale,labels,endpointLane=fal
     return {x:(event.clientX-box.left)*U/box.width,y:(event.clientY-box.top)*U/box.height,box};
   };
   const clampUnit=(value:number)=>Math.min(U,Math.max(0,value));
-  /** The record the pointer means, in the pixels the browser laid out. */
+  /** The record the pointer means, in the pixels the browser laid out. Of two in one place, the one drawn on top. */
   const pointed=(event:{clientX:number;clientY:number},reach?:number)=>{
     const {x,y,box}=plotPoint(event);if(!box)return null;
     const mark=(point:{id:string;cx:number;cy:number})=>({id:point.id,x:point.cx*box.width/U,y:point.cy*box.height/U});
-    return nearestMark(x*box.width/U,y*box.height/U,inspectablePoints.map(mark),lines.map(points=>({points:points.map(mark)})),reach);
+    return nearestMark(x*box.width/U,y*box.height/U,pointMeta.map(({point})=>mark(point)),lines.map(points=>({points:points.map(mark)})),reach);
   };
   const point=(event:ReactPointerEvent<SVGRectElement>)=>{
     if(brush){moveBrush(event);return;}
@@ -369,7 +368,7 @@ function ComparisonChart({series,referenceFrontier,scale,labels,endpointLane=fal
           <rect className="plot-surface" data-on={activeInspectable?'':undefined} x="-8" y="-8" fill="transparent"
             onPointerDown={startBrush} onPointerMove={point} onPointerUp={endBrush} onPointerCancel={()=>setBrush(null)}
             onPointerLeave={()=>{if(hoveredId.current){hoveredId.current=null;onPreview(null);}}}
-            onClick={event=>{if(drewZoom.current){drewZoom.current=false;return;}const id=pointed(event,32);if(id){event.preventDefault();onPin(id,event.shiftKey);}}} onDoubleClick={()=>onZoom?.(null)}/>
+            onClick={event=>{if(drewZoom.current){drewZoom.current=false;return;}const id=pointed(event,TAP_REACH);if(id){event.preventDefault();onPin(id,event.shiftKey);}}} onDoubleClick={()=>onZoom?.(null)}/>
         </svg>
 
         {laneSets.length?<svg className="plot-lane plot-lane-part" aria-label="Families">
@@ -381,7 +380,7 @@ function ComparisonChart({series,referenceFrontier,scale,labels,endpointLane=fal
             {set.labels.map((item,index)=>{const point=byId.get(item.id);if(!point)return null;
               const mark=providerIcon(point.provider,point.family),color=labFamilyColor(point.family,point.provider),name=laneName(point);
               const activate=()=>onSolo?onSolo(soloFamily===item.group?null:item.group):onPin(item.id);
-              return <g key={item.group} className="family-endpoint" data-emphasis={emphasis(item.group)} data-reference={selectedFamilies.has(item.group)?undefined:'true'} aria-label={name+(levelStep(point.reasoning)===null?'':', '+reasoningLabel(point.reasoning))+' endpoint'}
+              return <g key={item.group} className="family-endpoint" data-emphasis={emphasis(item.group)} data-reference={selectedFamilies.has(item.group)?undefined:'true'} data-pin={onSolo?undefined:item.id} aria-label={name+(levelStep(point.reasoning)===null?'':', '+reasoningLabel(point.reasoning))+' endpoint'}
                 role="button" tabIndex={0} aria-pressed={onSolo?soloFamily===item.group:undefined}
                 style={{transform:`translate(16px,${stackedLabelY(set.fractions,index,{gap:LANE_GAP,top:LANE_TOP,bottom:LANE_BOTTOM})})`}}
                 onPointerEnter={()=>onPreview(item.id)} onPointerLeave={()=>onPreview(null)}
@@ -427,7 +426,7 @@ function ComparisonChart({series,referenceFrontier,scale,labels,endpointLane=fal
         if(byKey)svgRef.current?.querySelector<SVGGElement>(`[data-point="${CSS.escape(id)}"]`)?.focus();}}/>:null}
     {ends.length?<ul className="family-key" data-always={keyAlways||undefined} data-score={yWords.short} data-value={xWords.short} aria-label="Visible model families">
       {ends.map(({group,point})=>{const activate=()=>onSolo?onSolo(soloFamily===group?null:group):onPin(point.id);
-        return <li key={group}><button type="button" data-emphasis={emphasis(group)} aria-pressed={onSolo?soloFamily===group:undefined} onClick={activate}
+        return <li key={group}><button type="button" data-pin={onSolo?undefined:point.id} data-emphasis={emphasis(group)} aria-pressed={onSolo?soloFamily===group:undefined} onClick={activate}
           onPointerEnter={event=>{if(event.pointerType!=='touch')onPreview(point.id);}} onPointerLeave={event=>{if(event.pointerType!=='touch')onPreview(null);}}>
           <i style={{background:labFamilyColor(point.family,point.provider)}}/><span>{laneName(point)}</span><b>{axisValue(point.y,series.yLabel)}<LevelBars className="level-bars" level={point.reasoning}/>{levelStep(point.reasoning)===null?null:<span className="sr-only">{reasoningLabel(point.reasoning)}</span>}</b><small>{axisValue(point.x,series.xLabel)}</small></button></li>;})}
     </ul>:null}</>}

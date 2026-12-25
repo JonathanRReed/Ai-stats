@@ -10,7 +10,7 @@ import { HOLD_HEIGHT, KEEP_HEIGHT } from "../lib/chart-height";
 import { LEVELS_DRAWN } from "../lib/max-reasoning-setting";
 import { OVERVIEW_METRICS } from "../lib/overview-series";
 import { KEPT_VIEW, READY, READY_IDS, viewName, type ChartView } from "../lib/first-press";
-import { readyDrawings } from "../lib/ready-drawings";
+import { readyDrawings, withCards } from "../lib/ready-drawings";
 import firstPress from "../generated/first-press.js?raw";
 import "../styles/max-reasoning.css";
 
@@ -27,7 +27,8 @@ const chart={initial:overviewInitial,catalogUrl:overviewAsset.url,timeReadAt:cat
 // Token price has none: it is the third tab, and its two drawings held up the first paint on a slow phone by some 30 ms.
 const available={'task-cost':overviewInitial.costAvailable,'task-time':overviewInitial.timeAvailable,'cost-intelligence':false};
 const views=new Map([overviewInitial.metric,...OVERVIEW_METRICS.filter(metric=>available[metric])].flatMap(metric=>(['log','linear'] as const).map((scale):ChartView=>({metric,scale}))).map(view=>[viewName(view),view]));
-const ready=JSON.stringify(readyDrawings([...views.keys()],name=>renderToString(createElement(OverviewExplorer,{...chart,view:views.get(name)}),{identifierPrefix:READY_IDS})));
+const draw=(name:string,point?:string)=>renderToString(createElement(OverviewExplorer,{...chart,view:{...views.get(name)!,point}}),{identifierPrefix:READY_IDS});
+const ready=JSON.stringify(withCards(readyDrawings([...views.keys()],draw),draw));
 ---
 
 <section class="intelligence-overview" aria-label="Model intelligence and cost overview">

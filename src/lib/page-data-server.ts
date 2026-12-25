@@ -10,7 +10,7 @@ import {isCurrentMeasuredModel} from './model-spotlight';
 import {getOpenRouterUsageSnapshot} from './openrouter-usage-server';
 import {packUsageSnapshot,usageModels,usageNames,splitUsageHistory} from './openrouter-usage';
 import {OPENROUTER_IDS} from './usage-identities';
-import {buildOverviewInitial} from './overview-series';
+import {buildOverviewInitial,overviewModel} from './overview-series';
 import {enrichModelsWithPublicCatalogData,getPublicCatalogModels,type AaModel} from './supabase';
 import {displayName} from './model-name-parts';
 import {hiddenMax,recordLevel} from './max-reasoning';
@@ -75,7 +75,7 @@ export const getDashboardPageData=memoizeBuildRead(async()=>{
  });
 
  const tasks=taskModels(currentMeasuredModels),taskModelsAsset=pageDataAsset('tasks',tasks);
- const overviewModels=buildExplorerCatalog(currentMeasuredModels,[]);
+ const overviewModels=buildExplorerCatalog(currentMeasuredModels,[]).map(overviewModel);
  const overviewInitial=buildOverviewInitial(overviewModels);
  const sent=new Set(overviewInitial.models.map(model=>model.id));
  const overviewAsset=pageDataAsset('overview',overviewModels.flatMap((model,index)=>sent.has(model.id)?[]:[[index,model]]));

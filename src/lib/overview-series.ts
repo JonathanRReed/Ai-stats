@@ -103,6 +103,10 @@ export function overviewUntimed(models:readonly ExplorerModel[],cohort:string){
 }
 /** What one horizontal axis opens on, for the default levels and for Max on. */
 export type OverviewOpening={selectedIds:string[];selectedWithMax:string[];levels:ReturnType<typeof overviewLevels>};
+/** Everything Home's chart and its model search read from a model. A catalog record holds twice as much, most of it scores this chart has no axis for. */
+const READ=['id','name','family','provider','reasoning','source','sourceModelId','current','intelligence','aaTaskCost','aaTaskSeconds','priceInput','priceOutput','priceBlended','outputSpeed',
+ 'detailAvailable','indexVersion','performancePrompt','observedAt','fetchedAt','sourceUrl','releaseDate'] as const satisfies ReadonlyArray<keyof ExplorerModel>;
+export const overviewModel=(model:ExplorerModel):ExplorerModel=>Object.fromEntries(READ.filter(field=>field in model).map(field=>[field,model[field]])) as unknown as ExplorerModel;
 /**
  * What Home's chart needs to draw each axis, at the default levels and with Max on, before the rest of the catalog is
  * there: the models it opens on and those its Pareto line runs through.
