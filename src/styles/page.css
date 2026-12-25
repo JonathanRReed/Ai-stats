@@ -138,6 +138,12 @@ html[data-filtering] :is(.ml, .rv, .pg-scroll, .bl, .lb, .cl-days) {
 [data-keeping~="chart"] :is(.market-canvas, .market-legend, .usage-plot, .usage-inspector),
 [data-keeping~="key"] .market-key,
 [data-keeping~="figures"] :is(.usage-settings > p, .usage-movers, .usage-ranked) { visibility: hidden; animation: keeping-limit 1ms 5s forwards !important; }
+/* On paper nothing comes later. */
+@media print {
+  #leaderboard-panels[data-keeping], #leaderboard-panels[data-keeping] ~ #leaderboard-attribution,
+  [data-keeping] :is(.usage-controls, .market-canvas, .market-panel, .market-legend, .market-key, .usage-plot, .usage-inspector, .usage-settings > p, .usage-movers, .usage-ranked) { visibility: visible !important; }
+  #leaderboard-panels[data-keeping]::after, [data-keeping] :is(.market-canvas, .usage-canvas)::after { content: none !important; }
+}
 @keyframes keeping-limit { to { visibility: visible; } }
 [data-keeping] [data-wait]::after { content: none; }
 #leaderboard-panels[data-keeping], [data-keeping] .market-canvas { position: relative; }

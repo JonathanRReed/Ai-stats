@@ -5,11 +5,11 @@ import { parse, type TinyElement } from './tiny-dom';
 
 /** A page's history entry, as the browser keeps it. The module is loaded anew for each visit. */
 const globals = ['history', 'addEventListener'] as const, before = globals.map((name) => Object.getOwnPropertyDescriptor(globalThis, name));
-let state: unknown = null, entries = 0, hashchange: () => void = () => {}, visits = 0;
+let state: unknown = null, address = '', entries = 0, hashchange: () => void = () => {}, visits = 0, heard: Record<string, () => void> = {};
 beforeEach(() => {
-  state = null; entries = 0; delete (globalThis as { keptChoices?: unknown }).keptChoices;
-  Object.defineProperty(globalThis, 'history', { configurable: true, value: { get state() { return state; }, replaceState: (next: unknown) => { state = structuredClone(next); }, pushState: () => { entries += 1; } } });
-  Object.defineProperty(globalThis, 'addEventListener', { configurable: true, value: (type: string, run: () => void) => { if (type === 'hashchange') hashchange = run; } });
+  state = null; heard = {}; entries = 0; delete (globalThis as { keptChoices?: unknown }).keptChoices;
+  Object.defineProperty(globalThis, 'history', { configurable: true, value: { get state() { return state; }, replaceState: (next: unknown, _: string, url = '') => { state = structuredClone(next); address = url; }, pushState: () => { entries += 1; } } });
+  Object.defineProperty(globalThis, 'addEventListener', { configurable: true, value: (type: string, run: () => void) => { heard[type] = run; if (type === 'hashchange') hashchange = run; } });
 });
 afterEach(() => { globals.forEach((name, index) => { if (before[index]) Object.defineProperty(globalThis, name, before[index]); else delete (globalThis as Record<string, unknown>)[name]; }); });
 const visit = (): Promise<typeof import('./kept-choice')> => { delete (globalThis as { keptChoices?: unknown }).keptChoices; return import(`./kept-choice.ts?visit=${++visits}`); };
@@ -61,17 +61,17 @@ describe('a choice kept in the history entry', () => {
 
 describe('a block that waits for a kept choice', () => {
   /** A block with two buttons, the first one pressed, after an inline script that asks for `pending`. `read` is the browser reading on. */
-  const open = (pending: string, { type = 'back_forward', saved = '640' as string | Error, search = '', kept = {} as unknown, when = 'true', after = undefined as string | undefined } = {}) => {
+  const open = (pending: string, { type = 'back_forward', saved = '640' as string | Error, search = '', kept = {} as unknown, when = 'true', after = undefined as string | undefined, forget = '' } = {}) => {
     const section = parse('<section></section>').children[0], timers: (() => void)[] = [], undone: string[] = [], limits = [{ animationName: 'keeping-limit', currentTime: 900 }, { animationName: 'other', currentTime: 900 }];
-    const block = parse('<div data-hold="latency"><p><button aria-pressed="true">Some</button><button aria-pressed="false">All</button></p></div>').children[0];
+    const block = parse('<div data-hold="latency"><p><button aria-pressed="true">Some</button><button aria-pressed="false">All</button></p><p><b aria-pressed="false">Volume</b></p></div>').children[0];
     const style = { minHeight: '' };
     Object.assign(block, { style });
     let seen: (isIntersecting: boolean) => void = () => {}, changed: (() => void) | null = null, parsed = () => {}, tick: (() => void) | null = null;
     class Observer { constructor(run: (entries: { isIntersecting: boolean }[], observer: Observer) => void) { seen = (isIntersecting) => run([{ isIntersecting }], this); } observe() {} disconnect() {} }
     class Reading { constructor(private run: () => void) {} observe() { changed = this.run; } disconnect() { changed = null; } }
     state = { kept }; delete (globalThis as { keptChoices?: unknown }).keptChoices;
-    new Function('document', 'location', 'performance', 'sessionStorage', 'IntersectionObserver', 'MutationObserver', 'setTimeout', 'setInterval', 'clearInterval', 'undone', holdBlock(when, pending, after))(
-      { currentScript: { parentNode: section }, addEventListener: (_: string, run: () => void) => { parsed = run; }, getAnimations: () => limits }, { search, pathname: '/market' }, { getEntriesByType: () => [{ type }] },
+    new Function('document', 'location', 'performance', 'sessionStorage', 'IntersectionObserver', 'MutationObserver', 'setTimeout', 'setInterval', 'clearInterval', 'undone', holdBlock(when, pending, after, forget))(
+      { currentScript: { parentNode: section }, addEventListener: (_: string, run: () => void) => { parsed = run; }, getAnimations: () => limits }, { search, pathname: '/market', hash: '#latency' }, { getEntriesByType: () => [{ type }] },
       { getItem: (key: string) => { if (saved instanceof Error) throw saved; return key.endsWith('/market:latency') ? saved : null; } }, Observer, Reading, (run: () => void) => { timers.push(run); }, (run: () => void) => { tick = run; return 1; }, () => { tick = null; }, undone);
     const read = (element: TinyElement, into = section) => { into.append(element); changed?.(); };
     read(parse('<p>Before</p>').children[0]);
@@ -146,6 +146,50 @@ describe('a block that waits for a kept choice', () => {
     const page = open(ALL, { search: '?records=all', after: '.legend' });
     page.end();
     expect([page.now(), page.reading()]).toEqual([DEFAULT, false]);
+  });
+  test('shows the default at once when it is pressed during the wait, and forgets the choice', () => {
+    const page = open(ALL, { search: '?lab=Google&records=all', kept: { board: 'gpqa' }, forget: 'search.delete("records")' }), [some, all] = page.block.querySelectorAll('button');
+    const press = (target: TinyElement) => page.block.heard.filter(([type]) => type === 'click').forEach(([, run]) => (run as (event: unknown) => void)({ target }));
+    press(all);
+    expect(page.now()).toEqual(HELD);
+    press(some);
+    expect([page.now(), address, state]).toEqual([DEFAULT, '/market?lab=Google#latency', { kept: { board: 'gpqa' } }]);
+    // The wait is over, so nothing hides or changes any more.
+    page.scroll(true); page.timers[0](); press(some);
+    expect(page.now()).toEqual(DEFAULT);
+  });
+  test('waits on for the choice that is left when the default of another is pressed', () => {
+    const TWO = 'kept.days||kept.volume?[kept.days?"chart figures":"chart",[kept.days&&block.querySelectorAll("button")[1],kept.volume&&block.querySelectorAll("b")[0]].filter(Boolean)]:null';
+    const page = open(TWO, { kept: { days: '7', volume: 'on' }, forget: 'delete kept.days' }), [some] = page.block.querySelectorAll('button');
+    page.block.heard.filter(([type]) => type === 'click').forEach(([, run]) => (run as (event: unknown) => void)({ target: some }));
+    expect([page.now(), state]).toEqual([['chart', '640px', 'true,false'], { kept: { volume: 'on' } }]);
+    expect(page.block.querySelector('b')!.getAttribute('aria-pressed')).toBe('true');
+  });
+  test('prints the default with its buttons, and waits on for the kept choice after that', async () => {
+    const page = open(ALL, { search: '?records=all' }), { takeOver } = await visit();
+    heard.beforeprint();
+    expect([page.now(), page.undone]).toEqual([DEFAULT, ['menu']]);
+    // The dialog can stay open for long. The limits start again after it.
+    page.tick(); heard.afterprint(); page.limits[0].currentTime = 700; page.tick();
+    expect([page.now(), page.limits[0].currentTime]).toEqual([HELD, 0]);
+    // Once its component draws the buttons, only that changes them.
+    const lost: string[] = [];
+    takeOver(page.block as unknown as Element, () => { lost.push('lost'); });
+    heard.beforeprint(); heard.afterprint();
+    expect([page.now(), lost]).toEqual([DEFAULT, ['lost']]);
+  });
+  test('prints like any other page when nothing waits', () => {
+    const page = open(ALL, { search: '?records=all' });
+    delete page.block.dataset.keeping;
+    heard.beforeprint(); heard.afterprint();
+    expect(page.now()[2]).toBe('false,true');
+  });
+  test('is never hidden on paper, whatever its scripts do', async () => {
+    const css = (await Bun.file(new URL('../styles/page.css', import.meta.url)).text()).replace(/\/\*[^]*?\*\//g, ''), paper = css.match(/@media print \{\s*([^}]*)\{ visibility: visible !important; \}/)![1];
+    const hidden = [...css.matchAll(/([^{}]*\[data-keeping[^{}]*)\{[^{}]*visibility: hidden/g)].map(([, selector]) => selector).join();
+    const parts = [...new Set([...hidden.matchAll(/\.[\w-]+(?: > p)?|#[\w-]+/g)].map(([part]) => part))];
+    expect(parts.length).toBeGreaterThan(8);
+    for (const part of parts) expect(paper).toContain(part);
   });
   test('looks no further when nothing was asked for', () => {
     const when = 'kept.board||search.get("records")==="all"';

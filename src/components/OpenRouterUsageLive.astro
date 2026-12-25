@@ -16,7 +16,7 @@ press=[days,volume].filter(function(b){return b&&b.getAttribute("aria-pressed")=
 const waiting = asset ? { "data-usage-live": asset.url, ssr: "" } : {};
 ---
 
-{asset ? <script is:inline set:html={holdBlock('kept["usage-days"]||kept["usage-measure"]', KEPT_USAGE, ".usage-settings")} /> : null}
+{asset ? <script is:inline set:html={holdBlock('kept["usage-days"]||kept["usage-measure"]', KEPT_USAGE, ".usage-settings", 'delete kept[button.textContent==="Token volume"?"usage-measure":"usage-days"]')} /> : null}
 <div class="usage-live" data-hold="usage" {...waiting} set:html={renderToString(createElement(OpenRouterUsage, props))} />
 {asset ? <p class="usage-live-failed" role="status" data-usage-failed hidden><span>The chart's controls could not load.</span> <button type="button">Try again</button></p> : null}
 

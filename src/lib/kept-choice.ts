@@ -15,7 +15,8 @@ const HEIGHT_KEY = 'aistats:height:';
  * second later (keeping-limit), so nothing stays hidden when no script runs any more.
  */
 const HOLD_MS = 4000;
-const GIVE_UP = 'keeping-lost', TAKEN = 'keeping-taken';
+export const GIVE_UP = 'keeping-lost';
+const TAKEN = 'keeping-taken';
 
 /**
  * What this page keeps, one copy for its inline scripts and its modules, read from the history entry the first time.
@@ -53,20 +54,30 @@ export const KEPT = `(${String(pageChoices)})()`;
  * and what else to put back. The rest of the block stays in sight. Its script calls `takeOver` if it draws the buttons,
  * and `drawn`. If that never comes, the controls go back and the default shows. `when` is a cheap look at `kept` and
  * `search`: most visits stop there. The way out is ready before anything is hidden.
+ * The default is already in the page, so pressing it while the block waits shows it at once. `forget` then takes what
+ * `button`, the kept one, stood for out of `kept` or `search`, and only what is left of the choice still waits.
+ * Paper can't wait, so it gets the default, buttons included. The block waits on after that.
  */
-export const holdBlock = (when: string, pending: string, after?: string): string =>
+export const holdBlock = (when: string, pending: string, after?: string, forget = ''): string =>
   `try{(function(script,kept,search){if(!(${when}))return;var block,reading=new MutationObserver(function(){
 block=block||script.parentNode.querySelector("[data-hold]");if(!block)return;
 ${after ? `if(!block.querySelector("${after}")){block.dataset.keeping="soon";return}delete block.dataset.keeping;` : ''}reading.disconnect();
-var wait=${pending};if(!wait)return;var undo=wait[2];
-var press=wait[1].map(function(b){return [b,b.parentElement.querySelector('[aria-pressed="true"]')]});
+var undo,press=[],paper,taken;
+function ask(){var wait=${pending};press=[];if(!wait)return;undo=wait[2];press=wait[1].map(function(b){return [b,b.parentElement.querySelector('[aria-pressed="true"]')]});return wait[0]}
 function set(on){press.forEach(function(p){if(p[1])p[1].setAttribute("aria-pressed",String(!on));p[0].setAttribute("aria-pressed",String(on))})}
-function restart(){if(!("keeping" in block.dataset))return clearInterval(waiting);document.getAnimations().forEach(function(a){if(/^keeping-(limit|end)$/.test(a.animationName))a.currentTime=0})}
-block.addEventListener("${TAKEN}",function(){set(false);press=[];undo=null});
+function hide(){set(true);block.dataset.keeping=parts;restart()}
+function restart(){if(!("keeping" in block.dataset))return paper||clearInterval(waiting);document.getAnimations().forEach(function(a){if(/^keeping-(limit|end)$/.test(a.animationName))a.currentTime=0})}
+var parts=ask();if(!parts)return;
+${forget && `block.addEventListener("click",function(e){var early=press.filter(function(p){return p[1]&&p[1]===e.target.closest("button")})[0];if(!early)return;set(false);
+(function(button){${forget}})(early[0]);var asked=String(search);try{history.replaceState(Object.assign({},history.state,{kept:kept}),"",location.pathname+(asked&&"?"+asked)+location.hash)}catch(e){}
+parts=ask();if(!("keeping" in block.dataset))return;if(parts)hide();else block.dispatchEvent(new Event("${GIVE_UP}"))});`}
+block.addEventListener("${TAKEN}",function(){set(false);press=[];undo=null;taken=true});
 block.addEventListener("${GIVE_UP}",function(){if(!("keeping" in block.dataset))return;set(false);if(undo)undo();delete block.dataset.keeping;block.style.minHeight=""});
 var waiting=setInterval(restart,1000);
 new IntersectionObserver(function(e,o){if(!e.some(function(x){return x.isIntersecting}))return;o.disconnect();clearInterval(waiting);restart();setTimeout(function(){block.dispatchEvent(new Event("${GIVE_UP}"))},${HOLD_MS})}).observe(block);
-set(true);block.dataset.keeping=wait[0];restart();
+addEventListener("beforeprint",function(){if(!("keeping" in block.dataset))return;paper={tall:block.style.minHeight};block.dispatchEvent(new Event("${GIVE_UP}"))});
+addEventListener("afterprint",function(){var was=paper;paper=null;if(!was||taken)return;parts=ask();if(!parts)return;block.style.minHeight=was.tall;hide()});
+hide();
 try{var n=performance.getEntriesByType("navigation")[0].type==="navigate"?0:Number(sessionStorage.getItem("${HEIGHT_KEY}"+location.pathname+":"+block.dataset.hold));if(n>0&&n<20000)block.style.minHeight=n+"px"}catch(e){}
 });reading.observe(script.parentNode,{childList:true,subtree:true});
 document.addEventListener("DOMContentLoaded",function(){reading.disconnect();if(block&&block.dataset.keeping==="soon")delete block.dataset.keeping})

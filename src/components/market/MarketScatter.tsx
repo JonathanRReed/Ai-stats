@@ -1,6 +1,6 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
 import { axisScale } from '../../lib/market-axis';
-import { bestScores, fastestAtEachWait, LABEL_LINE, labKey, placeLabels, plotSizes, type MarketKind, type MarketPoint, type PlacedLabel } from '../../lib/market-chart';
+import { bestScores, fastestAtEachWait, LABEL_LINE, labKey, marketSearch, placeLabels, plotSizes, type MarketKind, type MarketPoint, type MarketView, type PlacedLabel } from '../../lib/market-chart';
 import { ANSWER_WAIT_LABEL } from '../../lib/compare-measures';
 import { formatPoints } from '../../lib/format-utils';
 import { drawn, takeOver } from '../../lib/kept-choice';
@@ -78,25 +78,24 @@ export default function MarketScatter({ points: records, kind }: { points: Marke
     setRestored(true);
   }, [records, models]);
   useLayoutEffect(() => { if (restored) drawn(plot.current); }, [restored]);
-  const save = (nextLab: string | null, all: boolean) => {
+  const save = (next: MarketView) => {
     const url = new URL(location.href);
-    if (nextLab) url.searchParams.set('lab', nextLab); else url.searchParams.delete('lab');
-    // The chart without these buttons leaves the other chart's choice alone.
-    if (models.length) { if (all) url.searchParams.set('records', 'all'); else url.searchParams.delete('records'); }
+    url.search = marketSearch(url.search, { lab, every }, next);
     try { history.replaceState(history.state, '', url.pathname + url.search + url.hash); } catch { /* history unavailable */ }
   };
   const pickScope = (next: boolean) => {
+    const known = next || models.some(({ provider }) => provider === lab) ? lab : null;
     setEvery(next);
+    setLab(known);
     setFocusId(null);
     if (!next && pinned && !models.some(({ id }) => id === pinned)) pin(null);
-    if (!next && lab && !models.some(({ provider }) => provider === lab)) pickLab(null, next);
-    else save(lab, next);
+    save({ lab: known, every: next });
   };
-  const pickLab = (next: string | null, all = every) => {
+  const pickLab = (next: string | null) => {
     setLab(next);
     setFocusId(null);
     if (next && pinned && byId.get(pinned)?.point.provider !== next) pin(null);
-    save(next, all);
+    save({ lab: next, every });
   };
 
   const active = byId.get(pinned ?? hovered ?? '');
