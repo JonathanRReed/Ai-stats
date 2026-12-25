@@ -1,6 +1,6 @@
 import { contextReadings } from './context-length';
 import { formatPoints } from './format-utils';
-import { tokenPrice } from './task-format';
+import { taskCost, taskTime, taskTokens, tokenPrice } from './task-format';
 import { publisherRunDates, runMeasurements, type PublisherRunDates, type RunMeasurements } from './epoch-observations';
 import type {BoundSource,VerifiedBindings} from './catalog-bindings';
 /**
@@ -19,7 +19,8 @@ import { formatUsd, reportedCost } from './measure-format';
 import { aaEvidenceNote } from './aa-evidence';
 import { AA_ADDITIONAL_METRIC_IDS, AA_ADDITIONAL_METRICS, isAaAdditionalMetric } from './aa-metrics';
 import { isCurrentMeasuredModel } from './model-spotlight';
-import { displayName } from './model-name-parts';
+import { displayName, levelName } from './model-name-parts';
+import type { ShownFacts } from './model-results';
 import { EXPERIMENTAL_SOURCES } from './publisher-evidence';
 import { datasetMetadata } from './dataset-metadata';
 import { fitDescription, META_DESCRIPTION_MAX } from './meta-description';
@@ -546,15 +547,19 @@ const propertyValue = (m: ModelPageMetric) => ({
 });
 
 /** Nodes appended to the page graph. The Layout already emits WebSite, WebPage, and the author. */
-export const buildModelJsonLd = (record: ModelPageRecord): Record<string, unknown>[] => {
+export const buildModelJsonLd = (record: ModelPageRecord, { results, taskCostUsd }: ShownFacts): Record<string, unknown>[] => {
   const measured = [...record.pricing, ...record.speed, ...record.context, ...record.benchmarks, ...record.indexes]
     .filter((m) => m.value !== null);
+  if (taskCostUsd !== null) measured.push({ key: 'aa_task_cost', label: 'Cost per Index task', value: taskCostUsd, unit: 'USD', source: 'Artificial Analysis' });
+  // Artificial Analysis's own scores are measured above, under the same key.
+  const others = results.filter(({ slug }) => !measured.some(({ key }) => key === slug));
   const sources = new Set<string>([SOURCE_URLS['Artificial Analysis']]);
   if (record.catalog.openRouterId) sources.add(SOURCE_URLS.OpenRouter);
   if (record.catalog.liteLlmId) sources.add(SOURCE_URLS.LiteLLM);
   if (record.catalog.huggingFaceId) sources.add(SOURCE_URLS['Hugging Face Hub']);
   if (record.epochRuns.length) sources.add(SOURCE_URLS['Epoch AI']);
   for (const run of record.experimentalRuns) if (run.sourceLink) sources.add(run.sourceLink);
+  for (const { source } of others) if (source) sources.add(source.url);
   if (record.poliBench) sources.add(SOURCE_URLS.PoliBench);
   const sameAs = [record.catalog.openRouterUrl, record.catalog.huggingFaceUrl, record.poliBench?.url ?? null]
     .filter((value): value is string => value !== null);
@@ -595,7 +600,10 @@ export const buildModelJsonLd = (record: ModelPageRecord): Record<string, unknow
           contentUrl: `${SITE_ORIGIN}/api/model-pages/${record.slug}.json`,
         },
       ],
-      variableMeasured: measured.map(propertyValue),
+      variableMeasured: [...measured.map(propertyValue), ...others.map((result) => ({
+        '@type': 'PropertyValue', name: result.fullName ?? result.name, propertyID: result.slug, value: result.value, unitText: result.unit,
+        description: [result.level && `Level: ${levelName(result.level)}`, result.source && `Source: ${result.source.host}`].filter(Boolean).join('. '),
+      }))],
       inLanguage: 'en-US',
     },
     {
@@ -617,7 +625,7 @@ const score = (value: number | null): string => {
 };
 
 /** Compact per-model lines for llms-full.txt. */
-export const modelRecordToText = (record: ModelPageRecord): string => {
+export const modelRecordToText = (record: ModelPageRecord, { results, taskCostUsd }: ShownFacts): string => {
   const get = (group: ModelPageMetric[], key: string) => group.find((m) => m.key === key)?.value ?? null;
   const speed = get(record.speed, 'median_output_tokens_per_second');
   const capabilityIndexes = record.indexes.flatMap(m =>
@@ -631,6 +639,15 @@ export const modelRecordToText = (record: ModelPageRecord): string => {
     `- AA indexes: intelligence ${score(get(record.indexes, 'aa_intelligence_index'))}, coding ${score(get(record.indexes, 'aa_coding_index'))}, math ${score(get(record.indexes, 'aa_math_index'))}${capabilityIndexes.length ? ', ' + capabilityIndexes.join(', ') : ''}`,
     `- Benchmarks (Artificial Analysis): ${record.benchmarks.filter(m => m.value !== null || !isAaAdditionalMetric(m.key)).map(m => `${m.label} ${score(m.value)}`).join(', ')}`,
   ];
+  const spent = [taskCost(taskCostUsd), taskTime(get(record.speed, 'aa_task_seconds')), ...(['output', 'input'] as const).map((side) => {
+    const tokens = taskTokens(get(record.speed, `aa_task_${side}_tokens`));
+    return tokens && `${tokens} ${side} tokens`;
+  })].filter(Boolean);
+  if (spent.length) lines.push(`- Per Index task (Artificial Analysis): ${spent.join(', ')}`);
+  if (results.length) lines.push(`- Benchmark results: ${results.map((result) => {
+    const details = [result.level ? levelName(result.level) : 'level not stated', result.agent, result.place && `rank ${result.place} of ${result.of}`, result.experimental && 'experimental'].filter(Boolean);
+    return `${result.fullName ?? result.name} ${result.score} (${details.join(', ')})`;
+  }).join(', ')}`);
   for (const { value, sources } of contextReadings(record.context)) lines.push(`- Context length (${sources.join(' and ')}): ${value.toLocaleString('en-US')} tokens`);
   if (record.catalog.openRouterId) lines.push(`- OpenRouter id: ${record.catalog.openRouterId}`);
   if (record.catalog.huggingFaceId) lines.push(`- Hugging Face: ${record.catalog.huggingFaceId}`);

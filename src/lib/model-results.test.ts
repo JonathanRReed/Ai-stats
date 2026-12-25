@@ -1,6 +1,8 @@
 import { expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { formatResult } from './benchmark-leaders';
 import { assembleBenchmarkPage, makeRun, type BenchmarkRun } from './benchmark-pages';
-import { buildLevelPanels, buildModelResults, comparesLevels, epochNamedRuns, reviewedRunPaths, rivalName, type ResultRecord } from './model-results';
+import { buildLevelPanels, buildModelResults, comparesLevels, epochNamedRuns, modelFile, reviewedRunPaths, rivalName, type ResultRecord } from './model-results';
 import { RUN_IDENTITIES } from './run-identities';
 
 const record = (name: string, index: number | null = null, provider = 'Anthropic'): ResultRecord => {
@@ -156,4 +158,27 @@ test('a level with no page goes to the cheaper of two levels tied for best', () 
   const costs = new Map([[tied[0].id, 30.53], [tied[1].id, 8.71]]);
   const paths = reviewedRunPaths(tied, [snapshot('gobench', [row('astra', 'high')])], {}, [], { 'GPT-6.3 Astra': { gobench: ['astra'] } } as never, costs);
   expect([...paths.values()]).toEqual(['/models/gpt-6-3-astra-max']);
+});
+
+test('the JSON file lists the same results as the page, with a missing value as null, and keeps every field of the record', () => {
+  const conditions = { reasoningEffort: 'max', agent: 'Claude Code' };
+  const pages = [
+    page([run('a', 70, { modelPath: opus[1].path, conditions, costUsdPerTask: 2.87, sourceUrl: 'https://www.bench.example/run', evaluationDate: '2026-12-20' }), run('b', 80)]),
+    page([run('c', 1500, { modelPath: opus[1].path, unit: 'native' })], true, 'publisher', 'bare', 'Bare Arena'),
+  ];
+  const results = buildModelResults(opus, pages).get(opus[1].slug)!;
+  const kept = { ...opus[1], speed: [{ key: 'aa_task_seconds', value: 95 }], epochRuns: [], experimentalRuns: [] };
+  const file = modelFile(kept as never, { results, taskCostUsd: 1.25, releaseDate: null });
+  expect(file).toMatchObject(kept);
+  expect(file.perIndexTask).toEqual({ costUsd: 1.25, seconds: 95, outputTokens: null, inputTokens: null, source: 'Artificial Analysis' });
+  expect(file.benchmarkResults.map((row) => [row.benchmark, formatResult(row.score, row.unit), row.rank])).toEqual(results.map((row) => [row.name, row.score, row.place]));
+  expect(file.benchmarkResults.find(({ benchmark }) => benchmark === 'Terminal-Bench 1')).toMatchObject({
+    score: 70, unit: 'percent', level: 'Max', agent: 'Claude Code', rank: 2, rankOf: 2, costUsd: 2.87, costPaidFor: 'per task',
+    source: 'bench.example', sourceUrl: 'https://www.bench.example/run', date: '2026-12-20', url: 'https://aistats.jonathanrreed.com/benchmarks/bench',
+  });
+  expect(file.benchmarkResults.find(({ benchmark }) => benchmark === 'Bare Arena')).toMatchObject({ level: null, agent: null, costUsd: null, costPaidFor: null, date: null, dateMeans: null });
+});
+test('the page, its JSON file and llms-full.txt read one function', () => {
+  for (const path of ['../pages/models/[slug].astro', '../pages/api/model-pages/[slug].json.ts', '../pages/llms-full.txt.ts'])
+    expect(readFileSync(new URL(path, import.meta.url), 'utf8')).toContain('factsOf(record)');
 });

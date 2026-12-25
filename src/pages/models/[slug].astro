@@ -11,7 +11,7 @@ import ScrollToTop from "../../components/ScrollToTop.astro";
 import { getModelPageRecords } from "../../lib/model-pages-data";
 import { buildModelSiblingLinks, type SiblingLink } from "../../lib/model-siblings";
 import { getModelResults } from "../../lib/model-results-data";
-import type { LevelPanel, ModelResult } from "../../lib/model-results";
+import type { LevelPanel, ShownFacts } from "../../lib/model-results";
 import ModelLevels from "../../components/models/ModelLevels.astro";
 import ModelResults from "../../components/models/ModelResults.astro";
 import { getMatchups, findMatchupFamily } from "../../lib/head-to-head-data";
@@ -48,7 +48,7 @@ import { TASK_TIME_METHOD } from "../../lib/compare-task-time";
 export const prerender = true;
 
 export const getStaticPaths = (async () => {
-  const [records, { results, panels }] = await Promise.all([getModelPageRecords(), getModelResults()]);
+  const [records, { factsOf, panels }] = await Promise.all([getModelPageRecords(), getModelResults()]);
   // Cost per task comes from the same Artificial Analysis catalog rows the position chart reads.
   const catalog = await getModelCatalogData();
   const variantCosts = new Map<string, VariantCost>(
@@ -57,11 +57,10 @@ export const getStaticPaths = (async () => {
       .map((model) => [model.id, { taskCost: model.aaTaskCost ?? null, evaluationCost: model.aaEvaluationCost ?? null }]),
   );
   const variantRows = buildModelVariantRows(records, variantCosts);
-  // A recorded cost of zero sits beside real token use, so it is unreported and not free.
-  const catalogCost = new Map([...variantCosts].map(([id, { taskCost }]) => [id, taskCost && taskCost > 0 ? taskCost : null]));
-  const releaseDates = new Map(catalog.records.filter((model) => model.source === "aa").map((model) => [model.id, model.releaseDate ?? null]));
-  const siblingLinks = buildModelSiblingLinks(records.map((record) => ({ ...record, releaseDate: releaseDates.get(record.id) ?? null, cost: catalogCost.get(record.id) ?? null,
-    index: record.indexes.find((metric) => metric.key === "aa_intelligence_index")?.value ?? null })));
+  const siblingLinks = buildModelSiblingLinks(records.map((record) => {
+    const { releaseDate, taskCostUsd } = factsOf(record);
+    return { ...record, releaseDate, cost: taskCostUsd, index: record.indexes.find((metric) => metric.key === "aa_intelligence_index")?.value ?? null };
+  }));
   // Head-to-head pages exist for a bounded set of family pairs; link only to the ones that were built.
   const matchups = await getMatchups();
   const matchupsBySlug = new Map<string, { name: string; path: string }[]>();
@@ -98,7 +97,7 @@ export const getStaticPaths = (async () => {
     const pageTitle = (titleCounts.get(defaultTitle) ?? 0) > 1
       ? modelPageTitle(record.name, record.slug)
       : defaultTitle;
-    return { params: { slug: record.slug }, props: { record, siblings, results: results.get(record.slug) ?? [], panels: panels.get(record.slug) ?? [], pageTitle, releaseDate: releaseDates.get(record.id) ?? null, taskCostUsd: catalogCost.get(record.id) ?? null, place: placeOf(record), aaPagesReadAt: catalog.aaPagesReadAt, variants: variantRows.get(record.slug) ?? [], headToHead: matchupLinks.get(record.slug) ?? [] } };
+    return { params: { slug: record.slug }, props: { record, siblings, facts: factsOf(record), panels: panels.get(record.slug) ?? [], pageTitle, place: placeOf(record), aaPagesReadAt: catalog.aaPagesReadAt, variants: variantRows.get(record.slug) ?? [], headToHead: matchupLinks.get(record.slug) ?? [] } };
   });
 }) satisfies GetStaticPaths;
 
@@ -106,19 +105,18 @@ type Props = {
   record: ModelPageRecord;
   pageTitle: string;
   siblings: SiblingLink[];
-  results: ModelResult[];
+  facts: ShownFacts;
   panels: LevelPanel[];
   variants: ModelVariantRow[];
   headToHead: { name: string; path: string }[];
-  releaseDate: string | null;
-  taskCostUsd: number | null;
   place: { place: number; of: number } | null;
   aaPagesReadAt: string | null;
 };
 
-const { taskCostUsd, place, aaPagesReadAt, record, results, panels, siblings, variants, headToHead, releaseDate, pageTitle: title } = Astro.props;
+const { facts, place, aaPagesReadAt, record, panels, siblings, variants, headToHead, pageTitle: title } = Astro.props;
+const { results, taskCostUsd, releaseDate } = facts;
 const description = modelPageDescription(record);
-const graph = buildModelJsonLd(record);
+const graph = buildModelJsonLd(record, facts);
 const jsonLd = JSON.stringify({ "@context": "https://schema.org", "@graph": graph });
 
 const dateFormatter = new Intl.DateTimeFormat("en-US", {

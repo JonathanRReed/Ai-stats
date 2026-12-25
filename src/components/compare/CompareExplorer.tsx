@@ -408,7 +408,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
     copiedTimer.current=window.setTimeout(()=>{setLinkCopied(false);setNotice(current=>current===COPIED_NOTICE?'':current);},2000);}catch{setNotice('Copy the address bar to share this comparison.');}};
   const metricName=state.chart==='benchmark'?(epochSlug?benchmarks.find(item=>item.slug===epochSlug)?.name??state.metricId:
     AA_METRIC_LABELS[state.metricId]??state.metricId)+(state.scoreMetricKey?' · '+JSON.parse(state.scoreMetricKey).join(' · '):''):COMPARE_VIEW_LABELS.find(item=>item.id===state.chart)?.label??state.chart;
-  const chartCaption=()=>chartExportCaption(displayed.points,metricName,{scale:series.scale,axisLabel:series.kind==='scatter'?series.xLabel:series.yLabel,omitted:logNotice?[...logNotice.selected,...logNotice.reference]:[]})+
+  const chartCaption=()=>chartExportCaption(exported,metricName,{scale:series.scale,axisLabel:series.kind==='scatter'?series.xLabel:series.yLabel,omitted:logNotice?[...logNotice.selected,...(exported===displayed.points?logNotice.reference:[])]:[]})+
     (asOfMonth?' · models released by '+asOfMonth.slice(0,7):'')+(customY?' · vertical axis: '+customY.label+' (the visitor’s own numbers)':'')+(options.workload?' · monthly cost for a stated workload':'')+(state.chart===TASK_TIME?' · time is '+TASK_TIME_METHOD:'');
   // A picture shows the whole chart at rest, so an open reading is put away for it and then comes back.
   const atRest=async(draw:()=>Promise<void>)=>{const held=pinned;setPinned(null);setHovered(null);
@@ -440,6 +440,8 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   // A range needs a cost axis. On any other view the choice falls back to the scatter.
   const rangeAvailable=state.chart==='task-cost'||state.chart==='total-cost';
   const view=series.kind==='scatter'?options.view==='range'&&!rangeAvailable?'chart':options.view:options.view==='table'?'table':'chart';
+  // Bars and Range draw the selection alone, without the Pareto line's other models.
+  const exported=view==='bars'||view==='range'?series.points:displayed.points;
   // Bars rank the horizontal measure (cost or speed), best first; the scatter already shows the score.
   const barsSeries=useMemo(()=>series.kind!=='scatter'?series:{...series,kind:'bars' as const,yLabel:series.xLabel,frontierGroups:{},
     points:[...series.points].sort((a,b)=>(series.higherXIsBetter?b.x-a.x:a.x-b.x)||a.id.localeCompare(b.id)).map((point,index)=>({...point,x:index,y:point.x,unit:series.xLabel}))},[series]);
@@ -510,7 +512,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
     catch{setNotice('Image export is unavailable in this browser. CSV export is still available.');}};
   return <section ref={root} className="compare-explorer" aria-label="Model explorer" data-embed={embed?'true':undefined} data-view={view}>
     <div className="explorer-title"><h1>Explore</h1><span className="chart-actions"><button type="button" className="copy-link" onClick={share}><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d={linkCopied?'m3 8.5 3.2 3.2L13 4.8':'M6.7 9.3a2.7 2.7 0 0 0 3.9 0l2.1-2.1a2.7 2.7 0 0 0-3.9-3.9l-.7.7M9.3 6.7a2.7 2.7 0 0 0-3.9 0L3.3 8.8a2.7 2.7 0 0 0 3.9 3.9l.7-.7'} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg><span>{linkCopied?'Link copied':'Copy link'}</span></button>
-        <details className="export-menu"><summary>Export</summary><div>{byTaskSource?<button type="button" onClick={()=>{if(taskCsv.current)downloadText(taskCsv.current(),'ai-stats-per-task-by-source.csv');}}>CSV with sources</button>:<><button type="button" disabled={nothingToExport} onClick={()=>downloadText(seriesCsv(displayed.points,{includeX:series.kind==='scatter',xLabel:series.xLabel,yLabel:series.yLabel,metricId:state.chart==='benchmark'?state.metricId:state.chart,metricName,scale:series.scale,omittedIds:series.omittedFromLog.map(point=>point.id),referenceIds:[...displayed.referenceIds]}),'ai-stats-comparison.csv')}>CSV with sources</button>
+        <details className="export-menu"><summary>Export</summary><div>{byTaskSource?<button type="button" onClick={()=>{if(taskCsv.current)downloadText(taskCsv.current(),'ai-stats-per-task-by-source.csv');}}>CSV with sources</button>:<><button type="button" disabled={nothingToExport} onClick={()=>downloadText(seriesCsv(exported,{includeX:series.kind==='scatter',xLabel:series.xLabel,yLabel:series.yLabel,metricId:state.chart==='benchmark'?state.metricId:state.chart,metricName,scale:series.scale,omittedIds:series.omittedFromLog.map(point=>point.id),referenceIds:[...displayed.referenceIds],sizedBySpeed:view==='chart'&&options.sizeBySpeed}),'ai-stats-comparison.csv')}>CSV with sources</button>
           <button type="button" disabled={nothingToExport||view==='table'} onClick={exportPng}>PNG chart</button>
           <button type="button" disabled={nothingToExport||view==='table'} onClick={()=>void exportSvg(false)}>SVG chart</button>
           <button type="button" disabled={nothingToExport||view==='table'} onClick={()=>void exportSvg(true)}>Copy SVG</button></>}
