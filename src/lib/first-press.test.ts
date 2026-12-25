@@ -26,7 +26,7 @@ const catalog: ExplorerModel[] = Array.from({ length: 40 }, (_, family) => LEVEL
 const initial = buildOverviewInitial(catalog);
 const VIEWS = OVERVIEW_METRICS.flatMap((metric) => (['log', 'linear'] as const).map((scale): ChartView => ({ metric, scale })));
 
-const chart = { dataset: {} as { view?: string; ready?: string }, querySelector: () => null,
+const chart = { dataset: {} as { view?: string; ready?: string; taken?: string }, querySelector: () => null,
   querySelectorAll: () => [...OVERVIEW_METRICS.map((axis) => ({ dataset: { axis }, disabled: axis === gone })), ...['log', 'linear'].map((scale) => ({ dataset: { scale }, disabled: false }))] };
 let gone = '';
 const page = { documentElement: { dataset: {} as Record<string, string> }, querySelector: (selector: string) => selector === '.overview-chart-lead' ? chart : null };
@@ -44,14 +44,16 @@ test('a reload or Back opens on the kept view, and what else the entry keeps sta
     entry.state = { kept };
     delete shared.keptChoices;
     new Function('document', KEPT_VIEW)({ currentScript: script, addEventListener: (_: string, run: () => void) => { read = run; } });
-    return [pressedView(), { ...chart.dataset }];
+    const view = pressedView(), { taken, ...rest } = chart.dataset;
+    expect(taken).toBe('');
+    return [view, rest];
   };
   let read = () => {};
   const waiting = { view: 'task-time linear', ready: '' };
   expect(open({ overview: 'task-time linear', 'usage-days': '7' })).toEqual([{ metric: 'task-time', scale: 'linear' }, waiting]);
   // The chart draws it, lets go, and keeps it with the page's other choices.
   expect(Drawn.from(draw({})).outerHTML).toBe(press('task-time linear', draw({ view: { metric: 'task-cost', scale: 'log' } })));
-  expect([chart.dataset, entry.state]).toEqual([{}, { kept: { overview: 'task-time linear', 'usage-days': '7' } }]);
+  expect([chart.dataset, entry.state]).toEqual([{ taken: '' }, { kept: { overview: 'task-time linear', 'usage-days': '7' } }]);
   // An axis this page has nothing for, or a word it does not know, opens the default and hides nothing.
   gone = 'task-time';
   expect(open({ overview: 'task-time linear' })).toEqual([null, {}]);
@@ -61,7 +63,7 @@ test('a reload or Back opens on the kept view, and what else the entry keeps sta
   // The script that draws it never ran: once the page is read the default shows, and the chart still opens on the view.
   expect(open({ overview: 'task-time linear' })[1]).toEqual(waiting);
   read();
-  expect(chart.dataset).toEqual({ view: 'task-time linear' });
+  expect(chart.dataset).toEqual({ taken: '', view: 'task-time linear' });
   chart.dataset = {};
 });
 
@@ -122,22 +124,62 @@ test('markup comes out as it went in, and rules in a <style> are not escaped', (
   expect(Drawn.from(html).outerHTML).toBe(html);
 });
 
-test('after a press that waits for the chart the next one waits too, so the last one counts', () => {
-  const heard: Array<(event: unknown) => void> = [], before = { querySelector: chart.querySelector, window: globalThis.window };
-  const button = (value: string, kind: string) => ({ dataset: { [kind]: value }, disabled: false, closest() { return this; } });
-  Object.assign(globalThis, { Element: Object, window: { addEventListener: (_: string, run: (event: unknown) => void) => heard.push(run) } });
-  Object.assign(chart, { contains: () => true, removeAttribute: () => {}, querySelector: (selector: string) => selector.includes('aria-pressed') ? { getAttribute: () => selector.includes('data-axis') ? 'task-cost' : 'log' } : null });
+/** A page with the chart's own buttons and those of a ready drawing, which hears presses as a visitor makes them. */
+function early(run: (page: { press: (value: string, where?: 'own' | 'ready') => boolean; send: (type: string, event: object) => void; ready: Record<string, Button>; own: Record<string, Button> }) => void) {
+  const heard: Record<string, (event: unknown) => void> = {}, before = { window: globalThis.window, Element: globalThis.Element, querySelector: chart.querySelector, find: page.querySelector };
+  const buttons = (inOwn: boolean): Record<string, Button> => Object.fromEntries(['task-cost', 'task-time', 'cost-intelligence', 'linear', 'log'].map((value) => [value, {
+    dataset: { [/^l/.test(value) ? 'scale' : 'axis']: value }, disabled: false, isConnected: true, clicks: 0, click() { this.clicks += 1; }, closest(selector: string) { return selector === 'astro-island' ? inOwn ? this : null : this; } }]));
+  const own = buttons(true), ready = buttons(false);
+  Object.assign(globalThis, { Element: Object, window: { addEventListener: (type: string, listen: (event: unknown) => void) => { heard[type] = listen; } } });
+  Object.assign(chart, { contains: () => true, removeAttribute: () => {}, querySelector: (selector: string) => selector.includes('aria-pressed') ? { getAttribute: () => selector.includes('data-axis') ? 'task-cost' : 'log' } : own[/="([^"]+)"/.exec(selector)?.[1] ?? ''] ?? null });
   Object.assign(page, { getElementById: () => null });
   chart.dataset = {};
   page.documentElement.dataset = {};
+  shared.keptChoices = {};
   try {
     answerFirstPress();
-    // Whether the press was answered here. If not, it goes on to early-taps.ts, which keeps it for the chart.
-    const answered = (axis: string, kind = 'axis') => { let stopped = false; heard[0]({ target: button(axis, kind), stopPropagation: () => { stopped = true; } }); return stopped; };
-    // A press is kept in the page's one copy, which goes along when a section link makes a new entry.
-    shared.keptChoices = { overview: 'task-cost linear' };
-    chart.dataset = { view: 'task-cost linear' };
-    expect([answered('log', 'scale'), shared.keptChoices]).toEqual([true, {}]);
-    expect(['task-cost', 'cost-intelligence', 'task-cost'].map((axis) => answered(axis))).toEqual([true, false, false]);
-  } finally { Object.assign(globalThis, { window: before.window }); Object.assign(chart, { querySelector: before.querySelector }); delete shared.keptChoices; }
+    // Whether the press stays here. If not, it goes on to the chart, or to early-taps.ts.
+    run({ own, ready, send: (type, event) => heard[type]({ type, ...event }), press: (value, where = 'own') => { let stays = false; heard.click({ target: { own, ready }[where][value], stopPropagation: () => { stays = true; } }); return stays; } });
+  } finally { Object.assign(globalThis, { window: before.window, Element: before.Element }); Object.assign(chart, { dataset: {}, querySelector: before.querySelector }); delete shared.keptChoices; }
+}
+type Button = { dataset: Record<string, string>; disabled: boolean; isConnected: boolean; clicks: number; click(): void; closest(selector: string): Button | null };
+
+test('the last press before the chart runs wins, whether or not a drawing answers it', () => {
+  // No press here finds a ready drawing: as with Token price, with Max on, and on a page that a translator rewrote.
+  for (const root of [{}, { max: '1' }, { off: 'high' }] as Array<Record<string, string>>) for (const [presses, ends] of [
+    [['cost-intelligence', 'task-time', 'cost-intelligence'], 'cost-intelligence log'],
+    [['cost-intelligence', 'linear', 'log', 'linear'], 'cost-intelligence linear'],
+    [['cost-intelligence', 'task-cost'], 'task-cost log'],
+    [['task-time', 'task-time', 'linear'], 'task-time linear'],
+  ] as const) early(({ press }) => {
+    Object.assign(page.documentElement.dataset, root);
+    expect(presses.map((value) => press(value))).toEqual(presses.map(() => true));
+    // Kept in the page's one copy, which goes along when a section link makes a new entry.
+    expect([chart.dataset.view, shared.keptChoices]).toEqual([ends, ends === 'task-cost log' ? {} : { overview: ends }]);
+    expect(viewName(pressedView()!)).toBe(ends);
+  });
 });
+
+test('once the chart answers for itself a press goes to it, also from a drawing that is still on screen', () => early(({ press, own }) => {
+  press('task-time');
+  pressedView();
+  expect([press('linear'), press('linear', 'ready'), chart.dataset.view, own.linear.clicks]).toEqual([false, false, 'task-time log', 1]);
+}));
+
+test('a button held while the chart takes over still counts, once and only when let go on it', () => early(({ send, own, ready }) => {
+  const lets = (over: object, gone = true, key = ' ') => {
+    Object.assign(page, { elementFromPoint: () => over, activeElement: over });
+    for (const [down, up, event] of [['pointerdown', 'pointerup', { clientX: 1, clientY: 1 }], ['keydown', 'keyup', { key }]] as const) {
+      ready.linear.isConnected = true;
+      send(down, { target: ready.linear, ...event });
+      ready.linear.isConnected = !gone;
+      send(up, event);
+    }
+    return Object.values(own).map(({ clicks }) => clicks);
+  };
+  expect(lets(own.log)).toEqual([0, 0, 0, 0, 0]);
+  expect(lets(own.linear, false)).toEqual([0, 0, 0, 0, 0]);
+  expect(lets(own.linear)).toEqual([0, 0, 0, 2, 0]);
+  // Enter has already pressed when it goes down.
+  expect(lets(own.linear, true, 'Enter')).toEqual([0, 0, 0, 3, 0]);
+}));

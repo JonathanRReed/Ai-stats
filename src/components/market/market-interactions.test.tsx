@@ -46,6 +46,21 @@ test('the speed chart opens on one record for each current model, and every reco
   expect(renderToStaticMarkup(<MarketScatter points={[point('bb'), point('ccc')]} kind="latency" />)).not.toContain('Records shown');
 });
 
+test('both charts open below Max, with the button that puts it back', () => {
+  const at = (id: string, index: number, level: string, model = 'Opus 9') => ({ id, label: id, provider: 'Lab', x: 5, y: index, index, model, level });
+  const points = [at('max', 65, 'max s'), at('xhigh', 62, 'xhigh')];
+  for (const kind of ['usage', 'latency'] as const) {
+    const html = renderToStaticMarkup(<MarketScatter points={points} kind={kind} />);
+    expect([...html.matchAll(/data-id="([^"]+)"/g)].map((match) => match[1])).toEqual(['xhigh']);
+    expect(html).toContain('aria-label="Max reasoning, Benchmaxxed" aria-pressed="false"');
+    expect(html).toContain('Each at its best level below Max, if it has one');
+    // Usage is counted for the whole model, so there are no more records to show.
+    expect(html.includes('All records')).toBe(kind === 'latency');
+  }
+  // With no Max result there is nothing for the button to do.
+  expect(renderToStaticMarkup(<MarketScatter points={[at('high', 40, 'high')]} kind="usage" />)).not.toContain('Benchmaxxed');
+});
+
 test('daily usage starts on the last date with one tab stop and preserves gaps', () => {
   const packed = packUsageSnapshot({
     schemaVersion: 1, asOf: '2026-10-04', startDate: '2026-10-01', endDate: '2026-10-03',

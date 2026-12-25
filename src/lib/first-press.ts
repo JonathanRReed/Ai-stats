@@ -7,8 +7,8 @@ import type { OverviewMetric } from './overview-series';
  * drawing on screen (ready-drawings.ts). The chart then draws the same view and the ready drawing goes, in one frame
  * (OverviewExplorer.tsx).
  *
- * The ready drawings hold the default levels only, and Token price has none. A press they can't answer is kept, as on
- * every other chart (early-taps.ts).
+ * The ready drawings hold the default levels only, and Token price has none. After a press they can't answer, the
+ * chart opens on that view once it runs.
  *
  * The history entry keeps the view, so a reload or Back opens on it and a new visit on the default.
  */
@@ -36,10 +36,17 @@ function viewOf(chart: Element, name = ''): ChartView | null {
 /** The chart's own drawing is in sight again, and no view is waiting for it. */
 function release(chart: HTMLElement | null): void { delete chart?.dataset.ready; delete chart?.dataset.view; }
 /** The view the visitor pressed or came back to, until the chart shows it. */
-export function pressedView(chart = findChart()): ChartView | null {
+function keptView(chart: HTMLElement | null): ChartView | null {
   const view = chart && viewOf(chart, chart.dataset.view);
   if (!view) release(chart);
   return view;
+}
+/** On the chart's element from the moment the chart answers presses itself. */
+const TAKEN = 'taken';
+/** The same view, for the chart as it starts. From here on it answers every press itself. */
+export function pressedView(chart = findChart()): ChartView | null {
+  if (chart) chart.dataset[TAKEN] = '';
+  return keptView(chart);
 }
 
 /** One element's new attributes (or the middle of one: how much stays before and after it, and how long it was), its new content, or its children by their old place, new ones as markup. */
@@ -116,28 +123,52 @@ function show(chart: HTMLElement, name: string, opened: string): boolean {
   return true;
 }
 
-/** Runs inline, right after the chart and the changes for its ready drawings. On `window`, so it hears a press before anything on the page. */
+/** The axis or scale button a visitor means. */
+const PRESSED = '[data-axis],[data-scale]';
+const buttonOf = (target: unknown): HTMLButtonElement | null => target instanceof Element ? target.closest(PRESSED) : null;
+
+/**
+ * Runs inline, right after the chart and the changes for its ready drawings. On `window`, so it hears a press before
+ * anything on the page. Until the chart takes over (pressedView), the view last asked for stands on the chart's element,
+ * drawn or not. So the last press always wins, also when the chart is rebuilt because something rewrote the page.
+ */
 export function answerFirstPress(): void {
-  const chart = findChart(), root = document.documentElement.dataset;
+  const chart = findChart();
   if (!chart) return;
   const pressed = (kind: string) => chart.querySelector(`astro-island [data-${kind}][aria-pressed="true"]`)?.getAttribute(`data-${kind}`), opened = `${pressed('axis')} ${pressed('scale')}`;
-  const kept = 'chartLive' in root ? null : pressedView(chart);
+  const root = document.documentElement.dataset, kept = TAKEN in chart.dataset ? null : keptView(chart);
+  const draws = (name: string) => !('max' in root || 'off' in root) && show(chart, name, opened);
   // Without a ready drawing the default shows, and the chart still opens on the kept view.
-  if (kept && !show(chart, viewName(kept), opened)) delete chart.dataset.ready;
-  let waits = false;
+  if (kept && !draws(viewName(kept))) delete chart.dataset.ready;
+  /** The same button in the chart's own drawing. */
+  const own = ({ dataset: { axis, scale } }: HTMLButtonElement) => chart.querySelector<HTMLButtonElement>(`astro-island ${axis ? `[data-axis="${axis}"]` : `[data-scale="${scale}"]`}`);
   window.addEventListener('click', (event) => {
-    if (waits || 'chartLive' in root || 'max' in root || 'off' in root) return;
-    const button = event.target instanceof Element ? event.target.closest<HTMLButtonElement>('[data-axis],[data-scale]') : null;
+    const button = buttonOf(event.target);
     if (!button || button.disabled || !chart.contains(button)) return;
-    const shown = chart.dataset.view ?? opened, [metric, scale] = shown.split(' ');
-    const view = { metric: button.dataset.axis ?? metric, scale: button.dataset.scale ?? scale } as ChartView;
-    if (viewName(view) !== shown) {
-      // Every press after one that has to wait for the chart waits too, so they count in the order they came.
-      if (!show(chart, viewName(view), opened)) { waits = true; return; }
-      keepChoice(KEPT_AS, viewName(view), opened);
+    if (TAKEN in chart.dataset) {
+      // The chart runs, but another drawing is still on screen.
+      if (!button.closest('astro-island')) own(button)?.click();
+      return;
+    }
+    const asked = chart.dataset.view ?? opened, [metric, scale] = asked.split(' ');
+    const name = viewName({ metric: button.dataset.axis ?? metric, scale: button.dataset.scale ?? scale } as ChartView);
+    if (name !== asked) {
       // The heights held for the view from before a reload (chart-height.ts) are not this one's.
-      chart.removeAttribute('style');
+      if (draws(name)) chart.removeAttribute('style');
+      chart.dataset.view = name;
+      keepChoice(KEPT_AS, name, opened);
     }
     event.stopPropagation();
   }, true);
+  // A button held down while the chart takes over is gone when it is let go, and the browser then makes no click of it.
+  let held: HTMLButtonElement | null = null;
+  const hold = (event: Event) => { held = event.type === 'keydown' && (event as KeyboardEvent).key !== ' ' ? null : buttonOf(event.target); };
+  const letGo = (event: Event) => {
+    const was = held, now = was && !was.isConnected ? own(was) : null;
+    held = null;
+    const { clientX, clientY } = event as PointerEvent, over = event.type === 'keyup' ? document.activeElement : document.elementFromPoint(clientX, clientY);
+    if (now && buttonOf(over) === now) now.click();
+  };
+  for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, hold, true);
+  for (const type of ['pointerup', 'keyup']) window.addEventListener(type, letGo, true);
 }

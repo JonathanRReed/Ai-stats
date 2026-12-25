@@ -46,14 +46,15 @@ test("usage joins only through the reviewed OpenRouter id and that model's own p
   expect(result.window).toEqual({ startDate: "2026-10-28", endDate: "2026-10-29", asOf: "2026-10-30T13:39:39Z", missingDays: 0 });
 });
 
-test("a model has one point at its best level, joined through the reviewed list, with its free route added", () => {
+test("a model has one point at its best level below Max, joined through the reviewed list, with its free route added", () => {
   const records = [
     record("opus-low", "Opus 9 (Low)", { index: 40 }), record("opus-max", "Opus 9 (Max, Default Fallback)", { index: 60 }),
     record("opus-mini", "Opus 9 Mini", { index: 20 }),
   ];
   const usage = snapshot([["2026-10-28", "a/opus-9-2026", "100"], ["2026-10-29", "a/opus-9-2026:free", "7"], ["2026-10-28", "a/opus-9-mini", "5"]]);
   const result = buildUsageScore(records, usage, [{ openrouter_id: "a/opus-9", canonical_slug: "a/opus-9-2026" }], { "Opus 9": "a/opus-9" });
-  expect(result.points.map((point) => [point.id, point.name, point.intelligenceIndex, point.tokens])).toEqual([["opus-max", "Opus 9", 60, 107]]);
+  expect(result.points.map((point) => [point.id, point.name, point.intelligenceIndex, point.tokens])).toEqual([["opus-low", "Opus 9", 40, 107]]);
+  expect(result.points[0].levels.map((level) => [level.path, level.index, level.level])).toEqual([["/models/opus-max", 60, "max s"], ["/models/opus-low", 40, "low"]]);
   expect(result.excluded["no-openrouter-binding"]).toBe(1);
 });
 
