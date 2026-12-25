@@ -6,4 +6,4 @@ interface Props { readAt: string | null }
 const { readAt } = Astro.props;
 const source = TASK_SOURCES.find(({ key }) => key === "artificial-analysis")!;
 ---
-<span>Time per task: {source.secondsNote?.toLowerCase()}. Source: <a href={source.url} rel="noopener noreferrer">{source.label}</a>{readAt ? `, read ${formatIsoDay(readAt.slice(0, 10))}` : ""}</span>
+<span>Time per task: {source.secondsNote?.toLowerCase()}. Source: <a href={source.url} rel="noopener noreferrer">{source.label}</a>{readAt ? `, read ${formatIsoDay(readAt)}` : ""}</span>

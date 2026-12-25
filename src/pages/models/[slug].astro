@@ -1,5 +1,5 @@
 ---
-import { formatPoints } from '../../lib/format-utils';
+import { formatDay, formatPoints } from '../../lib/format-utils';
 import PhoneFold from "../../components/PhoneFold.astro";
 import CohortNotice from "../../components/CohortNotice.astro";
 import { scriptSafeJson } from "../../lib/script-json";
@@ -119,16 +119,13 @@ const description = modelPageDescription(record);
 const graph = buildModelJsonLd(record, facts);
 const jsonLd = JSON.stringify({ "@context": "https://schema.org", "@graph": graph });
 
-const dateFormatter = new Intl.DateTimeFormat("en-US", {
-  year: "numeric",
-  month: "short",
-  day: "numeric",
-  timeZone: "UTC",
-});
 const formatDate = (value: string | null): string => {
   if (!value) return "Not recorded";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "Not recorded" : dateFormatter.format(date);
+  try {
+    return formatDay(value);
+  } catch {
+    return "Not recorded";
+  }
 };
 const money = (value: number | null): string => tokenPrice(value) ?? "Not available";
 const pointsOrNull = (value: number | null | undefined): string | null => (value == null ? null : formatPoints(value));
@@ -433,7 +430,7 @@ const sourceLinks = [
             {band.items.map((item) => <div><dt>{item.label}{item.sources && !band.source ? <small>, {item.sources.join(" and ")}</small> : null}</dt><dd>{item.value}</dd></div>)}
           </dl>
           {band.id === "speed-heading" && metricValue(record.speed, "aa_task_seconds") !== null ? <p class="list-foot"><TaskTimeNote readAt={aaPagesReadAt} /></p> : null}
-          {band.id === "context-heading" && metricValue(record.context, "aa_context_window") !== null ? <p class="list-foot"><span>Context length from <a href={AA_LEADERBOARD_URL} rel="noopener noreferrer">Artificial Analysis</a>{aaPagesReadAt ? `, read ${formatIsoDay(aaPagesReadAt.slice(0, 10))}` : ""}</span></p> : null}
+          {band.id === "context-heading" && metricValue(record.context, "aa_context_window") !== null ? <p class="list-foot"><span>Context length from <a href={AA_LEADERBOARD_URL} rel="noopener noreferrer">Artificial Analysis</a>{aaPagesReadAt ? `, read ${formatIsoDay(aaPagesReadAt)}` : ""}</span></p> : null}
         </section>
       ))}
     </div> : null}
@@ -487,7 +484,7 @@ const sourceLinks = [
                 <tr><th scope="row">OpenRouter routes</th><td>{record.catalog.endpointProviderCount} {record.catalog.endpointProviderCount === 1 ? "provider" : "providers"}</td><td>{record.catalog.endpointProviders.join(", ")}{record.catalog.quantizations.length ? <small class="unit-note">Quantized to {record.catalog.quantizations.join(", ")}</small> : null}</td></tr>
               ) : null}
               {record.catalog.huggingFaceDownloads ? (
-                <tr><th scope="row">Hugging Face activity</th><td>{compact(record.catalog.huggingFaceDownloads)} downloads</td><td>{compact(record.catalog.huggingFaceLikes)} likes · updated {formatDate(record.catalog.huggingFaceLastModified)}</td></tr>
+                <tr><th scope="row">Hugging Face activity</th><td>{compact(record.catalog.huggingFaceDownloads)} downloads</td><td>{compact(record.catalog.huggingFaceLikes)} likes · updated {formatDate(record.catalog.huggingFaceLastModified?.slice(0, 10) ?? null)}</td></tr>
               ) : null}
             </tbody>
           </table></div>

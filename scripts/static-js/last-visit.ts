@@ -5,7 +5,9 @@
  */
 import {LAST_VISIT_SESSION_KEY, LAST_VISIT_STORAGE_KEY, resolveVisitStorage, updatesSinceLastVisit, type VisitPayload} from "../../src/lib/last-visit";
 
-const dayFormat = new Intl.DateTimeFormat("en-US", {month: "short", day: "numeric", timeZone: "UTC"});
+// A release day is the source's own. When we first saw a model is our reading, so it gets the day it was in US Pacific time (formatDay).
+const dayFormat = (timeZone: string) => new Intl.DateTimeFormat("en-US", {month: "short", day: "numeric", timeZone});
+const releaseDay = dayFormat("UTC"), seenDay = dayFormat("America/Los_Angeles");
 const visitFormat = new Intl.DateTimeFormat("en-US", {month: "short", day: "numeric", year: "numeric"});
 
 const read = (storage: () => Storage, key: string): string | null => {
@@ -52,7 +54,7 @@ const setup = (root: HTMLElement | null) => {
     meta.className = "last-visit-meta";
     const time = document.createElement("time");
     time.dateTime = item.date;
-    time.textContent = dayFormat.format(new Date(item.reason === "released" ? `${item.date}T00:00:00Z` : item.date));
+    time.textContent = item.reason === "released" ? releaseDay.format(new Date(`${item.date}T00:00:00Z`)) : seenDay.format(new Date(item.date));
     meta.append(`${item.provider} · ${item.reason === "released" ? "Released" : "First observed"} `, time);
     link.append(name, meta);
     li.append(link);

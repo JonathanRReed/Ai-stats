@@ -37,7 +37,7 @@ const folded = new Set(long ? [...others, ...aa].slice(FOLD) : []);
               {row.category ? <span class="cat-chip" data-cat={row.category}>{CATEGORY_LABELS[row.category]}</span> : null}
               {row.experimental ? <span class="mr-note">Experimental</span> : null}
               {row.lowerIsBetter ? <span class="mr-note">Lower is better</span> : null}
-              {row.source ? <small><a href={row.source.url} rel="noopener noreferrer">{row.source.host}</a>{row.source.date ? `, ${row.source.date.verb} ${formatIsoDay(row.source.date.day)}` : null}</small> : null}
+              {row.source ? <small><a href={row.source.url} rel="noopener noreferrer">{row.source.host}</a>{row.source.date ? `, ${row.source.date.verb} ${formatIsoDay(row.source.date.at ?? row.source.date.day)}` : null}</small> : null}
             </th>
             <td class="mr-level">{row.level ? <span class:list={["fx", row.level.effortStep === null ? null : `f${row.level.effortStep}`]}>{levelName(row.level)}</span> : <span class="mr-none">Level not stated</span>}{row.agent ? <span class="mr-agent">{row.agent}</span> : null}{row.cost ? <small>{row.cost}</small> : null}</td>
             <td class="mr-field" aria-hidden="true">{row.position === null ? null : <span class="strip-plot" style={`--x:${row.position.toFixed(1)}`}><svg viewBox="0 0 100 10" preserveAspectRatio="none"><path id={ticksId(row)} d={row.ticks} vector-effect="non-scaling-stroke" /></svg></span>}</td>

@@ -57,6 +57,7 @@ export type LabPage = {
   timeline: LabTimelineYear[];
   undated: LabModel[];
   lastSeenDate: string | null;
+  lastSeenAt?: string | null;
 };
 
 export type LabExtras = { taskCost?: number | null; releaseDate?: string | null; indexVersion?: string | null };
@@ -173,6 +174,11 @@ export function buildLabPage(provider: string, records: ModelPageRecord[], extra
   const indexes = models.map((model) => model.index).filter((value): value is number => value !== null);
   const timeline = buildTimeline(models);
   const lastSeen = records.map((record) => record.lastSeenDate).filter((value): value is string => value !== null).sort();
+  const lastSeenAt = records
+    .map((record) => record.lastSeen)
+    .filter((value): value is string => validDate(value))
+    .sort((a, b) => Date.parse(a) - Date.parse(b))
+    .at(-1) ?? null;
   const path = labPath(provider);
   return {
     provider,
@@ -188,6 +194,7 @@ export function buildLabPage(provider: string, records: ModelPageRecord[], extra
     timeline: timeline.years,
     undated: timeline.undated,
     lastSeenDate: lastSeen[lastSeen.length - 1] ?? null,
+    lastSeenAt,
   };
 }
 

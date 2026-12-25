@@ -3,6 +3,7 @@ import {axisValue,axisWords} from '../../lib/compare-axis';
 import {isTimeLabel,timeGap} from '../../lib/compare-task-time';
 import type {CompareSeries,SeriesPoint} from '../../lib/compare-series';
 import {reasoningLabel} from '../../lib/compare-family-lines';
+import {formatDay} from '../../lib/format-utils';
 
 type Props={series:CompareSeries;first:SeriesPoint;second:SeriesPoint;onClose:()=>void;onSwap:()=>void};
 /** "12% of" reads wrong for a difference, so state the gap in the axis's own unit and as a share of the first record. */
@@ -29,7 +30,7 @@ export default function PinnedPair({series,first,second,onClose,onSwap}:Props){
         {scatter?<tr><th scope="row">{timed?axisWords(series.xLabel).title:series.xLabel}</th><td>{across(first.x)}</td><td>{across(second.x)}</td><td>{difference(first.x,second.x,timed)}</td></tr>:null}
         <tr><th scope="row">Reasoning</th><td>{reasoningLabel(first.reasoning)}</td><td>{reasoningLabel(second.reasoning)}</td><td/></tr>
         <tr><th scope="row">Released</th><td>{first.releasedAt??'Not recorded'}</td><td>{second.releasedAt??'Not recorded'}</td><td/></tr>
-        <tr><th scope="row">Observed</th><td>{first.receipt.observedAt?.slice(0,10)??'Not recorded'}</td><td>{second.receipt.observedAt?.slice(0,10)??'Not recorded'}</td><td/></tr>
+        <tr><th scope="row">Observed</th><td>{first.receipt.observedAt?formatDay(first.receipt.observedAt):'Not recorded'}</td><td>{second.receipt.observedAt?formatDay(second.receipt.observedAt):'Not recorded'}</td><td/></tr>
         <tr><th scope="row">Source</th><td>{first.receipt.source}</td><td>{second.receipt.source}</td><td/></tr>
       </tbody>
     </table>

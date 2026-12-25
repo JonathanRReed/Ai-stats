@@ -247,11 +247,16 @@ export function compareHrefFor(ids:readonly string[],chart:CompareChart='task-co
  return `/explore?${params.toString()}`;
 }
 
-/** Latest observation date (YYYY-MM-DD) across records, or null. */
-export function latestObservation(records:readonly ExplorerModel[]):string|null{
+/** Latest observation timestamp across records, or null. */
+export function latestObservationAt(records:readonly ExplorerModel[]):string|null{
  const dates=records.map(record=>record.observedAt).filter((value):value is string=>Boolean(value)).map(value=>new Date(value))
   .filter(date=>!Number.isNaN(date.getTime())).sort((x,y)=>x.getTime()-y.getTime());
- return dates.at(-1)?.toISOString().slice(0,10)??null;
+ return dates.at(-1)?.toISOString()??null;
+}
+
+/** Latest observation date (YYYY-MM-DD) across records, or null. */
+export function latestObservation(records:readonly ExplorerModel[]):string|null{
+ return latestObservationAt(records)?.slice(0,10)??null;
 }
 
 /** Specific, length-bounded <title> in the style of modelPageTitle. */

@@ -12,7 +12,7 @@ import ModelLabel from "../components/models/ModelLabel.astro";
 import TaskTimeNote from "../components/models/TaskTimeNote.astro";
 import { getHeadToHeadData } from "../lib/head-to-head-data";
 import { getModelCatalogData } from "../lib/model-catalog-data";
-import { MATCHUP_TOP_FAMILIES, compareHrefFor, latestObservation, topRecord } from "../lib/head-to-head";
+import { MATCHUP_TOP_FAMILIES, compareHrefFor, latestObservation, latestObservationAt, topRecord } from "../lib/head-to-head";
 import { advantage, changeText, columnBar, columnScale, measureValues, RIVAL_MEASURES, tint, type Measure } from "../lib/compare-measures";
 import { FILTER_ROWS, RIVAL_FLAG, rivalsPath } from "../lib/rival-list";
 import { modelNameParts } from "../lib/model-name-parts";
@@ -36,7 +36,9 @@ const rivals = families.filter((family) => family.rank !== null).map((family) =>
 });
 type Rival = (typeof rivals)[number];
 const base = rivals[0];
-const dataDate = latestObservation(rivals.flatMap((family) => family.records));
+const allRecords = rivals.flatMap((family) => family.records);
+const dataDate = latestObservation(allRecords);
+const observedAt = latestObservationAt(allRecords);
 /** Rows past this many wait behind "Show". */
 const SHOWN = 20;
 
@@ -117,7 +119,7 @@ const jsonLd = JSON.stringify({
     <header class="page-head">
       <div class="list-head">
         <h1>Compare</h1>
-        {base ? <p class="list-count">{rivals.length} models at the effort level that scores highest. Source: <a href="https://artificialanalysis.ai/" rel="noopener noreferrer">Artificial Analysis</a>, {formatIsoDay(dataDate)}</p> : null}
+        {base ? <p class="list-count">{rivals.length} models at the effort level that scores highest. Source: <a href="https://artificialanalysis.ai/" rel="noopener noreferrer">Artificial Analysis</a>, {formatIsoDay(observedAt)}</p> : null}
       </div>
     </header>
     <CohortNotice />

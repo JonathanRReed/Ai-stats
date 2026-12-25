@@ -1,9 +1,9 @@
 ---
 import { getCohortFreshness } from "../lib/cohort-freshness";
+import { formatDay } from "../lib/format-utils";
 
 const freshness = await getCohortFreshness();
-const day = (value: string | null) =>
-  value ? new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(value)) : null;
+const day = (value: string | null) => (value ? formatDay(value) : null);
 ---
 {freshness.stale ? (
   <p class="cohort-notice" role="status">

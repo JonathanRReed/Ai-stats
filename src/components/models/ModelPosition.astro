@@ -3,6 +3,7 @@ import "../../styles/compare-explorer.css";
 import "../../styles/model-page.css";
 import ModelPositionChart from "./ModelPositionChart.astro";
 import { labFamilyColor } from "../../lib/family-color";
+import { formatIsoDay } from "../../lib/data-freshness";
 import PositionRow from "./PositionRow.astro";
 import type { ModelPosition } from "../../lib/model-position-data";
 
@@ -10,8 +11,7 @@ type Props = { position: ModelPosition };
 const { position } = Astro.props;
 
 const color = labFamilyColor(position.family, position.provider);
-const dateFormatter = new Intl.DateTimeFormat("en-US", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
-const dataDate = position.dataDate ? dateFormatter.format(new Date(`${position.dataDate}T00:00:00Z`)) : null;
+const dataDate = formatIsoDay(position.observedAt ?? position.dataDate);
 const others = position.cohortSize - position.familyCount;
 // With nothing to list beside it, the chart takes the whole row.
 const alone = position.dominators.total === 0;

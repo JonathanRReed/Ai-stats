@@ -5,6 +5,7 @@
 // data attributes rendered by LeaderboardSection, ModelBrowserSection and
 // PublicCatalogPanel.
 import {escapeHtml,toDisplayName,formatIndex,formatScore,formatPrice,toDrawerModel,labKeyMarkup as labKey} from "./format";
+import {formatDay} from "../../../lib/format-utils";
 import {createCardMarkup,createTableHeaderMarkup,createTableRowMarkup} from "./model-markup";
 import {createOpenRouterBoard} from "./openrouter-board";
 import {validateBrowserPayload,selectBrowserModels,browserPage,modelBrowserTableColumns} from "../../../lib/model-browser";
@@ -416,12 +417,7 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
     if (nextIso <= (dataUpdatedEl.getAttribute("datetime") ?? "")) return;
 
     dataUpdatedEl.setAttribute("datetime", nextIso);
-    dataUpdatedEl.textContent = new Intl.DateTimeFormat("en-US", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-      timeZone: "UTC",
-    }).format(updated);
+    dataUpdatedEl.textContent = formatDay(updated);
   };
 
   const updateSummaryStats = (models) => {

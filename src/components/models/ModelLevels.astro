@@ -66,7 +66,7 @@ const step = (value: number | null) => value === null ? null : `f${value}`;
           </tbody>
         </table>
         <p class="list-foot">
-          <span><a href={panel.path}>{panel.fullName ?? panel.name}</a>{panel.lowerIsBetter ? ", lower is better" : null}{panel.source ? <>. Source: <a href={panel.source.url} rel="noopener noreferrer">{panel.source.host}</a>{panel.source.date ? `, ${panel.source.date.verb} ${formatIsoDay(panel.source.date.day)}` : null}</> : null}</span>
+          <span><a href={panel.path}>{panel.fullName ?? panel.name}</a>{panel.lowerIsBetter ? ", lower is better" : null}{panel.source ? <>. Source: <a href={panel.source.url} rel="noopener noreferrer">{panel.source.host}</a>{panel.source.date ? `, ${panel.source.date.verb} ${formatIsoDay(panel.source.date.at ?? panel.source.date.day)}` : null}</> : null}</span>
         </p>
       </div>
     </>

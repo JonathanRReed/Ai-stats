@@ -66,6 +66,8 @@ type Group = {
   charts: Record<ChartSize, SharedChart>;
   /** Latest AA observation date in the cohort, YYYY-MM-DD. */
   dataDate: string | null;
+  /** Latest AA observation timestamp in the cohort, for display formatting. */
+  observedAt: string | null;
 };
 
 export type ModelPosition = {
@@ -80,6 +82,7 @@ export type ModelPosition = {
   onFrontier: boolean;
   summary: string;
   dataDate: string | null;
+  observedAt: string | null;
   cohortSize: number;
   family: string;
   provider: string;
@@ -186,12 +189,17 @@ function groupFor(ctx: Context, measure: CostMeasure, cohortKey: string): Group 
   const population = ctx.populations[measure].get(cohortKey) ?? [];
   const frontierIds = paretoIds(population);
   const dates = population.map((p) => isoDay(p.record.observedAt)).filter((d): d is string => d !== null).sort();
+  const timestamps = population
+    .map((p) => p.record.observedAt)
+    .filter((d): d is string => Boolean(d && Number.isFinite(Date.parse(d))))
+    .sort((a, b) => Date.parse(a) - Date.parse(b));
   const group: Group = {
     measure,
     population,
     frontier: new Set(frontierIds),
     charts: { full: buildChart(population, frontierIds, "full"), wide: buildChart(population, frontierIds, "wide"), narrow: buildChart(population, frontierIds, "narrow") },
     dataDate: dates.at(-1) ?? null,
+    observedAt: timestamps.at(-1) ?? null,
   };
   ctx.groups.set(key, group);
   return group;
@@ -224,6 +232,7 @@ export async function getModelPosition(recordId: string): Promise<ModelPosition 
     onFrontier: group.frontier.has(target.id),
     summary: positionSummary(shortModelName(record.name), positionCounts(target, group.population), measure),
     dataDate: group.dataDate,
+    observedAt: group.observedAt,
     cohortSize: group.population.length,
     family: record.family,
     provider: record.provider,

@@ -1,3 +1,4 @@
+import {formatDay} from './format-utils';
 import {getPublisherEvidence,PUBLISHER_NAMES,type PublisherSnapshot} from './publisher-evidence';
 import {getOpenRouterUsageSnapshot} from './openrouter-usage-server';
 import {catalogReceiptUpdate,PUBLIC_CATALOG_NAMES} from './catalog-cache';
@@ -396,21 +397,17 @@ export const getDataFreshness = (options: DataFreshnessOptions = {}): Promise<Da
 export const toIsoDate = (value: Date | null): string | null =>
   value ? value.toISOString().slice(0, 10) : null;
 
-const dataDateFormatter = new Intl.DateTimeFormat('en-US', {
-  year: 'numeric',
-  month: 'short',
-  day: 'numeric',
-  timeZone: 'UTC',
-});
-
 export const formatDataDate = (value: Date | null): string | null =>
-  value ? dataDateFormatter.format(value) : null;
+  value && !Number.isNaN(value.getTime()) ? formatDay(value) : null;
 
-/** The same reading format for a stored YYYY-MM-DD string; anything unparseable is shown as stored. */
+/** The same reading format for a stored date or timestamp; anything unparseable is shown as stored. */
 export const formatIsoDay = (value: string | null | undefined): string | null => {
   if (!value) return null;
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : dataDateFormatter.format(date);
+  try {
+    return formatDay(value);
+  } catch {
+    return value;
+  }
 };
 
 export function publisherSourceFreshness(snapshot:PublisherSnapshot|null,sourceKey:string,now=new Date()):SourceFreshness{

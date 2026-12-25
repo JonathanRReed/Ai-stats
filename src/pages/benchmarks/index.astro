@@ -42,8 +42,12 @@ const groups = ORDER.map((key) => ({
   pages: pages.filter((page) => groupOf(page) === key).sort((a, b) => b.runCount - a.runCount || a.name.localeCompare(b.name)),
 })).filter((group) => group.pages.length || group.key === "experimental");
 const totalRuns = pages.reduce((sum, page) => sum + page.runCount, 0);
-const fetched = pages.map((page) => page.fetchedAt).filter((value): value is string => Boolean(value)).sort();
-const dateModified = fetched.length ? fetched[fetched.length - 1].slice(0, 10) : undefined;
+const fetched = pages
+  .map((page) => page.fetchedAt)
+  .filter((value): value is string => Boolean(value && Number.isFinite(Date.parse(value))))
+  .sort((a, b) => Date.parse(a) - Date.parse(b));
+const latestFetched = fetched.at(-1);
+const dateModified = latestFetched ? latestFetched.slice(0, 10) : undefined;
 const credit = (page: BenchmarkPage) =>
   page.source === "artificial-analysis" ? "Artificial Analysis" : page.attribution.sourceName;
 /** The section heading already says "Artificial Analysis". */
@@ -110,7 +114,7 @@ const jsonLd = JSON.stringify({
     <header class="page-head">
       <div class="list-head">
         <h1>Benchmarks</h1>
-        <p class="list-count">{pages.length + 2} benchmarks, {totalRuns.toLocaleString("en-US")} runs{dateModified ? `, ${formatIsoDay(dateModified)}` : ""}</p>
+        <p class="list-count">{pages.length + 2} benchmarks, {totalRuns.toLocaleString("en-US")} runs{latestFetched ? `, ${formatIsoDay(latestFetched)}` : ""}</p>
       </div>
       {pages.length ? (
         <div class="list-tools" id="bench-find">

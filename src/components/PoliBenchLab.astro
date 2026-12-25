@@ -1,5 +1,6 @@
 ---
 import type { PublicPoliBenchSnapshot } from '../lib/polibench-snapshot';
+import { formatDay } from '../lib/format-utils';
 
 interface Props {
   snapshot: PublicPoliBenchSnapshot | null;
@@ -11,7 +12,7 @@ const selected = models[0] ?? null;
 const expectedByRunId = new Map((snapshot?.runs ?? []).map((run) => [run.runId, run.expectedResponses]));
 const selectedExpected = selected ? expectedByRunId.get(selected.runId) ?? null : null;
 const generatedAt = snapshot?.freshness.generatedAt
-  ? new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(snapshot.freshness.generatedAt))
+  ? formatDay(snapshot.freshness.generatedAt)
   : 'Unavailable';
 const percent = (value: number): string => `${value.toFixed(1)}%`;
 const signed = (value: number): string => `${value > 0 ? '+' : ''}${value.toFixed(1)}`;
