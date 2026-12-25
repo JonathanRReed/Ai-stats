@@ -99,7 +99,8 @@ document.addEventListener("toggle",function(e){if(e.target.open&&e.target.matche
  * holds a <template> with the rows for the default and for Max on (levelOpeners), best first. The file has the same
  * template, by its data-rows, with every row any choice can need (levelPicks). `data-l` is a row's tag and `data-of`
  * its model: the first rows still on, one for each model, are the list. While the file is on its way the list is
- * blank, never at the wrong levels, and if it fails the list says so.
+ * blank, never at the wrong levels, and if it fails the list says so. A list the browser is still reading stays blank
+ * too: its last default rows would come in after the picked ones. LEVELS_DRAWN follows each list.
  */
 export const LEVEL_LISTS = `(function(){
 var d=document.documentElement,file,asking,lost,home;
@@ -113,9 +114,10 @@ if(b.dataset.picked!==key){Array.from(b.children).forEach(function(c){if(c!==t)c
 all("[data-why]",b).forEach(function(e){e.textContent=gone?"The rows for your levels could not load.":why()});all("[data-again]",b).forEach(function(e){e.hidden=!gone});
 b.dispatchEvent(new Event("${LEVELS_PICKED}",{bubbles:true}));
 if(home===b){home=0;var f=all("a,button",b).filter(function(e){return e.offsetParent})[0];if(f)f.focus({preventScroll:true})}}
+function unread(b){if(document.readyState!=="loading")return false;while(b&&!b.nextSibling)b=b.parentElement;return !b}
 function draw(){var other=d.dataset.off,F=levelsOff();
 if(other&&!file&&!asking&&!lost){asking=1;levelFile().then(function(h){file=document.createElement("template");file.innerHTML=h},function(){lost=1}).then(function(){asking=0;draw();lost=0})}
-all("[data-pick]").forEach(function(b){var t=file&&!("full" in b.dataset)&&file.content.querySelector('[data-rows="'+b.dataset.rows+'"]');
+all("[data-pick]").forEach(function(b){if(unread(b))return;var t=file&&!("full" in b.dataset)&&file.content.querySelector('[data-rows="'+b.dataset.rows+'"]');
 if(t){b.querySelector("template").replaceWith(t);b.dataset.full="";if(b.dataset.picked)b.dataset.picked="page"}
 var short=other&&!("full" in b.dataset),wait=!!short&&!lost&&!file;b.toggleAttribute("data-wait",wait);if(!wait)pick(b,F,short)})}
 addEventListener("${CHANGED}",draw);addEventListener("${DRAWN}",draw);
