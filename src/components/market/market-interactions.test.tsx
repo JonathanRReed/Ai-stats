@@ -53,7 +53,7 @@ test('both charts open below Max, with the button that puts it back', () => {
     const html = renderToStaticMarkup(<MarketScatter points={points} kind={kind} />);
     expect([...html.matchAll(/data-id="([^"]+)"/g)].map((match) => match[1])).toEqual(['xhigh']);
     expect(html).toContain('aria-label="Max reasoning, Benchmaxxed" aria-pressed="false"');
-    expect(html).toContain('Each at its best-scoring level below Max');
+    expect(html).toContain('Each at its best level below Max, if it has one');
     // Usage is counted for the whole model, so there are no more records to show.
     expect(html.includes('All records')).toBe(kind === 'latency');
   }

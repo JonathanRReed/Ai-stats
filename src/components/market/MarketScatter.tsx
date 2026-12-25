@@ -245,7 +245,7 @@ export default function MarketScatter({ points: records, kind }: { points: Marke
           </select><span>{others}</span></label> : null}
       </div>
       <ul className="market-legend">
-        {single ? <li>Each at its best-scoring level{hasMax && maxState(off) === false ? ' below Max' : ''}</li> : null}
+        {single ? <li>Each at its best level{hasMax && maxState(off) === false ? ' below Max, if it has one' : ''}</li> : null}
         {marks.front.length ? <li><svg aria-hidden="true"><path className="market-front" d="M0 11H8V5H22" /></svg>Fastest at each wait</li> : null}
         {marks.best.length ? <li className={marks.narrowBest.length ? undefined : 'market-wide'}><svg aria-hidden="true"><circle className="market-best" cx="11" cy="8" r="6" /></svg>{lab ? 'Best' : 'Lab’s best'} AA Index plotted</li> : null}
       </ul>
