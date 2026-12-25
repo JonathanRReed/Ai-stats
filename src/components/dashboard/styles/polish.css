@@ -162,9 +162,8 @@
 .openrouter-select-wrap::after{width:.4rem;height:.4rem;border-width:0 1.5px 1.5px 0;border-color:var(--ink-2)}
 .openrouter-rank-select{min-height:var(--home-control-h);background:var(--surface-1);font-weight:400}
 .openrouter-grid{background:var(--line-0);border-bottom:1px solid var(--line-0)}
-.openrouter-stats,.openrouter-table,.openrouter-long-context{background:var(--surface-0);padding:1rem 1.25rem}
+.openrouter-stats,.openrouter-table{background:var(--surface-0);padding:1rem 1.25rem}
 .openrouter-stats{padding-left:0}
-.openrouter-long-context{padding-right:0}
 .openrouter-stats dl{background:var(--line-0);border:0;border-top:1px solid var(--line-0);border-bottom:1px solid var(--line-0)}
 .openrouter-stats dl>div{background:var(--surface-0);padding:.7rem .75rem .7rem 0}
 .openrouter-stats dl>div:nth-child(even){padding-left:.75rem}
@@ -177,10 +176,7 @@
 .openrouter-model{font-weight:500;color:var(--ink-0)}
 .openrouter-score{color:var(--ink-0);font-weight:500;font-variant-numeric:tabular-nums}
 .openrouter-provider-row>span:nth-child(n+4){font-family:var(--font-mono);font-variant-numeric:tabular-nums}
-.openrouter-long-context strong{font-size:var(--text-base);font-weight:600;color:var(--ink-0)}
-.openrouter-long-context>span:not(.console-label){color:var(--ink-1);font-size:var(--text-sm);font-weight:500;text-transform:none}
-.openrouter-long-context .console-label{font-size:var(--text-xs);color:var(--ink-2)}
-@media(max-width:980px){.openrouter-stats,.openrouter-table,.openrouter-long-context{padding-inline:0}}
+@media(max-width:980px){.openrouter-stats,.openrouter-table{padding-inline:0}}
 
 /* AA index readouts inside a card are plain label and value, not a box inside a box; magnitude is not colour-coded. */
 #model-browser .mdl4>div{border:0;background:none;padding:.15rem 0;text-align:left}

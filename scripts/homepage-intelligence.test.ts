@@ -17,7 +17,7 @@ const overviewSource = readPendingSource("src/components/IntelligenceOverview.as
 const overviewExplorerSource = readPendingSource("src/components/compare/OverviewExplorer.tsx");
 
 test("the source health strip exposes source dates and data mode labels", () => {
-  expect(sourceHealthSource).toContain('aria-label="Source health"');
+  expect(sourceHealthSource).toContain('aria-label="When each source was last read"');
   expect(sourceHealthSource).toContain("Last observed");
   expect(sourceHealthSource).toContain("Coverage");
   expect(sourceHealthSource).toContain("Status");

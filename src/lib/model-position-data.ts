@@ -1,5 +1,5 @@
 /**
- * Build-time loader for the "Where it sits" chart and the lists beside it.
+ * Build-time loader for the "Against other models" chart and the lists beside it.
  *
  * Every model page shares the same background: all current AA records in one cohort, their
  * Pareto line, and the axes. That geometry is computed once per (cost measure, cohort) and

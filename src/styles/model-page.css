@@ -161,7 +161,7 @@
 .model-page details[open] > summary h2::after, .position-more[open] > summary::after { transform: rotate(225deg) translate(-2px, -2px); }
 .model-page summary:hover h2 { color: var(--signal-text); }
 
-/* Where it sits ------------------------------------------------------- */
+/* Against other models ------------------------------------------------------- */
 .model-position { display: grid; gap: var(--space-4); min-width: 0; padding-top: var(--space-5); border-top: 1px solid var(--line-0); }
 .position-layout { display: grid; gap: var(--space-6); grid-template-columns: minmax(0, 720px) minmax(0, 1fr); align-items: start; }
 .position-figure { margin: 0; display: grid; gap: var(--space-3); min-width: 0; }

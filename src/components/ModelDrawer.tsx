@@ -94,12 +94,7 @@ function formatContextLength(value: number | null | undefined): string {
 }
 
 function formatDate(value: string | null | undefined): string {
-  if (!value) return '-';
-  try {
-    return formatDay(value);
-  } catch {
-    return '-';
-  }
+  return value ? formatDay(value, '-') : '-';
 }
 
 function getScoreColor(score: number | null | undefined): string {

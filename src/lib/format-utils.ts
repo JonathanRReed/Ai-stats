@@ -66,13 +66,15 @@ const DAY_PACIFIC = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'num
  * A recorded date for reading: "Dec 24, 2026".
  * A value with a time of day is one of our readings and uses America/Los_Angeles;
  * a plain day or midnight UTC is a date stated by a source and stays in UTC.
+ * A date nobody can read is written as it was stored, or as `unreadable`.
  */
-export function formatDay(value: string | Date): string {
+export function formatDay(value: string | Date, unreadable = typeof value === 'string' && value ? value : 'Not recorded'): string {
   const date = value instanceof Date
     ? value
     : new Date(/^\d{4}-\d{2}-\d{2} /.test(value.trim())
         ? value.trim().replace(' ', 'T').replace(/([+-]\d{2})$/, '$1:00')
         : value.trim());
+  if (Number.isNaN(date.getTime())) return unreadable;
   const midnightUtc =
     date.getUTCHours() === 0 &&
     date.getUTCMinutes() === 0 &&

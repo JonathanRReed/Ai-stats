@@ -9,8 +9,6 @@ import {parseFiniteMetricValue} from "../../../lib/metric-values";
 export function createOpenRouterBoard({
   openRouterRankSelect,
   openRouterProviderBoard,
-  openRouterBoardTitle,
-  openRouterBoardNote,
   openRouterColDetail,
   openRouterColValue,
   searchInput,
@@ -39,12 +37,12 @@ export function createOpenRouterBoard({
   };
 
   const OPENROUTER_RANK_METRICS = [
-    { key: "catalog", label: "Catalog coverage", detailLabel: "Route detail", note: "OpenRouter catalog", kind: "catalog", direction: "desc" },
-    { key: "tools", label: "Tool-ready routes", detailLabel: "Vision routes", note: "OpenRouter supported parameters", kind: "tools", direction: "desc" },
-    { key: "vision", label: "Vision coverage", detailLabel: "Tool-ready routes", note: "OpenRouter input modalities", kind: "vision", direction: "desc" },
-    { key: "context", label: "Max context", detailLabel: "Largest context model", note: "OpenRouter context windows", kind: "context", direction: "desc" },
-    { key: "input_price", label: "Lowest input price", detailLabel: "Cheapest route model", note: "OpenRouter route pricing", kind: "input_price", direction: "asc" },
-    { key: "output_price", label: "Lowest output price", detailLabel: "Cheapest route model", note: "OpenRouter route pricing", kind: "output_price", direction: "asc" },
+    { key: "catalog", label: "Models", valueLabel: "Read images", detailLabel: "Use tools", kind: "catalog", direction: "desc" },
+    { key: "tools", label: "Use tools", detailLabel: "Read images", kind: "tools", direction: "desc" },
+    { key: "vision", label: "Read images", detailLabel: "Use tools", kind: "vision", direction: "desc" },
+    { key: "context", label: "Max context", detailLabel: "Model", kind: "context", direction: "desc" },
+    { key: "input_price", label: "Lowest input price", detailLabel: "Model", kind: "input_price", direction: "asc" },
+    { key: "output_price", label: "Lowest output price", detailLabel: "Model", kind: "output_price", direction: "asc" },
   ];
 
   const getOpenRouterRankMetric = (key) =>
@@ -131,10 +129,8 @@ export function createOpenRouterBoard({
       .map((group) => {
         const base = {
           ...group,
-          leaderName:
-            group.maxContextModel?.name ||
-            `${group.tools} tool-ready, ${group.vision} vision`,
-          displayScore: String(group.total),
+          leaderName: String(group.tools),
+          displayScore: String(group.vision),
           scoreValue: group.total,
           model: null,
         };
@@ -160,7 +156,7 @@ export function createOpenRouterBoard({
         if (metric.kind === "tools") {
           return {
             ...base,
-            leaderName: `${group.vision} vision routes`,
+            leaderName: String(group.vision),
             displayScore: String(group.tools),
             scoreValue: group.tools,
           };
@@ -169,7 +165,7 @@ export function createOpenRouterBoard({
         if (metric.kind === "vision") {
           return {
             ...base,
-            leaderName: `${group.tools} tool-ready routes`,
+            leaderName: String(group.tools),
             displayScore: String(group.vision),
             scoreValue: group.vision,
           };
@@ -215,10 +211,8 @@ export function createOpenRouterBoard({
       )
       .slice(0, 8);
 
-    if (openRouterBoardTitle) openRouterBoardTitle.textContent = metric.label;
-    if (openRouterBoardNote) openRouterBoardNote.textContent = metric.note;
     if (openRouterColDetail) openRouterColDetail.textContent = metric.detailLabel;
-    if (openRouterColValue) openRouterColValue.textContent = metric.label;
+    if (openRouterColValue) openRouterColValue.textContent = metric.valueLabel ?? metric.label;
 
     openRouterProviderBoard.innerHTML = rows
       .map((row) => {
@@ -229,7 +223,7 @@ export function createOpenRouterBoard({
           : "";
         const providerQuery = escapeHtml(getProviderSearchValue(row.provider));
         const rowLabel = escapeHtml(
-          `Provider ${row.provider}. ${metric.detailLabel} ${row.leaderName}. ${metric.label} ${row.displayScore}. Models ${row.total}. Max context ${formatContextLength(row.maxContext)}.`,
+          `${row.provider}. ${metric.detailLabel} ${row.leaderName}. ${metric.valueLabel ?? metric.label} ${row.displayScore}. Models ${row.total}. Max context ${formatContextLength(row.maxContext)}.`,
         );
         return `
           <li>

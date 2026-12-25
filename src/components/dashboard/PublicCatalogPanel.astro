@@ -1,48 +1,29 @@
 ---
-import type {AaModel,PublicCatalogModels} from "../../lib/supabase";
+import type {PublicCatalogModels} from "../../lib/supabase";
 import {formatContextLength} from "../../lib/dashboard-format";
 
-// Public catalog panel in "Sources and coverage": OpenRouter, Hugging Face and
-// LiteLLM routing and availability signals. The client script re-renders the
-// provider board when #openrouter-rank-metric changes or live data loads.
+// Public catalog panel in "Sources": what OpenRouter, Hugging Face and LiteLLM list. The client script
+// re-renders the lab table when #openrouter-rank-metric changes or live data loads.
 interface Props {
   publicCatalogs: PublicCatalogModels;
-  models: AaModel[];
 }
-const {publicCatalogs, models} = Astro.props;
+const {publicCatalogs} = Astro.props;
 const {
   openRouterModels,
   huggingFaceModels,
   liteLlmModels,
   openRouterUsageRankings,
   openRouterProviders,
-  openRouterModelCount,
-  openRouterEmbeddingModels,
-  openRouterEndpointSummaries,
 } = publicCatalogs;
 
-const openRouterToolModels = openRouterModels.filter((model) =>
-  model.supported_parameters.includes("tools"),
-);
-const openRouterVisionModels = openRouterModels.filter((model) =>
-  model.input_modalities.includes("image"),
-);
-const matchedOpenRouterModels = models.filter((model) => model.openrouter_id);
-const matchedHuggingFaceModels = models.filter((model) => model.hf_model_id);
-const matchedLiteLlmModels = models.filter((model) => model.litellm_model_id);
-const topHuggingFaceMatch =
-  [...matchedHuggingFaceModels].sort(
-    (a, b) => Number(b.hf_downloads ?? 0) - Number(a.hf_downloads ?? 0),
-  )[0] ?? null;
-const topLiteLlmContextMatch =
-  [...matchedLiteLlmModels].sort(
-    (a, b) =>
-      Number(b.litellm_max_input_tokens ?? 0) -
-      Number(a.litellm_max_input_tokens ?? 0),
-  )[0] ?? null;
-const matchedOpenRouterEndpointModels = models.filter(
-  (model) => Number(model.openrouter_endpoint_provider_count ?? 0) > 0,
-);
+// OpenRouter lists every kind of model. Most write text; some only draw, speak or sort.
+const making = (kind: string) => openRouterModels.filter((model) => model.output_modalities.includes(kind)).length;
+const totals: [string, number][] = [
+  ["Models on OpenRouter", openRouterModels.length],
+  ["Write text", making("text")],
+  ["Embedding models", making("embeddings")],
+  ["Providers", openRouterProviders.length],
+];
 const openRouterProviderUsage = openRouterUsageRankings.reduce(
   (summary, ranking) => {
     const provider = ranking.provider ?? "unknown";
@@ -121,9 +102,9 @@ const openRouterProviderSummary = Object.values(
   .slice(0, 6);
 
 const openRouterRankOptions = [
-  { key: "catalog", label: "Catalog coverage" },
-  { key: "tools", label: "Tool-ready routes" },
-  { key: "vision", label: "Vision coverage" },
+  { key: "catalog", label: "Models" },
+  { key: "tools", label: "Use tools" },
+  { key: "vision", label: "Read images" },
   { key: "context", label: "Max context" },
   { key: "input_price", label: "Lowest input price" },
   { key: "output_price", label: "Lowest output price" },
@@ -141,7 +122,7 @@ const openRouterRankOptions = [
     >
       <header class="openrouter-header">
         <div>
-          <h2>Public catalog data</h2>
+          <h2>Models listed by other sites</h2>
         </div>
         <div class="openrouter-actions">
           <label for="openrouter-rank-metric">Order by</label>
@@ -167,54 +148,24 @@ const openRouterRankOptions = [
         <button type="button" id="openrouter-catalog-retry" class="toolbar-control px-3 py-1 text-xs text-text">Retry</button>
       </p>
       <div class="openrouter-grid">
-        <section class="openrouter-stats" aria-label="Public catalog totals">
+        <section class="openrouter-stats" aria-label="OpenRouter totals">
           <dl>
-            <div>
-              <dt>OR models</dt>
-              <dd>{openRouterModelCount?.count ?? openRouterModels.length}</dd>
-            </div>
-            <div>
-              <dt>OR routes</dt>
-              <dd>{openRouterModels.length}</dd>
-            </div>
-            <div>
-              <dt>Providers</dt>
-              <dd>{openRouterProviders.length}</dd>
-            </div>
-            <div>
-              <dt>Embeddings</dt>
-              <dd>{openRouterEmbeddingModels.length}</dd>
-            </div>
-            <div>
-              <dt>HF matched</dt>
-              <dd>{matchedHuggingFaceModels.length}</dd>
-            </div>
-            <div>
-              <dt>LiteLLM matched</dt>
-              <dd>{matchedLiteLlmModels.length}</dd>
-            </div>
-            <div>
-              <dt>OR matched</dt>
-              <dd>{matchedOpenRouterModels.length}</dd>
-            </div>
-            <div>
-              <dt>Route detail</dt>
-              <dd>{matchedOpenRouterEndpointModels.length}</dd>
-            </div>
+            {totals.map(([label, count]) => (
+              <div>
+                <dt>{label}</dt>
+                <dd>{count.toLocaleString("en-US")}</dd>
+              </div>
+            ))}
           </dl>
-          <p>
-            Routing and availability signals. Benchmark scores stay AA and Epoch.
-          </p>
         </section>
-        <section class="openrouter-table" aria-label="Public catalog provider coverage">
+        <section class="openrouter-table" aria-label="Labs on OpenRouter">
           <div class="openrouter-table-meta">
-            <span id="openrouter-board-title">Provider coverage</span>
-            <small id="openrouter-board-note">OpenRouter route catalog</small>
+            <span>Labs on OpenRouter</span>
           </div>
           <div class="openrouter-table-head">
-            <span>Provider</span>
-            <span id="openrouter-col-detail">Tool-ready routes</span>
-            <span id="openrouter-col-value">Catalog models</span>
+            <span>Lab</span>
+            <span id="openrouter-col-detail">Use tools</span>
+            <span id="openrouter-col-value">Read images</span>
             <span>Models</span>
             <span>Max ctx</span>
           </div>
@@ -224,15 +175,15 @@ const openRouterRankOptions = [
                 <button
                   type="button"
                   class="openrouter-provider-row"
-                  aria-label={`Provider ${provider.provider}. Tool-ready routes ${provider.tools}. Models ${provider.total}. Max context ${formatContextLength(provider.maxContext)}.`}
+                  aria-label={`${provider.provider}. Use tools ${provider.tools}. Read images ${provider.vision}. Models ${provider.total}. Max context ${formatContextLength(provider.maxContext)}.`}
                   data-openrouter-provider={provider.provider}
                   data-openrouter-provider-query={provider.provider}
                 >
                   <span class="openrouter-model" title={provider.provider}>
                     {provider.provider}
                   </span>
-                  <span class="openrouter-leader">{provider.tools} tool-ready</span>
-                  <span class="openrouter-score">{provider.total}</span>
+                  <span class="openrouter-leader">{provider.tools}</span>
+                  <span class="openrouter-score">{provider.vision}</span>
                   <span>{provider.total}</span>
                   <span>{formatContextLength(provider.maxContext)}</span>
                 </button>
@@ -240,18 +191,6 @@ const openRouterRankOptions = [
             ))}
           </ul>
         </section>
-        <aside class="openrouter-long-context">
-          <span class="console-label">Useful catalog signals</span>
-          <strong>{topHuggingFaceMatch?.name ?? topLiteLlmContextMatch?.name ?? "-"}</strong>
-          <span>
-            {topHuggingFaceMatch
-              ? `${Number(topHuggingFaceMatch.hf_downloads ?? 0).toLocaleString()} HF downloads`
-              : `${formatContextLength(topLiteLlmContextMatch?.litellm_max_input_tokens)} LiteLLM context`}
-          </span>
-          <small>
-            {`${openRouterToolModels.length} OpenRouter tool-ready routes, ${openRouterVisionModels.length} vision routes, ${openRouterEndpointSummaries.length} endpoint checks`}
-          </small>
-        </aside>
       </div>
     </section>
   ) : null

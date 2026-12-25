@@ -30,14 +30,7 @@ const latestObserved = models
   .filter((date) => !Number.isNaN(date.getTime()))
   .sort((a, b) => b.getTime() - a.getTime())[0];
 
-const formatTrackedDate = (value: string | null | undefined): string => {
-  if (!value) return "Unknown";
-  try {
-    return formatDay(value);
-  } catch {
-    return "Unknown";
-  }
-};
+const formatTrackedDate = (value: string | null | undefined): string => value ? formatDay(value, "Unknown") : "Unknown";
 const identities = new Map(buildExplorerCatalog(currentMeasuredModels, []).map((model) => [model.id, model]));
 const number = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
 const read = (model: AaModel) => {

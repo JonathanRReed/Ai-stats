@@ -119,14 +119,7 @@ const description = modelPageDescription(record);
 const graph = buildModelJsonLd(record, facts);
 const jsonLd = JSON.stringify({ "@context": "https://schema.org", "@graph": graph });
 
-const formatDate = (value: string | null): string => {
-  if (!value) return "Not recorded";
-  try {
-    return formatDay(value);
-  } catch {
-    return "Not recorded";
-  }
-};
+const formatDate = (value: string | null): string => value ? formatDay(value, "Not recorded") : "Not recorded";
 const money = (value: number | null): string => tokenPrice(value) ?? "Not available";
 const pointsOrNull = (value: number | null | undefined): string | null => (value == null ? null : formatPoints(value));
 const formatMetric = (m: ModelPageMetric): string => {
@@ -235,7 +228,7 @@ const missingGroups = [
   { title: "Speed and latency", metrics: record.speed },
   { title: "Context", metrics: record.context },
   { title: "Benchmark scores", metrics: record.benchmarks },
-  { title: "Indexes", metrics: record.indexes },
+  { title: "Index scores", metrics: record.indexes },
 ].map((group) => ({ ...group, metrics: group.metrics.filter((m) => m.value === null) })).filter((group) => group.metrics.length);
 
 // The spec sheet: one band per question, so no band ends short of its neighbor. A source is named once, beside the title when a band has only one.
@@ -293,7 +286,7 @@ const unmeasured = !bands.length && !position && !variants.length && !results.le
 
 const sourceLinks = [
   { name: "Artificial Analysis", href: "https://artificialanalysis.ai/", note: "Prices, speed, latency, benchmark scores and indexes." },
-  record.catalog.openRouterUrl ? { name: "OpenRouter", href: record.catalog.openRouterUrl, note: "Catalog identity, context length, route prices, and modalities." } : null,
+  record.catalog.openRouterUrl ? { name: "OpenRouter", href: record.catalog.openRouterUrl, note: "Names, context length, route prices, and modalities." } : null,
   record.catalog.huggingFaceUrl ? { name: "Hugging Face Hub", href: record.catalog.huggingFaceUrl, note: "Public repository activity." } : null,
   record.catalog.liteLlmId ? { name: "LiteLLM", href: "https://github.com/BerriAI/litellm", note: "Token limits and capability flags." } : null,
   record.epochRuns.length ? { name: "Epoch AI Benchmarking Hub", href: "https://epoch.ai/benchmarks", note: "Independent benchmark runs." } : null,
@@ -338,7 +331,7 @@ const sourceLinks = [
       ) : null}
       {position ? (
         <div class="model-beaten">
-          <h2 id="beaten-heading">Scores as high for less</h2>
+          <h2 id="beaten-heading">Same or better score for less</h2>
           {position.cheapest.length ? (
             <ul aria-labelledby="beaten-heading">
               {position.cheapest.map((point) => {
@@ -463,7 +456,7 @@ const sourceLinks = [
       {showCatalog ? (
         <details class="receipt-row receipt-fold" open data-fold>
           <summary>
-            <h2 id="catalog-heading">Catalog identity</h2>
+            <h2 id="catalog-heading">On other sites</h2>
           </summary>
           <div class="receipt-wrap"><table class="receipt">
             <thead>

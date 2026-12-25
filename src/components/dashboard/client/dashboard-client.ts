@@ -114,10 +114,6 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
   const openRouterProviderBoard = document.getElementById(
     "openrouter-provider-board",
   );
-  const openRouterBoardTitle = document.getElementById(
-    "openrouter-board-title",
-  );
-  const openRouterBoardNote = document.getElementById("openrouter-board-note");
   const openRouterColDetail = document.getElementById("openrouter-col-detail");
   const openRouterColValue = document.getElementById("openrouter-col-value");
   const publicCatalogNotice = document.getElementById(
@@ -380,8 +376,6 @@ const initializeDashboard = (currentRoot, signal, isCurrentDashboard) => {
   const {renderOpenRouterProviderLeaderboard, bindOpenRouterProviderRows} = createOpenRouterBoard({
     openRouterRankSelect,
     openRouterProviderBoard,
-    openRouterBoardTitle,
-    openRouterBoardNote,
     openRouterColDetail,
     openRouterColValue,
     searchInput,
