@@ -1,7 +1,7 @@
 import {expect,test} from 'bun:test';
-import {existsSync,readFileSync} from 'node:fs';
-const path='src/styles/compare-explorer.css';
-const css=existsSync(path)?readFileSync(path,'utf8'):'';
+import {readFileSync} from 'node:fs';
+// Explore loads these two, in this order.
+const css=['compare-explorer','explore-page'].map(name=>readFileSync(`src/styles/${name}.css`,'utf8')).join('\n');
 const component=readFileSync('src/components/compare/CompareExplorer.tsx','utf8');
 test('mobile explorer uses a native modal filter drawer and returns focus',()=>{
   expect(component).toContain('<dialog');
