@@ -8,15 +8,18 @@ import BenchmarkBarRow from "./BenchmarkBarRow.astro";
 import { formatTick, type BenchmarkCohort } from "../../lib/benchmark-pages";
 import { boardTags } from "../../lib/benchmark-level-leads";
 import { DEFAULT_OFF, levelOut } from "../../lib/levels";
+import { barFilterParam, barFilterScript } from "../../lib/bar-filter";
 import "../../styles/levels.css";
 import { runInterval, splitConditions, spreadSummary } from "../../lib/benchmark-run-columns";
 
 interface Props {
   cohort: BenchmarkCohort;
   visible?: number;
+  /** Which board of its page this is. */
+  index?: number;
 }
 
-const { cohort, visible = 15 } = Astro.props;
+const { cohort, visible = 15, index = 0 } = Astro.props;
 const { unit } = cohort;
 // A rating has no zero: its bars become dots on the range the runs cover.
 const rating = /\b(elo|arena)\b/i.test(cohort.metric ?? "");
@@ -40,7 +43,7 @@ const head = shown.slice(0, visible), rest = shown.slice(visible);
   <template>{out.map((item) => <BenchmarkBarRow {...props(item, 0)} />)}</template>
   {rows.length > visible && (
     <div class="data-find bench-filter">
-      <input type="search" aria-label="Filter ranked models" placeholder="Filter by model or lab" autocomplete="off" />
+      <input type="search" aria-label="Filter ranked models" placeholder="Filter by model or lab" autocomplete="off" data-param={barFilterParam(index)} />
       <span role="status"></span>
     </div>
   )}
@@ -50,42 +53,18 @@ const head = shown.slice(0, visible), rest = shown.slice(visible);
     <span></span>
   </div>
   <ol class="bench-bars">
-    {head.map((item, index) => <BenchmarkBarRow {...props(item, index + 1)} />)}
+    {head.map((item, at) => <BenchmarkBarRow {...props(item, at + 1)} />)}
   </ol>
   <p class="levels-empty" role="status" hidden={shown.length > 0}>No run is left at these levels. <button type="button" data-levels-default>Back to default</button></p>
   <details class="bench-bars-more" hidden={!rest.length}>
     <summary>Show the other {rest.length}</summary>
     <ol class="bench-bars" start={visible + 1}>
-      {rest.map((item, index) => <BenchmarkBarRow {...props(item, visible + index + 1)} />)}
+      {rest.map((item, at) => <BenchmarkBarRow {...props(item, visible + at + 1)} />)}
     </ol>
   </details>
 </div>
+{rows.length > visible && <script is:inline set:html={barFilterScript(index)} />}
 <script>
-  for (const frame of document.querySelectorAll(".bench-bars-frame")) {
-    const input = frame.querySelector<HTMLInputElement>(".bench-filter input");
-    const more = frame.querySelector<HTMLDetailsElement>(".bench-bars-more");
-    const count = frame.querySelector(".bench-filter span");
-    if (!input || !more || !count) continue;
-    const read = () => Array.from(frame.querySelectorAll<HTMLElement>(".bench-bar-row"), row => ({
-      row, name: row.querySelector(".bench-bar-name")!.textContent.toLowerCase(),
-    }));
-    let rows = read();
-    let expanded = more.open;
-    const apply = () => {
-      const terms = input.value.toLowerCase().split(/\s+/).filter(Boolean);
-      if (!frame.hasAttribute("data-filtered")) expanded = more.open;
-      frame.toggleAttribute("data-filtered", terms.length > 0);
-      more.open = terms.length > 0 || expanded;
-      let shown = 0;
-      for (const { row, name } of rows) {
-        row.hidden = !terms.every(term => name.includes(term));
-        if (!row.hidden) shown++;
-      }
-      count.textContent = !terms.length ? "" : shown ? `${shown} of ${rows.length}` : "No matches";
-    };
-    input.addEventListener("input", apply);
-    // The Levels menu puts other runs in the list.
-    frame.addEventListener("levels-drawn", () => { rows = read(); apply(); });
-    if (input.value) apply();
-  }
+  import { keepQuery } from "../../lib/search-field";
+  for (const input of document.querySelectorAll<HTMLInputElement>(".bench-filter input")) keepQuery(input, input.dataset.param);
 </script>

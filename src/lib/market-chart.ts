@@ -125,3 +125,18 @@ export function placeLabels(marks: readonly ({ id: string; label: string } & Spo
     return [];
   });
 }
+
+export type MarketView = { lab: string | null; every: boolean };
+/**
+ * The address after a press took one chart from `was` to `next`. The page's charts share it, so a press writes only what
+ * it changed: a lab picked out in the other chart stays.
+ */
+export function marketSearch(search: string, was: MarketView, next: MarketView): string {
+  const params = new URLSearchParams(search);
+  if (next.lab !== was.lab) {
+    if (next.lab) params.set('lab', next.lab); else if (params.get('lab') === was.lab) params.delete('lab');
+  }
+  // A lab with no current model opens on every record by itself, so the next lab needs it said.
+  if (next.every) params.set('records', 'all'); else if (was.every) params.delete('records');
+  return params.toString();
+}

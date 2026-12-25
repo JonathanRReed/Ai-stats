@@ -142,7 +142,7 @@ const fetched = page.fetchedAt ? page.fetchedAt.slice(0, 10) : null;
               <Section id={`${id}-board`}>Best runs</Section>
               {boardKey(cohort) ? <p>{boardKey(cohort)}</p> : null}
             </header>
-            <BenchmarkBars cohort={cohort} />
+            <BenchmarkBars cohort={cohort} index={index} />
             {picks ? <script is:inline set:html={LEVELS_DRAWN} /> : null}
           </section>
 

@@ -129,6 +129,38 @@ html[data-filtering] :is(.ml, .rv, .pg-scroll, .bl, .lb, .cl-days) {
 @keyframes filtering-reveal {
   to { visibility: visible; }
 }
+/* The parts of a block that wait for its script to draw what the visitor chose (kept-choice.ts, which also ends the wait).
+   Headings and buttons stay in sight and already say the choice; "soon" is a block still being read, up to its buttons.
+   The words come only when it takes long. Nothing here needs a script to show again: keeping-limit does that, a second
+   after the script's own limit. !important because reduced motion switches animations off in places; the delay stays. */
+#leaderboard-panels[data-keeping], #leaderboard-panels[data-keeping] ~ #leaderboard-attribution,
+[data-keeping~="soon"] :is(.usage-controls, .market-canvas, .market-panel),
+[data-keeping~="chart"] :is(.market-canvas, .market-legend, .usage-plot, .usage-inspector),
+[data-keeping~="key"] .market-key,
+[data-keeping~="figures"] :is(.usage-settings > p, .usage-movers, .usage-ranked) { visibility: hidden; animation: keeping-limit 1ms 5s forwards !important; }
+/* On paper nothing comes later. */
+@media print {
+  #leaderboard-panels[data-keeping], #leaderboard-panels[data-keeping] ~ #leaderboard-attribution,
+  [data-keeping] :is(.usage-controls, .market-canvas, .market-panel, .market-legend, .market-key, .usage-plot, .usage-inspector, .usage-settings > p, .usage-movers, .usage-ranked) { visibility: visible !important; }
+  #leaderboard-panels[data-keeping]::after, [data-keeping] :is(.market-canvas, .usage-canvas)::after { content: none !important; }
+}
+@keyframes keeping-limit { to { visibility: visible; } }
+/* On Back, Chrome puts the page back by an element it remembers in the block. It sometimes did that before the held block was all there, and landed 25 px off. Without one it goes by the scroll position. */
+[data-hold] { overflow-anchor: none; }
+[data-keeping] [data-wait]::after { content: none; }
+#leaderboard-panels[data-keeping], [data-keeping] .market-canvas { position: relative; }
+#leaderboard-panels[data-keeping]::after, [data-keeping] :is(.market-canvas, .usage-canvas)::after {
+  content: "Loading this view";
+  visibility: visible;
+  position: absolute;
+  left: 0;
+  top: 0.75rem;
+  color: var(--ink-1);
+  font: 400 var(--text-sm)/1.4 var(--font-sans);
+  animation: keeping-late 1ms 0.6s both, keeping-end 1ms 5s forwards;
+}
+@keyframes keeping-late { from { opacity: 0; } }
+@keyframes keeping-end { to { visibility: hidden; } }
 
 /* Touch only: small links in tables and fine print take taps 44px tall. Nothing moves. */
 @media (pointer: coarse) {
