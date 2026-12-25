@@ -20,7 +20,7 @@ import {standingLevels} from './market-chart';
 
 /** The routes this lane adds. The lead wires nav, sitemap and cross-links from this list. */
 export const marketLaneRoutes = (): {path: string; title: string; kind: 'page' | 'feed'}[] => [
-  {path: MARKET_PATH, title: 'Market signals', kind: 'page'},
+  {path: MARKET_PATH, title: 'Usage, speed and price', kind: 'page'},
   {path: CHANGES_PATH, title: 'What changed', kind: 'page'},
   {path: `${CHANGES_PATH}.xml`, title: 'What changed (Atom feed)', kind: 'feed'},
 ];

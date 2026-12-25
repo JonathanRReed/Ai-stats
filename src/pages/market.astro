@@ -73,7 +73,7 @@ const jumps = [
   { id: "routes", jump: "Route prices", has: routes.rows.length > 0 },
 ].filter((view) => view.has);
 
-const title = "OpenRouter usage, route prices and latency | AI Stats";
+const title = "AI model usage, speed and price | AI Stats";
 const described = [
   latency.points.length ? `Wait for the answer against output speed for ${countModels(latency.points)} AI models, from Artificial Analysis.` : "",
   routes.rows.length ? `Labs' prices on OpenRouter against the cheapest route for ${routes.rows.length} models.` : "",
@@ -81,12 +81,12 @@ const described = [
 ].filter(Boolean);
 const description = described.length
   ? fitDescription(described[0], ...described.slice(1))
-  : "AI model latency, OpenRouter route prices and usage, from source-dated data.";
+  : "AI model usage, speed and price, with the source and date of each number.";
 const pageUrl = `${SITE_ORIGIN}${MARKET_PATH}`;
 const dateModified = isoDay(newest([latencyObserved, routeFetchDate, usageScore.window?.asOf]));
 const jsonLd = JSON.stringify({
   "@context": "https://schema.org",
-  "@graph": pageJsonLd({ url: pageUrl, name: "Market signals", datasets: [
+  "@graph": pageJsonLd({ url: pageUrl, name: "Usage, speed and price", datasets: [
     { id: "usage", name: "OpenRouter usage against AA Intelligence Index", description: "Models with both an OpenRouter daily usage total and an AA Intelligence Index, joined only through a reviewed list of names.",
       isBasedOn: ["https://openrouter.ai/rankings", "https://artificialanalysis.ai/"], dateModified: isoDay(usageScore.window?.asOf), variables: ["OpenRouter tokens", "AA Intelligence Index"] },
     { id: "routes", name: "Lab price on OpenRouter against the cheapest route", description: "What a model costs per 1M tokens on OpenRouter, from the lab that made it and on the cheapest route.",
@@ -106,7 +106,7 @@ const jsonLd = JSON.stringify({
 
   <main id="main-content" class="eco-container page-main market-page">
     <header class="page-head market-hero">
-      <h1>Market signals</h1>
+      <h1>Usage, speed and price</h1>
       {jumps.length > 1 ? (
         <nav class="market-jump" aria-label="On this page">
           {jumps.map((view) => <a href={`#${view.id}`}>{view.jump}</a>)}
