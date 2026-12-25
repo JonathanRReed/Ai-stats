@@ -425,7 +425,7 @@ function ComparisonChart({series,referenceFrontier,scale,labels,endpointLane=fal
         if(record){bringIntoView(record,'start');record.querySelector('button')?.focus({preventScroll:true});}}}
       onClose={byKey=>{const {id}=activeInspectable;onDismiss?.();
         if(byKey)svgRef.current?.querySelector<SVGGElement>(`[data-point="${CSS.escape(id)}"]`)?.focus();}}/>:null}
-    {ends.length?<ul className="family-key" data-always={keyAlways||undefined} aria-label="Visible model families">
+    {ends.length?<ul className="family-key" data-always={keyAlways||undefined} data-score={yWords.short} data-value={xWords.short} aria-label="Visible model families">
       {ends.map(({group,point})=>{const activate=()=>onSolo?onSolo(soloFamily===group?null:group):onPin(point.id);
         return <li key={group}><button type="button" data-emphasis={emphasis(group)} aria-pressed={onSolo?soloFamily===group:undefined} onClick={activate}
           onPointerEnter={event=>{if(event.pointerType!=='touch')onPreview(point.id);}} onPointerLeave={event=>{if(event.pointerType!=='touch')onPreview(null);}}>

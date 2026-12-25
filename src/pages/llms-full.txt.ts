@@ -3,6 +3,7 @@ import { getModelPageRecords } from '../lib/model-pages-data';
 import { getDataFreshness, toIsoDate } from '../lib/data-freshness';
 import { modelRecordToText, SITE_ORIGIN } from '../lib/model-pages';
 import { SECTION_NAV } from '../lib/site-nav';
+import { getModelResults } from '../lib/model-results-data';
 import { getLabPages } from '../lib/lab-pages-data';
 import { getBenchmarkPages } from '../lib/benchmark-pages-data';
 import { getMatchups } from '../lib/head-to-head-data';
@@ -30,8 +31,9 @@ const EXTRA_PAGE_LISTS: { heading: string; load: () => Promise<{ path: string; t
  * reads this file quotes the same numbers a visitor sees.
  */
 export const GET: APIRoute = async () => {
-  const [records, freshness, extraLists] = await Promise.all([
+  const [records, { factsOf }, freshness, extraLists] = await Promise.all([
     getModelPageRecords(),
+    getModelResults(),
     getDataFreshness(),
     Promise.all(EXTRA_PAGE_LISTS.map(async (list) => ({ heading: list.heading, pages: await list.load() }))),
   ]);
@@ -75,7 +77,7 @@ export const GET: APIRoute = async () => {
   const body = providers
     .map((provider) => {
       const group = byProvider.get(provider) ?? [];
-      return [`## ${provider} (${group.length})`, '', ...group.map((record) => `${modelRecordToText(record)}\n`)].join('\n');
+      return [`## ${provider} (${group.length})`, '', ...group.map((record) => `${modelRecordToText(record, factsOf(record))}\n`)].join('\n');
     })
     .join('\n');
 
