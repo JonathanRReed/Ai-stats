@@ -4,6 +4,7 @@ import {formatChartNumber} from '../../lib/compare-geometry';
 import {axisValue,axisWords} from '../../lib/compare-axis';
 import {isTimeLabel,timeGap} from '../../lib/compare-task-time';
 import {conditionText,formatCount,formatUsd,reportedCost} from '../../lib/measure-format';
+import {formatDay} from '../../lib/format-utils';
 const KIND:Record<string,string>={ci95:'95% CI',stderr:'Standard error',sd:'Standard deviation'};
 const unitName=(unit:string)=>unit.charAt(0).toUpperCase()+unit.slice(1);
 /** The recorded interval as text, or null when it only repeats the standard error row. */
@@ -55,8 +56,8 @@ export default function ObservationDetails({point,series,pinned,onPin,onClose,fl
     <details className="observation-receipt"><summary>Measurement details</summary><dl>
       <div><dt>Reasoning label</dt><dd>{reasoningLabel(point.reasoning)}</dd></div>
       {receipt.indexVersion?<div><dt>Index version</dt><dd>{receipt.indexVersion}</dd></div>:null}
-      <div><dt>Observed</dt><dd>{receipt.observedAt?.slice(0,10)??'Not recorded'}</dd></div>
-      {receipt.fetchedAt?<div><dt>Retrieved</dt><dd>{receipt.fetchedAt.slice(0,10)}</dd></div>:null}
+      <div><dt>Observed</dt><dd>{receipt.observedAt?formatDay(receipt.observedAt):'Not recorded'}</dd></div>
+      {receipt.fetchedAt?<div><dt>Retrieved</dt><dd>{formatDay(receipt.fetchedAt)}</dd></div>:null}
       <div><dt>Conditions</dt><dd>{receipt.conditions?conditionText(receipt.conditions):'Not recorded'}</dd></div>
       {receipt.snapshotId?<div><dt>Snapshot</dt><dd>{receipt.snapshotId}</dd></div>:null}
       <div><dt>Record ID</dt><dd>{point.id}</dd></div>

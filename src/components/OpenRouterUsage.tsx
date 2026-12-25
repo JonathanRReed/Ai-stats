@@ -7,6 +7,7 @@ import '../styles/compare-explorer.css';
 import {usePageData} from '../lib/use-page-data';
 import {drawn,keepChoice,keptChoice,takeOver} from '../lib/kept-choice';
 import {pct} from '../lib/chart-responsive';
+import {formatDay} from '../lib/format-utils';
 type Props={packed:string|null;models?:string[];names?:Record<string,UsageName>;historyUrl?:string;receipt?:{fetchedAt:string;publishedAt:string;status:string}|null};
 const isRest=(key:string)=>key==='unselected'||key==='other';
 const restLabel=(key:string)=>key==='other'?'Outside the daily top 50':'Other ranked models';
@@ -14,8 +15,7 @@ const compactFmt=new Intl.NumberFormat('en-US',{notation:'compact',maximumFracti
 const compact=(value:number|bigint)=>compactFmt.format(value);
 const monthDayFmt=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
 const monthDay=(iso:string)=>monthDayFmt.format(new Date(iso+'T00:00:00Z'));
-const dayFmt=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
-const day=(iso:string)=>dayFmt.format(new Date(iso));
+const day=(iso:string)=>formatDay(iso);
 const percent=(value:number)=>value.toFixed(value<1?2:1)+'%';
 const windowLine=(summary:UsageSummary)=>{
  const gaps=summary.days-summary.daysWithData;

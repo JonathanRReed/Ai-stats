@@ -4,6 +4,7 @@ import type {CompareSeries,SeriesPoint} from '../../lib/compare-series';
 import {reasoningLabel,reasoningRank} from '../../lib/compare-family-lines';
 import {axisWords,exactValue} from '../../lib/compare-axis';
 import {labFamilyColor} from '../../lib/family-color';
+import {formatDay} from '../../lib/format-utils';
 
 type SortKey='label'|'reasoning'|'x'|'y'|'speed'|'released'|'observed';
 type Props={series:CompareSeries;points:SeriesPoint[];referenceIds:ReadonlySet<string>;activeId:string|null;onPin:(id:string)=>void};
@@ -41,7 +42,7 @@ export default function CompareTable({series,points,referenceIds,activeId,onPin}
       {scatter?<td className="num">{exactValue(point.x,series.xLabel)}</td>:null}
       {speeds?<td className="num">{point.outputSpeed===undefined?'–':formatChartNumber(point.outputSpeed)}</td>:null}
       <td className="num">{point.releasedAt??'–'}</td>
-      <td className="num">{point.receipt.observedAt?.slice(0,10)??'–'}</td>
+      <td className="num">{point.receipt.observedAt?formatDay(point.receipt.observedAt):'–'}</td>
       <td>{point.receipt.sourceUrl?<a href={point.receipt.sourceUrl} target="_blank" rel="noreferrer">{point.receipt.source}</a>:point.receipt.source}</td>
     </tr>)}</tbody>
   </table></div>;

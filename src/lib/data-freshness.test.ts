@@ -2,6 +2,8 @@
 
 import { expect, test } from "bun:test";
 import {
+  formatDataDate,
+  formatIsoDay,
   getFreshnessUpdatedAt,
   mergeSourceFreshness,
   resolveSourceFreshness,
@@ -162,4 +164,15 @@ test('a line that names one source never carries the newest date of every source
   expect(pages.length).toBeGreaterThan(20);
   for (const path of pages) expect(await Bun.file(path).text(), path).not.toMatch(/formatDataDate\([^)]*updatedAt/);
   expect(await Bun.file('src/pages/models/index.astro').text()).toContain('formatDataDate(freshness.aaLastSeen)');
+});
+
+test('formatDataDate and formatIsoDay follow the Pacific reading-date rule and keep plain days in UTC', () => {
+  expect(formatDataDate(new Date('2026-12-25T01:44:00Z'))).toBe('Dec 24, 2026');
+  expect(formatDataDate(new Date('2026-12-25T00:00:00Z'))).toBe('Dec 25, 2026');
+  expect(formatDataDate(null)).toBeNull();
+  expect(formatIsoDay('2026-12-25T01:44:00Z')).toBe('Dec 24, 2026');
+  expect(formatIsoDay('2026-12-25 01:44:00+00')).toBe('Dec 24, 2026');
+  expect(formatIsoDay('2026-12-25')).toBe('Dec 25, 2026');
+  expect(formatIsoDay('not-a-date')).toBe('not-a-date');
+  expect(formatIsoDay(null)).toBeNull();
 });

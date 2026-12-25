@@ -216,7 +216,7 @@ test("a benchmark page dates its last read only once the source has failed for o
   const snapshot = { schemaVersion: 1, sourceKey: "apex-agents", benchmarkVersion: "v1.1", sourceUrl: "https://example.com/", observedAt: null, records: [],
     fetchedAt: "2026-11-30T13:39:30.574Z" } as PublisherSnapshot;
   const failed = (lastAttemptAt?: string) => lastReadBeforeFailing({ ...snapshot, refreshStatus: "failed", ...(lastAttemptAt ? { lastAttemptAt } : {}) });
-  expect(failed("2026-12-24T16:20:46.595Z")).toBe("2026-11-30");
+  expect(failed("2026-12-24T16:20:46.595Z")).toBe("2026-11-30T13:39:30.574Z");
   expect(failed("2026-12-02T13:39:30.574Z")).toBeNull();
   expect(failed()).toBeNull();
   expect(lastReadBeforeFailing(snapshot)).toBeNull();

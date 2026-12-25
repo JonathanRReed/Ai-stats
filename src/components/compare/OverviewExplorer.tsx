@@ -17,6 +17,7 @@ import {droppedNote,lineOutside} from '../../lib/compare-same-models';
 import {KEPT_AS,pressedView,takeOverView,viewName,type ChartView} from '../../lib/first-press';
 import {keepChoice} from '../../lib/kept-choice';
 import {TASK_TIME,TASK_TIME_DETAIL,TASK_TIME_METHOD,TASK_TIME_METHOD_URL} from '../../lib/compare-task-time';
+import {formatDay} from '../../lib/format-utils';
 
 import '../../styles/compare-explorer.css';
 import {displayName} from '../../lib/model-name-parts';
@@ -27,10 +28,10 @@ import '../../styles/overview-explorer.css';
  * `view`, which answers a press on an axis or a scale until then (first-press.ts).
  */
 type Props = { initial: OverviewInitial; catalogUrl: string; still?: boolean; view?: ChartView; /** When Artificial Analysis' time per task was read. */timeReadAt?: string | null };
-const dateFormatter = new Intl.DateTimeFormat('en-US', {month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
-const dateLabel = (value: string | null) => value && Number.isFinite(Date.parse(value))
-  ? dateFormatter.format(new Date(value))
-  : 'Date unavailable';
+const dateLabel = (value: string | null) => {
+  if (!value) return 'Date unavailable';
+  try { return formatDay(value); } catch { return 'Date unavailable'; }
+};
 
 export default function OverviewExplorer({initial,catalogUrl,still=false,view,timeReadAt=null}: Props) {
   const {data: remaining,failed,retry}=usePageData<Array<[number,ExplorerModel]>>(catalogUrl);

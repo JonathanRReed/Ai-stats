@@ -30,6 +30,11 @@ const versions = [...new Set(labs.flatMap((lab) => lab.indexVersions))];
 const sharedScale = versions.length === 1 && labs.every(lab =>
   lab.models.every(model => model.index === null || model.indexVersion === versions[0]));
 const lastSeen = labs.map((lab) => lab.lastSeenDate).filter((value): value is string => Boolean(value)).sort();
+const lastSeenAt = labs
+  .map((lab) => lab.lastSeenAt)
+  .filter((value): value is string => Boolean(value && Number.isFinite(Date.parse(value))))
+  .sort((a, b) => Date.parse(a) - Date.parse(b))
+  .at(-1);
 const dateModified = lastSeen[lastSeen.length - 1];
 const today = dateModified ?? new Date().toISOString().slice(0, 10);
 const rows = labs.map((lab) => ({ lab, ...labRow(lab, today) }))
@@ -80,7 +85,7 @@ const jsonLd = JSON.stringify({
     <header class="page-head">
       <div class="list-head">
         <h1>Labs</h1>
-        <p class="list-count">{labs.length ? <>{labs.length} labs, {modelCount.toLocaleString("en-US")} models. Source: <a href="https://artificialanalysis.ai/" rel="noopener noreferrer">Artificial Analysis</a>{versions.length === 1 ? `, Index v${versions[0]}` : ""}, {formatIsoDay(today)}</> : "Lab data is temporarily unavailable."}</p>
+        <p class="list-count">{labs.length ? <>{labs.length} labs, {modelCount.toLocaleString("en-US")} models. Source: <a href="https://artificialanalysis.ai/" rel="noopener noreferrer">Artificial Analysis</a>{versions.length === 1 ? `, Index v${versions[0]}` : ""}, {formatIsoDay(lastSeenAt ?? today)}</> : "Lab data is temporarily unavailable."}</p>
       </div>
       {labs.length > 0 && (
         <>

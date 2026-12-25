@@ -81,7 +81,7 @@ export function reviewedRunPaths(
 type Paid = { usd: number; for: string };
 
 /** Where a figure can be checked, and the day it was measured, or read when the publisher gives no day. */
-export type RunSource = { host: string; url: string; date: { verb: string; day: string } | null };
+export type RunSource = { host: string; url: string; date: { verb: string; day: string; at?: string } | null };
 
 export type ModelResult = {
   slug: string; path: string; name: string;
@@ -161,9 +161,9 @@ function costOf(page: BenchmarkPage, run: LeaderRow, indexCosts: ReadonlyMap<str
 function sourceOf(page: BenchmarkPage, run: LeaderRow | null): RunSource | null {
   const url = page.source === 'artificial-analysis' ? page.attribution.sourceUrl : run?.sourceUrl ?? page.attribution.sourceUrl;
   if (!url) return null;
-  const measured = run && runDate(run), read = page.fetchedAt?.slice(0, 10);
+  const measured = run && runDate(run), read = page.fetchedAt;
   return { host: new URL(url).hostname.replace(/^www\./, ''), url,
-    date: measured ? { verb: measured.basis.label.toLowerCase(), day: measured.value } : read ? { verb: 'read', day: read } : null };
+    date: measured ? { verb: measured.basis.label.toLowerCase(), day: measured.value } : read ? { verb: 'read', day: read.slice(0, 10), at: read } : null };
 }
 /** One benchmark's own line, worst entry to best. Every entry is a tick on it. */
 function lineOf(cohort: BenchmarkCohort): { at: (value: number) => number | null; ticks: string } {

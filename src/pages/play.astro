@@ -18,6 +18,7 @@ import { availableDailies } from "../components/play/day-state";
 import { PLAY_PATH } from "../lib/site-routes";
 import { TIE_DAYS } from "../lib/daily-lineup";
 import { MONTH_FALLOFF, MONTH_LABS, missingLabs, monthScore, unpackReleases } from "../lib/daily-month";
+import { formatDay } from "../lib/format-utils";
 
 export const prerender = true;
 
@@ -37,9 +38,15 @@ const thirds = SET_THIRD.filter(offers), nameDays = namedOn(data);
 const description = "Three quick puzzles a day on real AI model data: call higher or lower, build a timeline, and one that changes daily.";
 /** What today's puzzles were dealt from. A saved day has no date for its numbers. */
 const dealt = dataForDay(data, utcDayIndex(new Date()));
-const dataDate = dealt.dataDate
-  ? new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(dealt.dataDate + "T00:00:00Z"))
+const plottedIds = new Set(dealt.points.map((point) => point.id));
+const dataObservedAt = dealt.dataDate
+  ? pages
+      .filter((page) => plottedIds.has(page.id) && page.lastSeen && Number.isFinite(Date.parse(page.lastSeen)))
+      .map((page) => page.lastSeen!)
+      .sort((a, b) => Date.parse(a) - Date.parse(b))
+      .at(-1) ?? dealt.dataDate
   : null;
+const dataDate = dataObservedAt ? formatDay(dataObservedAt) : null;
 ---
 
 <Layout

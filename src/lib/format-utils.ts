@@ -59,9 +59,27 @@ export function sanitizeHTML(str: string): string {
   return div.innerHTML;
 }
 
-const DAY = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
-/** A recorded date for reading: "Dec 24, 2026". The UTC day, whatever the reader's own zone. */
-export const formatDay = (value: string): string => DAY.format(new Date(value));
+const DAY_UTC = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+const DAY_PACIFIC = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'America/Los_Angeles' });
+
+/**
+ * A recorded date for reading: "Dec 24, 2026".
+ * A value with a time of day is one of our readings and uses America/Los_Angeles;
+ * a plain day or midnight UTC is a date stated by a source and stays in UTC.
+ */
+export function formatDay(value: string | Date): string {
+  const date = value instanceof Date
+    ? value
+    : new Date(/^\d{4}-\d{2}-\d{2} /.test(value.trim())
+        ? value.trim().replace(' ', 'T').replace(/([+-]\d{2})$/, '$1:00')
+        : value.trim());
+  const midnightUtc =
+    date.getUTCHours() === 0 &&
+    date.getUTCMinutes() === 0 &&
+    date.getUTCSeconds() === 0 &&
+    date.getUTCMilliseconds() === 0;
+  return (midnightUtc ? DAY_UTC : DAY_PACIFIC).format(date);
+}
 
 export const log = import.meta.env.DEV ? console.log.bind(console) : (() => {}) as typeof console.log;
 export const warn = import.meta.env.DEV ? console.warn.bind(console) : (() => {}) as typeof console.warn;

@@ -449,15 +449,16 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
   const pairFirst=pinned&&compareId?displayedById.get(pinned)??null:null;
   const pairSecond=pairFirst&&compareId?displayedById.get(compareId)??null:null;
   // Each source once, with its link and the newest date among the records drawn.
-  const sourceLinks=useMemo(()=>{const bySource=new Map<string,{url:string|null;date:string}>();
-    for(const {receipt} of series.points){const held=bySource.get(receipt.source),date=(receipt.observedAt??receipt.fetchedAt??'').slice(0,10);
-      if(!held)bySource.set(receipt.source,{url:receipt.sourceUrl,date});else if(date>held.date)held.date=date;}
+  const sourceLinks=useMemo(()=>{const bySource=new Map<string,{url:string|null;date:string;time:number}>();
+    for(const {receipt} of series.points){const held=bySource.get(receipt.source),date=receipt.observedAt??receipt.fetchedAt??'',time=date?Date.parse(date):NaN;
+      if(!held)bySource.set(receipt.source,{url:receipt.sourceUrl,date,time});
+      else if(Number.isFinite(time)?(!Number.isFinite(held.time)||time>held.time):(!Number.isFinite(held.time)&&date>held.date)){held.date=date;held.time=time;}}
     return [...bySource].map(([source,{url,date}],index)=><span key={source}>{index?', ':''}{url?<a href={url} target="_blank" rel="noreferrer">{source}</a>:source}{date?' '+formatDay(date):''}</span>);},[series.points]);
   const exactTableRows=useMemo(()=>displayed.points.map(point=><tr key={point.id} data-active={pinned===point.id}><th scope="row"><button type="button" onClick={()=>setPinned(point.id)}>{point.label}</button></th>
     <td>{displayed.referenceIds.has(point.id)?'Pareto reference':'Selected'}</td><td>{reasoningLabel(point.reasoning)}</td><td>{series.kind==='scatter'?formatChartNumber(point.x):point.series}</td><td>{formatChartNumber(point.y)} {point.unit}</td>
     {epochSlug?<td>{point.receipt.conditions?Object.entries(point.receipt.conditions).map(([key,value])=>key+': '+value).join(' · '):'Not recorded'}</td>:null}
     <td>{point.receipt.sourceUrl?<a href={point.receipt.sourceUrl} target="_blank" rel="noreferrer">{point.receipt.source}</a>:point.receipt.source}</td>
-    <td>{point.receipt.observedAt?.slice(0,10)??'Not recorded'}</td></tr>),[displayed,pinned,series.kind,epochSlug]);
+    <td>{point.receipt.observedAt?formatDay(point.receipt.observedAt):'Not recorded'}</td></tr>),[displayed,pinned,series.kind,epochSlug]);
   // A chart that shares its models with another names the ones it cannot draw. The timeline picks its own models.
   const dropped=useMemo(()=>timelineOn?null:droppedNote(state.chart,measuredModels.filter(model=>selectedIdSet.has(model.id)&&model.current!==false)),[timelineOn,state.chart,measuredModels,selectedIdSet]);
   const excluded=useMemo(()=>series.excluded.filter(item=>!dropped?.named.has(item.modelId)),[series.excluded,dropped]);
@@ -591,7 +592,7 @@ export default function CompareExplorer({models:initialModels,benchmarks,default
         beatenBy={beatenBy} onInspect={id=>setPinned(id)} onCompare={view==='chart'&&series.kind==='scatter'?()=>setArmed(!armed):undefined} comparing={armed}/></div>}
       {pinned&&active&&displayed.referenceIds.has(active.id)?<p className="reference-inspection-note">On the Pareto line for reference. Not in your selection. <button type="button" onClick={()=>toggle(active.modelId)}>Add to selection</button></p>:null}
       <div className="source-strip"><span>{sourceLinks.length?<>Source: {sourceLinks}</>:'No measurements selected'}</span>
-        {state.chart===TASK_TIME?<span className="time-method">Time is {TASK_TIME_METHOD}{delivery?.taskTime?.readAt?`, read ${formatDay(delivery.taskTime.readAt.slice(0,10))}`:''}</span>:null}
+        {state.chart===TASK_TIME?<span className="time-method">Time is {TASK_TIME_METHOD}{delivery?.taskTime?.readAt?`, read ${formatDay(delivery.taskTime.readAt)}`:''}</span>:null}
         {series.omittedFromLog.length?<span>{series.omittedFromLog.length} omitted on Log</span>:null}
         {untimed?.models.length?<details><summary>No time for {untimed.models.length} of {untimed.total} current models</summary><ul>{untimed.models.map(model=><li key={model.id}>{displayName(model.name)}</li>)}</ul></details>:null}
         {excluded.length?<details><summary>{excluded.length} selected {excluded.length===1?'record has':'records have'} no value here</summary><ul>{excludedItems}</ul></details>:null}</div>

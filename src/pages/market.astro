@@ -1,5 +1,5 @@
 ---
-import { formatPoints } from '../lib/format-utils';
+import { formatDay, formatPoints } from '../lib/format-utils';
 import { scriptSafeJson } from "../lib/script-json";
 import Layout from "../components/Layout.astro";
 import Header from "../components/Header.astro";
@@ -32,14 +32,20 @@ export const prerender = true;
 const data = await getMarketData();
 const { usageScore, routes, latency } = data;
 
-const dateFormatter = new Intl.DateTimeFormat("en-US", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
 const formatDate = (value: string | null | undefined): string => {
   if (!value) return "Not recorded";
-  const date = new Date(value.length === 10 ? `${value}T00:00:00Z` : value);
-  return Number.isNaN(date.getTime()) ? "Not recorded" : dateFormatter.format(date);
+  try {
+    return formatDay(value);
+  } catch {
+    return "Not recorded";
+  }
 };
 const isoDay = (value: string | null | undefined) => value && Number.isFinite(Date.parse(value)) ? new Date(value).toISOString().slice(0, 10) : null;
-const newest = (values: (string | null | undefined)[]) => values.filter((value): value is string => Boolean(value) && Number.isFinite(Date.parse(value as string))).sort().at(-1) ?? null;
+const newest = (values: (string | null | undefined)[]) =>
+  values
+    .filter((value): value is string => Boolean(value) && Number.isFinite(Date.parse(value as string)))
+    .sort((a, b) => Date.parse(a) - Date.parse(b))
+    .at(-1) ?? null;
 
 const slugOf = (path: string) => path.split("/").at(-1)!;
 const usagePoints: MarketPoint[] = usageScore.points.map((point) => ({

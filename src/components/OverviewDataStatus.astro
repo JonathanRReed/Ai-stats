@@ -3,6 +3,7 @@ import type {DataFreshness} from '../lib/data-freshness';
 import type {AaModel,EpochBenchmarkRun,EpochModel} from '../lib/supabase';
 import type {PublicPoliBenchSnapshot} from '../lib/polibench-snapshot';
 import {hasFiniteMetricValue} from '../lib/metric-values';
+import {formatDay} from '../lib/format-utils';
 interface Props {models:AaModel[];epochModels:EpochModel[];epochRuns:EpochBenchmarkRun[];polibench:PublicPoliBenchSnapshot|null;freshness:DataFreshness}
 const {models,epochModels,epochRuns,polibench,freshness}=Astro.props;
 const aaIntelligenceCount=models.filter(model=>hasFiniteMetricValue(model.aa_intelligence_index)).length;
@@ -17,7 +18,6 @@ const coverageRows=[
  {label:'PoliBench V1 (legacy)',detail:polibench?`${polibench.counts.models} records / ${polibench.counts.runs} runs`:'No checked snapshot',value:polibench?.counts.models??0,max:0},
 ];
 const recentSources=[...freshness.sources].filter(source=>source.lastObservedAt!==null).sort((a,b)=>Number(b.lastObservedAt)-Number(a.lastObservedAt)).slice(0,5);
-const dateFormatter=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
 ---
 <section class="overview-data-status" aria-label="Source coverage and status">
  <header class="overview-status-heading"><h2>Coverage and source updates</h2></header>
@@ -26,7 +26,7 @@ const dateFormatter=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric'
    {coverageRows.map(row=><div><div><span>{row.label}</span><b>{row.detail}</b></div>{row.max>0?<progress value={row.value} max={row.max} aria-label={`${row.label}: ${row.detail}`}>{row.value} of {row.max}</progress>:null}</div>)}
   </div></section>
   <section class="changes-panel" aria-labelledby="changes-title"><h3 id="changes-title">Latest source observations</h3>
-   {recentSources.length?<ol>{recentSources.map(source=><li><time datetime={source.lastObservedAt?.toISOString()}>{dateFormatter.format(source.lastObservedAt as Date)}</time><div><strong>{source.displayName}</strong><span>{source.coverageLabel??source.message}</span></div><b class="eco-status" data-state={source.status === 'healthy' ? 'ok' : source.status === 'failed' ? 'bad' : source.status === 'unavailable' ? 'none' : 'warn'}>{source.status}</b></li>)}</ol>:<p class="changes-empty">No dated source update is available. Checked snapshots remain visible.</p>}
+   {recentSources.length?<ol>{recentSources.map(source=><li><time datetime={source.lastObservedAt?.toISOString()}>{formatDay(source.lastObservedAt as Date)}</time><div><strong>{source.displayName}</strong><span>{source.coverageLabel??source.message}</span></div><b class="eco-status" data-state={source.status === 'healthy' ? 'ok' : source.status === 'failed' ? 'bad' : source.status === 'unavailable' ? 'none' : 'warn'}>{source.status}</b></li>)}</ol>:<p class="changes-empty">No dated source update is available. Checked snapshots remain visible.</p>}
    <a href="/changes">Results and revisions</a>
   </section>
  </div>

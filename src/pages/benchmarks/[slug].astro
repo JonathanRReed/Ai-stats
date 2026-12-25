@@ -208,7 +208,7 @@ const fetched = page.fetchedAt ? page.fetchedAt.slice(0, 10) : null;
         {spreadValue ? <div><dt>Uncertainty</dt><dd>{spreadValue}</dd></div> : null}
         {page.firstDate && page.lastDate ? <div><dt>Dates</dt><dd>{formatIsoDay(page.firstDate)}{page.firstDate === page.lastDate ? "" : ` to ${formatIsoDay(page.lastDate)}`}</dd></div> : null}
         {page.facts.map((fact) => <div><dt>{fact.label}</dt><dd>{/^\d{4}-\d\d-\d\d$/.test(fact.value) ? formatIsoDay(fact.value) : fact.value}</dd></div>)}
-        {fetched ? <div><dt>Retrieved</dt><dd>{formatIsoDay(fetched)}</dd></div> : null}
+        {page.fetchedAt ? <div><dt>Retrieved</dt><dd>{formatIsoDay(page.fetchedAt)}</dd></div> : null}
       </dl>
       <p class="data-foot">Contents belong to the named sources. <a href={BENCHMARKS_INDEX_PATH}>Every benchmark</a> · <a href="/about">How the data is gathered</a>.</p>
     </section>

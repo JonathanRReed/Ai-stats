@@ -33,6 +33,7 @@ import {
   buildH2HChart,
   compareHrefFor,
   latestObservation,
+  latestObservationAt,
   levelLabel,
   levelRows,
   matchupParam,
@@ -79,6 +80,7 @@ const chart = buildH2HChart(a, b);
 const topA = topRecord(a), topB = topRecord(b);
 const benchmarks = sharedBenchmarks(a.records, b.records);
 const dataDate = latestObservation([...a.records, ...b.records]);
+const observedAt = latestObservationAt([...a.records, ...b.records]);
 const indexVersions = [...new Set([...a.records, ...b.records].filter((r) => r.intelligence != null && r.indexVersion).map((r) => r.indexVersion!))];
 const exploreHref = compareHrefFor([...a.records, ...b.records].map((r) => r.id), chart.axis === "task-cost" ? "task-cost" : "cost-intelligence");
 const pageUrl = `${SITE_ORIGIN}${matchup.path}`;
@@ -291,7 +293,7 @@ const jsonLd = JSON.stringify({
     </nav>
 
     <p class="h2h-foot">
-      <span><a href="https://artificialanalysis.ai/" rel="noopener noreferrer">Artificial Analysis</a>{[topA, topB].map((record, index) => record?.sourceUrl ? <>, <a href={record.sourceUrl} rel="noopener noreferrer">{names[index ? "b" : "a"]}</a></> : null)}, <time datetime={dataDate ?? undefined}>{formatIsoDay(dataDate) ?? "date not recorded"}</time>{indexVersions.length ? `, Index v${indexVersions.join(", v")}` : ""}</span>
+      <span><a href="https://artificialanalysis.ai/" rel="noopener noreferrer">Artificial Analysis</a>{[topA, topB].map((record, index) => record?.sourceUrl ? <>, <a href={record.sourceUrl} rel="noopener noreferrer">{names[index ? "b" : "a"]}</a></> : null)}, <time datetime={dataDate ?? undefined}>{formatIsoDay(observedAt) ?? "date not recorded"}</time>{indexVersions.length ? `, Index v${indexVersions.join(", v")}` : ""}</span>
       {catalogs.length ? <span>Context window: {catalogs.join(" and ")}</span> : null}
       {duelRows.some(({ measure }) => measure.key === "answer") ? <span>{ANSWER_WAIT_NOTE}</span> : null}
       <TaskTimeNote readAt={aaPagesReadAt} />

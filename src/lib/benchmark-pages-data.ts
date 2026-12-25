@@ -53,10 +53,10 @@ const EPOCH_FACTS: Array<[string, string]> = [
 ];
 
 const HELD_AFTER_MS = 48 * 60 * 60 * 1000;
-/** The day of our last read of a publisher that has refused every read for over 48 hours since; null for one that answers. */
+/** The timestamp of our last read of a publisher that has refused every read for over 48 hours since; null for one that answers. */
 export function lastReadBeforeFailing(snapshot?: PublisherSnapshot): string | null {
   if (snapshot?.refreshStatus !== 'failed' || !snapshot.lastAttemptAt) return null;
-  return Date.parse(snapshot.lastAttemptAt) - Date.parse(snapshot.fetchedAt) > HELD_AFTER_MS ? snapshot.fetchedAt.slice(0, 10) : null;
+  return Date.parse(snapshot.lastAttemptAt) - Date.parse(snapshot.fetchedAt) > HELD_AFTER_MS ? snapshot.fetchedAt : null;
 }
 
 export function epochBenchmarkFacts(benchmark: EpochBenchmark, snapshot?: PublisherSnapshot): BenchmarkFact[] {

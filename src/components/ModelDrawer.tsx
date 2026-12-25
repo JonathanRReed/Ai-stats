@@ -2,7 +2,7 @@ import type { CSSProperties, TransitionEvent } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { parseFiniteMetricValue } from '../lib/metric-values';
 import { getModelContextLength } from '../lib/dashboard-format';
-import { formatIndex, formatPoints, formatPrice } from '../lib/format-utils';
+import { formatDay, formatIndex, formatPoints, formatPrice } from '../lib/format-utils';
 import { aaAdditionalMetricEntries, type AaAdditionalMetrics } from '../lib/aa-metrics';
 import { displayName } from '../lib/model-name-parts';
 
@@ -95,13 +95,11 @@ function formatContextLength(value: number | null | undefined): string {
 
 function formatDate(value: string | null | undefined): string {
   if (!value) return '-';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '-';
-  return date.toLocaleDateString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  });
+  try {
+    return formatDay(value);
+  } catch {
+    return '-';
+  }
 }
 
 function getScoreColor(score: number | null | undefined): string {

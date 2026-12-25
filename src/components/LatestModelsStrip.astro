@@ -1,7 +1,7 @@
 ---
 import {compareRecordHref} from "../lib/model-identity";
 import type { AaModel } from "../lib/supabase";
-import { formatIndex, formatPrice, formatTPS } from "../lib/format-utils";
+import { formatDay, formatIndex, formatPrice, formatTPS } from "../lib/format-utils";
 import { aaEvidenceNote } from "../lib/aa-evidence";
 import { buildExplorerCatalog } from "../lib/compare-catalog";
 import { reasoningLabel } from "../lib/compare-family-lines";
@@ -31,14 +31,12 @@ const latestObserved = models
   .sort((a, b) => b.getTime() - a.getTime())[0];
 
 const formatTrackedDate = (value: string | null | undefined): string => {
-  const date = new Date(value ?? "");
-  if (Number.isNaN(date.getTime())) return "Unknown";
-  return new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(date);
+  if (!value) return "Unknown";
+  try {
+    return formatDay(value);
+  } catch {
+    return "Unknown";
+  }
 };
 const identities = new Map(buildExplorerCatalog(currentMeasuredModels, []).map((model) => [model.id, model]));
 const number = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
