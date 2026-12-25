@@ -33,8 +33,9 @@ const sourceLabel = (name: string | null, url: string | null) => name ?? (url ? 
 const headerCell = (column: { key: string; label: string; title?: string; numeric: boolean; more?: boolean }) => column;
 const sortable = [
   { key: "model", label: "Model", numeric: false },
-  ...(showLab ? [{ key: "lab", label: "Lab", numeric: false }] : []),
+  // Next to the name, so a phone shows it without a sideways scroll.
   { key: "score", label: "Score", numeric: true, initial: cohort.higherIsBetter ? "descending" : "ascending" },
+  ...(showLab ? [{ key: "lab", label: "Lab", numeric: false }] : []),
   ...lead.map(headerCell),
   ...(showConditions ? [{ key: "conditions", label: "Conditions", numeric: false }] : []),
   ...dated.map(headerCell),
@@ -61,6 +62,8 @@ const cells = (columns: typeof measured, run: (typeof runs)[number]) => columns.
         const conditions = conditionsBesideName(run), { shown, long } = conditionParts(conditions);
         const levelOnly = conditions !== run.conditions && !shown.length && !long.length;
         const source = sourceLabel(run.sourceName, run.sourceUrl);
+        // Labs that worked together, written with commas and no space.
+        const [lab, ...partners] = new Set((run.lab ? run.lab.split(/,(?=\S)/) : []).map((name) => leadingLab(name, run.modelName)));
         const cell = ({ column, cell }: { column: (typeof measured)[number]; cell: ReturnType<(typeof measured)[number]["cell"]> }) => (
           <td class:list={{ num: column.numeric, "bench-date": column.key === "released" || column.key === "measured", "bench-more": column.more }} data-sort-value={cell?.sort ?? ""} title={cell?.title}>
             {cell ? <>{cell.text}{cell.basis ? <> <small>{cell.basis}</small></> : null}</> : <Missing />}
@@ -69,8 +72,8 @@ const cells = (columns: typeof measured, run: (typeof runs)[number]) => columns.
         return (
           <tr>
             <th scope="row" data-sort-value={run.modelName.toLowerCase()}>{run.modelPath ? <a href={run.modelPath}><ModelLabel parts={runNameParts(run)} /></a> : <ModelLabel parts={runNameParts(run)} />}{run.sourceId ? <small class="bench-id">{run.sourceId}</small> : null}</th>
-            {showLab ? <td class="bench-lab" data-sort-value={(run.lab ?? "").toLowerCase()}>{run.lab ? <><LabKey provider={run.lab} />{leadingLab(run.lab, run.modelName)}</> : <Missing />}</td> : null}
             <td class="num" data-sort-value={run.value}>{formatResult(run.value, run.unit)}</td>
+            {showLab ? <td class="bench-lab" data-sort-value={(run.lab ?? "").toLowerCase()}>{lab ? <><LabKey provider={run.lab} />{lab}{partners.length ? <>{" "}<details class="bench-labs"><summary>+{partners.length}<span class="sr-only"> more {partners.length > 1 ? "labs" : "lab"}</span></summary>{" "}{partners.join(", ")}</details></> : null}</> : <Missing />}</td> : null}
             {cells(lead, run).map(cell)}
             {showConditions ? (
               <td class="bench-small" data-sort-value={levelOnly ? "" : conditionText(conditions).toLowerCase()} title={long.map((part) => `${part.label}: ${part.value}`).join("\n") || undefined}>

@@ -134,6 +134,17 @@
 .bench-table .bench-date { font-family: var(--font-mono); font-size: var(--text-xs); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .bench-table .bench-date small { color: var(--ink-3); font-family: var(--font-sans); }
 .bench-table .bench-small { font-size: var(--text-xs); }
+/* The square keeps its own column, so it never stands alone above a long name. */
+.bench-table .bench-lab:has(> .lab-key) { position: relative; padding-left: calc(var(--space-3) + 1em); }
+.bench-lab > .lab-key { position: absolute; left: var(--space-3); top: calc(var(--space-2) + 0.5lh - 0.275em); margin: 0; }
+.bench-labs { display: inline; }
+.bench-labs summary { display: inline; position: relative; margin-left: 0.15em; list-style: none; cursor: pointer; color: var(--ink-2); font-family: var(--font-mono); font-size: var(--text-xs); text-decoration: underline; text-decoration-color: var(--line-1); text-underline-offset: 3px; }
+.bench-labs summary::-webkit-details-marker { display: none; }
+/* A larger place to tap, inside its own row and off the names it opens. */
+.bench-labs summary::after { content: ""; position: absolute; inset: -8px -12px -11px; }
+.bench-labs[open] summary::after { bottom: 0; }
+.bench-labs summary:hover { color: var(--ink-0); }
+.bench-labs summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 2px; }
 .bench-cond { display: flex; flex-wrap: wrap; gap: 0 var(--space-3); }
 .bench-cond > span { white-space: nowrap; }
 .bench-cond-label { color: var(--ink-3); }
@@ -160,7 +171,7 @@ th[aria-sort] .bench-sort { color: var(--ink-0); }
 
 /* The header stays in view wherever the table fits its column; a wider one scrolls inside its own box. */
 @media (min-width: 1081px) {
-  .bench-table-wrap:has([data-compact]), .bench-table-wrap:has(.bench-table:not(:has(.bench-more))) { overflow: visible; }
+  .bench-table-wrap:has([data-compact]), .bench-table-wrap:not(:has(.bench-more)) { overflow: visible; }
   .bench-table[data-sortable] thead th { position: sticky; top: var(--header-h); z-index: 2; background: var(--surface-0); box-shadow: inset 0 -1px 0 var(--line-1); }
 }
 
@@ -200,8 +211,7 @@ th[aria-sort] .bench-sort { color: var(--ink-0); }
   /* Stretched to 52rem, a table of few columns gives the name the whole phone, and it covers the scores. */
   .bench-table[data-sortable] { min-width: 0; }
   .bench-table .bench-small { min-width: 12rem; }
-  /* Room for the square and "Anthropic" on one line. */
-  .bench-table .bench-lab { min-width: 6.2rem; padding-right: 0; }
+  .bench-table .bench-lab { min-width: 7.5rem; }
   .bench-chart-wide { display: none; }
   .bench-chart-narrow { display: block; }
   .data-readouts { gap: var(--space-3) var(--space-5); }
