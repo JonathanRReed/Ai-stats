@@ -1,4 +1,5 @@
 import {useLayoutEffect,useMemo,useRef,useState} from 'react';
+import {flushSync} from 'react-dom';
 import {buildUsageSeries,buildUsageSummary,tokenWords,unpackUsageSnapshot,usageModels,usageMovers,usageKeyboardIndex,USAGE_PLOTTED,type UsageName,type UsageRow,type UsageSummary} from '../lib/openrouter-usage';
 import {usageLabColors} from '../lib/usage-colors';
 import {labFromOpenRouterSlug,providerIcon} from '../lib/provider-icons';
@@ -49,7 +50,8 @@ export default function OpenRouterUsage({packed,models:initialModels,names={},hi
  /** The page opens on the defaults and holds this block until a choice kept from before a reload or Back is drawn. */
  const frame=useRef<HTMLElement>(null),[restored,setRestored]=useState(false),[held,setHeld]=useState(false);
  useLayoutEffect(()=>{
-  setHeld(takeOver(frame.current,()=>setHeld(false)));
+  // At once, because paper shows what is on the page right after "beforeprint".
+  setHeld(takeOver(frame.current,()=>flushSync(()=>setHeld(false))));
   const days=keptChoice('usage-days',['7','90']);
   if(days)chooseWindow(Number(days));
   if(keptChoice('usage-measure',['volume']))setMode('volume');

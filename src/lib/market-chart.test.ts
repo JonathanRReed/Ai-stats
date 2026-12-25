@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { bestScores, bestSettings, fastestAtEachWait, labKey, placeLabels, plotSizes, type PlacedLabel } from './market-chart';
+import { bestScores, bestSettings, fastestAtEachWait, labKey, marketSearch, placeLabels, plotSizes, type PlacedLabel } from './market-chart';
 
 const many = (provider: string, count: number) => Array.from({ length: count }, () => ({ provider }));
 
@@ -95,4 +95,19 @@ test('two levels with the same Index are shown at the cheaper one, or the lower 
   expect(bestSettings([persistent, max])).toEqual(new Set([max]));
   const cheaper = { ...persistent, cost: 5 }, dearer = { ...max, cost: 9 };
   expect(bestSettings([dearer, cheaper])).toEqual(new Set([cheaper]));
+});
+
+test('a press changes only what it is about in the address both charts share', () => {
+  const view = (lab: string | null, every = false) => ({ lab, every });
+  // A lab from the first chart stays when the second shows all records, or current models again.
+  expect(marketSearch('?lab=Anthropic', view(null), view(null, true))).toBe('lab=Anthropic&records=all');
+  expect(marketSearch('?lab=Anthropic&records=all', view(null, true), view(null))).toBe('lab=Anthropic');
+  // The first chart has no such buttons, so its labs leave the records alone.
+  expect(marketSearch('?records=all', view(null), view('Google'))).toBe('records=all&lab=Google');
+  expect(marketSearch('?lab=Google&records=all', view('Google'), view(null))).toBe('records=all');
+  // A chart lets go of its own lab only.
+  expect(marketSearch('?lab=Anthropic&records=all', view('Cohere', true), view(null))).toBe('lab=Anthropic');
+  // "Cohere" alone opened every record. The next lab may have current models, and the chart still shows every record.
+  expect(marketSearch('?lab=Cohere', view('Cohere', true), view('Google', true))).toBe('lab=Google&records=all');
+  expect(marketSearch('?utm=x', view(null), view(null))).toBe('utm=x');
 });

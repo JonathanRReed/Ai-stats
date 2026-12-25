@@ -118,7 +118,7 @@ const jsonLd = JSON.stringify({
           <h2 id="usage-heading">Usage and score</h2>
           <p>{usageScore.points.length} of {usageScore.scoredModels} scored models</p>
         </header>
-        <script is:inline set:html={holdBlock(ASKED, KEPT_VIEW, ".market-legend")} />
+        <script is:inline set:html={holdBlock(ASKED, KEPT_VIEW, ".market-legend", 'search.delete("records")')} />
         <div data-hold="usage"><MarketScatter client:visible points={usagePoints} kind="usage" /></div>
         <p class="market-sources">
           Sources: <a href="https://openrouter.ai/rankings" rel="noopener noreferrer">OpenRouter daily rankings</a>{usageScore.window ? <>, {formatDate(usageScore.window.startDate)} to {formatDate(usageScore.window.endDate)}, top 50 models a day{usageScore.window.missingDays ? `, ${usageScore.window.missingDays} days missing` : ""}, <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener noreferrer">CC BY 4.0</a></> : null}.
@@ -142,7 +142,7 @@ const jsonLd = JSON.stringify({
         <header class="market-section-head">
           <h2 id="latency-heading">Wait for the answer and output speed</h2>
         </header>
-        <script is:inline set:html={holdBlock(ASKED, KEPT_VIEW, ".market-legend")} />
+        <script is:inline set:html={holdBlock(ASKED, KEPT_VIEW, ".market-legend", 'search.delete("records")')} />
         <div data-hold="latency"><MarketScatter client:visible points={latencyPoints} kind="latency" /></div>
         <p class="market-sources">
           Source: <a href="https://artificialanalysis.ai/" rel="noopener noreferrer">Artificial Analysis</a>, observed {formatDate(latencyObserved)}. {ANSWER_WAIT_NOTE}
