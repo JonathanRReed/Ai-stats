@@ -1,20 +1,25 @@
+import {modelDisplayFacets} from './model-name';
 import type {EvidenceReceipt,LogOmission} from './compare-series';
-type CsvPoint={id?:string;modelId?:string;series?:string;label:string;reasoning?:string;x:number;y:number;unit:string;receipt:EvidenceReceipt};
+type CsvPoint={id?:string;modelId?:string;series?:string;label:string;reasoning?:string;x:number;y:number;unit:string;receipt:EvidenceReceipt;stderr?:number;outputSpeed?:number};
+/** A source that writes the level only in the name, "GPT-6.2 Sol (max)", still states it. */
+const levelOf=({reasoning='unknown',label}:CsvPoint)=>reasoning==='unknown'?modelDisplayFacets(label.replace(/extra high/i,'xhigh')).reasoning:reasoning;
 const cell=(value:unknown)=>{
   let text=value===null||value===undefined?'':String(value);
   if(typeof value!=='number'&&/^[\s]*[=+@-]/.test(text))text="'"+text;
   return '"'+text.replaceAll('"','""')+'"';
 };
 /** When `scale` is given, every row states the axis scale and whether it is drawn (Log omits zero/negative values). */
-export function seriesCsv(points:CsvPoint[],options:{includeX?:boolean;xLabel?:string;yLabel?:string;metricId?:string;metricName?:string;scale?:'linear'|'log';omittedIds?:string[];referenceIds?:string[]}={}):string{
+export function seriesCsv(points:CsvPoint[],options:{includeX?:boolean;xLabel?:string;yLabel?:string;metricId?:string;metricName?:string;scale?:'linear'|'log';omittedIds?:string[];referenceIds?:string[];sizedBySpeed?:boolean}={}):string{
   const includeX=options.includeX!==false;
+  // What the chart draws beside the score: a bar's standard error, and the speed a dot is sized by. New columns go last.
+  const errors=points.some(point=>point.stderr!==undefined);
   const rows:Array<Array<string|number>>=[['Metric','Metric ID','Model','Model ID','Observation ID','Series','Index version','Reasoning',...(includeX?[options.xLabel??'X']:[]),
-    options.yLabel??'Value','Unit','Source','Observed','Retrieved','Conditions','Source URL','Snapshot',...(options.scale?['Axis scale','Plotted on chart']:[]),...(options.referenceIds?['Shown as']:[])]];
+    options.yLabel??'Value','Unit','Source','Observed','Retrieved','Conditions','Source URL','Snapshot',...(options.scale?['Axis scale','Plotted on chart']:[]),...(options.referenceIds?['Shown as']:[]),...(errors?['Standard error']:[]),...(options.sizedBySpeed?['Output tokens per second']:[])]];
   const omitted=new Set(options.omittedIds??[]);
-  for(const point of points)rows.push([options.metricName??'',options.metricId??'',point.label,point.modelId??'',point.id??'',point.series??'',point.receipt.indexVersion??'',point.reasoning??'unknown',...(includeX?[point.x]:[]),point.y,point.unit,
+  for(const point of points)rows.push([options.metricName??'',options.metricId??'',point.label,point.modelId??'',point.id??'',point.series??'',point.receipt.indexVersion??'',levelOf(point),...(includeX?[point.x]:[]),point.y,point.unit,
     point.receipt.source,point.receipt.observedAt??'',point.receipt.fetchedAt??'',
     point.receipt.conditions?JSON.stringify(point.receipt.conditions):'unknown',point.receipt.sourceUrl??'',point.receipt.snapshotId??'',
-    ...(options.scale?[options.scale,options.scale==='log'&&point.id!==undefined&&omitted.has(point.id)?'No: zero or negative value cannot be drawn on Log':'Yes']:[]),...(options.referenceIds?[options.referenceIds.includes(point.id??'')?'Pareto reference':'Selected']:[])]);
+    ...(options.scale?[options.scale,options.scale==='log'&&point.id!==undefined&&omitted.has(point.id)?'No: zero or negative value cannot be drawn on Log':'Yes']:[]),...(options.referenceIds?[options.referenceIds.includes(point.id??'')?'Pareto reference':'Selected']:[]),...(errors?[point.stderr??'']:[]),...(options.sizedBySpeed?[point.outputSpeed??'']:[])]);
   return rows.map(row=>row.map(cell).join(',')).join('\r\n')+'\r\n';
 }
 export function downloadText(text:string,filename:string,type='text/csv;charset=utf-8'){

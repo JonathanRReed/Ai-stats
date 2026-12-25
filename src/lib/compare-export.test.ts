@@ -66,6 +66,21 @@ test('the source line wraps to the chart width and the chart-only link keeps the
  expect(chartOnlyUrl('https://aistats.example/explore?embed=1&budget=2')).toBe('https://aistats.example/explore?embed=1&budget=2');
 });
 
+test('the CSV carries what the chart draws beside the score, in the last columns, and only when it is drawn',()=>{
+ const receipt={source:'Epoch AI',sourceUrl:null,observedAt:null,fetchedAt:null,indexVersion:null,conditions:null,snapshotId:null};
+ const points=[{id:'a',label:'A',x:0,y:70,unit:'percent',receipt,stderr:1.5,outputSpeed:90},{id:'b',label:'B',x:1,y:60,unit:'percent',receipt}];
+ const [header,a,b]=exporter.seriesCsv(points,{sizedBySpeed:true}).split('\r\n');
+ expect(header).toEndWith('"Snapshot","Standard error","Output tokens per second"');
+ expect(a).toEndWith('"1.5","90"');expect(b).toEndWith('"",""');
+ expect(exporter.seriesCsv([points[1]])).not.toContain('Standard error');
+});
+
+test('a level a source writes only in the name fills the Reasoning column, and an unstated one stays unknown',()=>{
+ const receipt={source:'Epoch AI',sourceUrl:null,observedAt:null,fetchedAt:null,indexVersion:null,conditions:null,snapshotId:null};
+ const reasoning=(label:string,stated?:string)=>exporter.seriesCsv([{label,x:0,y:1,unit:'percent',reasoning:stated,receipt}]).split('\r\n')[1].split(',')[7];
+ expect([reasoning('GPT-6.2 Sol (max)','unknown'),reasoning('Gemini 4 Neon (extra high)'),reasoning('GPT-6.2 Sol'),reasoning('GPT-6.2 Sol (Max)','high')]).toEqual(['"max"','"xhigh"','"unknown"','"high"']);
+});
+
 test('the key of a picture fits a phone in one column and keeps its parts apart',()=>{
  const rows=Array.from({length:7},()=>({score:'65',value:'6.7 min'})),heads={score:'Index',value:'Time'};
  const phone=exporter.keyLayout(rows,heads,358);
