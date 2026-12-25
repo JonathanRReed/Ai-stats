@@ -109,8 +109,11 @@ export function checkPageWeights(root, most, env, warn) {
   return sizes;
 }
 
+/** What the page holds for a press before Home's chart runs (src/lib/ready-drawings.ts). @param {string} html */
+const readyData = html => { const found = html.match(/<script\b[^>]*\bid="first-press"[^>]*>([^]*?)<\/script>/)?.[1]; return found ? JSON.parse(found) : undefined; };
+
 /**
- * The letters in a page's text that its small font files lack. For each of them the browser loads a full file, 70 kB
+ * The letters in a page's text, or in what Home's chart adds to it for a chosen point, that its small font files lack. For each of them the browser loads a full file, 70 kB
  * or more. The page itself says which those are, in the ranges of its full files (Layout.astro).
  * @param {string} html
  */
@@ -120,7 +123,7 @@ export function lettersInFullFonts(html) {
     return [first, last];
   }));
   const text = html.slice(html.indexOf('<body')).replace(/<!--[^]*?-->|<(script|style|template)\b[^]*?<\/\1>|<[^>]+>/g, '')
-    .replace(/&#(?:x([\da-f]+)|(\d+));/gi, (_, hex, decimal) => String.fromCodePoint(hex ? parseInt(hex, 16) : Number(decimal)));
+    .replace(/&#(?:x([\da-f]+)|(\d+));/gi, (_, hex, decimal) => String.fromCodePoint(hex ? parseInt(hex, 16) : Number(decimal))) + (readyData(html)?.letters ?? '');
   return [...new Set(text)].filter(letter => full.some(([first, last]) => letter.codePointAt(0) >= first && letter.codePointAt(0) <= last));
 }
 
@@ -133,8 +136,8 @@ export function checkFontLetters(root, pages, env, warn) {
 
 /** The ready drawings of Home's chart (src/lib/ready-drawings.ts). Without one a press waits for the chart's script, so a view the build had to leave out only warns after a refresh. @param {string} html @param {Record<string, string | undefined>} env @param {(line: string) => void} warn */
 export function checkReadyDrawings(html, env, warn) {
-  const found = html.match(/<script\b[^>]*\bid="first-press"[^>]*>([^]*?)<\/script>/)?.[1], { changes = {}, left = {} } = found ? JSON.parse(found) : {};
+  const found = readyData(html), { changes = {}, left = {} } = found ?? {};
   const reasons = Object.entries(left).map(([view, reason]) => `"${view}": ${reason}.`);
-  stopOrWarn(!found ? 'Home has no ready drawings.' : reasons.length ? `Home lacks a ready drawing, so a press waits for the chart. ${reasons.join(' ')}` : undefined, env, warn);
+  stopOrWarn(!found ? 'Home has no ready drawings.' : reasons.length ? `Home lacks a ready drawing or a point's card, so a press waits for the chart. ${reasons.join(' ')}` : undefined, env, warn);
   return Object.keys(changes);
 }
