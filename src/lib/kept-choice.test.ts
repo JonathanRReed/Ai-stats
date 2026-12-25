@@ -7,12 +7,12 @@ import { parse, type TinyElement } from './tiny-dom';
 const globals = ['history', 'addEventListener'] as const, before = globals.map((name) => Object.getOwnPropertyDescriptor(globalThis, name));
 let state: unknown = null, entries = 0, hashchange: () => void = () => {}, visits = 0;
 beforeEach(() => {
-  state = null; entries = 0;
+  state = null; entries = 0; delete (globalThis as { keptChoices?: unknown }).keptChoices;
   Object.defineProperty(globalThis, 'history', { configurable: true, value: { get state() { return state; }, replaceState: (next: unknown) => { state = structuredClone(next); }, pushState: () => { entries += 1; } } });
   Object.defineProperty(globalThis, 'addEventListener', { configurable: true, value: (type: string, run: () => void) => { if (type === 'hashchange') hashchange = run; } });
 });
 afterEach(() => { globals.forEach((name, index) => { if (before[index]) Object.defineProperty(globalThis, name, before[index]); else delete (globalThis as Record<string, unknown>)[name]; }); });
-const visit = (): Promise<typeof import('./kept-choice')> => import(`./kept-choice.ts?visit=${++visits}`);
+const visit = (): Promise<typeof import('./kept-choice')> => { delete (globalThis as { keptChoices?: unknown }).keptChoices; return import(`./kept-choice.ts?visit=${++visits}`); };
 
 describe('a choice kept in the history entry', () => {
   test('is there after a reload, and a new visit has none', async () => {
@@ -35,6 +35,20 @@ describe('a choice kept in the history entry', () => {
     state = null; hashchange();
     expect((await visit()).keptChoice('board', ['gpqa'])).toBe('gpqa');
   });
+  test('goes along with such a link before any script file has arrived, also what the page does not use yet', async () => {
+    state = { kept: { board: 'gpqa', 'usage-days': '7', 'usage-measure': 'volume' } };
+    // The inline script alone, then the link, then the modules.
+    new Function(`return ${KEPT}`)();
+    state = null; hashchange();
+    expect(state as unknown).toEqual({ kept: { board: 'gpqa', 'usage-days': '7', 'usage-measure': 'volume' } });
+    const late: typeof import('./kept-choice') = await import(`./kept-choice.ts?visit=${++visits}`);
+    expect([late.keptChoice('usage-days', ['7', '90']), late.keptChoice('usage-measure', ['volume'])]).toEqual(['7', 'volume']);
+  });
+  test('writes nothing on such a link when nothing was chosen', async () => {
+    (await visit()).keptChoice('board', ['gpqa']);
+    state = null; hashchange();
+    expect(state).toBeNull();
+  });
   test('takes only what the page offers', async () => {
     for (const bad of [{ kept: { board: 'made-up' } }, { kept: { board: 7 } }, { kept: null }, { kept: 'gpqa' }, 'gpqa', { kept: ['gpqa'] }]) {
       state = bad;
@@ -47,21 +61,22 @@ describe('a choice kept in the history entry', () => {
 
 describe('a block that waits for a kept choice', () => {
   /** A block with two buttons, the first one pressed, after an inline script that asks for `pending`. `read` is the browser reading on. */
-  const open = (pending: string, { type = 'back_forward', saved = '640', search = '', kept = {} as unknown, when = 'true', after = undefined as string | undefined } = {}) => {
-    const section = parse('<section></section>').children[0], timers: (() => void)[] = [], undone: string[] = [];
+  const open = (pending: string, { type = 'back_forward', saved = '640' as string | Error, search = '', kept = {} as unknown, when = 'true', after = undefined as string | undefined } = {}) => {
+    const section = parse('<section></section>').children[0], timers: (() => void)[] = [], undone: string[] = [], limits = [{ animationName: 'keeping-limit', currentTime: 900 }, { animationName: 'other', currentTime: 900 }];
     const block = parse('<div data-hold="latency"><p><button aria-pressed="true">Some</button><button aria-pressed="false">All</button></p></div>').children[0];
     const style = { minHeight: '' };
     Object.assign(block, { style });
-    let seen: (isIntersecting: boolean) => void = () => {}, changed: (() => void) | null = null;
+    let seen: (isIntersecting: boolean) => void = () => {}, changed: (() => void) | null = null, parsed = () => {}, tick: (() => void) | null = null;
     class Observer { constructor(run: (entries: { isIntersecting: boolean }[], observer: Observer) => void) { seen = (isIntersecting) => run([{ isIntersecting }], this); } observe() {} disconnect() {} }
     class Reading { constructor(private run: () => void) {} observe() { changed = this.run; } disconnect() { changed = null; } }
-    new Function('document', 'history', 'location', 'performance', 'sessionStorage', 'IntersectionObserver', 'MutationObserver', 'setTimeout', 'undone', holdBlock(when, pending, after))(
-      { currentScript: { parentNode: section } }, { state: { kept } }, { search, pathname: '/market' }, { getEntriesByType: () => [{ type }] },
-      { getItem: (key: string) => key.endsWith('/market:latency') ? saved : null }, Observer, Reading, (run: () => void) => { timers.push(run); }, undone);
+    state = { kept }; delete (globalThis as { keptChoices?: unknown }).keptChoices;
+    new Function('document', 'location', 'performance', 'sessionStorage', 'IntersectionObserver', 'MutationObserver', 'setTimeout', 'setInterval', 'clearInterval', 'undone', holdBlock(when, pending, after))(
+      { currentScript: { parentNode: section }, addEventListener: (_: string, run: () => void) => { parsed = run; }, getAnimations: () => limits }, { search, pathname: '/market' }, { getEntriesByType: () => [{ type }] },
+      { getItem: (key: string) => { if (saved instanceof Error) throw saved; return key.endsWith('/market:latency') ? saved : null; } }, Observer, Reading, (run: () => void) => { timers.push(run); }, (run: () => void) => { tick = run; return 1; }, () => { tick = null; }, undone);
     const read = (element: TinyElement, into = section) => { into.append(element); changed?.(); };
     read(parse('<p>Before</p>').children[0]);
     read(block);
-    return { block, read, reading: () => changed !== null, timers, undone, scroll: (isIntersecting: boolean) => seen(isIntersecting),
+    return { block, read, reading: () => changed !== null, end: () => parsed(), limits, tick: () => tick?.(), ticking: () => tick !== null, timers, undone, scroll: (isIntersecting: boolean) => seen(isIntersecting),
       now: () => [block.dataset.keeping, style.minHeight, block.querySelectorAll('button').map((button) => button.getAttribute('aria-pressed')).join()] };
   };
   const ALL = 'search.get("records")==="all"?["chart key",[block.querySelectorAll("button")[1]],function(){undone.push("menu")}]:null';
@@ -91,6 +106,47 @@ describe('a block that waits for a kept choice', () => {
     page.timers[0]();
     expect([page.now()[2], page.undone]).toEqual(['false,true', []]);
   });
+  test('comes back when storage is blocked and no script ever arrives', () => {
+    const page = open(ALL, { search: '?records=all', saved: new Error('The operation is insecure.') });
+    expect(page.now()).toEqual(['chart key', '', 'false,true']);
+    page.scroll(true); page.timers[0]();
+    expect([page.now(), page.undone]).toEqual([DEFAULT, ['menu']]);
+  });
+  test('has its limit in page.css start again until it is on the screen, and no longer', () => {
+    const page = open(ALL, { search: '?records=all' }), at = () => page.limits.map(({ currentTime }) => currentTime);
+    expect(at()).toEqual([0, 900]);
+    page.limits[0].currentTime = 700; page.tick();
+    expect([at(), page.ticking()]).toEqual([[0, 900], true]);
+    page.limits[0].currentTime = 700; page.scroll(true);
+    expect([at(), page.ticking()]).toEqual([[0, 900], false]);
+  });
+  test('is shown again by page.css alone, a little after the script gives up, also with reduced motion', async () => {
+    const css = await Bun.file(new URL('../styles/page.css', import.meta.url)).text(), gives = Number(holdBlock('1', 'null').match(/\},(\d+)\)\}\)\.observe\(block\)/)![1]);
+    const hiding = [...css.matchAll(/(?:^|\})([^{}]*\[data-keeping[^{}]*)\{([^{}]*visibility: hidden[^{}]*)\}/g)];
+    expect(hiding.length).toBeGreaterThan(0);
+    for (const [, , rule] of hiding) {
+      const wait = Number(rule.match(/animation: keeping-limit \d+ms ([\d.]+)s forwards !important/)?.[1]) * 1000;
+      expect(wait).toBeGreaterThan(gives); expect(wait).toBeLessThanOrEqual(gives + 1500);
+    }
+    expect(css).toContain('@keyframes keeping-limit { to { visibility: visible; } }');
+  });
+  test('gives its component the buttons as the server drew them, and never touches them again', async () => {
+    const page = open(ALL, { search: '?records=all' }), { takeOver, drawn } = await visit(), lost: string[] = [];
+    const element = page.block as unknown as Element;
+    expect(takeOver(element, () => { lost.push('lost'); })).toBe(true);
+    expect(page.now()).toEqual(['chart key', '640px', 'true,false']);
+    // The component presses "All" itself. The wait then runs out.
+    page.block.querySelectorAll('button').forEach((button, index) => { button.setAttribute('aria-pressed', String(index === 1)); });
+    page.scroll(true); page.timers[0]();
+    expect([page.now(), page.undone, lost]).toEqual([[undefined, '', 'false,true'], [], ['lost']]);
+    drawn(element);
+    expect(takeOver(element)).toBe(false);
+  });
+  test('shows the default when the page ends before its controls', () => {
+    const page = open(ALL, { search: '?records=all', after: '.legend' });
+    page.end();
+    expect([page.now(), page.reading()]).toEqual([DEFAULT, false]);
+  });
   test('looks no further when nothing was asked for', () => {
     const when = 'kept.board||search.get("records")==="all"';
     for (const [search, kept] of [['', null], ['?records=junk', {}], ['?utm=x', 'gpqa']] as const) {
@@ -108,7 +164,7 @@ describe('a block that waits for a kept choice', () => {
     }
   });
   test('reads an entry with no state', () => {
-    expect(new Function('history', `return ${KEPT}`)({ state: null })).toEqual({});
+    expect(new Function(`return ${KEPT}`)()).toEqual({});
   });
 });
 
