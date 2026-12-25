@@ -4,6 +4,7 @@ import {AA_ADDITIONAL_METRICS,isAaAdditionalMetric} from './aa-metrics';
 import {benchmarkHigherIsBetter,epochConditionKey,type EpochObservation} from './epoch-observations';
 import {formatChartNumber} from './compare-geometry';
 import {displayName} from './model-name-parts';
+import {fieldWords} from './measure-format';
 
 /** The charts that set a measure against the Intelligence Index. */
 export const SCATTER_CHARTS:readonly CompareChart[]=['task-cost','task-time','cost-intelligence','speed-intelligence','total-cost'];
@@ -219,7 +220,7 @@ export function buildCompareSeries(evidence:ExplorerEvidence,state:CompareState,
     result.mixedConditions=conditions.size>1;
     rows.sort((a,b)=>state.modelIds.indexOf(versions.get(a.modelVersion)!.id)-state.modelIds.indexOf(versions.get(b.modelVersion)!.id)||a.id.localeCompare(b.id)).forEach((row,index)=>{
       const model=versions.get(row.modelVersion)!;
-      const unit=row.unit==='fraction'||row.unit==='percent'?'percent':row.metricKey??'Source-native score';
+      const unit=row.unit==='fraction'||row.unit==='percent'?'percent':fieldWords(row.metricKey??'Source-native score');
       const settingsKey=epochConditionKey(row.conditions,row.sourceKey);
       add(model,index,row.value!*(row.unit==='fraction'?100:1),'observation',unit,
         {source:row.sourceName??'Epoch AI',sourceUrl:sourceUrl(row.sourceUrl),observedAt:row.evaluationDate,fetchedAt:row.fetchedAt,
@@ -233,7 +234,7 @@ export function buildCompareSeries(evidence:ExplorerEvidence,state:CompareState,
       if(finite(row.costUsdPerTask))point.costUsdPerTask=row.costUsdPerTask;
       if(finite(row.costUsdTotal))point.costUsdTotal=row.costUsdTotal;
     });
-    result.yLabel=rows[0]?.unit==='fraction'||rows[0]?.unit==='percent'?'Score (%)':rows[0]?.metricKey??'Source-native score';
+    result.yLabel=rows[0]?.unit==='fraction'||rows[0]?.unit==='percent'?'Score (%)':fieldWords(rows[0]?.metricKey??'Source-native score');
     if(!benchmarkHigherIsBetter(rows[0]))result.yLabel+=' (lower is better)';
     for(const model of models)if(!result.points.some(point=>point.modelId===model.id)){
       result.excluded.push({modelId:model.id,reason:'No matching benchmark observation'});

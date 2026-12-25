@@ -6,6 +6,7 @@
 import { shortModelName } from "../../lib/model-name-parts";
 import { stepLine } from "../../lib/benchmark-level-leads";
 import { DEFAULT_OFF, levelOut } from "../../lib/levels";
+import { fieldWords } from "../../lib/measure-format";
 import { formatScore, formatTick, linearTicks, timeTicks, unitLabel, type BenchmarkCohort, type StepPoint } from "../../lib/benchmark-pages";
 
 interface Props {
@@ -43,7 +44,7 @@ const basis = steps.evaluationDated === 0 ? "Model release date" : steps.release
 ---
 
 <svg class:list={["bench-step-chart", className]} viewBox={`0 0 ${width} ${height}`} data-inspect data-right={right} role="img" aria-labelledby={`${titleId} ${descId}`}>
-  <title id={titleId}>Best recorded {metric ?? "score"} over time</title>
+  <title id={titleId}>Best recorded {metric ? fieldWords(metric) : "score"} over time</title>
   <desc id={descId}>
     Step line of the best recorded score ({higherIsBetter ? "higher is better" : "lower is better"}) across {steps.dated.length} dated runs.
     The record-setting runs are listed in the table below the chart.

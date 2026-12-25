@@ -11,7 +11,7 @@ import { parse, runInline } from './tiny-dom';
 const DRAW = LEVEL_EVENTS[0], REST: LevelsOff = new Set(LEVEL_ROWS.filter((row) => row !== 'max'));
 /** Recorded results, one set for each way a score is printed. */
 const RECORDED: [BenchmarkRun['unit'], string, [name: string, value: number][]][] = [
-  ['percent', '43.1% +0.9 pp', [['Claude Opus 5.6 (max)', 43.0894487], ['GPT-6.3 Astra (xhigh)', 42.2202314], ['Claude Opus 5.6 (low)', 20.2616798], ['Gemini 4 Neon (high)', 9.10131068]]],
+  ['percent', '43.1% +0.9 points', [['Claude Opus 5.6 (max)', 43.0894487], ['GPT-6.3 Astra (xhigh)', 42.2202314], ['Claude Opus 5.6 (low)', 20.2616798], ['Gemini 4 Neon (high)', 9.10131068]]],
   ['points', '65 +4', [['Claude Opus 5.6 (max)', 65], ['Claude Opus 5.6 (xhigh)', 62], ['GPT-6.3 Astra (max)', 61], ['Gemini 4 Neon (xhigh)', 59]]],
   ['native', '16,843 +11,163', [['Claude Opus 5.6 (max)', 16843.41], ['Claude Opus 5.6 (high)', 16484.2067], ['GPT-6.3 Astra (high)', 5680.258], ['Muse Wonder', 5018.52]]],
   ['native', '1.93 +0.01', [['Claude Opus 5.6 (max)', 1.93], ['GPT-6.3 Astra (max)', 1.9233], ['GPT-6.3 Astra (high)', 1.92], ['Kimi K3.2', 1.8717]]],

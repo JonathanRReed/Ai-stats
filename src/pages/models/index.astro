@@ -108,7 +108,7 @@ import { labFamilyColor } from "../../lib/family-color";
           </div>
           <script is:inline set:html={PREFILL_SEARCH} />
           <select id="models-sort" aria-label="Sort by" class="ml-phone">{MODEL_COLUMNS.map(({ key, label }) => <option value={key}>Sort: {label}</option>)}</select>
-          <select id="models-effort" aria-label="Effort level">{EFFORT_FILTERS.map(({ value, label }) => <option value={value}>{label}</option>)}</select>
+          <select id="models-effort" aria-label="Reasoning level">{EFFORT_FILTERS.map(({ value, label }) => <option value={value}>{label}</option>)}</select>
           <select id="models-days" aria-label="Release date">{DAYS_FILTERS.map(({ value, label }) => <option value={value}>{label}</option>)}</select>
           <div class="list-switch" role="group" aria-label="Layout">
             <button type="button" data-view="labs" aria-pressed="true">By lab</button>

@@ -48,6 +48,11 @@ export const formatResult = (value: number, unit: LeaderRow['unit']): string => 
 
 export const formatGap = ({ leader, second }: BenchmarkLead): string | null =>
   second && gapText(leader.value, second.value, leader.unit === 'percent', [formatResult(leader.value, leader.unit), formatResult(second.value, leader.unit)]);
+/** The gap for the pages that set its number apart: "+1.2" and "points over GPT-6.3 Astra". */
+export function gapWords(lead: BenchmarkLead | null): { gap: string; over: string } | null {
+  const [gap, unit] = (lead && formatGap(lead))?.split(' ') ?? [];
+  return gap ? { gap, over: `${unit ? `${unit} ` : ''}${gap === 'Tie' ? 'with' : 'over'} ${modelTitle(modelNameParts(lead!.second!.modelName))}` } : null;
+}
 
 /**
  * Every model's best score as one tick on a strip 100 wide. Percent benchmarks share a 0 to 100 scale, so a

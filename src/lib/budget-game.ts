@@ -305,8 +305,8 @@ export function recordBudgetDay(stats: BudgetStats, day: number, hands: BudgetHa
 export const dollars = (cents: number): string => `$${(cents / 100).toFixed(2)}`;
 /** Whole-dollar budgets read as "$12". */
 export const budgetLabel = (cents: number): string => (cents % 100 ? dollars(cents) : `$${cents / 100}`);
-const EFFORT: Record<string, string> = { xhigh: 'Extra high effort', none: 'No reasoning' };
-export const effortLabel = (effort: string): string => EFFORT[effort] ?? `${effort[0].toUpperCase()}${effort.slice(1)} effort`;
+const EFFORT: Record<string, string> = { xhigh: 'Extra high reasoning', none: 'No reasoning' };
+export const effortLabel = (effort: string): string => EFFORT[effort] ?? `${effort[0].toUpperCase()}${effort.slice(1)} reasoning`;
 
 /** What a call was worth on the odds, then how its card turned out. */
 function callVerdict({ move, fitting, prices, fits }: HandCall): string {

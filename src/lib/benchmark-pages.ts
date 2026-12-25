@@ -12,6 +12,7 @@ import { benchmarkPath } from './site-routes';
 import { fitDescription } from './meta-description';
 import type { BenchmarkAttribution } from './benchmark-catalog';
 import { SITE_ORIGIN } from './model-pages';
+import { fieldWords } from './measure-format';
 import { AUTHOR_REF } from './author';
 import { ARTIFICIAL_ANALYSIS_DATA_TERMS, datasetMetadata } from './dataset-metadata';
 
@@ -29,6 +30,8 @@ export type BenchmarkRun = RunMeasurements & PublisherRunDates & {
   id: string;
   modelKey: string;
   modelName: string;
+  /** The id the publisher lists the model under, when the site shows a name in its place. */
+  sourceId?: string;
   lab: string | null;
   modelPath: string | null;
   value: number;
@@ -302,10 +305,10 @@ export function formatScore(value: number, unit: BenchmarkRun['unit']): string {
 export function formatStderr(value: number, unit: BenchmarkRun['unit']): string {
   const digits = Math.abs(value) >= 10 ? 1 : Math.abs(value) >= 1 ? 1 : 2;
   const text = new Intl.NumberFormat('en-US', { maximumFractionDigits: digits, minimumFractionDigits: digits }).format(value);
-  return unit === 'percent' ? `± ${text} pp` : `± ${text}`;
+  return unit === 'percent' ? `± ${text} points` : `± ${text}`;
 }
 export const unitLabel = (unit: BenchmarkRun['unit'], metric: string | null): string =>
-  unit === 'percent' ? 'percent' : unit === 'points' ? 'index points' : metric === 'Elo' ? 'Elo' : metric ? `${metric}, source scale` : 'source scale';
+  unit === 'percent' ? 'percent' : unit === 'points' ? 'index points' : metric === 'Elo' ? 'Elo' : metric ? `${fieldWords(metric)}, source scale` : 'source scale';
 
 export function linearTicks(min: number, max: number, target = 5): number[] {
   if (!Number.isFinite(min) || !Number.isFinite(max) || max <= min) return [min];
@@ -370,7 +373,7 @@ export function buildBenchmarkJsonLd(page: BenchmarkPage): Record<string, unknow
       ...(page.fetchedAt ? { dateModified: page.fetchedAt.slice(0, 10) } : {}),
       variableMeasured: page.cohorts.map((cohort) => ({
         '@type': 'PropertyValue',
-        name: [cohort.metric ?? 'Score', cohort.version].filter(Boolean).join(', '),
+        name: [fieldWords(cohort.metric ?? 'Score'), cohort.version].filter(Boolean).join(', '),
         unitText: unitLabel(cohort.unit, cohort.metric),
         description: `${cohort.runs.length} runs, ${cohort.higherIsBetter ? 'higher is better' : 'lower is better'}`,
       })),

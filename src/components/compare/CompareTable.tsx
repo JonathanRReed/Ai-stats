@@ -32,7 +32,7 @@ export default function CompareTable({series,points,referenceIds,activeId,onPin}
   const speeds=scatter&&series.xLabel!=='Output tokens / second'&&points.some(point=>point.outputSpeed!==undefined);
   return <div className="compare-table-scroll" role="region" aria-label="Chart data" tabIndex={0}><table className="compare-table">
     <caption className="sr-only">{scatter?y.title+' and '+x.title.toLowerCase():y.title}, {rows.length} {rows.length===1?'record':'records'}</caption>
-    <thead><tr>{header('label','Model')}{header('reasoning','Effort')}{scatter?null:<th scope="col">Series</th>}{header('y',scatter?y.short:y.title,true)}{scatter?header('x',x.short,true):null}
+    <thead><tr>{header('label','Model')}{header('reasoning','Reasoning')}{scatter?null:<th scope="col">Series</th>}{header('y',scatter?y.short:y.title,true)}{scatter?header('x',x.short,true):null}
       {speeds?header('speed','Tokens/s',true):null}{header('released','Released',true)}{header('observed','Measured',true)}<th scope="col">Source</th></tr></thead>
     <tbody>{rows.map(point=><tr key={point.id} data-active={activeId===point.id} data-family={point.family}>
       <th scope="row"><button type="button" title={point.label} onClick={()=>onPin(point.id)}><i style={{background:labFamilyColor(point.family,point.provider)}}/>{point.family}</button>{referenceIds.has(point.id)?<small>Pareto reference</small>:null}</th>

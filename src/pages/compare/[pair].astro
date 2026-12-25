@@ -221,7 +221,7 @@ const jsonLd = JSON.stringify({
               <span class="duel-name"><span class="h2h-swatch" data-side={side} aria-hidden="true"></span>{names[side]}</span>
               {levels[side].length > 1 ? (
                 <>
-                  <select data-level={side} aria-label={`${names[side]} effort level`} autocomplete="off">
+                  <select data-level={side} aria-label={`${names[side]} reasoning level`} autocomplete="off">
                     {levels[side].map((level) => <option value={level.key} selected={level === topLevel[side]}>{level.label}</option>)}
                   </select>
                   <span class="duel-static">{topLevel[side].label}</span>
@@ -242,7 +242,7 @@ const jsonLd = JSON.stringify({
 
     <div class="h2h-split">
       <section class="h2h-section" aria-labelledby="h2h-levels-heading">
-        <h2 id="h2h-levels-heading">Every effort level</h2>
+        <h2 id="h2h-levels-heading">Every reasoning level</h2>
         <table class="levels">
           <thead>
             <tr><th scope="col">Level</th><th scope="col">Model</th><th scope="col">Index</th><th scope="col">Cost per task</th><th scope="col">Time per task</th><th scope="col">Tokens/s</th></tr>

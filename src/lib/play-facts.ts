@@ -11,8 +11,8 @@ const ordinal = (value: number) => {
   const tail = value % 100 >= 11 && value % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][value % 10] ?? 'th';
   return `${value}${tail}`;
 };
-const EFFORT_WORDS: Record<string, string> = { none: 'without reasoning', xhigh: 'at extra high effort' };
-const atEffort = (effort?: string) => (effort ? ` ${EFFORT_WORDS[effort] ?? `at ${effort} effort`}` : '');
+const EFFORT_WORDS: Record<string, string> = { none: 'without reasoning', xhigh: 'at extra high reasoning' };
+const atEffort = (effort?: string) => (effort ? ` ${EFFORT_WORDS[effort] ?? `at ${effort} reasoning`}` : '');
 /** The share of the pool that is slower. Only a figure near either end is worth saying. */
 const STANDOUT = 0.85;
 

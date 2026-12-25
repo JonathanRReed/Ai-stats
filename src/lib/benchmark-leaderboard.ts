@@ -1,5 +1,6 @@
 import type {EpochBenchmark, EpochBenchmarkRun} from './supabase';
 import {getEpochBenchmarkLabel} from './benchmark-catalog';
+import {fieldWords,toolWords,versionWords} from './measure-format';
 
 export function buildBenchmarkCohorts(benchmark:EpochBenchmark, runs:EpochBenchmarkRun[]) {
  const groups=new Map<string,EpochBenchmarkRun[]>();
@@ -13,7 +14,7 @@ export function buildBenchmarkCohorts(benchmark:EpochBenchmark, runs:EpochBenchm
   const baseKey='epoch_'+benchmark.slug;
   const key=groups.size===1?baseKey:baseKey+'__'+encodeURIComponent(identity);
   const publisher=Boolean(benchmark.metadata?.source_key);
-  const label=[getEpochBenchmarkLabel(benchmark),version&&!getEpochBenchmarkLabel(benchmark).includes(version)?version:!version&&groups.size>1?'Version not recorded':null,metric??'Metric unspecified',higherIsBetter?null:'lower is better',publisher?null:'Epoch'].filter(Boolean).join(' · ');
+  const label=[getEpochBenchmarkLabel(benchmark),version&&!getEpochBenchmarkLabel(benchmark).includes(version)?versionWords(version):!version&&groups.size>1?'Version not recorded':null,metric?fieldWords(metric):'Metric unspecified',higherIsBetter?null:'lower is better',publisher?null:'Epoch'].filter(Boolean).join(' · ');
   return {key,metricKey:baseKey,label,version,metric,unit,higherIsBetter,runs:[...group].sort((a,b)=>(higherIsBetter?-1:1)*((a.score??0)-(b.score??0))||a.id.localeCompare(b.id))};
  });
 }
@@ -26,7 +27,7 @@ export function benchmarkRecordHref(model:{source_key?:string;model_version:stri
  }).toString();
 }
 export function benchmarkRunSettings(model:{conditions?:Record<string,unknown>|null}){
- return Object.entries(model.conditions??{}).filter(([key])=>/^(agent|agent version|harness|harness version|reasoning effort|reasoningEffort|livebench version|metr version)$/i.test(key)).map(([,value])=>String(value)).join(' · ');
+ return Object.entries(model.conditions??{}).filter(([key])=>/^(agent|agent version|harness|harness version|reasoning effort|reasoningEffort|livebench version|metr version)$/i.test(key)).map(([,value])=>toolWords(String(value))).join(' · ');
 }
 
 /** Decorative rank bars are relative to the best displayed score in the correct direction. */

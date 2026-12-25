@@ -12,7 +12,7 @@ const cohort = (entries: Entry[], { unit = 'percent' as const, higher = true, la
 test('second place is the next model, not another level of the leader', () => {
   const lead = benchmarkLead(cohort([['Claude Fable 5.2 (max)', 86.29, '2026-11-09T00:00:00Z'], ['Claude Fable 5.2 (xhigh)', 84.86], ['GPT-6 Astra (max)', 80.1]]))!;
   expect(lead.second?.modelName).toBe('GPT-6 Astra (max)');
-  expect(formatGap(lead)).toBe('+6.2 pp');
+  expect(formatGap(lead)).toBe('+6.2 points');
   expect(lead.released).toBe('2026-11-09');
   expect([lead.parts.model, lead.parts.effort]).toEqual(['Claude Fable 5.2', 'Max']);
 });
@@ -25,14 +25,14 @@ test('a lab prefix does not make the same model its own rival', () => {
 test('where lower is better the lowest score leads and the gap stays positive', () => {
   const lead = benchmarkLead(cohort([['A', 3.1], ['B', 1.8]], { higher: false }))!;
   expect(lead.leader.modelName).toBe('B');
-  expect(formatGap(lead)).toBe('+1.3 pp');
+  expect(formatGap(lead)).toBe('+1.3 points');
 });
 
 test('ties, gaps finer than the printed score, and boards with one model', () => {
   expect(formatGap(benchmarkLead(cohort([['A', 100], ['B', 100]]))!)).toBe('Tie');
-  expect(formatGap(benchmarkLead(cohort([['A', 44.65], ['B', 44.64]]))!)).toBe('<0.1 pp');
+  expect(formatGap(benchmarkLead(cohort([['A', 44.65], ['B', 44.64]]))!)).toBe('<0.1 points');
   // Both print 96.8%, so "+0.1 pp" between them would read as a mistake.
-  expect(formatGap(benchmarkLead(cohort([['A', 96.84], ['B', 96.76]]))!)).toBe('<0.1 pp');
+  expect(formatGap(benchmarkLead(cohort([['A', 96.84], ['B', 96.76]]))!)).toBe('<0.1 points');
   expect(formatGap(benchmarkLead(cohort([['A', 1820.3], ['B', 1800.3]], { unit: 'native' }))!)).toBe('+20');
   const alone = benchmarkLead(cohort([['A (max)', 50], ['A (low)', 40]]))!;
   expect([alone.second, alone.gap, formatGap(alone), alone.released]).toEqual([null, null, null, null]);

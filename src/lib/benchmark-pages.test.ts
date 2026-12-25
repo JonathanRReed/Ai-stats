@@ -68,7 +68,7 @@ test("runs under different conditions stay labelled and are counted", () => {
 test("a run without a standard error keeps it null", () => {
   const none = buildCohorts([run("a", "A", 1), run("b", "B", 2)], () => true)[0];
   expect(none.leaderboard.every((row) => row.stderr === null)).toBe(true);
-  expect(formatStderr(2.25, "percent")).toBe("± 2.3 pp");
+  expect(formatStderr(2.25, "percent")).toBe("± 2.3 points");
 });
 
 test("the bar scale widens only for a spread the whiskers draw", () => {
@@ -148,6 +148,12 @@ test("a run matched to one of our models shows its name in place of the publishe
   expect(modelNameParts("Claude Fable 5.2").effort).toBeNull();
 });
 
+test("a run shown under our name keeps the publisher's id, in any case", () => {
+  const paths = new Map([["m-a", "/models/claude-fable-5-2"], ["m-b", "/models/claude-fable-5-2"]]), known = new Map([["/models/claude-fable-5-2", "Claude Fable 5.2"]]);
+  const labels = { "m-a": "Claude-Fable-5.2", "m-b": "Claude Fable 5.2" };
+  const runs = epochPageRuns(benchmark, [epochRun("a", 0.5), epochRun("b", 0.4)], labels, {}, paths, known, labels);
+  expect(runs.map((run) => [run.modelName, run.sourceId])).toEqual([["Claude Fable 5.2", "Claude-Fable-5.2"], ["Claude Fable 5.2", undefined]]);
+});
 test("Epoch page runs replace retired VPCT links and drop dead Inflection-1 links while keeping citation text", () => {
   const vpct: EpochBenchmark = { ...benchmark, id: "vpct_external", slug: "vpct_external", name: "VPCT" };
   const vpctRuns = epochPageRuns(

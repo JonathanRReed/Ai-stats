@@ -147,7 +147,7 @@
 .bl h2 { margin: 0; color: var(--ink-0); font-size: var(--text-lg); font-weight: 600; letter-spacing: 0; }
 .bl h2 small { margin-left: var(--space-2); color: var(--ink-2); font: 400 var(--text-xs) var(--font-mono); }
 .bl-table { table-layout: fixed; }
-.bl-table .b0 { width: 23%; } .bl-table .b2 { width: 76px; } .bl-table .b3 { width: 172px; } .bl-table .b4 { width: 244px; } .bl-table .b5 { width: 120px; } .bl-table .b6 { width: 60px; }
+.bl-table .b0 { width: 23%; } .bl-table .b2 { width: 76px; } .bl-table .b3 { width: 154px; } .bl-table .b4 { width: 262px; } .bl-table .b5 { width: 120px; } .bl-table .b6 { width: 60px; }
 .bl-table thead .n { font-family: var(--font-sans); font-size: var(--text-xs); }
 .bl-table tbody th { font-weight: 500; line-height: 1.3; }
 .bl-table .cat-chip { margin-left: var(--space-2); }
@@ -156,7 +156,7 @@
 .bl-table .bl-score { color: var(--ink-0); font-weight: 600; }
 .bl-table .bl-day { color: var(--ink-2); font-size: var(--text-xs); }
 .bl-gap { position: relative; line-height: 1.25; }
-.bl-table tbody .bl-gap { padding-left: 82px; }
+.bl-table tbody .bl-gap { padding-left: 68px; }
 .bl-gap b { position: absolute; left: var(--space-2); top: 50%; translate: 0 -50%; white-space: nowrap; color: var(--ink-0); font: 400 0.8125rem var(--font-mono); font-variant-numeric: tabular-nums; }
 .bl-gap span { color: var(--ink-2); font-size: var(--text-xs); }
 .bl-study { color: var(--ink-2) !important; }

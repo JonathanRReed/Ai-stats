@@ -82,7 +82,7 @@ export const statedLevel = (conditions: Conditions): ModelNameParts | null => {
   const parts = modelNameParts(`Model (${text})`);
   if (parts.effort) return parts;
   // Some labs set the effort as a number and give it no name.
-  return /^[01]?\.\d+$/.test(text) ? { ...parts, effort: `Effort ${text}`, qualifiers: [] } : null;
+  return /^[01]?\.\d+$/.test(text) ? { ...parts, effort: `Level ${text}`, qualifiers: [] } : null;
 };
 /** LiveBench writes the level into the name without brackets: "Claude Fable 5.1 Max Effort". The Max in "Qwen4 Max" is no level. */
 const endsInLevel = (model: string, level: string): boolean => model.toLowerCase().endsWith(` ${level.toLowerCase()} effort`);

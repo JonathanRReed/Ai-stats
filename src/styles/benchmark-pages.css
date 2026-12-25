@@ -21,6 +21,9 @@
 .data-readouts .is-text a { display: inline-block; padding-block: 12px; margin-block: -12px; }
 .data-readouts .is-text dd { font-family: var(--font-sans); font-size: var(--text-base); padding-top: 0.3rem; }
 
+/* A long name wraps beside its lab's square, never under it. */
+.bench-lead [data-leader] dd:has(> .lab-key) { position: relative; padding-left: 0.75em; }
+.bench-lead [data-leader] dd > .lab-key { position: absolute; left: 0; top: calc(0.3rem + 0.5lh + 0.1em); margin: 0; }
 .bench-lead dd .fx { font-size: var(--text-sm); }
 .bench-lead a { color: var(--ink-0); text-decoration: underline; text-decoration-color: var(--line-1); text-underline-offset: 4px; }
 .bench-lead a:hover { text-decoration-color: currentColor; }
@@ -124,6 +127,7 @@
 .bench-table tbody th { font-weight: 500; color: var(--ink-0); min-width: 10rem; }
 .bench-table tbody th a { color: var(--ink-0); text-decoration: none; }
 .bench-table tbody th a:hover { color: var(--signal-text); text-decoration: underline; text-underline-offset: 3px; }
+.bench-id { display: block; color: var(--ink-3); font-family: var(--font-mono); font-size: var(--text-xs); font-weight: 400; overflow-wrap: anywhere; }
 .bench-table td { color: var(--ink-1); }
 .bench-table td a { color: var(--signal-text); overflow-wrap: anywhere; }
 .bench-table .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }

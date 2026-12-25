@@ -11,6 +11,7 @@ import {
   BENCHMARKS_INDEX_PATH,
   CHANGES_PATH,
   LABS_INDEX_PATH,
+  MARKET_PATH,
   COMPARE_PATH,
   EXPLORE_PATH,
   PLAY_PATH,
@@ -51,8 +52,7 @@ export const SITE_PAGES: SitePage[] = [
   { path: BENCHMARKS_INDEX_PATH, changefreq: 'weekly', priority: '0.8', dataDriven: true },
   { path: LABS_INDEX_PATH, changefreq: 'weekly', priority: '0.8', dataDriven: true },
   { path: COMPARE_PATH, changefreq: 'weekly', priority: '0.7', dataDriven: true },
-  // /market is built but unlisted and noindexed: two of its three views have no data to plot until
-  // reviewed OpenRouter identities exist for the scored models. List it here when they do.
+  { path: MARKET_PATH, changefreq: 'weekly', priority: '0.7', dataDriven: true },
   { path: CHANGES_PATH, changefreq: 'weekly', priority: '0.6', dataDriven: true },
   { path: PLAY_PATH, changefreq: 'weekly', priority: '0.5', dataDriven: true },
   { path: '/contact', changefreq: 'monthly', priority: '0.5' },

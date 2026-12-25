@@ -11,6 +11,7 @@ import { getChangeLog, CHANGE_WINDOW_DAYS } from "../lib/change-log-load";
 import type { ChangeKind } from "../lib/change-log";
 import { formatPoints } from "../lib/format-utils";
 import { tokenPrice } from "../lib/task-format";
+import { toolWords } from "../lib/measure-format";
 import { displayLevel, modelNameParts } from "../lib/model-name-parts";
 import { pageJsonLd } from "../lib/market-data";
 import { SITE_ORIGIN } from "../lib/model-pages";
@@ -45,7 +46,8 @@ const scoreTables = [
   { kind: "ratings", heading: "Ratings moved", more: "more rating" },
 ] as const;
 /** Some sources put the level in a field of its own ("Codex CLI, max"). It draws the same way as a level in the name; the rest is the setup. */
-const rowLabel = (row: { name: string; detail: string | null }) => {
+const rowLabel = ({ name, detail }: { name: string; detail: string | null }) => {
+  const row = { name, detail: detail && toolWords(detail) };
   const parts = modelNameParts(row.name);
   if (!row.detail) return { parts, setup: "" };
   if (parts.effort) return { parts, setup: displayLevel(row.detail) };

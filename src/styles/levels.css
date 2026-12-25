@@ -55,6 +55,8 @@
 [data-pick] [data-none] [data-why]{font-size:var(--text-sm)!important;color:var(--ink-1)!important}
 .levels-empty button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 @media(max-width:760px),(pointer:coarse){.levels-empty button{min-height:44px}}
+/* On the narrowest phones a fact's small print goes under its number, or two facts overlap. */
+@media(max-width:360px){.bench-lead[data-k]>:not([data-leader]) dd span{display:block}}
 /* A list that waits for its script, which runs before the next paint, is never seen at the wrong levels. */
 html:is([data-max],[data-off]) :is([data-pick]:not([data-picked]),.bench-lead[data-k]:not([data-drawn]),.bench-bars-frame[data-visible]:not([data-drawn]),.bench-figure[data-higher]:not([data-drawn])){visibility:hidden}
 .bench-step-chart .out{display:none}

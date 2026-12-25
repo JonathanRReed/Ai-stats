@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { boardAtLevels, boardTags, listLevels, recordSets, stepLine } from './benchmark-level-leads';
-import { benchmarkLead, formatGap, formatResult, scoreField } from './benchmark-leaders';
+import { benchmarkLead, gapWords, formatResult, scoreField } from './benchmark-leaders';
 import { buildCohorts, makeRun, type StepPoint } from './benchmark-pages';
 import { buildDashboardLeaderboard, epochRunSettings, epochRunsAtLevels, leaderboardLevels, leveledRows } from './dashboard-leaderboard';
 import { buildInitialEpochLeaderboardData } from './epoch-leaderboard-initial';
@@ -85,7 +85,7 @@ describe('the rows a page carries answer every choice of levels', () => {
       for (const choice of EVERY_CHOICE) {
         const shown = boardAtLevels(board, choice), lead = benchmarkLead(shown), hidden = (tag: string) => levelOut(tag, [...choice]);
         const drawn = leadAt(packed[1], file.names, unit === 'percent', hidden, gapText);
-        expect([drawn?.name, drawn?.score, drawn?.gap || null]).toEqual([lead?.parts.model, lead ? formatResult(lead.leader.value, unit) : undefined, lead && formatGap(lead)]);
+        expect([drawn?.name, drawn?.score, drawn?.gap || null]).toEqual([lead?.parts.model, lead ? formatResult(lead.leader.value, unit) : undefined, gapWords(lead)?.gap ?? null]);
         // The strip's file holds each place to a hundredth of the full scale, so on a scale that shrinks a dot can round one place off.
         const field = scoreField(shown), strip = drawn && stripAt(packed, drawn.value, hidden);
         expect(strip === null).toBe(field === null);
