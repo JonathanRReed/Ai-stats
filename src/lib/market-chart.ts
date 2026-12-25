@@ -1,12 +1,17 @@
 /** What the Market scatter names: the labs in its key, the models no other beats, and each lab's best score. Pure. */
 import { labFamilyColor } from './family-color';
+import { levelOut } from './levels';
 import { hits, type Box, type LineLabel } from './line-labels';
-import { standsFirst } from './standing-level';
+import { levelTags } from './max-reasoning';
+import { standsFirst, type Level } from './standing-level';
 
 /** `latency` runs from sooner to later, so its line holds the fastest model at each wait. `usage` has no better end. */
 export type MarketKind = 'latency' | 'usage';
-/** `id` is the slug of the model's page. `model` is set on the one record that stands for its model, and is the name without the setting. */
-export type MarketPoint = { id: string; label: string; provider: string; x: number; y: number; index: number | null; model?: string };
+/**
+ * `id` is the slug of the record's page. `model` is the name without the level, set on the records that can stand for
+ * their model, and `level` is then the tag `levelOut` reads. Those of one model come best first.
+ */
+export type MarketPoint = { id: string; label: string; provider: string; x: number; y: number; index: number | null; model?: string; level?: string };
 
 export type KeyLab = { lab: string; count: number; color: string };
 
@@ -40,16 +45,30 @@ export function bestScores<T extends Pick<MarketPoint, 'provider' | 'index' | 'y
   }).sort((a, b) => b.index! - a.index!);
 }
 
-/** One record for each model with a current AA Index: the level that stands for it, then the faster one. */
-export function bestSettings<T extends { family: string; provider: string; index: number | null; speed: number; cost?: number | null; reasoning?: string }>(points: readonly T[]): Set<T> {
-  const best = new Map<string, T>();
-  const level = (point: T) => ({ score: point.index, cost: point.cost, level: point.reasoning });
-  for (const point of points) {
-    if (point.index === null) continue;
-    const key = `${point.provider}|${point.family}`, held = best.get(key);
-    if (!held || (standsFirst(level(point), level(held)) || held.speed - point.speed) < 0) best.set(key, point);
+const NO_TOP = ['max', 'persistent'];
+/**
+ * The records that can stand for each model with an AA Index, best first, each with its tag. That is the level Home
+ * shows by default, and the Max or Persistent ones "Max reasoning" puts in its place. A tied level goes to the faster one.
+ */
+export function standingLevels<T>(rows: readonly T[], read: (row: T) => Level & { model: string; speed?: number }): Map<T, string> {
+  const scored = rows.map((row) => ({ row, own: read(row) })).filter(({ own }) => own.score !== null)
+    .sort((a, b) => standsFirst(a.own, b.own) || (b.own.speed ?? 0) - (a.own.speed ?? 0));
+  const tags = levelTags(scored, ({ own }) => ({ model: own.model, level: own.level })), settled = new Set<string>(), standing = new Map<T, string>();
+  for (const item of scored) {
+    const { model } = item.own, tag = tags.get(item)!;
+    if (settled.has(model)) continue;
+    standing.set(item.row, tag);
+    if (!levelOut(tag, NO_TOP)) settled.add(model);
   }
-  return new Set(best.values());
+  return standing;
+}
+/** The one record that stands for each model while these levels are off. */
+export function standing<T extends Pick<MarketPoint, 'provider' | 'model' | 'level'>>(records: readonly T[], off: readonly string[]): T[] {
+  const seen = new Set<string>();
+  return records.filter(({ provider, model, level }) => {
+    const key = `${provider}|${model}`;
+    return model && !seen.has(key) && !levelOut(level ?? '', off) && seen.add(key);
+  });
 }
 
 /** A name's place as an offset from its point, so it holds while the plot changes size. A long name may take two lines. */

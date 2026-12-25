@@ -8,7 +8,7 @@ import ScrollToTop from "../components/ScrollToTop.astro";
 import MarketScatter from "../components/market/MarketScatter";
 import LabKey from "../components/LabKey.astro";
 import ModelLabel from "../components/models/ModelLabel.astro";
-import { bestSettings, type MarketPoint } from "../lib/market-chart";
+import { standingLevels, type MarketPoint } from "../lib/market-chart";
 import { modelNameParts, modelTitle, shortModelName } from "../lib/model-name-parts";
 import RouteDumbbells from "../components/market/RouteDumbbells.astro";
 import { gapText, otherListPrice } from "../components/market/route-gap";
@@ -16,6 +16,7 @@ import { tokenPrice } from "../lib/task-format";
 import { ANSWER_WAIT_LABEL, ANSWER_WAIT_NOTE } from "../lib/compare-measures";
 import { countModels } from "../lib/lab-models";
 import { holdBlock } from "../lib/kept-choice";
+import { MAX_BOOT } from "../lib/max-reasoning-setting";
 import { getMarketData } from "../lib/market-load";
 import { pageJsonLd } from "../lib/market-data";
 import { ARTIFICIAL_ANALYSIS_DATA_TERMS } from "../lib/dataset-metadata";
@@ -42,9 +43,9 @@ const isoDay = (value: string | null | undefined) => value && Number.isFinite(Da
 const newest = (values: (string | null | undefined)[]) => values.filter((value): value is string => Boolean(value) && Number.isFinite(Date.parse(value as string))).sort().at(-1) ?? null;
 
 const slugOf = (path: string) => path.split("/").at(-1)!;
-const usagePoints: MarketPoint[] = usageScore.points.map((point) => ({
-  id: slugOf(point.path), label: point.name, provider: point.provider, x: point.tokens, y: point.intelligenceIndex, index: point.intelligenceIndex,
-}));
+const usagePoints: MarketPoint[] = usageScore.points.flatMap((point) => point.levels.map(({ name, path, index, level }) => ({
+  id: slugOf(path), label: shortModelName(name), provider: point.provider, x: point.tokens, y: index, index, model: point.name, level,
+})));
 
 const routeFetchDate = newest(routes.rows.map((row) => row.routeFetchedAt));
 const discounted = routes.rows.filter((row) => row.saving > 0);
@@ -52,18 +53,19 @@ const discounted = routes.rows.filter((row) => row.saving > 0);
 const routeRows = routes.rows.map((row) => ({ ...row, listInput: otherListPrice(row.list.input, row.input.lab), listOutput: otherListPrice(row.list.output, row.output.lab) }));
 const otherList = routeRows.filter((row) => row.listInput || row.listOutput);
 
-const standing = bestSettings(latency.points);
-const latencyPoints: MarketPoint[] = latency.points.map((point) => ({
-  id: slugOf(point.path), label: shortModelName(point.name), provider: point.provider, x: point.answerSeconds, y: point.speed, index: point.index, model: standing.has(point) ? modelTitle(modelNameParts(point.name)) : undefined,
+const standing = standingLevels(latency.points, ({ provider, family, index, cost, reasoning, speed }) => ({ model: `${provider}|${family}`, score: index, cost, level: reasoning, speed }));
+const latencyPoints: MarketPoint[] = [...new Set([...standing.keys(), ...latency.points])].map((point) => ({
+  id: slugOf(point.path), label: shortModelName(point.name), provider: point.provider, x: point.answerSeconds, y: point.speed, index: point.index,
+  ...(standing.has(point) ? { model: modelTitle(modelNameParts(point.name)), level: standing.get(point) } : null),
 }));
 const observedDays = new Set(latency.points.map((point) => isoDay(point.observedAt)));
 const latencyObserved = newest(latency.points.map((point) => point.observedAt));
 
-/** What the address asks of a chart. "All records" changes the labs and their counts too, and a lab in the menu has no button to press. */
-const KEPT_VIEW = `(function(lab,all){var button=Array.from(block.querySelectorAll(".market-key button")).find(function(b){return b.childNodes[1].textContent===lab}),
-option=Array.from(block.querySelectorAll(".market-key option")).find(function(o){return o.value&&o.value===lab}),press=[all,button].filter(Boolean);
-return press.length||option?[all||option?"chart key":"chart",press]:null})(search.get("lab"),search.get("records")==="all"&&block.querySelector('.scale-buttons button[aria-pressed="false"]'))`;
-const ASKED = 'search.get("lab")||search.get("records")==="all"';
+/** What the address and "Max reasoning" ask of a chart. "All records" changes the labs and their counts too, and a lab in the menu has no button to press. */
+const KEPT_VIEW = `(function(lab,all,max){var button=Array.from(block.querySelectorAll(".market-key button")).find(function(b){return b.childNodes[1].textContent===lab}),
+option=Array.from(block.querySelectorAll(".market-key option")).find(function(o){return o.value&&o.value===lab}),press=[all,button,max].filter(Boolean);
+return press.length||option?[all||option?"chart key":"chart",press]:null})(search.get("lab"),search.get("records")==="all"&&block.querySelector('.scale-buttons button[aria-pressed="false"]'),document.documentElement.dataset.max&&block.querySelector(".max-toggle"))`;
+const ASKED = 'search.get("lab")||search.get("records")==="all"||document.documentElement.dataset.max';
 /** A view with no data is not on the page at all. */
 const jumps = [
   { id: "usage", jump: "Usage and score", has: usageScore.points.length > 0 },
@@ -97,6 +99,7 @@ const jsonLd = JSON.stringify({
 
 <Layout title={title} description={description} dateModified={dateModified ?? undefined} noindex={true}>
   <Fragment slot="head">
+    <script is:inline set:html={MAX_BOOT} />
     <script type="application/ld+json" is:inline set:html={scriptSafeJson(jsonLd)} />
   </Fragment>
   <Header currentPage="market" />
@@ -127,10 +130,10 @@ const jsonLd = JSON.stringify({
         <details class="market-table" open={usageScore.points.length <= 25}>
           <summary>Exact data ({usageScore.points.length} models)</summary>
           <div class="market-table-scroll" tabindex="0" role="region" aria-label="Usage and score data"><table class="dt">
-            <thead><tr><th scope="col">Model</th><th scope="col" class="market-lab">Lab</th><th scope="col">OpenRouter permaslug</th><th scope="col" class="n">Tokens</th><th scope="col" class="n">Days in the top 50</th><th scope="col" class="n">Best AA Index</th></tr></thead>
+            <thead><tr><th scope="col">Model</th><th scope="col" class="market-lab">Lab</th><th scope="col">OpenRouter permaslug</th><th scope="col" class="n">Tokens</th><th scope="col" class="n">Days in the top 50</th><th scope="col" class="n">AA Index</th><th scope="col" class="n">With Max reasoning</th></tr></thead>
             <tbody>{usageScore.points.map((point) => <tr>
               <th scope="row"><a href={point.path}>{point.name}</a></th><td class="market-lab"><LabKey provider={point.provider} />{point.provider}</td><td><code>{point.permaslug}</code></td>
-              <td class="n">{point.tokens.toLocaleString("en-US")}</td><td class="n">{point.daysListed}</td><td class="n">{formatPoints(point.intelligenceIndex)}</td>
+              <td class="n">{point.tokens.toLocaleString("en-US")}</td><td class="n">{point.daysListed}</td><td class="n">{formatPoints(point.intelligenceIndex)}</td><td class="n">{point.levels.length > 1 ? formatPoints(point.levels[0].index) : null}</td>
             </tr>)}</tbody>
           </table></div>
         </details>

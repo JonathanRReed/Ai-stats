@@ -4,7 +4,7 @@
  * - Usage versus score joins an AA model to OpenRouter through the reviewed binding its record carries
  *   (catalog.openRouterId) or the reviewed list in usage-identities.ts, then to the daily usage dataset
  *   through that OpenRouter model's own permaslug. OpenRouter does not split tokens by effort level, so
- *   a model has one point, at the best Index any of its levels scored.
+ *   a model has one point, at the level Home shows for it: the best below Max, or the best of all with "Max reasoning" on.
  * - Route prices compare the lab's own OpenRouter route with the cheapest one for the same model id.
  * - Latency versus speed uses two Artificial Analysis measurements from the same record.
  */
@@ -16,7 +16,7 @@ import {modelNameParts, modelTitle} from './model-name-parts';
 import {blendedPrice, type PricedRoute} from './openrouter-routes';
 import {CHANGES_PATH, MARKET_PATH} from './site-routes';
 import {datasetMetadata} from './dataset-metadata';
-import {standsFirst} from './standing-level';
+import {standingLevels} from './market-chart';
 
 /** The routes this lane adds. The lead wires nav, sitemap and cross-links from this list. */
 export const marketLaneRoutes = (): {path: string; title: string; kind: 'page' | 'feed'}[] => [
@@ -71,6 +71,8 @@ export type UsageScorePoint = {
   id: string; name: string; provider: string; path: string; family: string; reasoning: string;
   openRouterId: string; permaslug: string; tokens: number; daysListed: number;
   intelligenceIndex: number; observedAt: string | null; sourceUrl: string;
+  /** The records that can stand for the model, best first. The last one is the default, and is what the fields above say. */
+  levels: {name: string; path: string; index: number; level: string}[];
 };
 
 export type UsageScoreExclusion = 'no-openrouter-binding' | 'not-in-usage-dataset';
@@ -86,15 +88,11 @@ export type UsageScoreResult = {
 /** What one Index task cost, by record id. It settles which of two tied levels stands for a model. */
 export type TaskCosts = ReadonlyMap<string, number>;
 
-/** The level that stands for each model with a score, keyed by lab and name. */
-function bestLevels(records: MarketRecord[], costs: TaskCosts): MarketRecord[] {
-  const best = new Map<string, MarketRecord>();
-  const level = (record: MarketRecord) => ({score: metricValue(record.indexes, 'aa_intelligence_index'), cost: costs.get(record.id), level: modelDisplayFacets(record.name).reasoning});
-  for (const record of records) {
-    const own = level(record), key = `${record.provider}\n${modelTitle(modelNameParts(record.name))}`, held = best.get(key);
-    if (own.score !== null && (!held || standsFirst(own, level(held)) < 0)) best.set(key, record);
-  }
-  return [...best.values()];
+/** The records that can stand for each model with a score, best first, keyed by lab and name. */
+function scoredModels(records: MarketRecord[], costs: TaskCosts): {record: MarketRecord; level: string}[][] {
+  const model = (record: MarketRecord) => `${record.provider}\n${modelTitle(modelNameParts(record.name))}`;
+  const levels = standingLevels(records, (record) => ({model: model(record), score: metricValue(record.indexes, 'aa_intelligence_index'), cost: costs.get(record.id), level: modelDisplayFacets(record.name).reasoning}));
+  return [...Map.groupBy(levels, ([record]) => model(record)).values()].map((own) => own.map(([record, level]) => ({record, level})));
 }
 
 /**
@@ -103,14 +101,15 @@ function bestLevels(records: MarketRecord[], costs: TaskCosts): MarketRecord[] {
  * apart, as the same key with ":free" after it, so the two are added.
  */
 export function buildUsageScore(records: MarketRecord[], snapshot: UsageSnapshot | null, catalog: OpenRouterCatalogRow[], reviewed: Readonly<Record<string, string>> = {}, costs: TaskCosts = new Map()): UsageScoreResult {
-  const scored = bestLevels(records, costs);
+  const scored = scoredModels(records, costs);
   const totals = snapshot ? usageTotals(snapshot) : new Map<string, UsageTotal>();
   const permaslugs = new Map(catalog.filter((row) => row.canonical_slug).map((row) => [row.openrouter_id, row.canonical_slug as string]));
   const excluded: Record<UsageScoreExclusion, number> = {'no-openrouter-binding': 0, 'not-in-usage-dataset': 0};
   const points: UsageScorePoint[] = [];
-  for (const record of scored) {
+  for (const own of scored) {
+    const {record} = own.at(-1)!;
     const title = modelTitle(modelNameParts(record.name));
-    const openRouterId = record.catalog.openRouterId ?? (Object.hasOwn(reviewed, title) ? reviewed[title] : null);
+    const openRouterId = own.map((at) => at.record.catalog.openRouterId).find(Boolean) ?? (Object.hasOwn(reviewed, title) ? reviewed[title] : null);
     if (!openRouterId) { excluded['no-openrouter-binding']++; continue; }
     const candidates = [permaslugs.get(openRouterId), openRouterId].filter((key): key is string => Boolean(key));
     const usage = candidates.map((key) => withFreeRoute(totals, key)).find((value): value is UsageTotal => value !== null);
@@ -121,6 +120,7 @@ export function buildUsageScore(records: MarketRecord[], snapshot: UsageSnapshot
       openRouterId, permaslug: usage.permaslug, tokens: usage.tokens, daysListed: usage.daysListed,
       intelligenceIndex: metricValue(record.indexes, 'aa_intelligence_index') as number,
       observedAt: record.lastSeen, sourceUrl: aaSourceUrl(record),
+      levels: own.map(({record: at, level}) => ({name: at.name, path: at.path, index: metricValue(at.indexes, 'aa_intelligence_index') as number, level})),
     });
   }
   points.sort((a, b) => b.tokens - a.tokens || a.name.localeCompare(b.name));

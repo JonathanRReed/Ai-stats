@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { bestScores, bestSettings, fastestAtEachWait, labKey, marketSearch, placeLabels, plotSizes, type PlacedLabel } from './market-chart';
+import { bestScores, fastestAtEachWait, labKey, marketSearch, placeLabels, plotSizes, standing, standingLevels, type PlacedLabel } from './market-chart';
 
 const many = (provider: string, count: number) => Array.from({ length: count }, () => ({ provider }));
 
@@ -83,18 +83,35 @@ test('on a crowded chart every name is nearest its own dot, off every other dot 
   }
 });
 
-test('each current model is shown once, at its best-scoring setting', () => {
-  const at = (family: string, index: number | null, speed: number, provider = 'Lab') => ({ family, provider, index, speed });
-  const low = at('A', 40, 90), high = at('A', 60, 50), tieSlow = at('B', 30, 10), tieFast = at('B', 30, 80), old = at('C', null, 500), same = at('A', 20, 5, 'Other lab');
-  expect(bestSettings([low, high, tieSlow, tieFast, old, same])).toEqual(new Set([high, tieFast, same]));
+type Row = { family: string; provider: string; index: number | null; speed: number; reasoning?: string; cost?: number };
+const levels = (rows: Row[]) => standingLevels(rows, ({ provider, family, index, cost, reasoning, speed }) => ({ model: `${provider}|${family}`, score: index, cost, level: reasoning, speed }));
+const shownAt = (rows: Row[], off: string[]) => standing([...levels(rows)].map(([row, level]) => ({ ...row, model: row.family, level })), off).map(({ family, provider, index, speed }) => [family, provider, index, speed]);
+const TOP = ['max', 'persistent'];
+
+test('each current model is shown once, at its best level', () => {
+  const at = (family: string, index: number | null, speed: number, provider = 'Lab'): Row => ({ family, provider, index, speed });
+  const rows = [at('A', 40, 90), at('A', 60, 50), at('B', 30, 10), at('B', 30, 80), at('C', null, 500), at('A', 20, 5, 'Other lab')];
+  expect(shownAt(rows, TOP)).toEqual([['A', 'Lab', 60, 50], ['B', 'Lab', 30, 80], ['A', 'Other lab', 20, 5]]);
+});
+
+test('Market shows the level Home shows: below Max by default, and the best one with "Max reasoning" on', () => {
+  const at = (family: string, reasoning: string, index: number, speed: number): Row => ({ family, provider: 'Lab', index, speed, reasoning });
+  const rows = [at('A', 'low', 59, 1), at('A', 'xhigh', 62, 2), at('A', 'max', 65, 3), at('A', 'persistent', 66, 4),
+    at('Only Max', 'max', 50, 5), at('Lower is best', 'high', 40, 6), at('Lower is best', 'max', 39, 7)];
+  const pick = (off: string[]) => shownAt(rows, off).map(([, , index]) => index);
+  expect(pick(TOP)).toEqual([62, 50, 40]);
+  expect(pick([])).toEqual([66, 50, 40]);
+  expect(pick(['persistent'])).toEqual([65, 50, 40]);
+  // A level that can never stand for its model is not sent along.
+  expect([...levels(rows).keys()].map(({ index }) => index)).toEqual([66, 65, 62, 50, 40]);
 });
 
 test('two levels with the same Index are shown at the cheaper one, or the lower one when no cost is recorded', () => {
-  const at = (reasoning: string, speed: number) => ({ family: 'GPT-6.3 Astra', provider: 'OpenAI', index: 61, speed, reasoning });
+  const at = (reasoning: string, speed: number): Row => ({ family: 'GPT-6.3 Astra', provider: 'OpenAI', index: 61, speed, reasoning });
   const max = at('max', 50), persistent = at('persistent', 51);
-  expect(bestSettings([persistent, max])).toEqual(new Set([max]));
+  expect([...levels([persistent, max]).keys()]).toEqual([max]);
   const cheaper = { ...persistent, cost: 5 }, dearer = { ...max, cost: 9 };
-  expect(bestSettings([dearer, cheaper])).toEqual(new Set([cheaper]));
+  expect([...levels([dearer, cheaper]).keys()]).toEqual([cheaper]);
 });
 
 test('a press changes only what it is about in the address both charts share', () => {
