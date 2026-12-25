@@ -57,11 +57,11 @@ const assetDataUrl=(url:string):Promise<string>=>{
   }
   return pending;
 };
-/** Breaks the source line to the chart's width; the character estimate errs short so a line never clips. */
+/** Breaks the source line to the chart's width; the character estimate errs short so a line never clips. A "·" stays with the word before it. */
 export function wrapCaption(caption:string,width:number,characterWidth=6.6):string[]{
   const limit=Math.max(20,Math.floor((width-40)/characterWidth));
   const lines:string[]=[];let line='';
-  for(const word of caption.split(' ')){
+  for(const word of caption.split(/ (?!·)/)){
     const next=line?line+' '+word:word;
     if(line&&next.length>limit){lines.push(line);line=word;}else line=next;
   }

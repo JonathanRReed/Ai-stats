@@ -62,6 +62,7 @@ test('the source line wraps to the chart width and the chart-only link keeps the
  expect(lines.length).toBeGreaterThan(1);
  expect(lines.join(' ')).toBe('AI Stats · Cost per task · Log scale (USD / AA Index task) · Artificial Analysis · observed 2026-11-18');
  for(const line of lines)expect(line.length).toBeLessThanOrEqual(39);
+ for(let width=200;width<900;width+=20)expect(wrapCaption('AI Stats · GPQA Diamond · Best score (across scorers) · percent · Linear scale (Score (%)) · Epoch AI · retrieved 2026-12-24',width).filter(part=>part.startsWith('·'))).toEqual([]);
  expect(chartOnlyUrl('https://aistats.example/explore?chart=task-cost&m=a%22b#x')).toBe('https://aistats.example/explore?chart=task-cost&m=a%22b&embed=1');
  expect(chartOnlyUrl('https://aistats.example/explore?embed=1&budget=2')).toBe('https://aistats.example/explore?embed=1&budget=2');
 });
