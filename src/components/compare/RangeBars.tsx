@@ -10,7 +10,7 @@ import {cq,inRun,pct,scopeClass,widthRuns} from '../../lib/chart-responsive';
 type Props={series:CompareSeries;scale:'linear'|'log';activeId:string|null;onPreview:(id:string|null)=>void;onPin:(id:string,extend?:boolean)=>void;svgRef:RefObject<SVGSVGElement|null>;onShowLinear?:()=>void};
 
 const TEXT_WIDTH=6.4;
-/** The frame's measures at a given width. Keep in step with the .rbars rules in compare-explorer.css. */
+/** The frame's measures at a given width. Keep in step with the .rbars rules in explore-page.css. */
 const frameAt=(width:number)=>{
  const narrow=width<520;
  const left=narrow?12:Math.min(250,Math.max(130,width*.3))+12,right=narrow?12:24;
