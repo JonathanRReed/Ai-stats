@@ -154,12 +154,12 @@ html[data-shared-view]:not([data-embed]) .explorer-workspace{min-height:min(calc
 .bar-identity{font:13px/15px var(--font-sans);color:var(--ink-0)}
 .bar-value{font-family:var(--font-mono);font-size:11px;fill:var(--ink-1);font-variant-numeric:tabular-nums}
 .horizontal-bars .point-mark{stroke:none}
-/* Bars: rows are HTML so names wrap; the bar axis starts after the label column and stops 48px short of the
+/* Bars: rows are HTML so names wrap; the bar axis starts after the label column and stops --room short of the
    right edge (HorizontalBars.tsx). The marks left of a name give way below 520px. */
 .hbars{position:relative;min-height:160px;container:bars/inline-size}
 .hbars-frame-layer{position:absolute;inset:0;width:100%;height:100%;overflow:visible;display:block;pointer-events:none}
 .hbars-title{transform:translateX(clamp(125px,38cqw,280px))}
-.hbars-axis,.hbars-plot{position:absolute;left:clamp(125px,38%,280px);right:48px}
+.hbars-axis,.hbars-plot{position:absolute;left:clamp(125px,38%,280px);right:var(--room)}
 .hbars-axis{top:42px;bottom:35px}
 .hbars-plot{top:0;bottom:0;container:barsaxis/inline-size}
 .hbars-axis>svg,.hbars-plot>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;display:block}
@@ -172,7 +172,7 @@ html[data-shared-view]:not([data-embed]) .explorer-workspace{min-height:min(calc
 .hbars-dot{left:11.5px;top:calc(50% - 3.5px)}
 .hbars .bar-identity{display:block;box-sizing:border-box;margin-left:32px;width:calc(clamp(125px,38cqw,280px) - 38px)}
 .hbars .bar-word{white-space:nowrap}
-.hbars-hit{width:calc(100% + 48px)}
+.hbars-hit{width:calc(100% + var(--room))}
 .hbars-row:has(.chart-point:is(.is-active,:focus-visible,:hover)){background:var(--signal-soft);box-shadow:inset 2px 0 var(--signal)}
 .hbars .chart-point:is(.is-active,:focus-visible,:hover) .hbars-hit{fill:var(--signal-soft)}
 .hbars .chart-point:focus-visible .hbars-hit{stroke:var(--signal-text);stroke-width:1.5}

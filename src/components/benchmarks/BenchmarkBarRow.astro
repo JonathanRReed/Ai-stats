@@ -27,14 +27,16 @@ interface Props {
 }
 
 const { row, rank, unit, min, max, conditions, anySpread, mixedSpread, rating, place, tag } = Astro.props;
-const at = (value: number) => Math.min(100, Math.max(0, ((value - min) / (max - min)) * 100));
+const along = (value: number) => Math.max(0, ((value - min) / (max - min)) * 100);
+const at = (value: number) => Math.min(100, along(value));
 const zero = at(Math.max(min, 0));
 const end = at(row.value);
 const zeroMark = min < 0 && max > 0 ? zero : null;
 const barLeft = Math.min(zero, end);
 const barWidth = Math.max(0.4, Math.abs(end - zero));
 const interval = runInterval(row);
-const whisker = interval === null ? null : { left: at(interval.low), right: at(interval.high) };
+// A percent's scale ends at 100. A spread that reaches past it keeps its length, in the gap before the numbers.
+const whisker = interval === null ? null : { left: at(interval.low), right: along(interval.high) };
 const spread = spreadText(row, mixedSpread);
 const parts = runNameParts(row);
 const lab = leadingLab(row.lab, parts.model);
@@ -52,7 +54,7 @@ const detail = [lab, conditions, row.runsForModel > 1 ? `best of ${row.runsForMo
   <span class="bench-bar-track" aria-hidden="true">
     {zeroMark !== null ? <span class="bench-bar-zero" style={`left:${zeroMark.toFixed(2)}%`}></span> : null}
     {rating ? <span class="bench-bar-dot" style={`left:${end.toFixed(2)}%`}></span> : <span class="bench-bar-fill" style={`left:${barLeft.toFixed(2)}%;width:${barWidth.toFixed(2)}%`}></span>}
-    {whisker ? <span class="bench-bar-whisker" style={`left:${whisker.left.toFixed(2)}%;width:${Math.max(0.2, whisker.right - whisker.left).toFixed(2)}%`}></span> : null}
+    {whisker ? <span class="bench-bar-whisker" style={`left:${whisker.left.toFixed(2)}%;width:min(${Math.max(0.2, whisker.right - whisker.left).toFixed(2)}%,${(100 - whisker.left).toFixed(2)}% + 10px)`}></span> : null}
   </span>
   <span class="bench-bar-value">
     {formatResult(row.value, unit)}
