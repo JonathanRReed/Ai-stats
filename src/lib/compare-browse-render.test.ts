@@ -45,9 +45,10 @@ test('controlled sort is shared: the same props render the same order in rail an
  expect(listed(recommended).slice(0,3)).toEqual(['Claude Sonnet 5.5','Claude Fable 5.1','GPT-6 Astra']);
 });
 
+const opened=(models:ExplorerModel[],selectedIds:string[])=>{const initial=buildOverviewInitial(models,'task-cost');initial.openings['task-cost'].selectedIds=selectedIds;return initial;};
 test('homepage all-zero Log says nothing can be drawn, counts only plottable records and offers Linear',()=>{
  const zeros=[aa('z1','Zero One',70,{aaTaskCost:0,priceBlended:0,performancePrompt:'long'}),aa('z2','Zero Two',60,{aaTaskCost:0,priceBlended:0,performancePrompt:'long'})];
- const html=renderToStaticMarkup(createElement(OverviewExplorer,{initial:{...buildOverviewInitial(zeros,'task-cost'),models:zeros,selectedIds:['z1','z2']},catalogUrl:'/test.json'}));
+ const html=renderToStaticMarkup(createElement(OverviewExplorer,{initial:{...opened(zeros,['z1','z2']),models:zeros},catalogUrl:'/test.json'}));
  expect(html).toContain('Nothing to plot on Log');
  expect(html).not.toContain('No comparable measurements selected');
  // The count that remains names the records; nothing claims a plotted number on an empty chart.
@@ -60,7 +61,7 @@ test('homepage all-zero Log says nothing can be drawn, counts only plottable rec
 
 test('homepage mixed Log counts exclude omitted records',()=>{
  const mixed=[aa('z1','Zero One',70,{aaTaskCost:0,priceBlended:0}),aa('p1','Paid One',60,{aaTaskCost:2,priceBlended:2})];
- const html=renderToStaticMarkup(createElement(OverviewExplorer,{initial:{...buildOverviewInitial(mixed,'task-cost'),models:mixed,selectedIds:['z1','p1']},catalogUrl:'/test.json'}));
+ const html=renderToStaticMarkup(createElement(OverviewExplorer,{initial:{...opened(mixed,['z1','p1']),models:mixed},catalogUrl:'/test.json'}));
  expect((html.match(/class="chart-point/g)??[]).length).toBe(1);
  expect(html).toContain('1 selected observation is not plotted on Log');
 });

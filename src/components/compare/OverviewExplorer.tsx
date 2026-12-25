@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { logOmissions, logOmissionHeading, type ExplorerModel } from '../../lib/compare-series';
-import { buildOverviewSeries, overviewHas, overviewHidden, overviewLevels, overviewLine, overviewSelection, overviewObservationDate, retainAvailableProvider, UNKNOWN_VERSION, type OverviewInitial, type OverviewMetric } from '../../lib/overview-series';
+import { buildOverviewSeries, overviewHas, overviewHidden, overviewLevels, overviewLine, overviewSelection, overviewObservationDate, overviewUntimed, retainAvailableProvider, UNKNOWN_VERSION, type OverviewInitial, type OverviewMetric } from '../../lib/overview-series';
 import ComparisonChart from './ComparisonChart';
 import ObservationDetails from './ObservationDetails';
 import {compareFamilyKey} from '../../lib/compare-families';
@@ -14,20 +14,25 @@ import {usePageData} from '../../lib/use-page-data';
 import {useFamilyLink} from '../../lib/use-family-link';
 import {displayedComparisonPoints} from '../../lib/compare-displayed-points';
 import {droppedNote,lineOutside} from '../../lib/compare-same-models';
-import {TASK_TIME,TASK_TIME_DETAIL,TASK_TIME_METHOD,TASK_TIME_METHOD_URL,recordedSeconds} from '../../lib/compare-task-time';
+import {KEPT_AS,pressedView,takeOverView,viewName,type ChartView} from '../../lib/first-press';
+import {keepChoice} from '../../lib/kept-choice';
+import {TASK_TIME,TASK_TIME_DETAIL,TASK_TIME_METHOD,TASK_TIME_METHOD_URL} from '../../lib/compare-task-time';
 
 import '../../styles/compare-explorer.css';
 import {displayName} from '../../lib/model-name-parts';
 import '../../styles/overview-explorer.css';
 
-/** `still`: the drawing with Max on that a visitor sees until this chart runs. It never hydrates. */
-type Props = { initial: OverviewInitial; catalogUrl: string; still?: boolean; /** When Artificial Analysis' time per task was read. */timeReadAt?: string | null };
+/**
+ * `still`: the drawing with Max on that a visitor sees until this chart runs. It never hydrates. Nor does one with a
+ * `view`, which answers a press on an axis or a scale until then (first-press.ts).
+ */
+type Props = { initial: OverviewInitial; catalogUrl: string; still?: boolean; view?: ChartView; /** When Artificial Analysis' time per task was read. */timeReadAt?: string | null };
 const dateFormatter = new Intl.DateTimeFormat('en-US', {month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
 const dateLabel = (value: string | null) => value && Number.isFinite(Date.parse(value))
   ? dateFormatter.format(new Date(value))
   : 'Date unavailable';
 
-export default function OverviewExplorer({initial,catalogUrl,still=false,timeReadAt=null}: Props) {
+export default function OverviewExplorer({initial,catalogUrl,still=false,view,timeReadAt=null}: Props) {
   const {data: remaining,failed,retry}=usePageData<Array<[number,ExplorerModel]>>(catalogUrl);
   const everyLevel=useMemo(()=>{
     if(!remaining?.length)return initial.models;
@@ -41,11 +46,11 @@ export default function OverviewExplorer({initial,catalogUrl,still=false,timeRea
     return rows;
   },[initial.models,remaining]);
   const {cohorts}=initial;
-  const [metric, setMetric] = useState<OverviewMetric>(initial.metric);
+  const [metric, setMetric] = useState<OverviewMetric>(view?.metric??initial.metric);
   const [cohort, setCohort] = useState(cohorts[0]??UNKNOWN_VERSION);
   const [search, setSearch] = useState('');
   const [provider, setProvider] = useState('');
-  const [scale, setScale] = useState<'linear'|'log'>('log');
+  const [scale, setScale] = useState<ChartView['scale']>(view?.scale??'log');
   const [frontierOnly, setFrontierOnly] = useState(false);
   const [showPareto,setShowPareto]=useState(true);
   const [showLabels,setShowLabels]=useState(true);
@@ -59,11 +64,16 @@ export default function OverviewExplorer({initial,catalogUrl,still=false,timeRea
   const maxOn=maxState(off)!==false;
   // The page holds the models for the default and for Max on. Any other choice waits for the rest of the catalog.
   const waiting=isOwnChoice(off)&&!remaining,late=useLate(waiting&&!failed),lost=waiting&&(failed||late);
-  useTakeOver(maxOn,!waiting||lost);
+  // A press that a ready drawing answered. This chart shows the same before that drawing goes, all in one frame.
+  const pressed=useRef<ChartView|null>(null);
+  const keep=(next:ChartView)=>keepChoice(KEPT_AS,viewName(next),viewName({metric:initial.metric,scale:'log'}));
+  useLayoutEffect(()=>{pressed.current=pressedView();if(pressed.current){setMetric(pressed.current.metric);setScale(pressed.current.scale);}},[]);
+  useTakeOver(off,!waiting||lost);
+  useLayoutEffect(()=>{if(pressed.current?.metric!==metric||pressed.current.scale!==scale)return;pressed.current=null;takeOverView();},[metric,scale]);
   const hidden=useMemo(()=>overviewHidden(everyLevel,metric,cohort,off),[everyLevel,metric,cohort,off]);
   const models=useMemo(()=>hidden.size?everyLevel.filter(model=>!hidden.has(model)):everyLevel,[everyLevel,hidden]);
   const modelById=useMemo(()=>new Map(models.map(model=>[model.id,model])),[models]);
-  const suggestedIds=useMemo(()=>remaining?overviewSelection(models,metric,cohort,provider):maxOn?initial.selectedWithMax:initial.selectedIds,[remaining,models,metric,cohort,provider,maxOn,initial]);
+  const suggestedIds=useMemo(()=>remaining?overviewSelection(models,metric,cohort,provider):initial.openings[metric][maxOn?'selectedWithMax':'selectedIds'],[remaining,models,metric,cohort,provider,maxOn,initial]);
   const selectedIds=chosenIds??suggestedIds;
   // A model the visitor put on the chart brings the levels along that a press turns on.
   const held=useRef({hidden,chosenIds});held.current={hidden,chosenIds};
@@ -110,7 +120,8 @@ export default function OverviewExplorer({initial,catalogUrl,still=false,timeRea
   const comparisonUrl = useCallback((id:string) => `/explore?${new URLSearchParams({chart:metric,m:id,metric:'aa_intelligence_index',scale:series.scale}).toString()}`,[metric,series.scale]);
   const dismiss = useCallback(()=>{setPinned(null);setActiveId(null);},[]);
   const handlePin = useCallback((id:string)=>setPinned(current=>current===id?null:id),[]);
-  const handleShowLinear = useCallback(()=>setScale('linear'),[]);
+  const chooseScale = (next:ChartView['scale'])=>{setScale(next);keep({metric,scale:next});};
+  const handleShowLinear = useCallback(()=>{setScale('linear');keep({metric,scale:'linear'});},[metric]);
   const exactTableRows = useMemo(()=>displayed.points.map(point=><tr key={point.id} data-active={pinned===point.id}>
     <th scope="row"><button type="button" onClick={()=>{setPinned(point.id);setActiveId(point.id);}}>{point.label}</button>{displayed.referenceIds.has(point.id)?' (Pareto line only)':''}<a className="overview-compare-link" href={comparisonUrl(point.modelId)} rel="nofollow">Chart</a></th>
     <td>{modelById.get(point.modelId)?.provider??'Unknown provider'}</td><td>{point.receipt.indexVersion??'Unknown'}</td><td>{String(point.x)}</td><td>{String(point.y)}</td>
@@ -119,24 +130,23 @@ export default function OverviewExplorer({initial,catalogUrl,still=false,timeRea
   const excludedItems = useMemo(()=>series.excluded.map(item=><li key={item.modelId}>{displayName(modelById.get(item.modelId)?.name??item.modelId)}: {item.reason}</li>),[series.excluded,modelById]);
   const pickerItems = useMemo(()=>remaining?matchingRows.slice(0,40).map(model=><li key={model.id}><label><input type="checkbox" checked={selectedSet.has(model.id)} onChange={()=>{setChosenIds(selectedSet.has(model.id)?selectedIds.filter(id=>id!==model.id):[...selectedIds,model.id]);setShowAllMeasured(false);}}/>{displayName(model.name)} · {model.provider??'Unknown provider'}</label></li>):null,[remaining,matchingRows,selectedSet,selectedIds]);
 
-  const untimed=useMemo(()=>{if(metric!==TASK_TIME)return null;const scored=everyLevel.filter(model=>model.source==='aa'&&model.current===true&&model.indexVersion===cohort&&typeof model.intelligence==='number');
-    return {total:scored.length,models:scored.filter(model=>recordedSeconds(model.aaTaskSeconds)===null)};},[metric,everyLevel,cohort]);
-  const levels=useMemo(()=>remaining?overviewLevels(everyLevel,metric,cohort):initial.levels,[remaining,everyLevel,metric,cohort,initial.levels]);
+  const untimed=useMemo(()=>metric!==TASK_TIME?null:remaining?overviewUntimed(everyLevel,cohort):initial.untimed,[metric,remaining,everyLevel,cohort,initial.untimed]);
+  const levels=useMemo(()=>remaining?overviewLevels(everyLevel,metric,cohort):initial.openings[metric].levels,[remaining,everyLevel,metric,cohort,initial.openings]);
   // The levels left nothing, as opposed to the lab, the measure or the visitor's own picks.
   const noneLeft=!displayed.points.length&&[...hidden].some(model=>(!provider||(model.provider??'Unknown provider')===provider)&&(!chosenIds||showAllMeasured||chosenIds.includes(model.id)));
-  const chooseMetric=(next:OverviewMetric)=>{setMetric(next);setActiveId(null);setPinned(null);};
+  const chooseMetric=(next:OverviewMetric)=>{setMetric(next);keep({metric:next,scale});setActiveId(null);setPinned(null);};
   return <section className="overview-explorer compare-explorer" aria-label="Models by AA Intelligence Index and what a task takes">
     <header className="overview-chart-heading">
       <div className="chart-heading"><h2>{metric===TASK_TIME?'Time':'Cost'} and Intelligence Index</h2></div>
       <div className="chart-controls" aria-label="Overview chart controls">
-        <fieldset className="overview-metric-switch scale-buttons" inert={!remaining}><legend>Horizontal axis</legend>
-          <button type="button" aria-pressed={metric==='task-cost'} disabled={!costAvailable} onClick={()=>chooseMetric('task-cost')}>Cost per task</button>
-          <button type="button" aria-pressed={metric===TASK_TIME} disabled={!timeAvailable} onClick={()=>chooseMetric(TASK_TIME)}>Time per task</button>
-          <button type="button" aria-pressed={metric==='cost-intelligence'} onClick={()=>chooseMetric('cost-intelligence')}>Token price</button>
+        <fieldset className="overview-metric-switch scale-buttons"><legend>Horizontal axis</legend>
+          <button type="button" data-axis="task-cost" aria-pressed={metric==='task-cost'} disabled={!costAvailable} onClick={()=>chooseMetric('task-cost')}>Cost per task</button>
+          <button type="button" data-axis={TASK_TIME} aria-pressed={metric===TASK_TIME} disabled={!timeAvailable} onClick={()=>chooseMetric(TASK_TIME)}>Time per task</button>
+          <button type="button" data-axis="cost-intelligence" aria-pressed={metric==='cost-intelligence'} onClick={()=>chooseMetric('cost-intelligence')}>Token price</button>
         </fieldset>
         <div className="overview-scale scale-buttons" role="group" aria-label="Horizontal axis scale">
-          <button type="button" aria-pressed={series.scale==='linear'} onClick={()=>setScale('linear')}>Linear</button>
-          <button type="button" aria-pressed={series.scale==='log'} onClick={()=>setScale('log')}>Log</button>
+          <button type="button" data-scale="linear" aria-pressed={series.scale==='linear'} onClick={()=>chooseScale('linear')}>Linear</button>
+          <button type="button" data-scale="log" aria-pressed={series.scale==='log'} onClick={()=>chooseScale('log')}>Log</button>
         </div>
         <button type="button" className="toggle-check pareto-toggle" aria-pressed={showPareto} onClick={()=>setShowPareto(!showPareto)}>Pareto line</button>
         <button type="button" className="toggle-check labels-toggle" aria-pressed={showLabels} onClick={()=>setShowLabels(!showLabels)}>Labels</button>
@@ -146,7 +156,7 @@ export default function OverviewExplorer({initial,catalogUrl,still=false,timeRea
     {omitted.length?<div className="explorer-warning" role="status"><p>{logOmissionHeading(omitted,series.xLabel)}:</p>
       <ul className="omitted-log-list" aria-label="Records not plotted on Log">{omitted.slice(0,12).map(item=><li key={item.id}>{item.label}: {item.valueLabel}</li>)}</ul>
       {omitted.length>12?<p>{omitted.length-12} more are listed in the exact chart data.</p>:null}
-      <button type="button" className="scale-notice-action" onClick={()=>setScale('linear')}>Show all on Linear</button></div>:null}
+      <button type="button" className="scale-notice-action" onClick={()=>chooseScale('linear')}>Show all on Linear</button></div>:null}
     {dropped?<ul className="chart-notes" aria-live="polite"><li>{dropped.text}</li></ul>:null}
     <div className="overview-chart-wrap chart-hold" data-wait={waiting&&!lost||undefined} data-lost={lost||undefined} onKeyDown={event=>{if(event.key==='Escape'){setPinned(null);setActiveId(null);}}}>
       {lost||noneLeft?<LevelsNotice off={off} onRetry={lost?retry:undefined}/>:<ComparisonChart series={visibleSeries} referenceFrontier={reference} labels={showLabels} endpointLane compact activeId={active?.id??null} linkedFamily={linkedFamily} onPreview={setActiveId}

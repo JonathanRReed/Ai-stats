@@ -1,10 +1,17 @@
 ---
+import { createElement } from "react";
+import { renderToString } from "react-dom/server";
 import type { AaModel } from "../lib/supabase";
 import { getDashboardPageData } from "../lib/page-data-server";
 import OverviewExplorer from "./compare/OverviewExplorer";
 import LatestModelsStrip from "./LatestModelsStrip.astro";
 import RecentModelReleases from "./RecentModelReleases.astro";
+import { HOLD_HEIGHT, KEEP_HEIGHT } from "../lib/chart-height";
 import { LEVELS_DRAWN } from "../lib/max-reasoning-setting";
+import { OVERVIEW_METRICS } from "../lib/overview-series";
+import { KEPT_VIEW, READY, READY_IDS, viewName, type ChartView } from "../lib/first-press";
+import { readyDrawings } from "../lib/ready-drawings";
+import firstPress from "../generated/first-press.js?raw";
 import "../styles/max-reasoning.css";
 
 interface Props {
@@ -15,14 +22,22 @@ interface Props {
 
 const { models, leaders, leadersWithMax } = Astro.props;
 const {overviewInitial,overviewAsset,catalog}=await getDashboardPageData();
+const chart={initial:overviewInitial,catalogUrl:overviewAsset.url,timeReadAt:catalog.aaPagesReadAt};
+// A drawing of each view, for a press before the chart's script runs (first-press.ts). The first is the one it opens on.
+// Token price has none: it is the third tab, and its two drawings held up the first paint on a slow phone by some 30 ms.
+const available={'task-cost':overviewInitial.costAvailable,'task-time':overviewInitial.timeAvailable,'cost-intelligence':false};
+const views=new Map([overviewInitial.metric,...OVERVIEW_METRICS.filter(metric=>available[metric])].flatMap(metric=>(['log','linear'] as const).map((scale):ChartView=>({metric,scale}))).map(view=>[viewName(view),view]));
+const ready=JSON.stringify(readyDrawings([...views.keys()],name=>renderToString(createElement(OverviewExplorer,{...chart,view:views.get(name)}),{identifierPrefix:READY_IDS})));
 ---
 
 <section class="intelligence-overview" aria-label="Model intelligence and cost overview">
   <div class="overview-chart-lead max-pair">
-    <OverviewExplorer client:load initial={overviewInitial} catalogUrl={overviewAsset.url} timeReadAt={catalog.aaPagesReadAt} />
-    <div class="max-still"><OverviewExplorer still initial={overviewInitial} catalogUrl={overviewAsset.url} timeReadAt={catalog.aaPagesReadAt} /></div>
+    <script is:inline set:html={KEPT_VIEW + HOLD_HEIGHT} />
+    <OverviewExplorer client:load {...chart} />
+    <div class="max-still"><OverviewExplorer still {...chart} /></div>
   </div>
-  <script is:inline set:html={LEVELS_DRAWN} />
+  <script is:inline type="application/json" id={READY} set:html={ready.replaceAll("</", "<\\/").replaceAll("<!--", "\\u003c!--")} />
+  <script is:inline set:html={LEVELS_DRAWN + ";" + KEEP_HEIGHT + ";" + firstPress} />
   <RecentModelReleases models={models} />
   <LatestModelsStrip models={leaders} modelsWithMax={leadersWithMax} />
 </section>
@@ -30,5 +45,17 @@ const {overviewInitial,overviewAsset,catalog}=await getDashboardPageData();
 <style>
   .intelligence-overview{display:grid;gap:var(--stats-gap,2.5rem);min-width:0}
   .overview-chart-lead{min-width:0}
-  .overview-chart-lead>astro-island{display:block;min-width:0}
+  .overview-chart-lead>:global(astro-island),.overview-chart-lead>:global(.first-press){display:block;min-width:0}
+  /* A ready drawing on screen, in place of the chart's own (first-press.ts). */
+  :global(html:not([data-max],[data-off])) .overview-chart-lead[data-ready]:has(>:global(.first-press))>:global(astro-island),:global(html:is([data-max],[data-off])) .overview-chart-lead>:global(.first-press){display:none}
+  /* Until it is there. chart-limit needs no script to show the chart after all, and ends a held height with it: an element runs one of these animations, so the two share it. */
+  :global(html:not([data-max],[data-off])) .overview-chart-lead[data-ready]:not(:has(>:global(.first-press)))>:global(astro-island){visibility:hidden;animation:chart-limit 1ms 5s forwards!important}
+  /* The heights from before a reload or Back, until the chart shows the visitor's own levels or view (chart-height.ts). Paper has heights of its own. */
+  @media screen{
+    :global(html:not([data-chart-live])) .overview-chart-lead[style*="--chart-height"]>:global(:is(astro-island,.max-still):not(:has(details[open]))){height:var(--chart-height);overflow-y:clip;animation:chart-limit 1ms 5s forwards!important}
+    :global(html:not([data-chart-live])) .overview-chart-lead[style*="--key-height"]>:global(:is(astro-island,.max-still) .family-key){height:var(--key-height);overflow-y:clip;align-content:start;animation:height-limit 1ms 5s forwards!important}
+  }
+  @keyframes chart-limit{to{visibility:visible;height:auto;overflow-y:visible}}
+  /* The key only lets go of its height: with levels off it is out of sight for a reason of its own (levels.css). */
+  @keyframes height-limit{to{height:auto;overflow-y:visible}}
 </style>
