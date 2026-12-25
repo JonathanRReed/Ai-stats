@@ -2,7 +2,7 @@ import { afterAll, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { askForChartScripts, checkPageWeights, importedFiles, pageWeights, siteReader, weightStops } from './page-weight.mjs';
+import { askForChartScripts, checkFontLetters, checkPageWeights, importedFiles, lettersInFullFonts, pageWeights, siteReader, weightStops } from './page-weight.mjs';
 
 const root = mkdtempSync(join(tmpdir(), 'page-weight-'));
 afterAll(() => rmSync(root, { recursive: true }));
@@ -80,6 +80,23 @@ test('a heavy page never stops a data refresh or a build of main: it warns, by n
     expect(lines).toEqual([expect.stringContaining('index.html')]);
     expect(lines[0].startsWith('::warning::')).toBe('GITHUB_ACTIONS' in env);
   }
+});
+
+// One "ő" in a benchmark's name cost Home 72 kB: the browser loads a full font file for a single letter.
+test('names the page and the letter that need a full font file, and never stops a data refresh for it', () => {
+  const faces = '<head><style>@font-face{src:url(a.woff2);unicode-range:U+00A1-00AF,U+0152-2012}@font-face{src:url(b.woff2);unicode-range: U+00A1-00AF, U+0152-2012 }</style></head>';
+  put('letters.html', `${faces}<body title="ű"><!-- ű --><script>"ű"</script><p>Erdős 𝜏</p><option>Erd&#x171;s ű</option></body>`);
+  put('plain.html', `${faces}<body><p>Erdős</p></body>`);
+  expect(lettersInFullFonts(`${faces}<body>Erdős 𝜏</body>`)).toEqual([]);
+  for (const env of PULL_REQUESTS) expect(() => checkFontLetters(root, ['plain.html', 'letters.html'], env, () => {})).toThrow('letters.html: "ű" (U+0171)');
+  for (const env of REFRESHES) {
+    const lines: string[] = [];
+    checkFontLetters(root, ['plain.html', 'letters.html'], env, (line) => lines.push(line));
+    expect(lines).toEqual([expect.stringMatching(/letters\.html: "ű" \(U\+0171\)/)]);
+    expect(lines[0]).not.toContain('plain.html');
+    expect(lines[0].startsWith('::warning::')).toBe('GITHUB_ACTIONS' in env);
+  }
+  for (const page of ['letters.html', 'plain.html']) rmSync(join(root, page));
 });
 
 test('nothing is said when every page is within its limit', () => {
