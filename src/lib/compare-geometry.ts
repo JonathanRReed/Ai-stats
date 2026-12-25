@@ -8,7 +8,9 @@ export function plotGeometry<T extends PlotPoint>(points:T[],kind:'scatter'|'bar
   /** Ticks at every 1, 2 and 5 over a few decades, and a vertical axis that ends just above the best score. */
   fine=false,
   /** The horizontal values are seconds, so its axis is marked in seconds, minutes and hours. */
-  time=false){
+  time=false,
+  /** The highest value the horizontal axis can have, such as 100 for a percent score. A value above it still gets its place. */
+  mostX=Infinity){
   const left=leftPadding,right=Math.max(left+100,width-rightPadding),top=topPadding,bottom=Math.max(top+100,height-66);
   // Nonpositive coordinates never enter log geometry (no epsilon / Number.MIN_VALUE clamp).
   const logX=kind==='scatter'&&scale==='log',logY=kind==='bars'&&scale==='log';
@@ -21,14 +23,15 @@ export function plotGeometry<T extends PlotPoint>(points:T[],kind:'scatter'|'bar
   // Linear axes use value-space domains. Log axes use EXPONENT domains, so every
   // finite positive double (including subnormals and values near Number.MAX_VALUE) maps
   // exactly, with no epsilon or 1e±300 clamp and no overflow when forming 10**exponent.
-  const linearDomain=(values:number[],headroom=.08,inTime=false):[number,number]=>{
+  const linearDomain=(values:number[],headroom=.08,inTime=false,most=Infinity):[number,number]=>{
     const usable=values.filter(value=>Number.isFinite(value));
     if(!usable.length)return [0,1];
     const min=Math.min(0,...usable);let max=Math.max(0,...usable);
+    const end=max<=most?most:Infinity;
     if(min===max)max=min+1;
     else {const padded=max+(max-min)*headroom;max=Number.isFinite(padded)?padded:max;}
     const step=(inTime?timeStep(max-min):null)??niceStep(max-min);
-    return [Math.floor(min/step)*step,Math.ceil(max/step)*step];
+    return [Math.floor(min/step)*step,Math.min(end,Math.ceil(max/step)*step)];
   };
   const logDomain=(values:number[],inTime=false):[number,number]=>{
     const usable=values.filter(value=>Number.isFinite(value)&&value>0);
@@ -54,7 +57,7 @@ export function plotGeometry<T extends PlotPoint>(points:T[],kind:'scatter'|'bar
     if(!log)return [low,high];
     return low>0?[Math.log10(low),Math.log10(high)]:null;
   };
-  const xDomain=windowFor(zoom?.x,logX)??(logX?logDomain(finite.map(point=>point.x),time):linearDomain(finite.map(point=>point.x),.08,time));
+  const xDomain=windowFor(zoom?.x,logX)??(logX?logDomain(finite.map(point=>point.x),time):linearDomain(finite.map(point=>point.x),.08,time,mostX));
   const yDomain=windowFor(zoom?.y,logY)??(logY?logDomain(finite.map(point=>point.y)):linearDomain(finite.map(point=>point.y),fine&&kind==='scatter'?.02:.08));
   const fraction=(value:number,[min,max]:[number,number],log:boolean)=>{
     if(log)return (Math.log10(value)-min)/(max-min);
