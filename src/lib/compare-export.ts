@@ -1,20 +1,25 @@
+import {modelDisplayFacets} from './model-name';
 import type {EvidenceReceipt,LogOmission} from './compare-series';
-type CsvPoint={id?:string;modelId?:string;series?:string;label:string;reasoning?:string;x:number;y:number;unit:string;receipt:EvidenceReceipt};
+type CsvPoint={id?:string;modelId?:string;series?:string;label:string;reasoning?:string;x:number;y:number;unit:string;receipt:EvidenceReceipt;stderr?:number;outputSpeed?:number};
+/** A source that writes the level only in the name, "GPT-6.2 Sol (max)", still states it. */
+const levelOf=({reasoning='unknown',label}:CsvPoint)=>reasoning==='unknown'?modelDisplayFacets(label.replace(/extra high/i,'xhigh')).reasoning:reasoning;
 const cell=(value:unknown)=>{
   let text=value===null||value===undefined?'':String(value);
   if(typeof value!=='number'&&/^[\s]*[=+@-]/.test(text))text="'"+text;
   return '"'+text.replaceAll('"','""')+'"';
 };
 /** When `scale` is given, every row states the axis scale and whether it is drawn (Log omits zero/negative values). */
-export function seriesCsv(points:CsvPoint[],options:{includeX?:boolean;xLabel?:string;yLabel?:string;metricId?:string;metricName?:string;scale?:'linear'|'log';omittedIds?:string[];referenceIds?:string[]}={}):string{
+export function seriesCsv(points:CsvPoint[],options:{includeX?:boolean;xLabel?:string;yLabel?:string;metricId?:string;metricName?:string;scale?:'linear'|'log';omittedIds?:string[];referenceIds?:string[];sizedBySpeed?:boolean}={}):string{
   const includeX=options.includeX!==false;
+  // What the chart draws beside the score: a bar's standard error, and the speed a dot is sized by. New columns go last.
+  const errors=points.some(point=>point.stderr!==undefined);
   const rows:Array<Array<string|number>>=[['Metric','Metric ID','Model','Model ID','Observation ID','Series','Index version','Reasoning',...(includeX?[options.xLabel??'X']:[]),
-    options.yLabel??'Value','Unit','Source','Observed','Retrieved','Conditions','Source URL','Snapshot',...(options.scale?['Axis scale','Plotted on chart']:[]),...(options.referenceIds?['Shown as']:[])]];
+    options.yLabel??'Value','Unit','Source','Observed','Retrieved','Conditions','Source URL','Snapshot',...(options.scale?['Axis scale','Plotted on chart']:[]),...(options.referenceIds?['Shown as']:[]),...(errors?['Standard error']:[]),...(options.sizedBySpeed?['Output tokens per second']:[])]];
   const omitted=new Set(options.omittedIds??[]);
-  for(const point of points)rows.push([options.metricName??'',options.metricId??'',point.label,point.modelId??'',point.id??'',point.series??'',point.receipt.indexVersion??'',point.reasoning??'unknown',...(includeX?[point.x]:[]),point.y,point.unit,
+  for(const point of points)rows.push([options.metricName??'',options.metricId??'',point.label,point.modelId??'',point.id??'',point.series??'',point.receipt.indexVersion??'',levelOf(point),...(includeX?[point.x]:[]),point.y,point.unit,
     point.receipt.source,point.receipt.observedAt??'',point.receipt.fetchedAt??'',
     point.receipt.conditions?JSON.stringify(point.receipt.conditions):'unknown',point.receipt.sourceUrl??'',point.receipt.snapshotId??'',
-    ...(options.scale?[options.scale,options.scale==='log'&&point.id!==undefined&&omitted.has(point.id)?'No: zero or negative value cannot be drawn on Log':'Yes']:[]),...(options.referenceIds?[options.referenceIds.includes(point.id??'')?'Pareto reference':'Selected']:[])]);
+    ...(options.scale?[options.scale,options.scale==='log'&&point.id!==undefined&&omitted.has(point.id)?'No: zero or negative value cannot be drawn on Log':'Yes']:[]),...(options.referenceIds?[options.referenceIds.includes(point.id??'')?'Pareto reference':'Selected']:[]),...(errors?[point.stderr??'']:[]),...(options.sizedBySpeed?[point.outputSpeed??'']:[])]);
   return rows.map(row=>row.map(cell).join(',')).join('\r\n')+'\r\n';
 }
 export function downloadText(text:string,filename:string,type='text/csv;charset=utf-8'){
@@ -66,6 +71,20 @@ export function wrapCaption(caption:string,width:number,characterWidth=6.6):stri
 const SVG_NS='http://www.w3.org/2000/svg';
 // Geometry that CSS may set on these elements (container units, calc()); written back as plain attributes.
 const GEOMETRY_PROPERTIES=['x','y','width','height','cx','cy','r','rx','ry'];
+/** "calc(100% + 16px)" against the length its percentage is of. Null for any other wording. */
+export function calcLength(value:string,whole:number):number|null{
+  const parts=value.match(/^calc\((-?[\d.]+)% ([+-]) ([\d.]+)px\)$/);
+  return parts?Number(parts[1])/100*whole+Number(parts[2]+parts[3]):null;
+}
+/** A size the browser still words as calc(). A clip is never drawn, so its size is worked out; anything else is read from the drawing. */
+export function laidOut(node:SVGGraphicsElement,property:'x'|'y'|'width'|'height',value:string):number{
+  if(node.closest('clipPath')){
+    const frame=node.ownerSVGElement!.getBoundingClientRect();
+    const length=calcLength(value,property==='x'||property==='width'?frame.width:frame.height);
+    if(length!==null)return length;
+  }
+  return node.getBBox()[property];
+}
 /** Copies an SVG subtree with every computed style, transform and CSS-set geometry written out, and hidden parts dropped. */
 function inlineSvg(original:SVGElement):SVGElement{
   const clone=original.cloneNode(true) as SVGElement;
@@ -82,6 +101,7 @@ function inlineSvg(original:SVGElement):SVGElement{
     if(node!==original&&/^(rect|circle|ellipse|image)$/.test(node.localName))GEOMETRY_PROPERTIES.forEach(property=>{
       const value=styles.getPropertyValue(property);
       if(/^-?[\d.]+(px|%)$/.test(value))copy.setAttribute(property,value.endsWith('px')?value.slice(0,-2):value);
+      else if(value.includes('(')&&(property==='x'||property==='y'||property==='width'||property==='height'))copy.setAttribute(property,String(Math.round(laidOut(node as SVGGraphicsElement,property,value)*100)/100));
     });
     const transform=styles.getPropertyValue('transform');
     if(node!==original&&transform&&transform!=='none')copy.setAttribute('transform',transform);
@@ -182,6 +202,58 @@ function composeCanvas(canvas:HTMLElement):{root:SVGSVGElement;width:number;heig
   walk(canvas);
   return {root,width,height};
 }
+const KEY_ROW=23,KEY_COLUMN=290,KEY_GAP=28;
+/** Where each part of a key goes: down the first column, then the next, with room for the widest number. */
+export function keyLayout(rows:ReadonlyArray<{score:string;value:string}>,heads:{score:string;value:string},width:number){
+  const columns=Math.min(rows.length,Math.max(1,Math.floor((width+KEY_GAP)/(KEY_COLUMN+KEY_GAP)))),perColumn=Math.ceil(rows.length/columns);
+  const columnWidth=(width-(columns-1)*KEY_GAP)/columns;
+  // Mono digits at 12px are 7.2px wide.
+  const widest=(part:'score'|'value')=>Math.max(heads[part].length,...rows.map(row=>row[part].length))*7.2;
+  const score=columnWidth-widest('value')-14,level=score-widest('score')-27;
+  return {columns,perColumn,score,level,value:columnWidth,nameWidth:level-24,left:(column:number)=>column*(columnWidth+KEY_GAP)};
+}
+/**
+ * The names under the plot, drawn as rows of color, name, level, score and value. Null where the plot already carries
+ * all of that beside its lines, as it does on a wide screen.
+ */
+function drawKey(canvas:HTMLElement,width:number,top:number):{node:SVGGElement;height:number}|null{
+  const key=canvas.closest('[data-chart-frame]')?.querySelector<HTMLElement>('.family-key'),beside=canvas.querySelector('.family-endpoint-value');
+  if(!key||(getComputedStyle(key).display==='none'&&beside&&getComputedStyle(beside).display!=='none'))return null;
+  const rows=[...key.querySelectorAll('button')].map(button=>{
+    const [dot,name,score,value]=['i','span','b','small'].map(tag=>button.querySelector<HTMLElement>(`:scope>${tag}`)!);
+    return {button,dot,name,score,value,level:score.querySelector('svg')};
+  });
+  const heads={score:key.dataset.score??'',value:key.dataset.value??''};
+  const layout=keyLayout(rows.map(({score,value})=>({score:score.firstChild?.textContent??'',value:value.textContent??''})),heads,width);
+  const node=document.createElementNS(SVG_NS,'g');node.setAttribute('transform',`translate(0 ${top})`);
+  const write=(parent:Element,like:Element,text:string,x:number,y:number,end=false)=>{
+    const out=document.createElementNS(SVG_NS,'text'),styles=getComputedStyle(like);
+    out.setAttribute('x',String(Math.round(x*100)/100));out.setAttribute('y',String(y));out.setAttribute('fill',styles.color);if(end)out.setAttribute('text-anchor','end');
+    ['font-family','font-size','font-weight','font-variant-numeric'].forEach(property=>out.style.setProperty(property,styles.getPropertyValue(property)));
+    out.textContent=text;return parent.appendChild(out);
+  };
+  const nameLines=rows.map(({name})=>wrapCaption(name.textContent??'',layout.nameWidth+40,7));
+  let height=0;
+  for(let column=0;column<layout.columns;column++){
+    const left=layout.left(column);let y=18;
+    [heads.score,heads.value].forEach((head,index)=>write(node,rows[0].name,head,left+(index?layout.value:layout.score),y,true).setAttribute('fill',getComputedStyle(rows[0].value).color));
+    for(let index=column*layout.perColumn;index<Math.min(rows.length,(column+1)*layout.perColumn);index++){
+      const row=rows[index],group=document.createElementNS(SVG_NS,'g'),dot=document.createElementNS(SVG_NS,'circle');y+=KEY_ROW;
+      const opacity=getComputedStyle(row.button).opacity;if(opacity!=='1')group.setAttribute('opacity',opacity);
+      [['cx',left+4],['cy',y-4],['r',4]].forEach(([name,value])=>dot.setAttribute(String(name),String(value)));dot.setAttribute('fill',getComputedStyle(row.dot).backgroundColor);
+      group.appendChild(dot);
+      write(group,row.score,row.score.firstChild?.textContent??'',left+layout.score,y,true);
+      write(group,row.value,row.value.textContent??'',left+layout.value,y,true);
+      if(row.level){const level=inlineSvg(row.level);level.setAttribute('x',String(left+layout.level));level.setAttribute('y',String(y-8.5));group.appendChild(level);}
+      nameLines[index].forEach((line,part)=>{if(part)y+=16;write(group,row.name,line,left+16,y);});
+      node.appendChild(group);
+    }
+    height=Math.max(height,y+10);
+  }
+  return {node,height};
+}
+/** Room around the chart, so nothing in it touches the picture's edge and the title starts where the source line does. */
+const EDGE=20,TOP=12;
 /**
  * A self-contained copy of the chart: computed styles written inline, lab marks and (optionally) fonts
  * embedded, a background, and the source line underneath. It renders the same with no stylesheet.
@@ -203,14 +275,17 @@ export async function standaloneChartSvg(svg:SVGSVGElement,caption:string,option
   }));
   const root=getComputedStyle(document.documentElement);
   const surface=root.getPropertyValue('--surface-0').trim()||'#090b0d',ink=root.getPropertyValue('--ink-1').trim()||'#c5cbc8';
-  const lines=wrapCaption(caption,width);
-  const height=chartHeight+28+lines.length*18;
+  const key=canvas&&drawKey(canvas,width,chartHeight+8);
+  if(key){clone.appendChild(key.node);chartHeight+=8+key.height;}
+  const lines=wrapCaption(caption,width+EDGE*2);
+  width+=EDGE*2;
+  const height=TOP+chartHeight+28+lines.length*18;
   const namespace=SVG_NS;
-  clone.setAttribute('xmlns',namespace);clone.setAttribute('viewBox',`0 0 ${width} ${height}`);
+  clone.setAttribute('xmlns',namespace);clone.setAttribute('viewBox',`${-EDGE} ${-TOP} ${width} ${height}`);
   clone.setAttribute('width',String(width));clone.setAttribute('height',String(height));
   clone.removeAttribute('style');clone.style.setProperty('font-family',"'Nebula Sans', 'Helvetica Neue', Arial, sans-serif");
   const background=document.createElementNS(namespace,'rect');
-  background.setAttribute('width',String(width));background.setAttribute('height',String(height));background.setAttribute('fill',surface);
+  background.setAttribute('x',String(-EDGE));background.setAttribute('y',String(-TOP));background.setAttribute('width',String(width));background.setAttribute('height',String(height));background.setAttribute('fill',surface);
   clone.insertBefore(background,clone.firstChild);
   if(options.fonts){
     try{
@@ -221,7 +296,7 @@ export async function standaloneChartSvg(svg:SVGSVGElement,caption:string,option
   }
   lines.forEach((line,index)=>{
     const text=document.createElementNS(namespace,'text');
-    text.setAttribute('x','20');text.setAttribute('y',String(chartHeight+30+index*18));text.setAttribute('fill',ink);
+    text.setAttribute('x','0');text.setAttribute('y',String(chartHeight+30+index*18));text.setAttribute('fill',ink);
     text.setAttribute('font-size','12');text.textContent=line;clone.appendChild(text);
   });
   return {text:new XMLSerializer().serializeToString(clone),width,height};

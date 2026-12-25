@@ -55,3 +55,9 @@ test('on a tied score the cheaper level stands for the model on the time chart t
  expect([...html.matchAll(/aria-label="([^"]+) endpoint"/g)].map(match=>match[1])).toEqual(expect.arrayContaining(['A, High']));
  expect(html).not.toContain('A, Extra high endpoint');
 });
+test('the key under the plot holds what a picture of the chart draws from it: both heads, and a name, score, level and value for every model',()=>{
+ const html=draw(false),key=html.slice(html.indexOf('class="family-key"'));
+ expect(key).toMatch(/data-score="[^"]+" data-value="[^"]+"/);
+ const rows=[...key.matchAll(/<i style="background:[^"]+"><\/i><span>([^<]+)<\/span><b>([^<]+)<svg class="level-bars".*?<small>([^<]+)<\/small>/g)].map(match=>match.slice(1));
+ expect(rows).toEqual([['B','60','$9.00'],['C','55','$10.00'],['A','50','$3.00']]);
+});

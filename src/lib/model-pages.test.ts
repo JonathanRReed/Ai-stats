@@ -1,6 +1,7 @@
 /// <reference types="bun" />
 
 import { expect, test } from "bun:test";
+import { modelNameParts } from "./model-name-parts";
 import type { AaModel, EpochBenchmarkRun } from "./supabase";
 import {
   buildModelJsonLd,
@@ -12,6 +13,7 @@ import {
   formatEpochScore,
 } from "./model-pages";
 
+const NO_FACTS = { results: [], taskCostUsd: null, releaseDate: null };
 const model = (overrides: Partial<AaModel>): AaModel =>
   ({
     id: "id-1",
@@ -189,7 +191,7 @@ test("VPCT runs link to Epoch's published benchmark when the creator site is una
 
 test("the JSON-LD graph exposes a Dataset with a download and measured variables", () => {
   const [record] = buildModelPageRecords([model({ openrouter_id: "test-labs/test-model-1" })]);
-  const graph = buildModelJsonLd(record);
+  const graph = buildModelJsonLd(record, NO_FACTS);
   const dataset = graph.find((node) => node["@type"] === "Dataset") as Record<string, unknown>;
   const modelEntity = graph.find((node) => node["@id"] === `${record.url}#model`) as Record<string, unknown>;
 
@@ -214,9 +216,25 @@ test("the JSON-LD graph exposes a Dataset with a download and measured variables
   expect(graph.some((node) => node["@type"] === "BreadcrumbList")).toBe(true);
 });
 
+test("the markup and the text list the page's results and its cost per task, and leave out what is missing", () => {
+  const [record] = buildModelPageRecords([model({ aa_task_seconds: 90 } as Partial<AaModel>)]);
+  const shown = { slug: "bench", name: "Bench 2", fullName: null, value: 61.5, unit: "percent" as const, score: "61.5%", level: modelNameParts("Test Model 1 (High)"), agent: null, place: 3, of: 40, experimental: false,
+    source: { host: "bench.example", url: "https://bench.example/scores", date: null } };
+  const facts = { results: [shown, { ...shown, slug: "other", name: "Other", level: null, place: null, source: null }] as never, taskCostUsd: 0.42, releaseDate: null };
+  const dataset = buildModelJsonLd(record, facts).find((node) => node["@type"] === "Dataset") as { variableMeasured: { propertyID: string }[]; isBasedOn: string[] };
+  const measured = (key: string) => dataset.variableMeasured.find(({ propertyID }) => propertyID === key);
+  expect(measured("bench")).toMatchObject({ name: "Bench 2", value: 61.5, unitText: "percent", description: "Level: High. Source: bench.example" });
+  expect(measured("aa_task_cost")).toMatchObject({ value: 0.42, unitText: "USD" });
+  expect(dataset.isBasedOn).toContain("https://bench.example/scores");
+  const text = modelRecordToText(record, facts);
+  expect(text).toContain("- Per Index task (Artificial Analysis): $0.42, 1.5 min\n");
+  expect(text).toContain("- Benchmark results: Bench 2 61.5% (High, rank 3 of 40), Other 61.5% (level not stated)\n");
+  expect(modelRecordToText(record, NO_FACTS)).not.toMatch(/Per Index task .*(null|n\/a)|Benchmark results/);
+});
+
 test("the text form is compact and names its sources", () => {
   const [record] = buildModelPageRecords([model({})]);
-  const text = modelRecordToText(record);
+  const text = modelRecordToText(record, NO_FACTS);
   expect(text).toContain("### Test Model 1 (Test Labs)");
   expect(text).toContain("input $1.00, output $7.00");
   expect(text).toContain("MMLU-Pro 81.0%");
@@ -259,7 +277,7 @@ test("experimental scores require an explicit binding for the source and system"
     benchmark: "GoBench", benchmarkSlug: "publisher_gobench_track_1", setting: "High", metric: "Elo",
     score: 2493.135, unit: "native", low: 2357.54, high: 2628.73, games: 30, sourceLink: goBench.source_link,
   }] });
-  expect(modelRecordToText(bound)).toContain("- Experimental scores, not used in rankings: GoBench 2,493 Elo (High, 95% range 2,358 to 2,629, 30 games)");
+  expect(modelRecordToText(bound, NO_FACTS)).toContain("- Experimental scores, not used in rankings: GoBench 2,493 Elo (High, 95% range 2,358 to 2,629, 30 games)");
   expect(build({}).experimentalRuns).toEqual([]);
   expect(build({ verifiedBindings: { [astra.id]: { gobench: "gpt-6.2-astra" } } }).experimentalRuns).toEqual([]);
   expect(build({
@@ -274,7 +292,7 @@ test('a quantization OpenRouter calls "unknown" is a missing value, not a format
  expect(quantizations(['unknown'])).toEqual([]);
 });
 test('the text form names both context lengths when the sources disagree, and one when they agree',()=>{
- const text=(aa:number,router:number)=>modelRecordToText(buildModelPageRecords([model({aa_context_window:aa,openrouter_context_length:router})])[0]);
+ const text=(aa:number,router:number)=>modelRecordToText(buildModelPageRecords([model({aa_context_window:aa,openrouter_context_length:router})])[0], NO_FACTS);
  expect(text(1048576,262144)).toContain('- Context length (Artificial Analysis): 1,048,576 tokens\n- Context length (OpenRouter): 262,144 tokens');
  expect(text(192000,192000)).toContain('- Context length (Artificial Analysis and OpenRouter): 192,000 tokens');
 });

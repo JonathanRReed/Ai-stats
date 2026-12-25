@@ -12,8 +12,9 @@ import { modelDisplayFacets } from './compare-catalog';
 import type { ExplorerModel } from './compare-series';
 import { buildRunColumns, runDate } from './benchmark-run-columns';
 import { formatUsd, reportedCost } from './measure-format';
-import { modelNameParts, modelTitle, statedLevel, type ModelNameParts } from './model-name-parts';
+import { levelName, modelNameParts, modelTitle, statedLevel, type ModelNameParts } from './model-name-parts';
 import type { PublisherSnapshot } from './publisher-evidence';
+import { SITE_ORIGIN, type ModelPageRecord } from './model-pages';
 import { RUN_IDENTITIES } from './run-identities';
 import { standsFirst } from './standing-level';
 import { TASK_IDENTITIES, type TaskIdentity } from './task-identities';
@@ -24,7 +25,7 @@ export type ResultRecord = { id: string; slug: string; name: string; path: strin
 
 const indexOf = (record: ResultRecord) => record.indexes.find(({ key }) => key === 'aa_intelligence_index')?.value ?? -1;
 
-/** What one Index task cost at each level, for the levels with a recorded cost. */
+/** What one Index task cost at each level, for the levels with a recorded cost. A zero sits beside real token use, so it is unreported and not free. */
 export const indexTaskCosts = (records: readonly ExplorerModel[]): Map<string, number> =>
   new Map(records.flatMap((model) => model.source === 'aa' && model.aaTaskCost ? [[model.id, model.aaTaskCost] as const] : []));
 
@@ -76,6 +77,9 @@ export function reviewedRunPaths(
   return paths;
 }
 
+/** A cost in dollars and what it paid for. Benchmarks price different things, so the figure is never handed out alone. */
+type Paid = { usd: number; for: string };
+
 /** Where a figure can be checked, and the day it was measured, or read when the publisher gives no day. */
 export type RunSource = { host: string; url: string; date: { verb: string; day: string } | null };
 
@@ -88,6 +92,8 @@ export type ModelResult = {
   category: BenchmarkCategory | null;
   experimental: boolean; lowerIsBetter: boolean;
   score: string;
+  /** The score as a number, in `unit`. */
+  value: number; unit: LeaderRow['unit'];
   /** The effort level of this run. Null when the publisher states none. */
   level: ModelNameParts | null;
   /** The run is at the level the page is about, and not at another level of the same model. */
@@ -103,7 +109,9 @@ export type ModelResult = {
   /** Every entry on that line, as one SVG path 100 wide. */
   ticks: string;
   /** "$2.87 per task". Null when the publisher gives none. */
-  cost: string | null; source: RunSource | null;
+  cost: string | null;
+  /** The same cost as a number, with what it paid for. */
+  paid: Paid | null; source: RunSource | null;
   /** Distance to first, or first's lead over the next model. */
   gap: { kind: 'behind' | 'ahead' | 'tied'; text: string | null; rival: ModelNameParts; rivalPath: string | null } | null;
 };
@@ -141,13 +149,12 @@ const COSTS: [what: string, of: (run: LeaderRow) => number | undefined][] = [
   ['per task', (run) => run.costUsdPerTask], ['for the whole run', (run) => run.costUsdTotal],
   ['per move', (run) => run.extras?.costUsdPerMove], ['per run', (run) => run.extras?.meanApiCostUsdPerRun],
 ];
-/** A cost with what it paid for, as one phrase. Benchmarks price different things, so the figure is never handed out alone. */
-function costOf(page: BenchmarkPage, run: LeaderRow, indexCosts: ReadonlyMap<string, number>): string | null {
+function costOf(page: BenchmarkPage, run: LeaderRow, indexCosts: ReadonlyMap<string, number>): Paid | null {
   const index = page.slug === 'aa_intelligence_index' ? reportedCost(indexCosts.get(run.modelKey)) : undefined;
-  if (index !== undefined) return `${formatUsd(index)} per Index task`;
+  if (index !== undefined) return { usd: index, for: 'per Index task' };
   for (const [what, of] of COSTS) {
     const cost = reportedCost(of(run));
-    if (cost !== undefined) return `${formatUsd(cost)} ${what}`;
+    if (cost !== undefined) return { usd: cost, for: what };
   }
   return null;
 }
@@ -204,14 +211,14 @@ export function buildModelResults(records: ResultRecord[], pages: BenchmarkPage[
       const atLevel = own.find((run) => run.modelPath === record.path && (levelOf(page, run)?.effort ?? null) === effort);
       const run = atLevel ?? own.find((row) => row.modelPath === record.path) ?? own[0];
       const place = placeOf(cohort, run), of = cohort.leaderboard.length;
-      const agent = run.conditions?.agent;
+      const agent = run.conditions?.agent, paid = costOf(page, run, indexCosts);
       listed.add(`${record.slug} ${page.slug}`);
       add(record, {
         slug: page.slug, path: page.path, ...heading(page), category: benchmarkCategory(page.name), experimental: page.experimental,
-        lowerIsBetter: !cohort.higherIsBetter, score: formatResult(run.value, run.unit),
+        lowerIsBetter: !cohort.higherIsBetter, score: formatResult(run.value, run.unit), value: run.value, unit: run.unit,
         level: levelOf(page, run), sameLevel: atLevel !== undefined, agent: typeof agent === 'string' ? agent : null,
         place, of, standing: of > 1 ? (of - place) / (of - 1) * 100 : null, position: line.at(run.value), ticks: line.ticks,
-        cost: costOf(page, run, indexCosts), source: sourceOf(page, run), gap: gapOf(cohort, run, place, paths, names),
+        cost: paid && `${formatUsd(paid.usd)} ${paid.for}`, paid, source: sourceOf(page, run), gap: gapOf(cohort, run, place, paths, names),
       });
     }
   }
@@ -221,15 +228,38 @@ export function buildModelResults(records: ResultRecord[], pages: BenchmarkPage[
     const page = aaPages.get(metric.key);
     if (metric.value === null || !page || listed.has(`${record.slug} ${metric.key}`)) continue;
     const unit = page.cohorts[0].unit, parts = modelNameParts(record.name);
+    const value = unit === 'percent' && metric.value <= 1 ? metric.value * 100 : metric.value;
     add(record, {
       slug: page.slug, path: page.path, ...heading(page), category: benchmarkCategory(page.name), experimental: page.experimental, lowerIsBetter: false,
-      score: formatResult(unit === 'percent' && metric.value <= 1 ? metric.value * 100 : metric.value, unit),
-      level: parts.effort ? parts : null, sameLevel: true, agent: null, place: null, of: 0, standing: null, position: null, ticks: '', cost: null, source: sourceOf(page, null), gap: null,
+      score: formatResult(value, unit), value, unit,
+      level: parts.effort ? parts : null, sameLevel: true, agent: null, place: null, of: 0, standing: null, position: null, ticks: '', cost: null, paid: null, source: sourceOf(page, null), gap: null,
     });
   }
   const lead = (result: ModelResult) => Number(result.slug === 'aa_intelligence_index');
   for (const list of results.values()) list.sort((a, b) => (b.standing ?? -1) - (a.standing ?? -1) || (a.place ?? Infinity) - (b.place ?? Infinity) || lead(b) - lead(a) || a.name.localeCompare(b.name, 'en', { numeric: true }));
   return results;
+}
+
+/** What a model's page shows beside its record. The page, its JSON file, its Dataset markup and llms-full.txt all read this. */
+export type ShownFacts = { results: ModelResult[]; taskCostUsd: number | null; releaseDate: string | null };
+
+/** One result as the JSON file gives it, in plain values. Null is a value the source doesn't give. */
+const resultRow = (result: ModelResult) => ({
+  benchmark: result.fullName ?? result.name, url: `${SITE_ORIGIN}${result.path}`, experimental: result.experimental,
+  score: result.value, unit: result.unit, lowerIsBetter: result.lowerIsBetter,
+  level: result.level && levelName(result.level), agent: result.agent, rank: result.place, rankOf: result.place === null ? null : result.of,
+  costUsd: result.paid?.usd ?? null, costPaidFor: result.paid?.for ?? null,
+  source: result.source?.host ?? null, sourceUrl: result.source?.url ?? null, date: result.source?.date?.day ?? null, dateMeans: result.source?.date?.verb ?? null,
+});
+
+/** The JSON file of a model page: its record, and everything else the page shows. */
+export function modelFile(record: ModelPageRecord, { results, taskCostUsd, releaseDate }: ShownFacts) {
+  const spent = (key: string) => record.speed.find((metric) => metric.key === key)?.value ?? null;
+  return {
+    ...record, releaseDate,
+    perIndexTask: { costUsd: taskCostUsd, seconds: spent('aa_task_seconds'), outputTokens: spent('aa_task_output_tokens'), inputTokens: spent('aa_task_input_tokens'), source: 'Artificial Analysis' },
+    benchmarkResults: results.map(resultRow),
+  };
 }
 
 /** Each benchmark's line is drawn once, in the results, and used again for every level. */
