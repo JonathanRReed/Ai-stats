@@ -235,8 +235,8 @@ test('days finished with Guess the month still count, though no new day has it',
 
 /* The day's three ------------------------------------------------------------- */
 
-/** The first day the live file does not hold: nothing on it was dealt by the old rules. */
-const FIRST_NEW = utcDayIndex(new Date(Object.keys(savedDeals.days).at(-1)!)) + 1;
+/** The first day dealt by today's rules. The refresh saves a new day every day, so it is found by its game, not its place in the file. */
+const FIRST_NEW = utcDayIndex(new Date(Object.entries(savedDeals.days).find(([, deal]) => 'dots' in deal)![0]));
 const everyGame = (day: number, archive = false) => { const { set, more } = gamesOn(nowPage, day, archive); return [...set, ...more]; };
 
 test('a day is Higher or lower, Line up and a third that takes turns', () => {
