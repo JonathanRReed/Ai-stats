@@ -33,14 +33,7 @@ export const prerender = true;
 const data = await getMarketData();
 const { usageScore, routes, latency } = data;
 
-const formatDate = (value: string | null | undefined): string => {
-  if (!value) return "Not recorded";
-  try {
-    return formatDay(value);
-  } catch {
-    return "Not recorded";
-  }
-};
+const formatDate = (value: string | null | undefined): string => value ? formatDay(value, "Not recorded") : "Not recorded";
 const isoDay = (value: string | null | undefined) => value && Number.isFinite(Date.parse(value)) ? new Date(value).toISOString().slice(0, 10) : null;
 const newest = (values: (string | null | undefined)[]) =>
   values
@@ -76,7 +69,7 @@ const ASKED = 'search.get("lab")||search.get("records")==="all"||document.docume
 const jumps = [
   { id: "usage", jump: "Usage and score", has: usageScore.points.length > 0 },
   { id: "latency", jump: "Latency and speed", has: latency.points.length > 0 },
-  { id: "routes", jump: "Route prices", has: routes.rows.length > 0 },
+  { id: "routes", jump: "Prices", has: routes.rows.length > 0 },
 ].filter((view) => view.has);
 
 const title = "AI model usage, speed and price | AI Stats";
@@ -173,7 +166,7 @@ const jsonLd = JSON.stringify({
     {routes.rows.length ? (
       <section class="market-section" id="routes" aria-labelledby="routes-heading">
         <header class="market-section-head">
-          <h2 id="routes-heading">Lab price on OpenRouter and cheapest route</h2>
+          <h2 id="routes-heading">Lab price and cheapest price</h2>
           <p>{discounted.length} of {routes.rows.length} models cost less from someone other than their lab, biggest saving first</p>
         </header>
         {discounted.length ? <RouteDumbbells rows={discounted.slice(0, 12)} /> : null}

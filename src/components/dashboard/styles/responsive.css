@@ -46,16 +46,9 @@
     width: 100%;
   }
 
-  .openrouter-stats dl {
-    grid-template-columns: 1fr;
-  }
-
-  .openrouter-table {
-    overflow-x: auto;
-  }
-
   .openrouter-table-head,
   .openrouter-provider-row {
-    min-width: 38rem;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 0.9fr) minmax(0, 0.8fr) minmax(0, 0.7fr);
+    gap: 0.5rem;
   }
 }

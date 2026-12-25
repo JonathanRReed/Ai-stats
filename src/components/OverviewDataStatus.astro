@@ -12,20 +12,21 @@ const epochModelVersions=new Set(epochRuns.map(run=>run.model_version).filter(Bo
 const simpleBenchRuns=epochRuns.filter(run=>String(run.benchmark_slug??run.benchmark_name??'').toLowerCase().includes('simplebench'));
 const coverageRows=[
  {label:'AA Index measurements',detail:`${aaIntelligenceCount} / ${models.length} current AA records`,value:aaIntelligenceCount,max:Math.max(models.length,1)},
- {label:'Coding measurements',detail:`${aaCodingCount} / ${models.length} current AA records`,value:aaCodingCount,max:Math.max(models.length,1)},
+ // The current records have none, and a row of zero says nothing.
+ ...(aaCodingCount?[{label:'Coding measurements',detail:`${aaCodingCount} / ${models.length} current AA records`,value:aaCodingCount,max:Math.max(models.length,1)}]:[]),
  {label:'Epoch records with runs',detail:`${epochModelVersions.size} / ${epochModels.length} model versions`,value:epochModelVersions.size,max:Math.max(epochModels.length,1)},
  {label:'SimpleBench via Epoch snapshot',detail:`${simpleBenchRuns.length.toLocaleString('en-US')} recorded observations`,value:simpleBenchRuns.length,max:0},
  {label:'PoliBench V1 (legacy)',detail:polibench?`${polibench.counts.models} records / ${polibench.counts.runs} runs`:'No checked snapshot',value:polibench?.counts.models??0,max:0},
 ];
 const recentSources=[...freshness.sources].filter(source=>source.lastObservedAt!==null).sort((a,b)=>Number(b.lastObservedAt)-Number(a.lastObservedAt)).slice(0,5);
 ---
-<section class="overview-data-status" aria-label="Source coverage and status">
- <header class="overview-status-heading"><h2>Coverage and source updates</h2></header>
+<section class="overview-data-status" aria-label="What's measured">
+ <header class="overview-status-heading"><h2>What's measured</h2></header>
  <div class="overview-status-grid">
-  <section class="coverage-panel" aria-labelledby="coverage-title"><h3 id="coverage-title">Measurement coverage</h3><div class="coverage-list">
+  <section class="coverage-panel" aria-labelledby="coverage-title"><h3 id="coverage-title">Models and runs</h3><div class="coverage-list">
    {coverageRows.map(row=><div><div><span>{row.label}</span><b>{row.detail}</b></div>{row.max>0?<progress value={row.value} max={row.max} aria-label={`${row.label}: ${row.detail}`}>{row.value} of {row.max}</progress>:null}</div>)}
   </div></section>
-  <section class="changes-panel" aria-labelledby="changes-title"><h3 id="changes-title">Latest source observations</h3>
+  <section class="changes-panel" aria-labelledby="changes-title"><h3 id="changes-title">Newest data</h3>
    {recentSources.length?<ol>{recentSources.map(source=><li><time datetime={source.lastObservedAt?.toISOString()}>{formatDay(source.lastObservedAt as Date)}</time><div><strong>{source.displayName}</strong><span>{source.coverageLabel??source.message}</span></div><b class="eco-status" data-state={source.status === 'healthy' ? 'ok' : source.status === 'failed' ? 'bad' : source.status === 'unavailable' ? 'none' : 'warn'}>{source.status}</b></li>)}</ol>:<p class="changes-empty">No dated source update is available. Checked snapshots remain visible.</p>}
    <a href="/changes">Results and revisions</a>
   </section>

@@ -401,14 +401,7 @@ export const formatDataDate = (value: Date | null): string | null =>
   value && !Number.isNaN(value.getTime()) ? formatDay(value) : null;
 
 /** The same reading format for a stored date or timestamp; anything unparseable is shown as stored. */
-export const formatIsoDay = (value: string | null | undefined): string | null => {
-  if (!value) return null;
-  try {
-    return formatDay(value);
-  } catch {
-    return value;
-  }
-};
+export const formatIsoDay = (value: string | null | undefined): string | null => value ? formatDay(value) : null;
 
 export function publisherSourceFreshness(snapshot:PublisherSnapshot|null,sourceKey:string,now=new Date()):SourceFreshness{
  return resolveSourceFreshness({sourceKey,displayName:PUBLISHER_NAMES[sourceKey]??sourceKey,

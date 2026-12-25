@@ -45,7 +45,7 @@ export const PRIMARY_NAV: NavLink[] = [
 
 /** Further data sections, under the header's "More" disclosure. */
 export const SECONDARY_NAV: NavLink[] = [
-  { href: MARKET_PATH, label: 'Market', key: 'market' },
+  { href: MARKET_PATH, label: 'Usage', key: 'market' },
   { href: CHANGES_PATH, label: 'Changes', key: 'changes' },
 ];
 

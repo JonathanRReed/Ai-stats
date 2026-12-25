@@ -28,10 +28,7 @@ import '../../styles/overview-explorer.css';
  * `view`, which answers a press on an axis or a scale until then (first-press.ts).
  */
 type Props = { initial: OverviewInitial; catalogUrl: string; still?: boolean; view?: ChartView; /** When Artificial Analysis' time per task was read. */timeReadAt?: string | null };
-const dateLabel = (value: string | null) => {
-  if (!value) return 'Date unavailable';
-  try { return formatDay(value); } catch { return 'Date unavailable'; }
-};
+const dateLabel = (value: string | null) => value ? formatDay(value, 'Date unavailable') : 'Date unavailable';
 
 export default function OverviewExplorer({initial,catalogUrl,still=false,view,timeReadAt=null}: Props) {
   const {data: remaining,failed,retry}=usePageData<Array<[number,ExplorerModel]>>(catalogUrl);

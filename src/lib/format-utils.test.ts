@@ -50,3 +50,10 @@ test("formatDay formats timestamped readings in America/Los_Angeles and keeps pl
   expect(formatDay("2026-07-15")).toBe("Jul 15, 2026");
   expect(formatDay("2026-07-15T00:00:00Z")).toBe("Jul 15, 2026");
 });
+
+test("a date nobody can read is shown as stored and never throws", () => {
+  for (const stored of ["soon", "2026-13-45", "Q4 2026"]) expect(formatDay(stored)).toBe(stored);
+  expect(formatDay("")).toBe("Not recorded");
+  expect(formatDay(new Date("soon"))).toBe("Not recorded");
+  expect(formatDay("soon", "Unknown")).toBe("Unknown");
+});

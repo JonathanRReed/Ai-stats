@@ -37,7 +37,6 @@ const {catalog,publicCatalogs,models,currentMeasuredModels,epoch,benchmarkAttrib
 const {
   openRouterModels,
   openRouterProviders,
-  openRouterModelCount,
 } = publicCatalogs;
 const { epochModels } = catalog.epoch;
 const publicPoliBenchSnapshot = await getPublicPoliBenchSnapshot();
@@ -58,8 +57,6 @@ const tableColumns = modelBrowserTableColumns(validModels);
 // payloads the bento and the model table render, and each clause is dropped
 // when its source came back empty, so the paragraph can never state a zero as
 // if it were a real figure.
-const openRouterTotal =
-  Number(openRouterModelCount?.count) || openRouterModels.length;
 const definitionFacts = [
   totalModels > 0
     ? `${totalModels.toLocaleString("en-US")} current measured models with input, output, and blended token prices`
@@ -67,8 +64,8 @@ const definitionFacts = [
   catalog.epoch.epochRuns.length > 0
     ? `${catalog.epoch.epochModels.length.toLocaleString("en-US")} models scored across ${catalog.epoch.epochBenchmarks.length} Epoch AI benchmarks in ${catalog.epoch.epochRuns.length.toLocaleString("en-US")} recorded runs`
     : null,
-  openRouterTotal > 0
-    ? `${openRouterTotal.toLocaleString("en-US")} OpenRouter models routed through ${openRouterProviders.length} providers`
+  openRouterModels.length > 0
+    ? `${openRouterModels.length.toLocaleString("en-US")} models on OpenRouter, from ${openRouterProviders.length} providers`
     : null,
 ].filter((fact): fact is string => fact !== null);
 
@@ -134,16 +131,16 @@ for (const [cohortKey, attributionKey] of Object.entries(leaderboard.cohortAttri
       </div>
     </details>
     <details class="stats-disclosure" id="stats-sources">
-      <summary><span>Sources and coverage</span></summary>
+      <summary><span>Sources</span></summary>
       <div class="stats-disclosure-content">
         <SourceHealthStrip freshness={dataFreshness} />
         <OverviewDataStatus models={currentMeasuredModels} epochModels={catalog.epoch.epochModels} epochRuns={catalog.epoch.epochRuns} polibench={publicPoliBenchSnapshot} freshness={dataFreshness} />
         <CatalogCoverage />
         <details class="dashboard-definition">
-          <summary>Data in this build</summary>
+          <summary>Data on this page</summary>
           <p>{definitionFacts.join("; ")}.</p>
         </details>
-        <PublicCatalogPanel publicCatalogs={publicCatalogs} models={models} />
+        <PublicCatalogPanel publicCatalogs={publicCatalogs} />
       </div>
     </details>
   </main>
