@@ -1,4 +1,6 @@
 name: Publish app data
+# Only a run started by hand sends anything, so a green check on any other run must not read as a sent release.
+run-name: ${{ github.event_name == 'workflow_dispatch' && 'Send app data to the database' || 'Check app data (sends nothing)' }}
 
 on:
   workflow_dispatch: {}
@@ -28,8 +30,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      # A run that waited its turn may be out of date. A newer push by a person publishes itself after Verify.
-      # The refresh's own commit starts no Verify, and its publish may have failed, so this run publishes that commit.
+      # A run that waited its turn may be out of date. A newer push by a person starts its own run after Verify.
+      # The refresh's own commit starts no Verify, so this run takes that commit.
       - name: Choose the commit to publish
         id: newest
         env:
@@ -39,7 +41,9 @@ jobs:
           commit=$(gh api "repos/$GITHUB_REPOSITORY/compare/$SHA...main" --jq '
             if any(.commits[]; .author.login != "github-actions[bot]") then "newer push"
             else (.commits | last | .sha) // .merge_base_commit.sha end') || commit="$SHA"
-          if [ "$commit" = 'newer push' ]; then echo 'A newer push to main publishes its own data.'; else echo "commit=$commit" >> "$GITHUB_OUTPUT"; fi
+          if [ "$commit" != 'newer push' ]; then echo "commit=$commit" >> "$GITHUB_OUTPUT"; exit 0; fi
+          said='Nothing was checked or sent to the database, because main has a newer push. To send its data, start this workflow by hand.'
+          echo "::notice::$said"; echo "$said" >> "$GITHUB_STEP_SUMMARY"
       - if: steps.newest.outputs.commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -62,9 +66,20 @@ jobs:
           PUBLIC_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.PUBLIC_SUPABASE_ANON_KEY }}
         run: bun scripts/build-app-release.mjs
+      # Only by hand: open pages read the site's own files. This keeps the old way ready (docs/operations/benchmark-refresh.md).
       - name: Publish validated app data
-        if: steps.newest.outputs.commit
+        id: send
+        if: steps.newest.outputs.commit && github.event_name == 'workflow_dispatch'
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: bun scripts/publish-app-release.mjs --directory .tmp/app-release --publish
+      - name: Say whether anything was sent
+        if: steps.newest.outputs.commit
+        env:
+          COMMIT: ${{ steps.newest.outputs.commit }}
+          SEND: ${{ steps.send.outcome }}
+        run: |
+          said='Checked only. Nothing was sent to the database.'
+          if [ "$SEND" = success ]; then said="Sent by hand. The database now holds the app release of commit $COMMIT."; fi
+          echo "::notice::$said"; echo "$said" >> "$GITHUB_STEP_SUMMARY"

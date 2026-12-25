@@ -14,8 +14,7 @@ test('public comparison data stays server-backed and clients fetch only a select
  expect(readFileSync('src/lib/page-data-server.ts','utf8')).toContain('getCompareReleaseManifest');
   expect(readFileSync('src/lib/compare-delivery-server.ts','utf8')).toContain('getModelCatalogData');
   expect(readFileSync('src/lib/model-catalog-data.ts','utf8')).toContain('getModels(true,true)');
-  expect(explorer).toContain("delivery?.benchmarkBase");
-  expect(explorer).toContain("'/api/compare-benchmarks'");
+  expect(explorer).toContain("'/api/compare-benchmarks/'+dataRevision+'/'");
   expect(explorer).not.toContain('fetchLiveSnapshot');
   expect(explorer).not.toContain('supabase.co');
   expect(explorer).not.toContain('fetch("https://artificialanalysis');

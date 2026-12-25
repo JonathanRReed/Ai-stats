@@ -9,7 +9,7 @@ import {readFileSync} from 'node:fs';
 test('compact delivery preserves the full picker and server-rendered default measurements',()=>{
  const rows:ExplorerModel[]=Array.from({length:100},(_,i)=>({id:'aa'+i,name:'Model '+i,family:'Model '+i,provider:'Provider '+i,source:'aa',sourceModelId:'aa'+i,current:true,intelligence:42,priceBlended:1,indexVersion:'4.3'}));
  const delivery={catalog:compactCatalog(rows),revision:'test',charts:availableCompareCharts(rows),aaMetrics:availableAaMetrics(rows),presets:buildComparePresets(rows)};
- const html=renderToStaticMarkup(createElement(CompareExplorer,{models:[rows[0]],benchmarks:[],defaultModelIds:['aa0'],delivery}));
+ const html=renderToStaticMarkup(createElement(CompareExplorer,{dataRevision:'r',models:[rows[0]],benchmarks:[],defaultModelIds:['aa0'],delivery}));
  expect(html).toContain('Models · 1');expect(html).toContain('Model 0');expect(html).toContain('Provider 0');expect(html).toContain('Artificial Analysis');expect(html).toContain('42');
  expect(html).toContain('family-rail');expect(html).not.toContain('selected-model-chips');
  expect(html).toContain('Sources and calculations');expect(html).not.toContain('desktop-model-selector');

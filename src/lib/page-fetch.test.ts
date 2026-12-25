@@ -96,3 +96,9 @@ test('every view loaded on demand has something to show when its script fails', 
     for (const [line] of code.matchAll(/(?<!\w)lazy\(.*$/gm)) expect(`${file}: ${line}`).toMatch(/loadOrReload\(.*import\(.*\.catch\(/);
   }
 });
+test('an answer that comes after the visitor left is not used, also when it was kept', async () => {
+  const leave = new AbortController(), answer = Promise.withResolvers<Response>();
+  const request = nameOf(fetchPageJson('/x.json', leave.signal, { fetchImpl: () => answer.promise }));
+  leave.abort(); answer.resolve(Response.json({}));
+  expect(await request).toBe('AbortError');
+});
