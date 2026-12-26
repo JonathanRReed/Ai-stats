@@ -1,10 +1,10 @@
 import { useLayoutEffect, useState } from 'react';
+import { prefersReducedMotion } from '../../lib/reduced-motion';
+
+export { prefersReducedMotion };
 
 /** Length of the reveal: the number counts up while its dot travels. Matches --play-reveal-ms in play.css. */
 export const REVEAL_MS = 400;
-
-export const prefersReducedMotion = (): boolean =>
-  typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
 
 /** Counts from `from` to `to` over the reveal once `run` is true. Under reduced motion the value is simply there. */
 export function useCountUp(to: number, run: boolean, from = 0): number {

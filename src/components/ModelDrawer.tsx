@@ -1,5 +1,6 @@
 import type { CSSProperties, TransitionEvent } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { prefersReducedMotion } from '../lib/reduced-motion';
 import { parseFiniteMetricValue } from '../lib/metric-values';
 import { getModelContextLength } from '../lib/dashboard-format';
 import { formatDay, formatIndex, formatPoints, formatPrice } from '../lib/format-utils';
@@ -184,12 +185,6 @@ export default function ModelDrawer() {
   const triggerRef = useRef<HTMLElement | null>(null);
   const rafRef = useRef<number | null>(null);
   const leaveTimerRef = useRef<number | null>(null);
-  // Read the reduced-motion preference once via a ref.
-  const reducedMotionRef = useRef<boolean>(
-    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-      ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      : false,
-  );
 
   const setPhaseTracked = useCallback((next: DrawerPhase) => {
     phaseRef.current = next;
@@ -223,7 +218,7 @@ export default function ModelDrawer() {
 
   const beginClose = useCallback(() => {
     if (phaseRef.current === 'closed' || phaseRef.current === 'leaving') return;
-    if (reducedMotionRef.current) {
+    if (prefersReducedMotion()) {
       finishClose();
       return;
     }
@@ -251,7 +246,7 @@ export default function ModelDrawer() {
       setRetrying(false);
       document.body.style.overflow = 'hidden';
 
-      if (reducedMotionRef.current) {
+      if (prefersReducedMotion()) {
         setPhaseTracked('open');
         return;
       }
@@ -284,7 +279,7 @@ export default function ModelDrawer() {
       setRetrying(false);
       document.body.style.overflow = 'hidden';
 
-      if (reducedMotionRef.current) {
+      if (prefersReducedMotion()) {
         setPhaseTracked('open');
         return;
       }
@@ -363,7 +358,7 @@ export default function ModelDrawer() {
   if (phase === 'closed' || (!model && !loadError)) return null;
 
   const isActive = phase === 'open';
-  const reduced = reducedMotionRef.current;
+  const reduced = prefersReducedMotion();
   const supportsBlur =
     typeof window !== 'undefined' &&
     typeof window.CSS !== 'undefined' &&
