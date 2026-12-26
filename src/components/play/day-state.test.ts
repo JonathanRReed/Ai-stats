@@ -8,11 +8,11 @@ import { DOT_COUNT } from '../../lib/daily-dots';
 import { LINEUP_CARDS, lineupFact } from '../../lib/daily-lineup';
 import { monthContext } from '../../lib/daily-month';
 import { friendHash, dealTag, type FriendPicks } from '../../lib/friend-picks';
-import { DAILY_IDS, DAILY_NAMES, DAILY_SLOT, SET_FIRST, SET_THIRD, todayShareText, type DailyId } from '../../lib/daily-set';
+import { DAILY_IDS, DAILY_NAMES, DAILY_SLOT, SET_FIRST, SET_THIRD, todayShareText, type DailyId, type PairsPlay } from '../../lib/daily-set';
 import { LINEUP_RELEASES } from '../../lib/lineup-releases.fixture';
 import { factFor } from '../../lib/play-facts';
 import { realCandidates, realPoints } from '../../lib/play-pool.fixture';
-import { askedNames, availableDailies, countDay, endlessReleases, gameOn, gamesOn, loadBudget, loadDots, loadGuesses, loadLineup, loadMonth, loadPairs, loadPlace, loadStreak, nameAnswer, openFriendLink, readStatuses } from './day-state';
+import { askedNames, availableDailies, countDay, endlessReleases, gameOn, gamesOn, loadBudget, loadDots, loadGuesses, loadLineup, loadMonth, loadPairs, savePairs, loadPlace, loadStreak, nameAnswer, openFriendLink, readStatuses } from './day-state';
 import { LIVE_DAY, LIVE_STORAGE } from './live-storage.fixture';
 import { STORE_PREFIX } from './play-utils';
 import { todayPicture } from './share-picture';
@@ -316,4 +316,14 @@ test('the shared day opens with its three, adds the extras that were finished, a
 
 test('every daily has a name and a place of its own in storage', () => {
   for (const names of [DAILY_NAMES, DAILY_SLOT]) expect(new Set(DAILY_IDS.map((id) => names[id])).size).toBe(DAILY_IDS.length);
+});
+
+test('a stale tab resumes the saved Pairs round without replacing its picks', () => {
+  const stale = loadPairs(data, 53, false);
+  const first: PairsPlay = { ...stale, marks: ['hit'], picks: ['higher'] };
+  const second: PairsPlay = { ...stale, marks: ['hit', 'miss'], picks: ['higher', 'lower'] };
+  expect(savePairs(53, false, first)).toBe(true);
+  expect(savePairs(53, false, second)).toBe(true);
+  expect(savePairs(53, false, { ...stale, marks: ['miss'], picks: ['lower'] })).toBe(false);
+  expect(loadPairs(data, 53, false)).toEqual(second);
 });

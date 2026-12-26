@@ -8,8 +8,8 @@ import Blocks from './Blocks';
 import FactLine from './FactLine';
 import { answerFor, AnswerButtons, enterIsFree, followFocus, gapLine, PairCards, PairChart, pairQuestion, readout, useGameKeys } from './PairBoard';
 import { CopyResult, NextLabel, type NextDaily, type SetEnd } from './ResultActions';
-import { loadPairs } from './day-state';
-import { announceStore, daySlot, readJson, writeStore } from './play-utils';
+import { loadPairs, savePairs } from './day-state';
+import { announceStore, readJson, writeStore } from './play-utils';
 import { feel } from './juice';
 import SharePicture from './SharePicture';
 import Versus from './Versus';
@@ -83,7 +83,12 @@ export default function DailyPairsGame({ data, day, archive, url, active, friend
     const hit = pick === correctAnswer(byKey.get(current.left)!, byKey.get(current.right)!, current.question);
     const played: PairsPlay = { pairs: play.pairs, marks: [...play.marks, hit ? 'hit' : 'miss'], picks: [...play.picks, pick] };
     // Saved before the reveal, so a reload cannot take the pick back.
-    writeStore(daySlot('pairs', day, archive), JSON.stringify(played), false);
+    if (!savePairs(day, archive, played)) {
+      setPlay(loadPairs(data, day, archive));
+      setStats(readJson('stats:pairs', null, isPairsStats));
+      announceStore();
+      return;
+    }
     if (!archive && played.marks.length >= played.pairs.length) {
       const record = recordPairsDay(readJson('stats:pairs', emptyPairsStats(), isPairsStats), day, played.marks.filter((mark) => mark === 'hit').length);
       writeStore('stats:pairs', JSON.stringify(record), false);
@@ -92,7 +97,7 @@ export default function DailyPairsGame({ data, day, archive, url, active, friend
     setPlay(played);
     setShowing(step);
     setJudged(false);
-  }, [play, day, archive, showing, byKey]);
+  }, [play, data, day, archive, showing, byKey]);
 
   const advance = useCallback(() => {
     if (showing === null || !judged) return;

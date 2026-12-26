@@ -11,7 +11,7 @@ import {
   type DailyId, type DailyStatus, type DayGames, type LineupPlay, type MonthPlay, type PairsPlay, type PlacePlay,
 } from '../../lib/daily-set';
 import { parseStreak, recordDay, seedStreak, settleStreak, type SetStreak } from '../../lib/daily-streak';
-import { parseJson, readDay, readStore, STORE_PREFIX, writeStore } from './play-utils';
+import { daySlot, parseJson, readDay, readStore, STORE_PREFIX, writeStore } from './play-utils';
 
 const isKeyList = (value: unknown): value is string[] => Array.isArray(value) && value.every((item) => typeof item === 'string');
 
@@ -55,6 +55,14 @@ export function loadPairs(data: GameData, day: number, archive: boolean): PairsP
   const stored = parseJson<PairsPlay | null>(readDay('pairs', day, archive), null, isPairsPlay);
   if (stored) return { ...stored, pairs: playable(stored.pairs, stored.marks.length, (pair) => byKey.has(pair.left) && byKey.has(pair.right), pairs) };
   return { pairs, marks: [], picks: [] };
+}
+
+export function savePairs(day: number, archive: boolean, played: PairsPlay): boolean {
+  // An answer belongs to the card that was on screen. Never apply it to a newer round.
+  const saved = parseJson<PairsPlay | null>(readDay('pairs', day, archive), null, isPairsPlay);
+  if (saved && (saved.picks.length >= played.picks.length || saved.picks.some((pick, i) => pick !== played.picks[i]))) return false;
+  writeStore(daySlot('pairs', day, archive), JSON.stringify(played), false);
+  return true;
 }
 
 export function loadPlace(data: GameData, day: number, archive: boolean): PlacePlay {
