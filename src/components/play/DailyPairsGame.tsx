@@ -86,6 +86,7 @@ export default function DailyPairsGame({ data, day, archive, url, active, friend
     if (!savePairs(day, archive, played)) {
       setPlay(loadPairs(data, day, archive));
       setStats(readJson('stats:pairs', null, isPairsStats));
+      announceStore();
       return;
     }
     if (!archive && played.marks.length >= played.pairs.length) {
