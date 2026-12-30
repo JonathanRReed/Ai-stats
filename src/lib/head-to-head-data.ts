@@ -3,12 +3,14 @@
  * shared by /compare/{a}-vs-{b}, /compare, /matchups.json and (through the lead) the sitemap.
  */
 import {getModelCatalogData} from './model-catalog-data';
-import {buildH2HFamilies,createMatchupLookup,selectMatchups,type H2HFamily,type Matchup} from './head-to-head';
+import {buildH2HFamilies,createMatchupLookup,keptMatchups,selectMatchups,type H2HFamily,type Matchup} from './head-to-head';
+/** Every pair that has had a page. The refresh adds to it (scripts/save-published-matchups.mjs) and nothing leaves it. */
+import published from '../data/published-matchups.json';
 
 const load=async()=>{
  const {records}=await getModelCatalogData();
  const families=buildH2HFamilies(records);
- const matchups=selectMatchups(families);
+ const selected=selectMatchups(families),matchups=[...selected,...keptMatchups(published,families,selected)];
  const bySlug=new Map(families.map(family=>[family.slug,family]));
  return {families,matchups,bySlug,lookup:createMatchupLookup(matchups)};
 };

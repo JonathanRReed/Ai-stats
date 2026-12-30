@@ -28,7 +28,7 @@ const recentSources=[...freshness.sources].filter(source=>source.lastObservedAt!
   </div></section>
   <section class="changes-panel" aria-labelledby="changes-title"><h3 id="changes-title">Newest data</h3>
    {recentSources.length?<ol>{recentSources.map(source=><li><time datetime={source.lastObservedAt?.toISOString()}>{formatDay(source.lastObservedAt as Date)}</time><div><strong>{source.displayName}</strong><span>{source.coverageLabel??source.message}</span></div><b class="eco-status" data-state={source.status === 'healthy' ? 'ok' : source.status === 'failed' ? 'bad' : source.status === 'unavailable' ? 'none' : 'warn'}>{source.status}</b></li>)}</ol>:<p class="changes-empty">No dated source update is available. Checked snapshots remain visible.</p>}
-   <a href="/changes">Results and revisions</a>
+   <a href="/changes?show=all">Results and revisions</a>
   </section>
  </div>
 </section>

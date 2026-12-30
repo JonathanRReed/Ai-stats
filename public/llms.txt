@@ -25,7 +25,7 @@ Key features:
 - [Benchmarks](https://aistats.jonathanrreed.com/benchmarks): The benchmarks AI Stats tracks, with one page per benchmark at /benchmarks/<slug>
 - [Labs](https://aistats.jonathanrreed.com/labs): The labs and providers behind the tracked models, with one page per lab at /labs/<slug>
 - [Compare](https://aistats.jonathanrreed.com/compare): Pick two models to see them side by side. Head to head pages live at /compare/<family>-vs-<family>
-- [Changes](https://aistats.jonathanrreed.com/changes): New models, new benchmark results and source refreshes by date, with a feed at /changes.xml
+- [New AI models](https://aistats.jonathanrreed.com/changes): Models released in the last 90 days by date, with score, price and speed, plus new benchmark results and revised scores. Feed at /changes.xml
 - [Play](https://aistats.jonathanrreed.com/play): A daily guessing game on the cost and Intelligence Index chart; not a data page
 - [Full model listing](https://aistats.jonathanrreed.com/llms-full.txt): Every model's measured values in one plain-text file, generated at build from the same data as the pages
 - [About](https://aistats.jonathanrreed.com/about): Project information and tech stack details

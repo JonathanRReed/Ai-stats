@@ -63,12 +63,14 @@ const linkOf = (rival: Rival) => {
 };
 
 // The grid holds every pair among the top families. Same-lab pairs further down are listed under it.
+// Pages kept from an earlier ranking are linked from their models' own pages.
 const gridRivals = rivals.slice(0, MATCHUP_TOP_FAMILIES);
 const inGrid = new Set(gridRivals.map((rival) => rival.slug));
 const bySlug = new Map(rivals.map((rival) => [rival.slug, rival]));
 const further = rivals.filter((rival) => !inGrid.has(rival.slug)).map((rival) => ({
   rival,
   others: matchups.flatMap((matchup) => {
+    if (matchup.reason === "kept") return [];
     const other = matchup.a.slug === rival.slug ? matchup.b : matchup.b.slug === rival.slug ? matchup.a : null;
     return other && bySlug.get(other.slug)!.rank! < rival.rank! ? [{ path: matchup.path, name: other.name, rank: bySlug.get(other.slug)!.rank! }] : [];
   }).sort((x, y) => x.rank - y.rank),

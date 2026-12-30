@@ -29,6 +29,10 @@
 .changes-page[data-show] .cl-day table[data-kind="models"] { display: table; }
 .changes-page:is([data-show="results"], [data-show="revisions"], [data-show="ratings"]) .cl-day table[data-kind="models"] { display: none; }
 
+/* The models list has every day open. Until the script opens them, the days are drawn that way, so nothing moves. */
+.changes-page[data-opening][data-show="models"] .cl-day { padding-bottom: var(--space-5); }
+.changes-page[data-opening][data-show="models"] .cl-day::details-content { content-visibility: visible; }
+
 /* Tables ---------------------------------------------------------------- */
 .cl-table { table-layout: fixed; }
 .cl-block:not(:first-of-type), .cl-models + .cl-block { margin-top: var(--space-4); }

@@ -31,7 +31,7 @@ export type H2HFamily={
 };
 
 export type MatchupSide={slug:string;name:string;provider:string};
-export type MatchupReason='top'|'lab'|'top-and-lab';
+export type MatchupReason='top'|'lab'|'top-and-lab'|'kept';
 export type Matchup={
  /** /compare/{a}-vs-{b}; a and b are in slug order, so the order implies nothing. */
  path:string;
@@ -141,6 +141,18 @@ export function selectMatchups(families:readonly H2HFamily[],top=MATCHUP_TOP_FAM
  return [...pairs.values()].map(({x,y,reason})=>{
   const [a,b]=[x,y].sort((m,n)=>m.slug.localeCompare(n.slug));
   return {path:matchupPath(a.slug,b.slug),a:side(a),b:side(b),reason};
+ });
+}
+
+/**
+ * Pairs that had a page before and are no longer selected. A new model pushes older pairs out of the ranking, and
+ * search engines still send people to them, so they stay while both families are in the data.
+ */
+export function keptMatchups(published:readonly (readonly string[])[],families:readonly H2HFamily[],selected:readonly Matchup[]):Matchup[]{
+ const bySlug=new Map(families.map(family=>[family.slug,family])),{has}=createMatchupLookup(selected);
+ return published.flatMap(([slugA,slugB])=>{
+  const a=bySlug.get(slugA),b=bySlug.get(slugB);
+  return a&&b&&!has(slugA,slugB)?[{path:matchupPath(slugA,slugB),a:side(a),b:side(b),reason:'kept' as const}]:[];
  });
 }
 

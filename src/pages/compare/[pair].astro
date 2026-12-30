@@ -101,7 +101,8 @@ const levelsOf = (family: H2HFamily) => {
   });
 };
 const levels = { a: levelsOf(a), b: levelsOf(b) };
-const topLevel = { a: levels.a.find(({ record }) => record === topA) ?? levels.a[0], b: levels.b.find(({ record }) => record === topB) ?? levels.b[0] };
+/** A model with no current Index opens at its highest effort, as most others do. */
+const topLevel = { a: levels.a.find(({ record }) => record === topA) ?? levels.a.at(-1)!, b: levels.b.find(({ record }) => record === topB) ?? levels.b.at(-1)! };
 const measures = [...DUEL_MEASURES, ...benchmarks.map((row) => benchmarkMeasure(row.key, row.label, row.scale))];
 const leads = measures.map((measure, index) => leadOf(measure, topLevel.a.values[index], topLevel.b.values[index]));
 const largest = ratioScale(leads.flatMap((lead, index) => (lead && measures[index].kind === "ratio" ? [lead.amount] : [])));
@@ -286,7 +287,7 @@ const jsonLd = JSON.stringify({
               const ahead = advantage(RIVAL_MEASURES[0], family.topIndex, other.index), change = changeText(RIVAL_MEASURES[0], family.topIndex, other.index);
               return <li><a href={other.path}>{family.name} vs {other.name}</a>{change ? <span data-tone={ahead ? (ahead > 0 ? "better" : "worse") : undefined}>{ahead ? `${change} Index` : "same"}</span> : null}</li>;
             })}
-            <li><a class="h2h-all" href={rivalsPath(family.slug)} rel="nofollow">{family.name} vs every model</a></li>
+            {family.rank ? <li><a class="h2h-all" href={rivalsPath(family.slug)} rel="nofollow">{family.name} vs every model</a></li> : null}
           </ul>
         ))}
       </div>
