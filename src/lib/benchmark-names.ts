@@ -4,6 +4,7 @@
  * Two benchmarks may have names that look alike ("CritPt" and "CritPt v2"). They stay two.
  */
 export const EPOCH_BENCHMARK_LABELS: Record<string, string> = {
+  aa_omniscience_external: 'AA-Omniscience',
   adversarial_nli_external: 'Adversarial NLI',
   aider_polyglot_external: 'Aider Polyglot',
   ale_bench_external: 'ALE-Bench',
