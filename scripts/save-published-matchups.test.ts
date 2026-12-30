@@ -1,4 +1,4 @@
-import {mkdtemp,readFile,rm,writeFile} from 'node:fs/promises';
+import {mkdir,mkdtemp,readFile,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {afterEach,beforeEach,expect,test} from 'bun:test';
@@ -26,6 +26,13 @@ test('a list that cannot be read stops the save instead of starting over',async(
   await expect(savePublishedMatchups(path,[pair('a','b')])).rejects.toThrow();
   expect(await readFile(path,'utf8')).toBe(broken);
  }
+});
+test('a write that fails leaves the list as it was',async()=>{
+ const path=join(directory,'pairs.json');
+ await writeFile(path,'[["old","older"]]');
+ await mkdir(`${path}.tmp`);
+ await expect(savePublishedMatchups(path,[pair('new','old')])).rejects.toThrow();
+ expect(await readFile(path,'utf8')).toBe('[["old","older"]]');
 });
 test('the refresh saves the list with the data it was read from, and cannot fail because of it',async()=>{
  const workflow=await readFile('.github/workflows/refresh-benchmarks.yml','utf8');

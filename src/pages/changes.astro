@@ -228,15 +228,29 @@ const jsonLd = JSON.stringify({
       show(kind);
       const url = new URL(location.href);
       if (kind === "models") url.searchParams.delete("show"); else url.searchParams.set("show", kind);
+      url.hash = "";
       history.replaceState(history.state, "", url);
     });
     dates.addEventListener("change", () => {
       if (!dates.value) return;
-      history.replaceState(history.state, "", `#${dates.value}`);
+      // A day link alone opens everything, so the address also keeps the view the day was picked in.
+      history.replaceState(history.state, "", `?show=${page.dataset.show}#${dates.value}`);
       openDay(dates.value);
       dates.value = "";
     });
+    // A day with nothing of the chosen kind is hidden, so a link to it opens everything.
+    const followHash = () => {
+      const day = document.getElementById(location.hash.slice(1));
+      if (!day?.matches(".cl-day")) return;
+      if (page.dataset.show !== "all" && !day.dataset.kinds?.split(" ").includes(page.dataset.show!)) {
+        show("all");
+        history.replaceState(history.state, "", `?show=all${location.hash}`);
+      }
+      openDay(day.id);
+    };
+    window.addEventListener("hashchange", followHash);
     show(page.dataset.show!);
+    followHash();
     delete page.dataset.opening;
     delete document.documentElement.dataset.filtering;
   </script>
