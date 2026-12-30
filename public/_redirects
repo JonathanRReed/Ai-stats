@@ -8,3 +8,65 @@ http://aistats.jonathanrreed.com/* https://aistats.jonathanrreed.com/:splat 301
 # Artificial Analysis filed this lab under a second name. Its models are now on one page.
 /labs/shanghai-innovation-institute /labs/nex-agi 301
 /labs/shanghai-innovation-institute/ /labs/nex-agi 301
+
+# Persistent is a reasoning level of GPT-6.3 Astra, and had pair pages of its own while it was read as a model.
+/compare/claude-fable-5-2-vs-gpt-6-3-astra-persistent /compare/claude-fable-5-2-vs-gpt-6-3-astra 301
+/compare/claude-fable-5-2-vs-gpt-6-3-astra-persistent/ /compare/claude-fable-5-2-vs-gpt-6-3-astra 301
+/compare/claude-opus-5-5-vs-gpt-6-3-astra-persistent /compare/claude-opus-5-5-vs-gpt-6-3-astra 301
+/compare/claude-opus-5-5-vs-gpt-6-3-astra-persistent/ /compare/claude-opus-5-5-vs-gpt-6-3-astra 301
+/compare/claude-opus-5-vs-gpt-6-3-astra-persistent /compare/claude-opus-5-vs-gpt-6-3-astra 301
+/compare/claude-opus-5-vs-gpt-6-3-astra-persistent/ /compare/claude-opus-5-vs-gpt-6-3-astra 301
+/compare/claude-sonnet-5-5-vs-gpt-6-3-astra-persistent /compare/claude-sonnet-5-5-vs-gpt-6-3-astra 301
+/compare/claude-sonnet-5-5-vs-gpt-6-3-astra-persistent/ /compare/claude-sonnet-5-5-vs-gpt-6-3-astra 301
+/compare/gemini-4-argon-vs-gpt-6-3-astra-persistent /compare/gemini-4-argon-vs-gpt-6-3-astra 301
+/compare/gemini-4-argon-vs-gpt-6-3-astra-persistent/ /compare/gemini-4-argon-vs-gpt-6-3-astra 301
+/compare/gemini-4-carbon-vs-gpt-6-3-astra-persistent /compare/gemini-4-carbon-vs-gpt-6-3-astra 301
+/compare/gemini-4-carbon-vs-gpt-6-3-astra-persistent/ /compare/gemini-4-carbon-vs-gpt-6-3-astra 301
+/compare/gemini-4-hydrogen-vs-gpt-6-3-astra-persistent /compare/gemini-4-hydrogen-vs-gpt-6-3-astra 301
+/compare/gemini-4-hydrogen-vs-gpt-6-3-astra-persistent/ /compare/gemini-4-hydrogen-vs-gpt-6-3-astra 301
+/compare/gemini-4-neon-vs-gpt-6-3-astra-persistent /compare/gemini-4-neon-vs-gpt-6-3-astra 301
+/compare/gemini-4-neon-vs-gpt-6-3-astra-persistent/ /compare/gemini-4-neon-vs-gpt-6-3-astra 301
+/compare/glm-5-4-vs-gpt-6-3-astra-persistent /compare/glm-5-4-vs-gpt-6-3-astra 301
+/compare/glm-5-4-vs-gpt-6-3-astra-persistent/ /compare/glm-5-4-vs-gpt-6-3-astra 301
+/compare/gpt-5-6-terra-vs-gpt-6-3-astra-persistent /compare/gpt-5-6-terra-vs-gpt-6-3-astra 301
+/compare/gpt-5-6-terra-vs-gpt-6-3-astra-persistent/ /compare/gpt-5-6-terra-vs-gpt-6-3-astra 301
+/compare/gpt-6-1-sol-vs-gpt-6-3-astra-persistent /compare/gpt-6-1-sol-vs-gpt-6-3-astra 301
+/compare/gpt-6-1-sol-vs-gpt-6-3-astra-persistent/ /compare/gpt-6-1-sol-vs-gpt-6-3-astra 301
+/compare/gpt-6-1-terra-vs-gpt-6-3-astra-persistent /compare/gpt-6-1-terra-vs-gpt-6-3-astra 301
+/compare/gpt-6-1-terra-vs-gpt-6-3-astra-persistent/ /compare/gpt-6-1-terra-vs-gpt-6-3-astra 301
+/compare/gpt-6-2-astra-vs-gpt-6-3-astra-persistent /compare/gpt-6-2-astra-vs-gpt-6-3-astra 301
+/compare/gpt-6-2-astra-vs-gpt-6-3-astra-persistent/ /compare/gpt-6-2-astra-vs-gpt-6-3-astra 301
+/compare/gpt-6-2-sol-vs-gpt-6-3-astra-persistent /compare/gpt-6-2-sol-vs-gpt-6-3-astra 301
+/compare/gpt-6-2-sol-vs-gpt-6-3-astra-persistent/ /compare/gpt-6-2-sol-vs-gpt-6-3-astra 301
+/compare/gpt-6-3-astra-persistent-vs-gpt-6-astra /compare/gpt-6-3-astra-vs-gpt-6-astra 301
+/compare/gpt-6-3-astra-persistent-vs-gpt-6-astra/ /compare/gpt-6-3-astra-vs-gpt-6-astra 301
+/compare/gpt-6-3-astra-persistent-vs-gpt-6-luna /compare/gpt-6-3-astra-vs-gpt-6-luna 301
+/compare/gpt-6-3-astra-persistent-vs-gpt-6-luna/ /compare/gpt-6-3-astra-vs-gpt-6-luna 301
+/compare/gpt-6-3-astra-persistent-vs-gpt-6-sol /compare/gpt-6-3-astra-vs-gpt-6-sol 301
+/compare/gpt-6-3-astra-persistent-vs-gpt-6-sol/ /compare/gpt-6-3-astra-vs-gpt-6-sol 301
+/compare/gpt-6-3-astra-persistent-vs-kimi-k3-1-pro /compare/gpt-6-3-astra-vs-kimi-k3-1-pro 301
+/compare/gpt-6-3-astra-persistent-vs-kimi-k3-1-pro/ /compare/gpt-6-3-astra-vs-kimi-k3-1-pro 301
+/compare/gpt-6-3-astra-persistent-vs-minimax-m4 /compare/gpt-6-3-astra-vs-minimax-m4 301
+/compare/gpt-6-3-astra-persistent-vs-minimax-m4/ /compare/gpt-6-3-astra-vs-minimax-m4 301
+/compare/gpt-6-3-astra-persistent-vs-muse-ember-1-1 /compare/gpt-6-3-astra-vs-muse-ember-1-1 301
+/compare/gpt-6-3-astra-persistent-vs-muse-ember-1-1/ /compare/gpt-6-3-astra-vs-muse-ember-1-1 301
+/compare/gpt-6-3-astra-persistent-vs-muse-wonder /compare/gpt-6-3-astra-vs-muse-wonder 301
+/compare/gpt-6-3-astra-persistent-vs-muse-wonder-full /compare/gpt-6-3-astra-vs-muse-wonder-full 301
+/compare/gpt-6-3-astra-persistent-vs-muse-wonder-full/ /compare/gpt-6-3-astra-vs-muse-wonder-full 301
+/compare/gpt-6-3-astra-persistent-vs-muse-wonder/ /compare/gpt-6-3-astra-vs-muse-wonder 301
+/compare/gpt-6-3-astra-persistent-vs-qwen4-max /compare/gpt-6-3-astra-vs-qwen4-max 301
+/compare/gpt-6-3-astra-persistent-vs-qwen4-max/ /compare/gpt-6-3-astra-vs-qwen4-max 301
+/compare/gpt-6-3-astra-vs-gpt-6-3-astra-persistent /models/gpt-6-3-astra 301
+/compare/gpt-6-3-astra-vs-gpt-6-3-astra-persistent/ /models/gpt-6-3-astra 301
+
+# Artificial Analysis gave these models a new address, or kept only one of their levels.
+/models/k-exaone-2-0-0803 /models/k-exaone-2-0 301
+/models/k-exaone-2-0-0803/ /models/k-exaone-2-0 301
+/models/ling-3-1-flash-1019 /models/ling-3-1-flash 301
+/models/ling-3-1-flash-1019/ /models/ling-3-1-flash 301
+/models/cogito-v2-1 /models/cogito-v2-1-reasoning 301
+/models/cogito-v2-1/ /models/cogito-v2-1-reasoning 301
+
+# PostTrainBench v1.2 was replaced by v1.3.
+/benchmarks/publisher-posttrainbench-v1-2 /benchmarks/publisher-posttrainbench-v1-3 301
+/benchmarks/publisher-posttrainbench-v1-2/ /benchmarks/publisher-posttrainbench-v1-3 301

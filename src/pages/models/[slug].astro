@@ -14,7 +14,7 @@ import { getModelResults } from "../../lib/model-results-data";
 import type { LevelPanel, ShownFacts } from "../../lib/model-results";
 import ModelLevels from "../../components/models/ModelLevels.astro";
 import ModelResults from "../../components/models/ModelResults.astro";
-import { getMatchups, findMatchupFamily } from "../../lib/head-to-head-data";
+import { getHeadToHeadData, findMatchupFamily } from "../../lib/head-to-head-data";
 import { COMPARE_PATH } from "../../lib/site-routes";
 import { buildModelVariantRows, type ModelVariantRow, type VariantCost } from "../../lib/model-variants";
 import { getModelCatalogData } from "../../lib/model-catalog-data";
@@ -62,19 +62,21 @@ export const getStaticPaths = (async () => {
     return { ...record, releaseDate, cost: taskCostUsd, index: record.indexes.find((metric) => metric.key === "aa_intelligence_index")?.value ?? null };
   }));
   // Head-to-head pages exist for a bounded set of family pairs; link only to the ones that were built.
-  const matchups = await getMatchups();
-  const matchupsBySlug = new Map<string, { name: string; path: string }[]>();
+  // A page kept from an earlier ranking is always linked from the lower-ranked of its two models.
+  const { matchups, families } = await getHeadToHeadData();
+  const place = new Map(families.map((family, index) => [family.slug, index]));
+  const matchupsBySlug = new Map<string, { name: string; path: string; always: boolean }[]>();
   for (const matchup of matchups) {
     for (const [self, other] of [[matchup.a, matchup.b], [matchup.b, matchup.a]] as const) {
       const list = matchupsBySlug.get(self.slug) ?? [];
-      list.push({ name: other.name, path: matchup.path });
+      list.push({ name: other.name, path: matchup.path, always: matchup.reason === "kept" && place.get(self.slug)! > place.get(other.slug)! });
       matchupsBySlug.set(self.slug, list);
     }
   }
   const matchupLinks = new Map<string, { name: string; path: string }[]>();
   for (const record of records) {
     const family = await findMatchupFamily(modelDisplayFacets(record.name).family, record.provider);
-    if (family) matchupLinks.set(record.slug, (matchupsBySlug.get(family.slug) ?? []).slice(0, 8));
+    if (family) matchupLinks.set(record.slug, (matchupsBySlug.get(family.slug) ?? []).filter((link, index) => index < 8 || link.always));
   }
   const titleCounts = new Map<string, number>();
   for (const record of records) {

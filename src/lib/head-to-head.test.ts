@@ -2,7 +2,7 @@ import {expect,test} from 'bun:test';
 import type {ExplorerModel} from './compare-series';
 import {
  assignFamilySlugs,buildH2HChart,buildH2HFamilies,compareHrefFor,createMatchupLookup,latestIndexVersion,
- benchmarkScore,levelRows,matchupsFor,selectMatchups,sharedBenchmarks,strongestRecord,
+ benchmarkScore,keptMatchups,levelRows,matchupsFor,selectMatchups,sharedBenchmarks,strongestRecord,
 } from './head-to-head';
 import {compareHrefForFamilies} from './head-to-head-search';
 import {parseCompareState} from './compare-state';
@@ -69,6 +69,19 @@ test('pair selection: all top pairs plus same-lab pairs in the wider pool, slugs
  expect(lookup.has('nu','zeta')).toBe(false);
  expect(lookup.has('mu','mu')).toBe(false);
  expect(matchupsFor('zeta',matchups,families,'/compare/mu-vs-zeta').map(m=>m.opponent.slug)).toEqual(['alpha','xi']);
+});
+
+test('a published pair keeps its page after the ranking moves on, while both models are in the data', () => {
+ const families=buildH2HFamilies([
+  rec('New','LabA','high',90),rec('Zeta','LabB','high',80),rec('Alpha','LabC','high',70),rec('Unscored','LabD','high',null),
+ ]);
+ const selected=selectMatchups(families,2,2);
+ expect(selected.map(m=>m.path)).toEqual(['/compare/new-vs-zeta']);
+ const kept=keptMatchups([['alpha','zeta'],['alpha','gone'],['new','zeta'],['alpha','unscored']],families,selected);
+ expect(kept).toEqual([
+  {path:'/compare/alpha-vs-zeta',a:{slug:'alpha',name:'Alpha',provider:'LabC'},b:{slug:'zeta',name:'Zeta',provider:'LabB'},reason:'kept'},
+  {path:'/compare/alpha-vs-unscored',a:{slug:'alpha',name:'Alpha',provider:'LabC'},b:{slug:'unscored',name:'Unscored',provider:'LabD'},reason:'kept'},
+ ]);
 });
 
 test('levels list every record once, both families together at a shared level', () => {

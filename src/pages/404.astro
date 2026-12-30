@@ -60,7 +60,7 @@ const sectionLinks = SECTION_NAV.filter((link) => link.key !== "dashboard" && li
     const wanted = window.location.pathname.match(/^\/(?:models|labs)\/([a-z0-9-]+)\/?$/i)?.[1];
     if (wanted) document.querySelector("main [data-model-search-open]")?.setAttribute("data-model-search-query", wanted.replace(/-/g, " "));
 
-    // A matchup page exists only while both families are in the current rankings. For an address
+    // A matchup page exists only while both families are in the data. For an address
     // that once had a page, point to where the same comparison lives now.
     import { readMatchupSearchIndex, resolveRetiredMatchup } from "../lib/head-to-head-search";
     if (/^\/compare\/.+-vs-.+/.test(window.location.pathname)) {

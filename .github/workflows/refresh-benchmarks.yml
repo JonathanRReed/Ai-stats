@@ -140,6 +140,19 @@ jobs:
           PUBLIC_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.PUBLIC_SUPABASE_ANON_KEY }}
         run: bun scripts/save-site-data.ts --output .tmp/site-data.bin
+      # A new model moves older pairs out of the ranking. Their pages stay, because this list remembers them.
+      - name: Remember the pair pages this data makes
+        id: published_matchups
+        if: steps.site_data.outcome == 'success'
+        continue-on-error: true
+        env:
+          AI_STATS_SITE_DATA: .tmp/site-data.bin
+          PUBLIC_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.PUBLIC_SUPABASE_ANON_KEY }}
+        run: bun scripts/save-published-matchups.mjs
+      - name: Report an unwritten pair list
+        if: steps.published_matchups.outcome == 'failure'
+        run: echo '::warning::The list of pair pages was not updated. New pairs are added by the next refresh.'
       - name: Verify promoted source selection and release manifest
         env:
           AI_STATS_SITE_DATA: .tmp/site-data.bin
@@ -184,7 +197,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git add -- public/data/epoch-benchmark-snapshot.json public/data/polibench-snapshot.json public/data/source-manifest.json public/data/aa-pages.json public/data/change-history.json public/data/publisher-benchmarks src/data/daily-deals.json src/data/site-data.json
+          git add -- public/data/epoch-benchmark-snapshot.json public/data/polibench-snapshot.json public/data/source-manifest.json public/data/aa-pages.json public/data/change-history.json public/data/publisher-benchmarks src/data/daily-deals.json src/data/published-matchups.json src/data/site-data.json
           if git diff --cached --quiet; then exit 0; fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
